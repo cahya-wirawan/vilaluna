@@ -57,6 +57,14 @@ export class Riding {
     this.enter('ground');
   }
 
+  /** Ends a ride wherever it is. Whoever calls this has to put the player somewhere. */
+  abort(): void {
+    if (!this.active) return;
+    this.great.ridden = false;
+    this.player.seat = null;
+    this.enter('ground');
+  }
+
   private enter(state: RidingState): void {
     this.time = 0;
     this.state = state;

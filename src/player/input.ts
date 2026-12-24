@@ -4,6 +4,19 @@ import { settings, type Action } from '../core/settings.ts';
 /** Standard gamepad buttons for actions that happen once per press. */
 const PAD_BUTTONS: [Action, number][] = [['hold', 12], ['sit', 1], ['photo', 3], ['touch', 2]];
 
+/** Someone else holds the controls: the guided walk. Its wishes, in the same terms as those of keys, mouse and sticks. */
+export interface Pilot {
+  /** Radians to turn in this frame. */
+  yaw: number; pitch: number;
+  x: number; y: number; lift: number;
+  /** Keys that it holds down. */
+  readonly held: ReadonlySet<Action>;
+  /** The visitor has pressed a key. True if that meant something to the guide. */
+  key(code: string, action: Action | undefined, on: EventTarget | null): boolean;
+  /** The visitor has moved a stick, or pressed a button of the gamepad. */
+  pad(what: 'walk' | 'pause' | 'back' | 'next'): void;
+}
+
 /** Keyboard, mouse and gamepad, merged into one state. Key bindings and sensitivity come from the settings. */
 export class Input {
   /** Look change since the last frame, in radians. */
@@ -22,6 +35,8 @@ export class Input {
   /** Moves the time of day: -1 back, 1 ahead. */
   time = 0;
   active = false;
+  /** Set while the guide walks. */
+  pilot: Pilot | null = null;
   onLockChange: (locked: boolean) => void = () => {};
 
   private readonly canvas: HTMLCanvasElement;
@@ -41,7 +56,9 @@ export class Input {
 
     addEventListener('keydown', (e) => {
       const action = this.pressed.get(e.code);
-      if (!action || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (this.pilot) { if (!e.repeat && this.pilot.key(e.code, action, e.target)) e.preventDefault(); return; }
+      if (!action) return;
       // While a menu is open, arrow keys belong to its controls.
       if ((this.active && (e.code.startsWith('Arrow') || e.code === 'Space')) || e.code === 'F3') e.preventDefault();
       if (!e.repeat) this.listeners.get(action)?.();
@@ -55,7 +72,7 @@ export class Input {
       this.onLockChange(this.locked);
     });
     canvas.addEventListener('pointerdown', (e) => {
-      if (!this.active) return;
+      if (!this.active || this.pilot) return;
       if (e.pointerType === 'mouse' && !this.locked) void this.lock();
       this.dragging = true;
     });
@@ -87,12 +104,18 @@ export class Input {
     this.listeners.set(action, run);
   }
 
+  /** Does what one press of a key does. */
+  act(action: Action): void {
+    this.listeners.get(action)?.();
+  }
+
   private held(action: Action): boolean {
     return settings.values.keys[action].some((c) => this.down.has(c));
   }
 
   poll(dt: number): void {
     const I = CONFIG.input;
+    if (this.pilot) return this.follow(this.pilot);
     this.x = Number(this.held('right')) - Number(this.held('left'));
     this.y = Number(this.held('forward')) - Number(this.held('back'));
     this.brisk = this.held('brisk');
@@ -130,6 +153,20 @@ export class Input {
     const l = Math.hypot(this.x, this.y);
     if (l > 1) { this.x /= l; this.y /= l; }
     if (!this.active) { this.x = this.y = this.yaw = this.pitch = this.time = this.lift = 0; this.hum = this.touch = false; }
+  }
+
+  /** Takes over what the guide wishes. The visitor's own gamepad can still end or steer the walk. */
+  private follow(pilot: Pilot): void {
+    const pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard'), { held } = pilot;
+    if (pad) {
+      const down = (n: number) => pad.buttons[n]?.pressed ?? false, press = (n: number, as: Action, run: () => void) => { const on = down(n); if (on && !this.padWas.get(as)) run(); this.padWas.set(as, on); };
+      press(14, 'timeBack', () => pilot.pad('back'));
+      press(15, 'timeAhead', () => pilot.pad('next'));
+      press(1, 'sit', () => pilot.pad('pause'));
+      if (Math.hypot(pad.axes[0] ?? 0, pad.axes[1] ?? 0) > 0.6) pilot.pad('walk');
+      if (this.pilot !== pilot) return;
+    }
+    Object.assign(this, { x: pilot.x, y: pilot.y, yaw: pilot.yaw, pitch: pilot.pitch, lift: pilot.lift, brisk: held.has('brisk'), hum: held.has('hum'), touch: held.has('touch'), time: Number(held.has('timeAhead')) - Number(held.has('timeBack')) });
   }
 
   endFrame(): void {

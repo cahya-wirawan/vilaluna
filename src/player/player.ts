@@ -50,6 +50,16 @@ export class Player {
     this.apply();
   }
 
+  /** Where the view turns to, in radians. */
+  get look(): { yaw: number; pitch: number } {
+    return { yaw: this.yaw, pitch: this.pitch };
+  }
+
+  /** Share of a turn that is left while someone sits still. */
+  get gentle(): number {
+    return 1 - (1 - CONFIG.stillness.lookSpeed) * this.stillness.value;
+  }
+
   /** Turns the view at once. Radians. */
   face(yaw: number, pitch: number): void {
     this.yaw = this.viewYaw = yaw;
@@ -65,7 +75,7 @@ export class Player {
 
   update(input: Input, dt: number): void {
     const P = CONFIG.player, I = CONFIG.input, limit = I.pitchLimitDeg * RAD;
-    const still = this.stillness, gentle = 1 - (1 - CONFIG.stillness.lookSpeed) * still.value;
+    const still = this.stillness, { gentle } = this;
     if (still.sitting && Math.hypot(input.x, input.y) > 0.3) still.set(false);
     still.update(dt);
     this.yaw += input.yaw * gentle;

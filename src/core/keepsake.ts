@@ -20,6 +20,8 @@ const nothing = (): Kept => ({ at: Date.now(), sown: [], seed: null, young: { tr
 /** `off`: neither reads nor writes anything, for tests and measurements. */
 export class Keepsake {
   readonly first: Kept;
+  /** While the guide walks, what happens is not the player's doing, and nothing of it is kept. */
+  paused = false;
   private readonly off: boolean;
   private readonly now: () => Kept;
   private since = 0;
@@ -46,7 +48,7 @@ export class Keepsake {
 
   write(): void {
     this.since = 0;
-    if (this.off) return;
+    if (this.off || this.paused) return;
     try { localStorage.setItem(KEY, JSON.stringify({ v: VERSION, ...this.now() })); } catch { /* private mode, or no space left: it lasts until the page closes */ }
   }
 }

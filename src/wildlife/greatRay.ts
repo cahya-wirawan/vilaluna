@@ -92,6 +92,17 @@ export class GreatRay implements Flyer {
     this.answer = Math.min(this.answer, 0.8);
   }
 
+  /** Begins anew: on its circle, some metres before it can turn to the garden, or right at the edge. Only while nobody looks. */
+  restart(where: number | 'edge'): void {
+    this.ridden = this.wanted = false;
+    this.rest = this.quiet = this.alone = 0;
+    if (where === 'edge') this.follow(this.ways.come, this.ways.come.length - 0.001);
+    else this.follow(this.ways.circle, this.ways.circle.knot(R.come.from) - where);
+    this.speed = where === 'edge' ? 0 : this.way.speed(this.s);
+    this.mood = where === 'edge' ? 'wait' : 'circle';
+    this.settle(0);
+  }
+
   /** Sets out for the flight around the canyon. */
   depart(): boolean {
     if (this.mood !== 'wait') return false;

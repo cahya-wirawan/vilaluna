@@ -1,0 +1,596 @@
+// What the guide shows, chapter by chapter. Each one begins at a place of its own, so that a visitor can jump to any of them.
+// `check` notes whether what was shown has really happened; tests read these notes.
+import { Vector3 } from 'three/webgpu';
+import { CONFIG } from '../config.ts';
+import { heir } from '../world/growth.ts';
+import type { Bearing } from '../wildlife/skyway.ts';
+import type { Plant } from '../world/forestPlan.ts';
+import type { Spot } from '../wildlife/paths.ts';
+import type { Act, Chapter, Guide } from './guide.ts';
+import { bridgeWay, CAVE_WAY, LAND, PADS, PLACES } from './ways.ts';
+import { distanceTo, wrapAngle } from './steps.ts';
+
+type Place = { x: number; y: number; z: number };
+const RAD = Math.PI / 180;
+
+// ---------------------------------------------------------------- what the chapters share
+
+const feet = (g: Guide): Place => g.game.player.body.position;
+/** A direction seen from where the visitor looks now, in degrees: to the left and up. */
+const aside = (g: Guide, left: number, up = 0) => { const { yaw } = g.game.player.look; return { yaw: yaw + left * RAD, pitch: up * RAD }; };
+/** The planet with its ring. */
+const planet = (g: Guide) => { const d = g.game.world.atmosphere.planetDirection.value; return { yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(d.y) * 0.8 }; };
+/** The part of a plant that a hand would touch. */
+const heart = (p: Plant): Place => ({ x: p.x, y: p.y + p.height * (p.kind === 'bell' ? 0.85 : 0.5), z: p.z });
+/** The closest plant of a kind around a place. */
+const closest = (g: Guide, at: Spot, fits: (p: Plant) => boolean): Plant | null => g.game.world.plants.filter(fits).sort((a, b) => distanceTo(a, at) - distanceTo(b, at))[0] ?? null;
+/** Where a hand would lie on a trunk, seen from here. */
+const bark = (g: Guide, tree: Plant): Place => { const f = feet(g), d = distanceTo(f, tree) || 1; return { x: tree.x + ((f.x - tree.x) / d) * tree.trunk * 0.8, y: f.y + 1.35, z: tree.z + ((f.z - tree.z) / d) * tree.trunk * 0.8 }; };
+const treeOf = (g: Guide, x: number, z: number): Plant => g.game.world.trees.slice().sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+
+/** Ground close by that a hand would reach, and not a plant or a stone on the way. */
+const ground = (g: Guide): Place | null => {
+  const { world, camera, touching } = g.game, f = feet(g), { yaw } = g.game.player.look, spots: { at: Place; turn: number }[] = [];
+  for (let i = -8; i <= 8; i++) for (const d of [1.3, 1.6, 1.9]) {
+    const a = yaw + i * 0.35, at = { x: f.x - Math.sin(a) * d, y: 0, z: f.z - Math.cos(a) * d };
+    at.y = world.garden.ground({ ...at, y: f.y + 0.4 });
+    if (Math.abs(at.y - f.y) > 0.6) continue;
+    const c = camera.position, l = g.away(at), ahead = { x: (at.x - c.x) / l, y: (at.y - c.y) / l, z: (at.z - c.z) / l }, solid = world.physics.distance(c, ahead, l + 0.5, g.game.player.body.collider) ?? l;
+    if (solid < l - 0.12) continue;
+    const reach = touching.find(c, ahead, solid);
+    // A little away from plants, because the look sways.
+    if (reach?.kind === 'ground' || (reach?.kind === 'soil' && !reach.why)) spots.push({ at, turn: Math.abs(i) + (world.plantsNear(at, 0.9).length ? 4 : 0) });
+  }
+  return spots.sort((a, b) => a.turn - b.turn)[0]?.at ?? null;
+};
+/** A place beside a trunk, between its roots, from where a hand reaches it. The one closest to the visitor. */
+const beside = (g: Guide, tree: Plant): Spot | null => {
+  const { world, touching, player } = g.game, f = feet(g), own = player.body.collider, spots: Spot[] = [];
+  for (let i = 0; i < 24; i++) for (let d = tree.trunk + 0.7; d < tree.trunk + 3.2; d += 0.25) {
+    const a = (i / 24) * Math.PI * 2, x = tree.x + Math.sin(a) * d, z = tree.z + Math.cos(a) * d, y = world.garden.ground({ x, y: f.y + 0.4, z });
+    // Nothing overhead, and no root underfoot.
+    if (Math.abs(y - f.y) > 2.5 || Math.abs((world.physics.distance({ x, y: y + 2.4, z }, { x: 0, y: -1, z: 0 }, 3, own) ?? 0) - 2.4) > 0.1) continue;
+    const eye = { x, y: y + CONFIG.player.eyeHeight, z }, at = { x: tree.x + Math.sin(a) * tree.trunk * 0.8, y: y + 1.35, z: tree.z + Math.cos(a) * tree.trunk * 0.8 }, l = Math.hypot(at.x - x, at.y - eye.y, at.z - z);
+    const ahead = { x: (at.x - x) / l, y: (at.y - eye.y) / l, z: (at.z - z) / l }, reach = touching.find(eye, ahead, world.physics.distance(eye, ahead, 80, own) ?? 80);
+    if (reach && 'plant' in reach && reach.plant === tree) spots.push({ x, z });
+  }
+  return spots.sort((a, b) => distanceTo(a, f) - distanceTo(b, f))[0] ?? null;
+};
+/** Goes up to a tree. Its roots spread wide, so this ends as soon as the ring lights up. */
+function* upTo(g: Guide, tree: Plant, kind: 'tree' | 'lantern'): Act {
+  const look = () => bark(g, tree);
+  if (!g.plain) { yield* g.walk([tree], { look, pace: 0.8, until: () => g.game.touching.reach?.kind === kind }); return; }
+  const at = beside(g, tree);
+  if (at) yield* g.walk([at], { look });
+}
+
+/** Somewhere to walk to, about so many metres away, where no animal stands in the way. */
+const openWay = (g: Guide, metres: number): Spot | null => {
+  const { wildlife, land } = g.game.world, f = feet(g), { yaw } = g.game.player.look, ways: { to: Spot; worth: number }[] = [];
+  const others = [...wildlife.herd.all.map((a) => ({ a, room: 2.6 })), { a: wildlife.young, room: 1.2 }];
+  for (let i = 0; i < 24; i++) for (const d of [metres, metres * 0.75]) {
+    const a = (i / 24) * Math.PI * 2, dx = -Math.sin(a), dz = -Math.cos(a), to = { x: f.x + dx * d, z: f.z + dz * d };
+    if (!wildlife.onFoot.free(to.x, to.z) || !wildlife.onFoot.clear(f, to)) continue;
+    const tight = others.reduce((sum, o) => { const x = o.a.x - f.x, z = o.a.z - f.z, along = Math.min(d, Math.max(0, x * dx + z * dz)); return sum + Math.max(0, o.room - Math.hypot(x - dx * along, z - dz * along)); }, 0);
+    ways.push({ to, worth: d * 0.3 - tight * 4 - Math.abs(land.height(to.x, to.z) - f.y) * 0.5 - Math.abs(wrapAngle(a - yaw)) * 0.4 });
+  }
+  return ways.sort((a, b) => b.worth - a.worth)[0]?.to ?? null;
+};
+
+// ---------------------------------------------------------------- the terraces
+
+function* arrival(g: Guide): Act {
+  const { spawn, heroTree } = CONFIG.world;
+  yield* g.scene({ x: spawn.x, z: spawn.z, yaw: spawn.yawDeg, pitch: spawn.pitchDeg, hour: 8.2 });
+  yield* g.say('Welcome to Virelune, a quiet canyon on a moon far from here. This walk goes to every place in it. You can take over whenever you like.');
+  yield* g.wait(1.5);
+  g.look(planet(g));
+  yield* g.say('The mouse looks around.', 'mouse');
+  const { yaw } = g.game.player.look;
+  yield* g.aim(aside(g, 48, 3), 0.1);
+  const left = g.game.player.look.yaw;
+  yield* g.aim(aside(g, -78, 6), 0.1);
+  g.check('look around', left - yaw > 0.6 && left - g.game.player.look.yaw > 1);
+  yield* g.say('These keys walk. There is no hurry here, and nothing to win.', 'forward', 'left', 'back', 'right');
+  const crown = { x: heroTree.x, y: feet(g).y + 1, z: heroTree.z }, from = { ...feet(g) };
+  yield* g.aim(crown, 0.1);
+  yield* g.to(LAND.overlook, { look: crown });
+  yield* g.say('Hold this one as well to walk faster.', 'brisk', 'forward');
+  yield* g.to(LAND.clearing, { brisk: true });
+  g.check('walk to the great tree', distanceTo(feet(g), from) > 8);
+}
+
+function* greatTree(g: Guide): Act {
+  const { heroTree } = CONFIG.world, tree = treeOf(g, heroTree.x, heroTree.z);
+  yield* g.scene({ follows: true, ...LAND.clearing, yaw: -40, hour: 8.8 });
+  g.look({ x: tree.x, y: feet(g).y + 9, z: tree.z });
+  yield* g.say('The great fan tree. Its leaves are clear as glass, and nearly everything that lives here gathers around it.');
+  yield* g.wait(3);
+  yield* g.aim(bark(g, tree), 0.1);
+  yield* upTo(g, tree, 'tree');
+  yield* g.say('A ring appears when something is close enough to touch. This key touches it.', 'touch');
+  yield* g.touch('tree', bark(g, tree));
+  yield* g.wait(0.7);
+  yield* g.say('Light climbs from your hand up into the crown.');
+  yield* g.aim({ x: tree.x, y: feet(g).y + 13, z: tree.z }, 0.05);
+  yield* g.wait(1.6);
+  const fern = closest(g, feet(g), (p) => p.species === 'fern' && Math.abs(p.y - feet(g).y) < 1.2);
+  if (fern) {
+    yield* g.say('Ferns fold up when you touch them, and when you walk past.', 'touch');
+    yield* g.approach(fern, 1.4);
+    yield* g.touch('fern', heart(fern));
+    yield* g.wait(1.6);
+  }
+  yield* g.say('Even the ground answers.', 'touch');
+  if (!ground(g)) yield* g.to(LAND.clearing);
+  const at = ground(g);
+  if (at) yield* g.touch('ground', at, { limit: 3 });
+  yield* g.wait(1.4);
+}
+
+function* aSeed(g: Guide): Act {
+  const { world, touching, player } = g.game, { planting, seeds, clock } = world;
+  yield* g.scene({ follows: true, ...LAND.flowers, yaw: 20, hour: 9.4, ready: () => planting.clear() });
+  const flower = closest(g, LAND.flowers, (p) => p.species === 'bell');
+  if (!flower) return;
+  yield* g.say('A bell flower sings when it is touched, and lets go of its seeds.', 'touch');
+  yield* g.approach(flower, 1.45);
+  yield* g.touch('flower', heart(flower));
+  yield* g.wait(1.1);
+  yield* g.say('Look at a seed that drifts by and catch it, with the same key.', 'touch');
+  // They drift, so it takes whichever is easiest just now, and another flower if all of them are gone.
+  let one: ReturnType<typeof seeds.easiest> = null;
+  const { camera } = g.game, ahead = new Vector3(), easiest = () => (one = seeds.easiest(camera.position, camera.getWorldDirection(ahead), 2.4, one));
+  for (let i = 0; i < 6 && !touching.carried; i++) {
+    if (easiest()) yield* g.touch('seed', easiest, { limit: 3.5, only: true });
+    else { yield* g.touch('flower', heart(flower)); yield* g.wait(1); }
+  }
+  g.check('catch a seed', touching.carried !== null);
+  if (!touching.carried) touching.carry(heir('bell')!);
+  yield* g.wait(1);
+  yield* g.say('It glows in your hand. Look at green ground and press the key again to plant it.', 'touch');
+  let place = ground(g);
+  for (const way of [{ x: -1.5, z: 27.5 }, { x: 3, z: 29 }]) if (!place) { yield* g.to(way); place = ground(g); }
+  if (place) yield* g.touch('soil', place, { which: (r) => r.kind === 'soil' && !r.why });
+  yield* g.until(() => planting.count > 0, 3);
+  const [sown] = planting.sown;
+  if (!g.check('plant a seed', planting.count === 1) || !sown) return;
+  yield* g.say('A sprout. It keeps growing, also while you are away.');
+  yield* g.aim({ x: sown.x, y: sown.y + 0.3, z: sown.z }, 0.05);
+  yield* g.wait(5);
+  yield* g.say('Hold this key to turn the time ahead, and you can watch it grow.', 'timeAhead');
+  const hour = clock.hour;
+  yield* g.wait(1);
+  yield* g.hold('timeAhead', 6.2);
+  g.check('turn the time ahead', Math.abs(clock.hour - hour) > 6);
+  yield* g.wait(1.4);
+  yield* g.say('And this one turns the time back. Your plant stays as it is.', 'timeBack');
+  yield* g.wait(1);
+  yield* g.hold('timeBack', 5.6);
+  const own = planting.sown[0], mine = own && world.plants.find((p) => planting.owns(p));
+  g.check('the plant has grown', (own?.age ?? 0) > 250);
+  yield* g.say('Keep the key down on a plant of your own, and it folds back into its seed.', 'touch');
+  if (mine) {
+    const back = g.count('back');
+    yield* g.touch(['flower', 'sapling', 'fern', 'globe'], () => heart(mine), { hold: 2, which: (r) => 'plant' in r && planting.owns(r.plant) });
+    g.check('take the plant back', g.count('back') > back && planting.count === 0);
+  }
+  yield* g.wait(1.2);
+  yield* g.say('Press it with nothing in front of you, and the seed drifts away.', 'touch');
+  yield* g.aim({ yaw: player.look.yaw, pitch: 0.62 }, 0.05);
+  yield* g.until(() => touching.reach === null, 3);
+  yield* g.tap('touch');
+  g.check('let the seed go', touching.carried === null);
+  yield* g.wait(2.4);
+}
+
+function* nightfall(g: Guide): Act {
+  const { world } = g.game, { clock, waves } = world, { heroTree } = CONFIG.world;
+  yield* g.scene({ ...LAND.lookout, yaw: 4, pitch: -3, hour: 17.4 });
+  yield* g.say('A day lasts twelve minutes here. Turn the time ahead, and the evening comes at once.', 'timeAhead');
+  yield* g.wait(2.6);
+  yield* g.hold('timeAhead', 4, () => clock.hour > 21.6 || clock.hour < 12);
+  yield* g.wait(0.6);
+  yield* g.say('This key holds the time where it is.', 'hold');
+  yield* g.wait(0.8);
+  yield* g.tap('hold');
+  g.check('hold the time', clock.held);
+  yield* g.say('At night the forest makes its own light. It runs in waves from tree to tree, and every region has its own colours.');
+  waves.begin(treeOf(g, heroTree.x, heroTree.z), undefined, 1);
+  g.look({ x: heroTree.x, y: feet(g).y + 3, z: heroTree.z });
+  yield* g.wait(4.5);
+  yield* g.move({ ...LAND.moss, yaw: 50 });
+  g.look({ x: heroTree.x - 9, y: feet(g).y + 1.5, z: heroTree.z });
+  yield* g.to(LAND.bells, { pace: 0.8 });
+  yield* g.say('Hold this key to hum. Flowers open, the trees answer, and animals listen.', 'hum');
+  const flower = closest(g, feet(g), (p) => p.species === 'bell');
+  if (flower) yield* g.aim(heart(flower), 0.08);
+  const hums = g.count('hum');
+  yield* g.hold('hum', 3);
+  g.check('hum', g.count('hum') > hums);
+  yield* g.wait(1.4);
+  g.look({ x: heroTree.x, y: feet(g).y + 7, z: heroTree.z });
+  yield* g.wait(3.2);
+  yield* g.say('Your steps stay behind in the moss, and glow for a while.');
+  const way: Spot[] = [{ ...feet(g) }];
+  yield* g.to(LAND.clearing, { pace: 0.9 });
+  yield* g.aim({ x: (feet(g).x + way[0].x) / 2, y: feet(g).y - 0.2, z: (feet(g).z + way[0].z) / 2 }, 0.06);
+  yield* g.wait(3);
+  yield* g.say('Once more, and the time moves on.', 'hold');
+  yield* g.wait(0.6);
+  yield* g.tap('hold');
+  g.check('let the time go on', !clock.held);
+  yield* g.wait(1);
+}
+
+function* stillness(g: Guide): Act {
+  const { player, photo, camera, ui } = g.game, [pool] = CONFIG.world.pools, middle = { x: pool.x - 2, y: pool.level + 0.6, z: pool.z + 4 };
+  yield* g.scene({ ...LAND.shore, yaw: 200, hour: 15.6 });
+  yield* g.say('Three falls feed the warm pool. The thinnest one comes from a garden high above.');
+  yield* g.to(LAND.pool, { look: { x: PLACES.foot.x, y: pool.level + 7, z: PLACES.foot.z } });
+  yield* g.wait(1);
+  yield* g.say('Touch the water, and ribbon fish come to see who it is.', 'touch');
+  const f = feet(g), d = distanceTo(f, middle), at = { x: f.x + ((middle.x - f.x) / d) * 1.9, y: pool.level, z: f.z + ((middle.z - f.z) / d) * 1.9 };
+  yield* g.touch('water', at);
+  yield* g.wait(1.5);
+  yield* g.say('This key sits you down. The longer you are still, the closer everything comes.', 'sit');
+  g.look({ ...middle, y: pool.level + 0.1 });
+  yield* g.wait(1);
+  yield* g.tap('sit');
+  g.check('sit down', player.stillness.sitting);
+  yield* g.wait(9);
+  yield* g.say('Photo mode stops everything but you.', 'photo');
+  yield* g.wait(1);
+  yield* g.tap('photo');
+  if (!g.check('photo mode', photo.active)) return;
+  yield* g.wait(1);
+  yield* g.say('Move the camera with the walking keys, zoom, tilt it, and choose what is sharp.', 'forward', 'left', 'back', 'right');
+  const from = { ...camera.position };
+  g.look({ x: PLACES.foot.x + 3, y: pool.level + 3, z: PLACES.foot.z });
+  for (const end = 2.2, start = performance.now(); (performance.now() - start) / 1000 < end;) { g.lift = 0.8; g.x = 0.6; yield; }
+  g.check('move the camera', Math.hypot(camera.position.x - from.x, camera.position.y - from.y, camera.position.z - from.z) > 0.5);
+  yield* g.slide('Zoom', 38, 2.2);
+  yield* g.slide('Tilt', 7, 1.2);
+  yield* g.slide('Blur', 2.4, 1.2);
+  yield* g.slide('Tilt', 0, 1);
+  g.check('zoom', camera.fov < 45);
+  yield* g.say('Save PNG would put the picture into your downloads. The guide leaves that to you.');
+  yield* g.silence();
+  yield* g.tap('photo');
+  g.check('leave photo mode', !photo.active);
+  ui.guide.press(new Set(), 0);
+  yield* g.say('Any step stands you up again.', 'forward');
+  yield* g.wait(1.2);
+  yield* g.to(LAND.foot, { pace: 0.8 });
+  g.check('stand up', !player.stillness.sitting);
+  g.check('see where the spring comes down', yield* g.found('foot'));
+}
+
+function* youngGrazer(g: Guide): Act {
+  const { world } = g.game, { wildlife } = world, { young, herd } = wildlife, [mother] = herd.all;
+  const head = (): Place => { const at = young.pose.at[7]; return { x: at.x, y: at.y, z: at.z }; };
+  const near = () => distanceTo(feet(g), young);
+  yield* g.scene(() => {
+    // Trust takes a few quiet minutes. The guide begins shortly before the end of them.
+    young.renew(0.62, mother);
+    const paths = wildlife.onFoot, spots: (Spot & { cost: number })[] = [];
+    for (let i = 0; i < 24; i++) for (const d of [11, 13]) {
+      const a = (i / 24) * Math.PI * 2, x = young.x + Math.sin(a) * d, z = young.z + Math.cos(a) * d;
+      if (paths.free(x, z) && paths.clear({ x, z }, young)) spots.push({ x, z, cost: Math.abs(world.land.height(x, z) - young.y) + d * 0.05 });
+    }
+    const { x, z } = spots.sort((a, b) => a.cost - b.cost)[0] ?? paths.nearest({ x: young.x, z: young.z + 9 }, young, 8) ?? LAND.clearing;
+    return { x, z, yaw: Math.atan2(x - young.x, z - young.z) / RAD, hour: 9.2 };
+  });
+  g.look(() => ({ x: mother.x, y: mother.y + 1.4, z: mother.z }));
+  yield* g.say('Two moss-backed grazers live on the terraces, and a young one. They don\'t like haste.');
+  yield* g.wait(2);
+  yield* g.approach(young, 8.6, { pace: 0.6, look: head });
+  yield* g.say('So sit down and be still. After a while, the young one comes to have a look.', 'sit');
+  yield* g.wait(1);
+  yield* g.tap('sit');
+  g.look(head);
+  g.check('the young grazer comes', yield* g.until(() => near() < 3.6, 34));
+  yield* g.say('Hum to it, and it answers.', 'hum');
+  yield* g.wait(0.6);
+  yield* g.hold('hum', 1.6);
+  yield* g.until(() => young.humming, 3);
+  yield* g.wait(2.2);
+  yield* g.until(() => near() < 3.1, 8);
+  yield* g.say('Hold out a hand. With each quiet moment it trusts you more. That takes some minutes, and the guide has skipped most of them.', 'touch');
+  yield* g.touch('animal', head);
+  yield* g.until(() => young.friend, 12);
+  g.check('the young grazer is a friend', young.friend);
+  yield* g.wait(2.6);
+  yield* g.say('Now it walks with you, lies down beside you when you rest, and comes when you hum.', 'forward', 'sit', 'hum');
+  // A walk, away from the grown ones. On the way the young one remembers something worth seeing.
+  yield* g.to(openWay(g, 8) ?? LAND.clearing, { pace: 0.42, near: 0.6 });
+  g.look(head);
+  yield* g.wait(2.4);
+  young.hurry();
+  for (let i = 0; i < 4 && young.doing !== 'lead'; i++) yield* g.to(openWay(g, 7) ?? LAND.clearing, { pace: 0.42, near: 0.6, until: () => young.doing === 'lead' });
+  // It only goes ahead of someone who walks, and with reduced motion nobody is seen walking.
+  if (!g.plain) g.check('it shows the way', young.doing === 'lead');
+  yield* g.say('Sometimes it goes ahead, to show you a place that you have not found yet. It waits when you fall behind.');
+  yield* g.trail(() => young, 13, 2.6);
+}
+
+// ---------------------------------------------------------------- up to the garden, and into the air
+
+function* rain(g: Guide): Act {
+  const { weather } = g.game.world;
+  yield* g.scene({ ...LAND.stream, yaw: 70, hour: 16 });
+  yield* g.say('This key calls a soft rain, or sends it away. It also comes by itself.', 'rain');
+  yield* g.wait(1.6);
+  yield* g.tap('rain');
+  yield* g.wait(1.5);
+  yield* g.to(LAND.brook, { pace: 0.7 });
+  yield* g.say('The ground turns dark and shiny, mist rises, and drops ring on the water.');
+  yield* g.wait(5);
+  g.check('it rains', weather.rain > 0.5);
+  yield* g.to(LAND.root, { pace: 0.85 });
+  yield* g.say('And now it may stop.', 'rain');
+  yield* g.wait(0.8);
+  yield* g.tap('rain');
+  yield* g.wait(2.5);
+}
+
+function* bridge(g: Guide): Act {
+  const { world } = g.game, path = world.garden.plan.path, way = bridgeWay(path), at = (i: number): Spot => ({ x: path[i][0], z: path[i][2] });
+  yield* g.scene({ follows: true, ...LAND.root, yaw: 0, hour: 16.9 });
+  g.look({ x: world.garden.plan.x, y: world.garden.plan.level + 1, z: world.garden.plan.z });
+  yield* g.say('Living roots have grown into a bridge. It leads to a garden on a floating rock.');
+  yield* g.wait(2);
+  yield* g.walk(way.slice(0, 5), { onto: { aloft: true } });
+  yield* g.say('Touch the railing, and a chord runs up along the roots.', 'touch');
+  const i = path.findIndex(([x, , z]) => distanceTo({ x, z }, feet(g)) < 0.7), [x, y, z, sx, sz] = path[Math.max(0, i) + 2], half = world.garden.plan.width / 2;
+  yield* g.touch('root', { x: x + sx * half, y: y + 0.87, z: z + sz * half });
+  yield* g.wait(0.8);
+  g.look({ x: at(70).x, y: path[70][1] + 0.6, z: at(70).z });
+  yield* g.wait(1.4);
+  yield* g.walk(way.slice(5), { onto: { aloft: true } });
+  g.check('walk up into the garden', (yield* g.found('garden')) && world.garden.aloft(feet(g)));
+}
+
+function* garden(g: Guide): Act {
+  const { world } = g.game, { great } = world.wildlife, { pool, level, x, z } = world.garden.plan, { home } = CONFIG.ride;
+  yield* g.scene({ follows: true, x: -40.3, z: -2.6, yaw: -20, aloft: true, hour: 17.8 });
+  yield* g.say('The garden in the sky, with a spring of its own.');
+  yield* g.walk([{ x: -39.6, z: -5 }, { x: -38, z: -7.1 }]);
+  yield* g.say('Touch the spring, and light pours over the edge with the water, into the pool far below.', 'touch');
+  yield* g.touch('spring', { x: pool.x - 0.7, y: level, z: pool.z + 0.2 });
+  yield* g.wait(2.4);
+  // If it has just flown past, the visitor would wait for most of a minute. It takes a short cut while nobody can see it.
+  const seen = (p: Place) => { const e = g.game.camera.position, look = g.game.player.look, yaw = Math.atan2(e.x - p.x, e.z - p.z); return Math.abs(Math.atan2(Math.sin(yaw - look.yaw), Math.cos(yaw - look.yaw))) < 1; };
+  const gate = great.ways.circle.at(great.ways.circle.knot(CONFIG.ride.come.from) - 60, {} as Bearing);
+  if (great.mood === 'circle' && !seen(great) && !seen(gate)) great.restart(60);
+  yield* g.say('Something large circles out there: a great sky ray. It notices those who sit still in the garden, or hum.', 'hum', 'sit');
+  yield* g.walk([{ x: x + 1.2, z: z - 1.5 }, { x: home.x, z: home.z }], { look: () => great });
+  yield* g.wait(1);
+  for (let i = 0; i < 3 && great.mood === 'circle'; i++) {
+    yield* g.hold('hum', 2.6);
+    yield* g.until(() => great.mood !== 'circle', 16);
+  }
+  yield* g.say('It flies in wide circles, so this takes a moment. Then it comes to the edge, and waits.');
+  g.check('the sky ray comes', yield* g.until(() => great.waiting, 45));
+  yield* g.wait(1);
+}
+
+function* ride(g: Guide): Act {
+  const { world, riding } = g.game, { great } = world.wildlife, { home } = CONFIG.ride, along = (left: number, up: number) => () => ({ yaw: great.yaw + left * RAD, pitch: up * RAD });
+  yield* g.scene({ follows: true, x: home.x, z: home.z, yaw: home.yaw, aloft: true, hour: 19.4, ready: () => great.restart('edge') });
+  yield* g.say('Close to it, the same key climbs on.', 'touch');
+  yield* g.touch('ride', () => great, { limit: 8 });
+  if (!g.check('climb onto the sky ray', yield* g.until(() => riding.state === 'air', 9))) return;
+  // Once it flies, the view turns along with it. The guide only looks to the sides.
+  g.look(null);
+  yield* g.say('You don\'t steer. It knows the way around the whole canyon, and you look wherever you like.', 'mouse');
+  yield* g.wait(6);
+  if (!g.plain) g.look(along(38, -14));
+  yield* g.wait(6);
+  if (!g.plain) g.look(along(-34, -16));
+  yield* g.wait(5);
+  if (!g.plain) g.look(along(0, -12));
+  yield* g.say('Hum, and it sings back.', 'hum');
+  yield* g.hold('hum', 2);
+  g.check('the sky ray answers', yield* g.until(() => great.voice > 0.3, 6));
+  yield* g.wait(5);
+  yield* g.say('At night the land lights up below you: every wave you see started under its wings.');
+  if (!g.plain) g.look(along(28, -20));
+  yield* g.wait(9);
+  if (!g.plain) g.look(along(-24, -12));
+  // Past the Lowfen, and under the hanging roots of the great rock.
+  yield* g.until(() => great.x < -50 && great.z > -110 && great.z < -84, 60);
+  if (!g.plain) g.look(along(0, 6));
+  yield* g.wait(5);
+  yield* g.say('The whole round takes three minutes. Press this key twice to get off sooner, at the nearest landing.', 'touch');
+  if (!g.plain) g.look(along(0, -6));
+  yield* g.silence();
+  yield* g.tap('touch');
+  yield* g.wait(0.9);
+  yield* g.tap('touch');
+  g.check('get off', riding.state === 'ground');
+  g.look(null);
+  yield* g.wait(2);
+}
+
+// ---------------------------------------------------------------- the lands beyond
+
+function* lowfen(g: Guide): Act {
+  const { world } = g.game, { newcomers } = world.wildlife, { elder } = CONFIG.world.fen, tree = treeOf(g, elder.x, elder.z);
+  yield* g.scene({ ...LAND.fen, yaw: 100, hour: 21.2 });
+  yield* g.say('The Lowfen, a wetland at the foot of the falls. Its lantern trees are all of one family.');
+  g.look({ x: tree.x, y: feet(g).y + 6, z: tree.z });
+  yield* g.wait(2.5);
+  yield* g.aim(bark(g, tree), 0.1);
+  yield* upTo(g, tree, 'lantern');
+  yield* g.say('Touch the oldest one, and it wakes the others, one after the other.', 'touch');
+  yield* g.touch('lantern', bark(g, tree));
+  yield* g.wait(1);
+  // Out from under its cap, to see how the light goes round.
+  yield* g.to(LAND.view, { look: { x: LAND.view.x - 8, y: feet(g).y + 3.5, z: LAND.view.z - 30 } });
+  yield* g.wait(2);
+  const { all } = newcomers.striders, strider = () => { const s = all.slice().sort((a, b) => distanceTo(a, feet(g)) - distanceTo(b, feet(g)))[0]; return { x: s.x, y: s.y + 2.2, z: s.z }; };
+  yield* g.say('Mist-striders wade through the ponds. Hum, and one of them calls back.', 'hum');
+  yield* g.to(LAND.striders, { pace: 0.9 });
+  yield* g.aim(strider, 0.12);
+  yield* g.hold('hum', 2.4);
+  g.check('a strider calls back', yield* g.until(() => all.some((s) => s.mood === 'call'), 6));
+  yield* g.wait(3.4);
+  yield* g.say('Great pads lie across the pond. Each one carries you, and has its own note.', 'forward');
+  yield* g.to(PADS[0]);
+  yield* g.walk(PADS, { pace: 0.85 });
+  g.check('cross the pond on the pads', (yield* g.found('pads')) && distanceTo(feet(g), PADS[PADS.length - 1]) < 1.5);
+  const snails = newcomers.snails.all.filter((s) => Math.abs(s.y - feet(g).y) < 1.6).sort((a, b) => distanceTo(a, feet(g)) - distanceTo(b, feet(g))), [snail] = snails;
+  if (snail) {
+    yield* g.say('Lamp snails graze on everything that is damp. They don\'t mind a careful hand.', 'touch');
+    yield* g.approach(snail, 1.5, { pace: 0.7 });
+    yield* g.touch('animal', () => ({ x: snail.x, y: snail.y + 0.12, z: snail.z }));
+    yield* g.wait(1.8);
+  }
+}
+
+function* windmoor(g: Guide): Act {
+  const { world } = g.game, { newcomers } = world.wildlife;
+  yield* g.scene({ ...LAND.heath, yaw: -75, hour: 16.6 });
+  yield* g.say('The Windmoor, a high heath above the canyon. Sky rays glide over it, and sail trees lean into the wind.');
+  yield* g.aim(aside(g, 40, 2), 0.1);
+  g.look(() => { const r = newcomers.rays.all.slice().sort((a, b) => distanceTo(a, feet(g)) - distanceTo(b, feet(g)))[0]; return { x: r.x, y: r.y, z: r.z }; });
+  yield* g.wait(5);
+  const sail = treeOf(g, 134.8, 1.7);
+  yield* g.approach(sail, sail.trunk + 1.3);
+  yield* g.say('Touch a sail tree to call a gust. The drift-globes in its way let go of their seeds.', 'touch');
+  yield* g.touch('sail', bark(g, sail));
+  const globe = closest(g, feet(g), (p) => p.species === 'globe');
+  if (globe) {
+    g.look({ x: globe.x, y: globe.y + globe.height + 0.6, z: globe.z });
+    yield* g.wait(4);
+    yield* g.approach(globe, 2.1);
+    yield* g.say('You can also touch them yourself.', 'touch');
+    yield* g.touch('globe', heart(globe));
+    yield* g.wait(0.5);
+    yield* g.aim({ x: globe.x, y: globe.y + globe.height + 2.6, z: globe.z }, 0.1);
+    yield* g.wait(2);
+  }
+  yield* g.say('The brook of the heath begins in a tarn, and falls from there into the Lowfen.');
+  yield* g.to(LAND.tarn, { brisk: true });
+  g.look({ x: PLACES.tarn.x, y: CONFIG.world.pools.find((p) => p.name === 'tarn')!.level, z: PLACES.tarn.z });
+  yield* g.wait(2);
+  g.check('see the tarn', yield* g.found('tarn'));
+  const tumbler = newcomers.tumblers.all.slice().sort((a, b) => distanceTo(a, feet(g)) - distanceTo(b, feet(g)))[0];
+  yield* g.say('Tumblers live here too. When they are startled, they curl up and roll away.');
+  yield* g.approach(tumbler, 5, { pace: 0.8, near: 0.6 });
+  g.look(() => ({ x: tumbler.x, y: tumbler.y + 0.25, z: tumbler.z }));
+  yield* g.wait(3.5);
+  g.check('meet a tumbler', distanceTo(tumbler, feet(g)) < 14);
+}
+
+function* stones(g: Guide): Act {
+  const { world } = g.game, { round, spots } = world.stones, S = CONFIG.world.stones, { cave } = world;
+  yield* g.scene({ ...LAND.stones, yaw: 0, hour: 19.6, ready: () => { round.awake.fill(0); } });
+  yield* g.say('The singing stones stand in a circle, and each of them has one note.');
+  yield* g.to({ x: S.x, z: S.z });
+  yield* g.say('Hum to them, and they sing an old song.', 'hum');
+  yield* g.aim({ x: spots[6].x, y: spots[6].y + 1, z: spots[6].z }, 0.1);
+  yield* g.hold('hum', 2);
+  g.check('the stones sing', round.recital);
+  yield* g.wait(1);
+  if (!g.plain) for (const i of [7, 0, 2]) { yield* g.aim({ x: spots[i].x, y: spots[i].y + 1.1, z: spots[i].z }, 0.1); yield* g.wait(2.2); }
+  yield* g.until(() => !round.recital, 16);
+  g.check('the cave learns the old song', cave.song.tune !== null);
+  yield* g.say('Or make your own. Touch a stone to wake it, and it sings whenever the light comes round.', 'touch');
+  for (const i of [1, 3, 4, 6]) {
+    const s = spots[i], d = distanceTo(s, S);
+    yield* g.walk([{ x: S.x + ((s.x - S.x) / d) * (d - 1.9), z: S.z + ((s.z - S.z) / d) * (d - 1.9) }], { look: { x: s.x, y: s.y + 1.1, z: s.z }, near: 0.4 });
+    yield* g.touch('stone', { x: s.x, y: s.y + 1.1, z: s.z }, { which: (r) => r.kind === 'stone' && r.index === i });
+  }
+  yield* g.walk([{ x: S.x, z: S.z }], { look: planet(g) });
+  yield* g.say('Any few of them make a melody. The last one is remembered, in a place that few people find.');
+  g.check('a melody of one\'s own', yield* g.until(() => cave.song.tune !== null && cave.song.tune !== CONFIG.cave.song.old, 12));
+  yield* g.wait(3);
+}
+
+function* hiddenCave(g: Guide): Act {
+  const { world } = g.game, { cave } = world, { voices } = cave.plan, hall = CONFIG.world.cave.halls[0];
+  const crystal = (i: number): Place => { const v = voices[i], k = v.length * 0.5; return { x: v.x + v.ax * k, y: v.y + v.ay * k, z: v.z + v.az * k }; };
+  yield* g.scene({ ...LAND.fall, yaw: 118, hour: 19.8, ready: () => { cave.song.tune ??= CONFIG.cave.song.old; } });
+  yield* g.say('Look closely at the nearest fall. There is a way in behind the water.');
+  yield* g.wait(2.5);
+  yield* g.walk(CAVE_WAY, { onto: { from: 9 } });
+  g.check('find the cave', yield* g.found('cave'));
+  yield* g.say('The cave of echoes lies below the great tree. Its roots come through the ceiling.');
+  yield* g.aim({ x: hall.x + 2, y: 10, z: hall.z + 2 }, 0.1);
+  yield* g.wait(2.6);
+  yield* g.say('Touch a crystal, or a few of them. When you stop, the cave plays it back to you.', 'touch');
+  const by = (x: number, z: number) => voices.map((v, i) => ({ i, d: Math.hypot(v.x - x, v.z - z) })).sort((a, b) => a.d - b.d)[0].i;
+  // Two that stand on this side of the hall. The first one gets a small rhythm, which comes back from the walls.
+  for (const [i, beats] of [[by(8, 11.9), [0.75, 0.6]], [by(12, 15.1), []]] as [number, number[]][]) {
+    const c = crystal(i), f = feet(g), d = distanceTo(f, c), near = 1.75;
+    yield* g.walk([{ x: c.x + ((f.x - c.x) / d) * near, z: c.z + ((f.z - c.z) / d) * near }]);
+    const before = g.count('crystal');
+    if (!(yield* g.touch('crystal', c, { which: (r) => r.kind === 'crystal' && r.index === i }))) continue;
+    for (const beat of beats) { yield* g.wait(beat - 0.14); yield* g.tap('touch'); }
+    if (!beats.length) { yield* g.wait(1.2); continue; }
+    g.check('play a rhythm', g.count('crystal') - before === 1 + beats.length);
+    g.check('the cave echoes', yield* g.until(() => cave.song.singing, 3.4));
+    yield* g.wait(2.2);
+  }
+  yield* g.walk([{ x: hall.x, z: hall.z }], { look: { x: hall.x + 5, y: 7.4, z: hall.z + 3 } });
+  yield* g.say('Hum, and they sing the melody of the stones.', 'hum');
+  yield* g.hold('hum', 2.4);
+  yield* g.until(() => cave.lively > 0.25, 26);
+  yield* g.say('Then the whole cave wakes, and the light climbs through the roots into the great tree.');
+  g.look({ x: hall.x + 3, y: 11, z: hall.z + 1 });
+  g.check('the cave wakes', yield* g.until(() => cave.lively > 0.5, 6));
+  yield* g.wait(4.5);
+}
+
+// ---------------------------------------------------------------- the rest
+
+function* yours(g: Guide): Act {
+  const { ui, world } = g.game, { spawn } = CONFIG.world;
+  yield* g.scene({ x: spawn.x, z: spawn.z, yaw: 6, pitch: 0, hour: 5.1 });
+  g.look(planet(g));
+  yield* g.say('Settings are on the welcome screen, which this key opens. They have volumes, comfort, picture quality, and all keys, which you can change.', 'escape');
+  yield* g.wait(1);
+  ui.settings.open();
+  (document.activeElement as HTMLElement | null)?.blur();
+  const panel = ui.settings.element, room = panel.scrollHeight - panel.clientHeight;
+  yield* g.wait(2);
+  for (let k = 0; k < 1; k += 1 / 420) { if (panel.hidden) break; panel.scrollTop = room * k * k * (3 - 2 * k); yield; }
+  g.check('open the settings', !panel.hidden && panel.scrollTop > room * 0.9);
+  yield* g.wait(1);
+  ui.settings.close();
+  yield* g.say('Statistics, for those who like numbers. The number keys choose the picture quality, and load the canyon again.', 'stats', 'qualityLow', 'qualityMedium', 'qualityHigh');
+  yield* g.wait(1);
+  const shown = ui.showsStats;
+  yield* g.tap('stats');
+  g.check('statistics', ui.showsStats !== shown);
+  yield* g.silence();
+  if (ui.showsStats !== shown) yield* g.tap('stats');
+  yield* g.say('A gamepad works as well: the sticks walk and look, A hums, X touches, B sits, Y takes a picture.');
+  yield* g.wait(3);
+  yield* g.say('What you plant, who trusts you, and what you have found is kept in this browser. It will be there when you come back.');
+  if (g.whole) g.check(`all places seen: ${world.places.found.size} of ${world.places.all.length}`, world.places.found.size === world.places.all.length);
+  yield* g.wait(3);
+  yield* g.say('That was all of it. The canyon is yours now.');
+  yield* g.silence();
+  yield* g.wait(1.5);
+}
+
+export const TOUR: readonly Chapter[] = [
+  { name: 'arrival', title: 'Arrival', seconds: 32, run: arrival },
+  { name: 'tree', title: 'The great fan tree', seconds: 34, run: greatTree },
+  { name: 'seed', title: 'A seed', seconds: 49, run: aSeed },
+  { name: 'night', title: 'Nightfall', seconds: 41, run: nightfall },
+  { name: 'still', title: 'Stillness, and a picture', seconds: 48, run: stillness },
+  { name: 'young', title: 'The young grazer', seconds: 60, run: youngGrazer },
+  { name: 'rain', title: 'Rain', seconds: 25, run: rain },
+  { name: 'bridge', title: 'The bridge of roots', seconds: 33, run: bridge },
+  { name: 'garden', title: 'The garden in the sky', seconds: 56, run: garden },
+  { name: 'ride', title: 'The great sky ray', seconds: 76, run: ride },
+  { name: 'fen', title: 'The Lowfen at night', seconds: 63, run: lowfen },
+  { name: 'moor', title: 'The Windmoor', seconds: 45, run: windmoor },
+  { name: 'stones', title: 'The singing stones', seconds: 38, run: stones },
+  { name: 'cave', title: 'The cave of echoes', seconds: 71, run: hiddenCave },
+  { name: 'yours', title: 'Make it yours', seconds: 38, run: yours },
+];

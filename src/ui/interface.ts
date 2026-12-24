@@ -1,6 +1,7 @@
 import type { StatsSample } from '../core/stats.ts';
 import { keyName, settings, type Action } from '../core/settings.ts';
 import { el } from './dom.ts';
+import { GuidePanel } from './guidePanel.ts';
 import { SettingsPanel } from './settingsPanel.ts';
 
 const LOADING = 'Finding a way down to the terraces.';
@@ -21,9 +22,13 @@ const PROMISES: Record<string, string> = {
 /** The welcome screen with its settings, the statistics, short notes and the fade. */
 export class Interface {
   onEnter: () => void = () => {};
+  /** The player would like to be shown around. */
+  onGuide: () => void = () => {};
   onHold: (on: boolean) => void = () => {};
   onTime: (hour: number) => void = () => {};
   readonly settings = new SettingsPanel();
+  /** What the guide says, and how to steer the walk. */
+  readonly guide = new GuidePanel();
   private readonly welcome = el('section', 'welcome open loading');
   private readonly stats = el('div', 'stats');
   private readonly veil = el('div', 'veil');
@@ -37,6 +42,8 @@ export class Interface {
   /** What has been touched already, and needs no more words. */
   private readonly known = new Set<string>();
   private readonly root: HTMLElement;
+  /** How long the guided walk takes. */
+  minutes = 0;
   private clock: Clock = { hour: 0, held: false, name: '' };
 
   constructor(root: HTMLElement) {
@@ -44,7 +51,7 @@ export class Interface {
     this.welcome.innerHTML = '<h1>Virelune</h1><p>' + LOADING + '</p><div class="progress"><i></i></div>';
     this.stats.hidden = true;
     this.notice.setAttribute('role', 'status');
-    root.append(this.veil, this.ring, this.stats, this.notice, this.welcome, this.settings.element);
+    root.append(this.veil, this.ring, this.stats, this.notice, this.guide.element, this.welcome, this.settings.element);
     this.settings.onClose = () => this.openSettings(false);
     settings.watch((s) => { root.classList.toggle('calm', s.reducedMotion); if (this.welcome.querySelector('dl')) this.drawKeys(); });
   }
@@ -59,7 +66,8 @@ export class Interface {
     this.welcome.innerHTML = `
       <h1>Virelune</h1>
       <p>${returning ? 'The canyon will wait for you.' : 'A quiet canyon on a moon far from here. There is nothing to win and nowhere you need to be.'}</p>
-      <div class="actions"><button type="button" class="enter">${returning ? 'Return' : 'Enter'}</button><button type="button" class="quiet">Settings</button></div>
+      <div class="actions"><button type="button" class="enter">${returning ? 'Return' : 'Enter'}</button><button type="button" class="quiet tour">Show me around</button><button type="button" class="quiet options">Settings</button></div>
+      <p class="about">Show me around: a guided walk of about ${this.minutes} minutes to every place, with everything one can do there. Your own forest stays as it is.</p>
       <div class="time">
         <label>Time of day <input type="range" min="0" max="23.95" step="0.05"><output></output></label>
         <label><input type="checkbox"> Hold this time</label>
@@ -74,7 +82,8 @@ export class Interface {
     this.showTime(this.clock);
     const enter = this.welcome.querySelector<HTMLButtonElement>('.enter')!;
     enter.addEventListener('click', () => this.onEnter());
-    this.welcome.querySelector('.quiet')!.addEventListener('click', () => this.openSettings(true));
+    this.welcome.querySelector('.tour')!.addEventListener('click', () => this.onGuide());
+    this.welcome.querySelector('.options')!.addEventListener('click', () => this.openSettings(true));
     enter.focus({ preventScroll: true });
   }
 
@@ -93,7 +102,7 @@ export class Interface {
     this.welcome.classList.toggle('aside', on);
     if (on) return this.settings.open();
     this.settings.close();
-    this.welcome.querySelector<HTMLElement>('.quiet')?.focus({ preventScroll: true });
+    this.welcome.querySelector<HTMLElement>('.options')?.focus({ preventScroll: true });
   }
 
   hideWelcome(): void {
@@ -180,6 +189,36 @@ export class Interface {
   blink(): void {
     this.veil.classList.add('on');
     requestAnimationFrame(() => requestAnimationFrame(() => this.veil.classList.remove('on')));
+  }
+
+  /** Fades to dark, and stays dark until told otherwise. */
+  dim(on: boolean): void {
+    this.veil.classList.toggle('slow', on);
+    this.veil.classList.toggle('on', on);
+  }
+
+  /** The guide is walking: notes make room for what it says. */
+  guided(on: boolean): void {
+    this.root.classList.toggle('guided', on);
+    this.guide.show(on);
+  }
+
+  /** Remembers which hints the player has had already. Returns how to go back to that. */
+  keepLessons(): () => void {
+    const { lessons } = this, known = [...this.known];
+    this.lessons = 5;
+    this.known.clear();
+    return () => { this.lessons = lessons; this.known.clear(); for (const k of known) this.known.add(k); this.notice.classList.remove('on'); };
+  }
+
+  /** A slider on the screen, by its label. */
+  slider(label: string): HTMLInputElement | null {
+    for (const row of this.root.querySelectorAll('.slider')) if (row.querySelector('span')?.textContent === label && row.getClientRects().length) return row.querySelector('input');
+    return null;
+  }
+
+  get showsStats(): boolean {
+    return !this.stats.hidden;
   }
 
   toggleStats(show = this.stats.hidden): void {

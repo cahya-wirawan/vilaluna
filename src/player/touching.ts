@@ -65,7 +65,8 @@ export class Touching {
     this.reach = this.find(eye, ahead, solid);
   }
 
-  private find(eye: Place, ahead: Place, solid: number): Reach | null {
+  /** What a hand would reach on a look along `ahead`. `solid`: distance to the first solid thing there. */
+  find(eye: Place, ahead: Place, solid: number): Reach | null {
     const { world } = this, on = (d: number): Place => ({ x: eye.x + ahead.x * d, y: eye.y + ahead.y * d, z: eye.z + ahead.z * d }), R = T.reach;
     if (this.offers(eye, ahead)) return { kind: 'ride', at: on(3) };
     const animal = world.wildlife.hit(eye, ahead);

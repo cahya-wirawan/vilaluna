@@ -1,0 +1,75 @@
+// While the guide walks, the player's own forest is set aside: what they have planted, who trusts them, which places they
+// have found. Afterwards everything is as it was, and a little older.
+import { CONFIG } from '../config.ts';
+import { settings } from '../core/settings.ts';
+import type { Keepsake } from '../core/keepsake.ts';
+import { recall, type Sown } from '../world/growth.ts';
+import type { Tune } from '../world/stoneCircle.ts';
+import type { Game } from './guide.ts';
+
+interface Aside {
+  at: number; sown: Sown[]; seed: string | null; trust: number; found: string[]; tune: Tune | null;
+  hour: number; held: boolean; rain: number; wet: number; stats: boolean; lessons: () => void;
+  feet: { x: number; y: number; z: number }; look: { yaw: number; pitch: number }; aloft: boolean;
+}
+
+export class Shelter {
+  private readonly game: Game;
+  private readonly keepsake: Keepsake;
+  private aside: Aside | null = null;
+
+  constructor(game: Game, keepsake: Keepsake) {
+    this.game = game;
+    this.keepsake = keepsake;
+  }
+
+  /** Begins with a forest that knows nobody. */
+  open(): void {
+    if (this.aside) return;
+    const { world, touching, ui, player, riding } = this.game, { planting, places, cave, clock, weather, garden } = world, { young, herd } = world.wildlife;
+    this.keepsake.write();
+    this.keepsake.paused = true;
+    this.aside = {
+      at: performance.now(), sown: planting.sown, seed: touching.carried, trust: young.trust, found: [...places.found], tune: cave.song.tune,
+      hour: clock.hour, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
+      feet: { ...player.body.position }, look: player.look, aloft: garden.aloft(player.body.position),
+    };
+    // Whoever is in the air comes back to the garden.
+    if (riding.active) { const { x, z } = CONFIG.ride.home; Object.assign(this.aside, { feet: { x, y: garden.height(x, z), z }, aloft: true }); }
+    planting.clear();
+    touching.empty();
+    places.found.clear();
+    cave.song.tune = null;
+    young.renew(0, herd.all[0]);
+  }
+
+  /** `back`: also to the place and the hour at which the walk began. */
+  close(back: boolean): void {
+    const { aside: a } = this;
+    if (!a) return;
+    this.aside = null;
+    const { world, touching, riding, player, ui } = this.game, { planting, places, cave, clock, weather } = world, { young, herd } = world.wildlife;
+    planting.clear();
+    for (const sown of recall(a.sown, planting.kinds, (performance.now() - a.at) / 1000)) planting.plant(sown);
+    if (a.seed) touching.carry(a.seed);
+    else touching.empty();
+    places.found.clear();
+    for (const name of a.found) places.found.add(name);
+    cave.song.tune = a.tune;
+    young.renew(a.trust, herd.all[0]);
+    clock.held = a.held;
+    ui.toggleStats(a.stats);
+    a.lessons();
+    if (back) {
+      riding.abort();
+      player.stillness.rest();
+      clock.set(a.hour);
+      weather.set(a.rain > 0.5);
+      weather.wet = a.wet;
+      player.place(a.feet.x, a.feet.z, (a.look.yaw * 180) / Math.PI, (a.look.pitch * 180) / Math.PI, a.aloft, a.feet.y + 1.6);
+    }
+    weather.mode = settings.values.weather;
+    this.keepsake.paused = false;
+    this.keepsake.write();
+  }
+}

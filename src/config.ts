@@ -345,6 +345,14 @@ export const CONFIG = {
 
   camera: { fov: 62, near: 0.12, far: 1600 },
 
+  /** The guided walk. */
+  guide: {
+    /** Degrees per second that its view turns at most, seconds to fade to dark, and seconds to read one word. */
+    turnDeg: 46,
+    dim: 0.5,
+    word: 0.27,
+  },
+
   player: {
     height: 1.72,
     eyeHeight: 1.6,

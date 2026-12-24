@@ -93,6 +93,17 @@ export class Seeds {
     return best;
   }
 
+  /** The seed that is easiest to catch from a place: close, and not far from where one looks. `was`: rather the same as before. */
+  easiest(eye: Place, ahead: Place, within: number, was: Seed | null = null): Seed | null {
+    const effort = (s: Seed): number => {
+      const dx = s.x - eye.x, dy = s.y - eye.y, dz = s.z - eye.z, d = Math.hypot(dx, dy, dz);
+      return !s.kind || s.age < 0.4 || s.life - s.age < 1.6 || d > within || d < 0.45 ? Infinity : d * 0.5 + 1 - (dx * ahead.x + dy * ahead.y + dz * ahead.z) / d - (s === was ? 0.8 : 0);
+    };
+    let best: Seed | null = null, least = Infinity;
+    for (const s of this.all) { const e = effort(s); if (e < least) { least = e; best = s; } }
+    return best;
+  }
+
   /** The hand closes around a drifting seed, and it leaves the air. */
   take(seed: Seed): void {
     const i = this.all.indexOf(seed);

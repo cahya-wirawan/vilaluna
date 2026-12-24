@@ -36,6 +36,14 @@ export class Weather {
     else this.wet = Math.max(0, this.wet - dt / R.drySurfaceSeconds);
   }
 
+  /** Rain and wet ground at once, or a dry sky. Natural weather carries on from there. */
+  set(on: boolean): void {
+    this.mode = 'natural';
+    this.raining = on;
+    this.rain = this.wet = on ? 1 : 0;
+    this.next = this.between(on ? R.rainSeconds : R.drySeconds);
+  }
+
   /** Starts or ends a shower now. Natural weather carries on from there. */
   toggle(): boolean {
     const on = this.mode === 'natural' ? !this.raining : this.mode !== 'rain';

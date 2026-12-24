@@ -8,6 +8,9 @@ import { DynamicResolution } from './core/resolution.ts';
 import { keyName, settings } from './core/settings.ts';
 import { Stats, type StatsSample } from './core/stats.ts';
 import { thrift } from './core/thrift.ts';
+import { Guide } from './guide/guide.ts';
+import { Shelter } from './guide/shelter.ts';
+import { TOUR } from './guide/tour.ts';
 import { PhotoMode } from './photo/photoMode.ts';
 import { Humming } from './player/humming.ts';
 import { Input } from './player/input.ts';
@@ -96,10 +99,11 @@ const start = async (): Promise<void> => {
   const photo = new PhotoMode({ camera, world, canvas, root, body: player.body });
   let sinceStats = 0, hurry = 0, rescues = 0, fov = camera.fov, exporting = false;
   /** menu: the welcome screen is open. photo: time stands still and the camera is free. */
-  let mode: 'menu' | 'play' | 'photo' = 'menu';
+  let mode: 'menu' | 'play' | 'photo' = 'menu', entered = false;
 
   const enter = async () => {
     mode = 'play';
+    entered = true;
     input.active = true;
     ui.hideWelcome();
     sound.start();
@@ -113,7 +117,7 @@ const start = async (): Promise<void> => {
     sound.menu(true);
   };
   ui.onEnter = () => void enter();
-  input.onLockChange = (locked) => { if (!locked && mode === 'play') openMenu(true); };
+  input.onLockChange = (locked) => { if (!locked && mode === 'play' && !guide.active) openMenu(true); };
 
   const playing = (run: () => void) => () => { if (mode === 'play') run(); };
   input.on('stats', () => ui.toggleStats());
@@ -124,7 +128,7 @@ const start = async (): Promise<void> => {
   }));
   input.on('rain', playing(() => {
     const on = world.weather.toggle();
-    settings.change((v) => { v.weather = 'natural'; });
+    if (!guide.active) settings.change((v) => { v.weather = 'natural'; });
     ui.note(on ? 'Clouds are drawing in' : 'The rain moves on');
   }));
   input.on('photo', () => {
@@ -139,7 +143,7 @@ const start = async (): Promise<void> => {
     mode = 'play';
     ui.photo(false);
     fov = 0; // zoomed in photo mode, so set it again
-    void input.lock();
+    if (!guide.active) void input.lock();
   };
   photo.onSaved = (file) => ui.note(file ? `Saved ${file}` : 'The picture could not be saved. Try the smaller size', 4);
 
@@ -147,6 +151,7 @@ const start = async (): Promise<void> => {
   humming.onBegin = () => {
     const at = { ...player.body.position }, H = CONFIG.hum, circle = CONFIG.world.stones;
     sound.hum(true);
+    guide.touched('hum');
     if (world.garden.below(at)) return cave.hum(at);
     humField.begin(at.x, at.z);
     if (Math.hypot(at.x - circle.x, at.z - circle.z) < circle.radius + 5) stones.round.hum(CONFIG.cave.song.old);
@@ -159,7 +164,7 @@ const start = async (): Promise<void> => {
   };
   humming.onEnd = () => sound.hum(false);
   still.onChange = (sitting) => ui.still(sitting);
-  touching.onSound = (kind, at, size) => { sound.touch(kind, at, size); ui.touched(kind); };
+  touching.onSound = (kind, at, size) => { sound.touch(kind, at, size); ui.touched(kind); guide.touched(kind); };
   touching.onSeed = (kind, what) => {
     if (what === 'caught') ui.note(`The seed of ${nameOf(kind)}. Look at green ground to plant it`, 4);
     else if (what === 'planted' && planting.count === 0) ui.note('It will grow, also while you are away', 4.5);
@@ -229,9 +234,9 @@ const start = async (): Promise<void> => {
 
   // Friendship with the young grazer, and what it knows about the canyon.
   young.onNews = (what) => {
-    if (what === 'curious' && young.trust < 0.3) ui.note('The young grazer is curious. Stay still, and hum to it', 5);
+    if (what === 'curious' && young.trust < 0.3 && mode === 'play' && !guide.active) ui.note('The young grazer is curious. Stay still, and hum to it', 5);
     if (what === 'friend') { ui.note('The young grazer trusts you. It will walk with you, and come when you hum', 7); keepsake.write(); }
-    if (what === 'lead') ui.note('It wants to show you something', 4.5);
+    if (what === 'lead' && mode === 'play') ui.note('It wants to show you something', 4.5);
   };
   places.onFound = (place) => { if (mode === 'play') ui.note(place.title, 4); };
   ui.settings.remembers = () => {
@@ -246,6 +251,32 @@ const start = async (): Promise<void> => {
     cave.song.tune = null;
     keepsake.write();
   };
+
+  // The guided walk. It borrows the canyon, and gives it back as it was.
+  const game = { world, camera, player, input, touching, riding, photo, ui }, guide = new Guide(game, TOUR), shelter = new Shelter(game, keepsake);
+  let told = { waited, offered, up };
+  const showAround = (from = 0) => {
+    told = { waited, offered, up };
+    mode = 'play';
+    input.active = true;
+    waited = false;
+    offered = 1; // the guide says it
+    ui.hideWelcome();
+    sound.start();
+    sound.menu(false);
+    shelter.open();
+    guide.start(from);
+  };
+  guide.onEnd = (back) => {
+    ({ waited, offered, up } = told);
+    asked = -1e9;
+    shelter.close(back);
+    if (back) openMenu(entered);
+    else entered = true;
+  };
+  guide.onTake = () => void input.lock();
+  ui.minutes = Math.round(TOUR.reduce((sum, c) => sum + c.seconds, 0) / 60);
+  ui.onGuide = () => showAround();
 
   ui.onHold = (on) => { clock.held = on; };
   ui.onTime = (hour) => clock.set(hour);
@@ -265,12 +296,18 @@ const start = async (): Promise<void> => {
   if (flags.stats) ui.toggleStats(true);
   if (bench) ui.hideWelcome();
   else ui.showWelcome(false);
+  if (!bench && flags.tour !== null) {
+    showAround(Math.max(0, TOUR.findIndex((c) => c.name === flags.tour)));
+    // Browsers only let sound begin after a key or a click.
+    for (const kind of ['pointerdown', 'keydown'] as const) addEventListener(kind, () => sound.start(), { once: true });
+  }
 
   renderer.setAnimationLoop((now: number) => {
     timer.update(now);
     // After a pause or a hidden tab, carry on gently instead of jumping ahead.
     const real = Math.min(timer.getDelta(), 0.05), dt = photo.active ? 0 : real;
     stats.begin(now);
+    guide.update(real);
     input.poll(real);
     if (photo.active) photo.update(input, real);
     else {
@@ -335,7 +372,7 @@ const start = async (): Promise<void> => {
     }
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { virelune: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, planting, keepsake, thrift } });
+  if (import.meta.env.DEV) Object.assign(window, { virelune: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, planting, keepsake, thrift, guide } });
 };
 
 start().catch((error: unknown) => {

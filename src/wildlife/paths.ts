@@ -21,6 +21,8 @@ const TERRACES: Extent = { x: 0, z: 0, half: 70, cell: 0.8, girth: G.girth };
 
 /** The whole land, for the young grazer. */
 export const EVERYWHERE: Extent = { x: CONFIG.world.map.x, z: CONFIG.world.map.z, half: CONFIG.world.map.half, cell: 0.8, girth: G.young.girth, lazy: true };
+/** The same for people, who are slimmer. */
+export const ON_FOOT: Extent = { ...EVERYWHERE, girth: CONFIG.player.radius + 0.18 };
 
 /** A grid over the land. Every free cell knows how much room there is around it. */
 export class Paths {

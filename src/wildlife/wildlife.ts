@@ -18,7 +18,7 @@ import { GrazerMesh } from './grazerMesh.ts';
 import { Herd } from './grazers.ts';
 import { Moths, type Haunt } from './moths.ts';
 import { Newcomers, type Touchable } from './newcomers.ts';
-import { EVERYWHERE, Paths } from './paths.ts';
+import { EVERYWHERE, ON_FOOT, Paths, type Obstacle } from './paths.ts';
 import type { WaterLevel } from './range.ts';
 import type { YoungGrazer } from './youngGrazer.ts';
 import { crownsOf, trunksOf } from './bark.ts';
@@ -40,10 +40,15 @@ export class Wildlife {
   private readonly grazers: GrazerMesh;
   private readonly fish: FishMesh;
   private readonly paths: Paths[];
+  private readonly land: Land;
+  private readonly obstacles: Obstacle[];
+  private footpaths: Paths | null = null;
 
   constructor(gltf: GLTF, land: Land, plan: ForestPlan, rocks: RockRow[], field: DataTexture, shading: AnimalShading & { garden: GardenMap }, level: WaterLevel, forest: GLTF, garden: GardenPlan, stones: { x: number; z: number; r: number }[]) {
     this.group.name = 'wildlife';
     const obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, (x, z) => land.height(x, z)), ...stones];
+    this.land = land;
+    this.obstacles = obstacles;
     this.paths = [new Paths(land, obstacles), new Paths(land, obstacles, EVERYWHERE)];
     this.herd = new Herd(land, this.paths[0], this.paths[1]);
     this.shoal = new Shoal(land, obstacles);
@@ -86,6 +91,12 @@ export class Wildlife {
 
   /** The young grazer. */
   get young(): YoungGrazer { return this.herd.young!; }
+
+  /** Ways over the land for people. Made when someone asks for them the first time. */
+  get onFoot(): Paths {
+    if (!this.footpaths) this.paths.push((this.footpaths = new Paths(this.land, this.obstacles, ON_FOOT)));
+    return this.footpaths;
+  }
 
   /** A tree has been planted in the way, or is `gone` again. */
   block(trunk: { x: number; z: number; r: number }, gone: boolean): void {

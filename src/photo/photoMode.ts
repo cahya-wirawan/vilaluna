@@ -89,9 +89,13 @@ export class PhotoMode {
     this.panel.busy(true);
   }
 
+  /** Where the camera looks, in radians, and the share of a turn that is left when it is zoomed in. */
+  get look(): { yaw: number; pitch: number } { return { yaw: this.yaw, pitch: this.pitch }; }
+  get gentle(): number { return Math.min(1, this.fov / 60); }
+
   /** Moves the camera. Takes the place of the player while photo mode is on. */
   update(input: Input, dt: number): void {
-    const c = this.camera, slow = Math.min(1, this.fov / 60);
+    const c = this.camera, slow = this.gentle;
     this.yaw += input.yaw * slow;
     this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + input.pitch * slow));
     const up = Number(this.held.has('KeyE')) - Number(this.held.has('KeyQ')) + input.lift, sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), tilt = Math.sin(this.pitch), flat = Math.cos(this.pitch);

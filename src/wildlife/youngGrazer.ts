@@ -98,6 +98,23 @@ export class YoungGrazer extends Grazer {
     if (this.doing === 'rest' && this.low > 0.3) this.stance.lids = Math.max(this.stance.lids, 0.42 + 0.2 * Math.sin(this.clock * 0.5));
   }
 
+  /** Begins anew beside its mother, with as much trust as given. Only while nobody looks. */
+  renew(trust: number, mother: Grazer): void {
+    const spot = this.paths.nearest({ x: mother.x + 2.6, z: mother.z + 1 }, mother, 6);
+    this.trust = trust;
+    this.go('home');
+    this.path = [];
+    this.tune = null;
+    this.called = this.together = 0;
+    this.show = Y.showEvery[0];
+    this.trail.length = 0;
+    Object.assign(this.rests, { hum: 0, hand: 0, scare: 0, sing: 0, plan: 0, play: 12, look: 4, note: 0 });
+    if (spot) this.walker.place(spot.x, spot.z, mother.walker.yaw);
+  }
+
+  /** It has something to show at the next opportunity. */
+  hurry(): void { this.show = 0; }
+
   // ------------------------------------------------------------ trust
 
   private learn(dt: number, visitor: Visitor, away: number): void {

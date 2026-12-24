@@ -28,7 +28,8 @@
     "test:young": "node tools/run-parallel.ts tools/test-young.ts 6",
     "test:cave": "node tools/run-parallel.ts tools/test-cave.ts 4",
     "test:ride": "node tools/run-parallel.ts tools/test-ride.ts 8",
-    "test:walk": "node tools/run-parallel.ts tools/test-walk.ts 5"
+    "test:walk": "node tools/run-parallel.ts tools/test-walk.ts 5",
+    "test:guide": "node tools/test-guide.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

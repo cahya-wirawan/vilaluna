@@ -25,6 +25,12 @@ export class Stillness {
     this.onChange(sitting);
   }
 
+  /** Up again at once, as if they had never sat. */
+  rest(): void {
+    this.set(false);
+    this.progress = this.lowered = this.depth = 0;
+  }
+
   update(dt: number): void {
     this.progress = Math.min(1, Math.max(0, this.progress + (this.sitting ? dt : -dt * 1.3) / S.sitSeconds));
     this.lowered = this.progress * this.progress * (3 - 2 * this.progress);
