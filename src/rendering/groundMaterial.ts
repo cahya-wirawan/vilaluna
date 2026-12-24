@@ -1,0 +1,231 @@
+import { Color, MeshStandardNodeMaterial, type CompressedArrayTexture, type DataTexture, type Node } from 'three/webgpu';
+import {
+  attribute, cameraPosition, cameraViewMatrix, dFdx, dFdy, dot, float, Fn, If, int, max, mix, normalWorldGeometry, positionWorld,
+  property, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4, select,
+} from 'three/tsl';
+import { CONFIG } from '../config.ts';
+import type { Atmosphere } from './atmosphere.ts';
+import type { CaveLight } from './caveLight.ts';
+import { LAYERS, type GroundTextures, type Layer } from './groundTextures.ts';
+import type { Drift } from './drift.ts';
+import type { GardenMap } from './gardenMap.ts';
+import { lightRings } from './lightRings.ts';
+import type { LightWaves } from './lightWaves.ts';
+import { mapUv } from './mapUv.ts';
+import { nightGround, shadeOf } from './night.ts';
+import { inFen, onMoor, regional } from './regions.ts';
+import { worldTime } from './worldTime.ts';
+
+type Vec2 = Node<'vec2'>;
+type Vec3 = Node<'vec3'>;
+type Float = Node<'float'>;
+const G = CONFIG.ground;
+
+/** Shared by every ground material, so rain can wet the whole world at once. */
+export const wetness = uniform(G.wetness);
+
+export interface GroundShading {
+  atmosphere: Atmosphere;
+  waves: LightWaves;
+  maps: GroundTextures;
+  noise: DataTexture;
+  field: DataTexture;
+  garden: GardenMap;
+}
+
+/**
+ * Terrain and boulders. Scans are projected from world space, so there are no UVs and no seams:
+ * soil, moss and gravel from above, cliff rock from the sides. Layers meet by height, so moss
+ * fills the gaps between stones instead of fading over them.
+ *
+ * 'island' is for floating rocks. Their masks mean sky, bushes, moisture and wood, and `drift` moves the small ones.
+ * 'cave' is for the hidden cave. Its second mask says how open a place is, and `lamps` light it instead of the sun.
+ */
+export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, garden }: GroundShading, kind: 'terrain' | 'rock' | 'island' | 'cave', { drift, lamps }: { drift?: Drift; lamps?: CaveLight } = {}): MeshStandardNodeMaterial => {
+  const material = new MeshStandardNodeMaterial({ metalness: 0 });
+  material.name = kind;
+  const island = kind === 'island', cave = kind === 'cave';
+  if (drift) material.positionNode = drift.position();
+
+  // Sampling inside a branch needs explicit gradients, so each projection carries its own.
+  interface Projection { uv: Vec2; dx: Vec2; dy: Vec2 }
+  const scaled = (p: Projection, k: number): Projection => ({ uv: p.uv.mul(k), dx: p.dx.mul(k), dy: p.dy.mul(k) });
+  const sample = (map: CompressedArrayTexture, layer: Layer, p: Projection) =>
+    texture(map, p.uv).depth(int(LAYERS.indexOf(layer))).grad(p.dx, p.dy) as unknown as Node<'vec4'>;
+  const albedoOf = (layer: Layer, p: Projection) => sample(maps.albedoHeight, layer, p);
+  const surfaceOf = (layer: Layer, p: Projection) => sample(maps.surface, layer, p);
+  const tint = (hex: string) => uniform(new Color(hex)) as unknown as Vec3;
+  const luminance = (c: Vec3) => dot(c, vec3(0.2126, 0.7152, 0.0722));
+
+  // Three evaluates the colour slot first, so it does all the work once and leaves the rest here.
+  const outLeafLight = property('vec3', 'groundLeafLight');
+  const outNormal = property('vec3', 'groundNormal'), outRoughness = property('float', 'groundRoughness'), outOcclusion = property('float', 'groundOcclusion');
+
+  const night = nightGround();
+  material.colorNode = Fn(() => {
+    const p = drift?.rest ?? positionWorld, n = (drift?.restNormal ?? normalWorldGeometry).normalize().toVar();
+    const masks = varying(attribute('color', 'vec4')) as unknown as Node<'vec4'>;
+    const sky = kind === 'rock' ? masks.r.mul(varying(attribute('aSky', 'float')) as unknown as Float) : masks.r;
+    const crust = kind !== 'terrain' ? float(0) : masks.g, damp = kind === 'rock' ? float(0.25) : cave ? float(0.6) : masks.b, worn = cave ? float(0.92) : kind !== 'terrain' ? float(0) : masks.a;
+    const leafage = island ? smoothstep(0.3, 0.7, masks.g).toVar() : float(0), wood = island ? masks.a : float(0);
+    const lawn = island ? garden.floor(p).mul(wood.oneMinus()).mul(leafage.oneMinus()).toVar() : float(0); // the floor of the garden aloft
+
+    const wide = texture(noise, p.xz.div(71)).toVar();
+    const mid = texture(noise, p.xz.div(19).add(wide.rg.mul(0.4))).toVar();
+    const range = positionWorld.sub(cameraPosition).length().toVar();
+    const near = smoothstep(12, 46, range).oneMinus().toVar();
+
+    const stepX = dFdx(p).toVar(), stepY = dFdy(p).toVar();
+
+    const moor = onMoor(p.x, p.y).toVar(), mossAmount = smoothstep(0.36, 0.62, wide.r.mul(0.5).add(mid.g.mul(0.3)).add(damp.mul(0.2)).add(G.mossCover).add(moor.mul(0.14)))
+      .mul(worn.oneMinus().mul(0.85).add(0.15)).mul(crust.oneMinus()).max(leafage).max(lawn.mul(0.95)).max(wood.mul(n.y.max(0).mul(0.45).add(0.5))).mul(cave ? 0.3 : 1).toVar();
+    const gravelAmount = max(worn, smoothstep(0.6, 0.8, mid.b).mul(0.35)).mul(crust.mul(0.5).oneMinus()).toVar();
+
+    // Slope decides rock or ground. Most pixels are clearly one or the other and skip half the work.
+    const lean = n.y.add(mid.a.sub(0.5).mul(0.12)).sub(kind === 'rock' ? mossAmount.mul(0.24) : float(0)).toVar();
+    const [steep, flat] = kind === 'rock' ? [0.7, 0.9] : [0.62, 0.8];
+    const relief = 0.22; // how much rock height shifts the border between the two
+    const colour = vec3(0).toVar(), surface = vec4(0.5, 0.5, 0.8, 1).toVar(), bend = vec3(0).toVar(), rocky = float(0).toVar(), clings = float(0).toVar();
+
+    If(lean.lessThan(flat + relief / 2), () => {
+      // Rock faces, projected from the two sides. World up stays up, so strata stay level.
+      const layer: Layer = kind === 'rock' ? 'rock' : 'cliff', s = 1 / G.scale[layer];
+      const side = n.xz.abs().pow(vec2(4)).toVar();
+      const alongX = side.x.div(side.x.add(side.y).max(1e-4)).toVar();
+      const y = p.y.negate().add(mid.g.sub(0.5).mul(0.35)).toVar();
+      const fromX = scaled({ uv: vec2(p.z, y), dx: vec2(stepX.z, stepX.y.negate()), dy: vec2(stepY.z, stepY.y.negate()) }, s);
+      const fromZ = scaled({ uv: vec2(p.x.add(2.1), y.add(1)), dx: vec2(stepX.x, stepX.y.negate()), dy: vec2(stepY.x, stepY.y.negate()) }, s);
+      const farShare = smoothstep(14, 95, range).mul(0.72).add(smoothstep(0.35, 0.65, mid.r).mul(0.22)).toVar();
+      const k = 1 / G.cliffFarScale;
+      const albedo = mix(
+        mix(albedoOf(layer, fromZ), albedoOf(layer, fromX), alongX),
+        mix(albedoOf(layer, scaled(fromZ, k)), albedoOf(layer, scaled(fromX, k)), alongX), farShare).toVar();
+      const nX = surfaceOf(layer, fromX).toVar(), nZ = surfaceOf(layer, fromZ).toVar();
+      const bX = nX.xy.mul(2).sub(1), bZ = nZ.xy.mul(2).sub(1);
+
+      // Broad mineral bands through the canyon. The scan supplies light and dark, the palette most of the colour.
+      const bandY = p.y.add(wide.r.mul(7)).add(mid.r.mul(1.4)), bandStep = vec2(0);
+      const bands = texture(noise, vec2(0.21, bandY.div(37))).grad(bandStep, bandStep).r.mul(0.6)
+        .add(texture(noise, vec2(0.63, bandY.div(9.5))).grad(bandStep, bandStep).g.mul(0.4)).toVar();
+      const palette = mix(mix(tint(G.cliffUmber), tint(G.cliffStone), smoothstep(0.3, 0.52, bands)), tint(G.cliffCream), smoothstep(0.54, 0.74, bands));
+      const base = mix(albedo.rgb, vec3(luminance(albedo.rgb)), 0.78);
+      colour.assign(base.mul(kind === 'rock' ? mix(tint(G.cliffStone), vec3(1), 0.45).mul(1.15) : palette.mul(3.1)));
+      if (island) colour.assign(mix(colour, vec3(luminance(albedo.rgb)).mul(tint(G.rootWood)).mul(3.4), wood));
+      surface.assign(mix(nZ, nX, alongX));
+
+      // Moss clings to the stone: on ledges, and in long streaks where water runs down.
+      const flip = step(0.5, alongX), m = G.scale[layer] / G.scale.moss;
+      const face = scaled({ uv: mix(fromZ.uv, fromX.uv, flip), dx: mix(fromZ.dx, fromX.dx, flip), dy: mix(fromZ.dy, fromX.dy, flip) }, m);
+      const drip = { uv: vec2(mix(p.x, p.z, flip).div(13), p.y.div(58)), dx: vec2(mix(stepX.x, stepX.z, flip).div(13), stepX.y.div(58)), dy: vec2(mix(stepY.x, stepY.z, flip).div(13), stepY.y.div(58)) };
+      const streak = (texture(noise, drip.uv).grad(drip.dx, drip.dy) as unknown as Node<'vec4'>).b, moss = albedoOf('moss', face).toVar();
+      const cling = smoothstep(0.56, 0.68, streak.mul(0.42).add(wide.g.mul(0.26)).add(mid.r.mul(0.2)).add(n.y.max(0).mul(0.34)).add(wood.mul(n.y.mul(0.3).add(0.12))).add(moss.a.sub(albedo.a).mul(0.16))).mul(G.cliffMoss).max(leafage).toVar();
+      const leafy = mix(tint(G.mossDeep), tint(G.mossFresh), smoothstep(0.4, 0.66, mid.g.mul(0.5).add(streak.mul(0.5)).add(leafage.mul(0.1))));
+      colour.assign(mix(colour, leafy.mul(luminance(moss.rgb)).mul(2.3), cling));
+      surface.z.assign(mix(surface.z, 0.86, cling));
+      clings.assign(cling.mul(smoothstep(0.5, 0.8, streak)));
+      bend.assign(mix(vec3(bZ.x, bZ.y, 0), vec3(0, bX.y, bX.x), alongX).mul(farShare.oneMinus().mul(G.normalStrength.cliff)));
+      rocky.assign(smoothstep(steep, flat, lean.sub(albedo.a.sub(0.5).mul(relief))).oneMinus());
+    });
+
+    If(rocky.lessThan(0.99), () => {
+      // Ground, projected from above. A larger, turned copy breaks up the tiling with distance.
+      const above: Projection = { uv: p.xz, dx: stepX.xz, dy: stepY.xz };
+      const turn = (v: Vec2) => vec2(v.x.mul(0.8).sub(v.y.mul(0.6)), v.x.mul(0.6).add(v.y.mul(0.8)));
+      const turned: Projection = { uv: turn(above.uv), dx: turn(above.dx), dy: turn(above.dy) };
+      const colourOf = (l: Layer, a: Node<'vec4'>) => {
+        const far = albedoOf(l, scaled(turned, 1 / (G.scale[l] * G.farScale))).rgb.toVar(), light = luminance(far).toVar();
+        return mix(a.rgb.mul(far.div(light.max(0.02)).mul(light.mul(2).add(0.45)).clamp(0.4, 1.8)), a.rgb, near.mul(0.55).add(0.2));
+      };
+
+      const soil = albedoOf('soil', scaled(above, 1 / G.scale.soil)).toVar();
+      const heights = vec3(soil.a.mul(0.5).add(0.32), 0, 0).toVar();
+      const mossColour = vec3(0).toVar(), mossSurface = vec4(0).toVar(), gravelColour = vec3(0).toVar(), gravelSurface = vec4(0).toVar();
+      If(mossAmount.greaterThan(0.02), () => {
+        const uv = scaled(above, 1 / G.scale.moss), a = albedoOf('moss', uv).toVar(), rgb = colourOf('moss', a).toVar();
+        const light = smoothstep(0.46, 0.68, wide.g.mul(0.6).add(mid.r.mul(0.4))).max(wood.mul(0.65)).toVar(), hue = regional(mix(tint(G.mossDeep), tint(G.mossFresh), light), light, inFen(p.y).max(lawn.max(wood).mul(0.42)), moor);
+        mossColour.assign(mix(rgb, hue.mul(luminance(rgb)).mul(2.6), lawn.max(wood).mul(0.2).add(0.72)));
+        mossSurface.assign(surfaceOf('moss', uv));
+        heights.y.assign(a.a.mul(0.45).mul(smoothstep(0.02, 0.2, mossAmount)).add(mossAmount.mul(1.05)));
+      });
+      If(gravelAmount.greaterThan(0.02), () => {
+        // The scan has a few bright stones that give repeats away, so patches of it are turned and resized.
+        const uv = scaled(above, 1 / G.scale.gravel), other = scaled(turned, 1 / (G.scale.gravel * 1.7));
+        const patch = smoothstep(0.42, 0.58, mid.g.mul(0.7).add(mid.a.mul(0.3))).toVar();
+        const a = mix(albedoOf('gravel', uv), albedoOf('gravel', other), patch).toVar();
+        const stones = smoothstep(0.24, 0.5, luminance(a.rgb)).mul(0.55).oneMinus(); // calm the brightest ones
+        gravelColour.assign(colourOf('gravel', a).mul(tint(G.gravelTint)).mul(stones));
+        gravelSurface.assign(mix(surfaceOf('gravel', uv), vec4(0.5, 0.5, surfaceOf('gravel', other).zw), patch.mul(0.7)));
+        heights.z.assign(a.a.mul(0.6).mul(smoothstep(0.02, 0.2, gravelAmount)).add(gravelAmount.mul(0.95)));
+      });
+
+      // Height blending: whichever layer stands tallest wins, with a soft contact zone.
+      const w = heights.sub(max(heights.x, max(heights.y, heights.z)).sub(0.16)).max(0).toVar();
+      w.divAssign(w.x.add(w.y).add(w.z).max(1e-4));
+      const soilColour = colourOf('soil', soil).mul(tint(G.soilTint)).mul(1.15);
+      const ground = soilColour.mul(w.x).add(mossColour.mul(w.y)).add(gravelColour.mul(w.z));
+      const groundSurface = surfaceOf('soil', scaled(above, 1 / G.scale.soil)).mul(w.x).add(mossSurface.mul(w.y)).add(gravelSurface.mul(w.z)).toVar();
+      const groundBend = vec3(groundSurface.x.mul(2).sub(1), 0, groundSurface.y.mul(-2).add(1)).mul(G.normalStrength.ground);
+      colour.assign(mix(ground, colour, rocky));
+      surface.assign(mix(groundSurface, surface, rocky));
+      bend.assign(mix(groundBend, bend, rocky));
+    });
+
+    // Warm mineral crust around the pools and stream beds.
+    const crusted = crust.mul(smoothstep(0.2, 0.7, crust.add(mid.a.sub(0.5).mul(0.7)))).toVar();
+    colour.assign(mix(colour, tint(G.mineral).mul(luminance(colour).mul(0.7).add(0.42)), crusted.mul(0.82)));
+
+    // Damp ground is darker and smoother. Rain adds to the same term.
+    const wet = max(damp.mul(0.38), wetness).mul(rocky.mul(0.35).oneMinus()).toVar();
+    colour.mulAssign(wet.mul(0.42).oneMinus());
+    const roughness = mix(surface.z, surface.z.mul(0.45), wet).sub(crusted.mul(0.12)).clamp(0.12, 1);
+
+    // Between the leaves of a bush it is dark.
+    if (island) colour.mulAssign(leafage.mul(G.bushShade).oneMinus());
+    const bent = n.add(bend).normalize();
+    outNormal.assign(drift ? drift.turn(bent) : bent);
+    outRoughness.assign(roughness);
+    // Trees shade the ground below them from the open sky. The map covers all land within reach.
+    const shade = island || cave ? float(0) : texture(field, mapUv(p.xz)).a.mul(smoothstep(0.2, 0.7, n.y));
+    outOcclusion.assign(surface.w.mul(sky).mul(shade.mul(0.36).oneMinus()));
+    // Sunlight filtered by the crowns brings green into the shade below them.
+    outLeafLight.assign(colour.mul(tint(G.leafLightColour)).mul(shade.mul(G.leafLight).mul(atmosphere.daylight)));
+    // At night, light from the crowns falls on whatever faces up. Floating rocks catch it from below.
+    const seen = mix(colour, vec3(luminance(colour)), 0.4).toVar(); // green moss would swallow all blue and rose
+    // In the cave only its own lamps count. They fade out toward the fall, where the cliff begins.
+    if (lamps) outLeafLight.addAssign(lamps.at(positionWorld, bent, cameraPosition.sub(positionWorld).div(range.max(1e-3)), seen, roughness.oneMinus().mul(CONFIG.cave.gloss)).mul(masks.g.mul(masks.g).mul(surface.w)).mul(smoothstep(CONFIG.world.cave.seam, CONFIG.world.cave.seam + 3, p.z)));
+    else outLeafLight.addAssign(seen.mul(waves.around(p.xz)).mul(island ? mix(n.y.mul(-0.4).add(0.4), n.y.mul(0.5).add(0.5), lawn.max(wood)) : n.y.mul(0.5).add(0.5)).mul(surface.w).mul(CONFIG.waves.ground));
+    // After dark, threads of light run through the moss, with small sparks along them. Slow pulses travel from place to place.
+    // Which size of the noise fits is worked out once. Reads with gradients would find it out again each time, slowly.
+    const pixel = max(stepX.dot(stepX), stepY.dot(stepY)).max(1e-9).log2().mul(0.5).add(Math.log2(noise.image.width) - 0.4).toVar();
+    // The pattern lies on floors and ceilings from above, and on walls from the side they face, or it would be drawn out into stripes. An uneven border hides where one ends.
+    const border = mid.a.sub(0.5).mul(0.3).toVar(), laid = select(n.y.abs().add(border).greaterThan(0.64), p.xz, select(n.x.abs().add(border).greaterThan(n.z.abs()), vec2(p.z, p.y.add(7.3)), vec2(p.x.add(3.7), p.y))).toVar();
+    const threads = (metres: number, shift: number) => texture(noise, laid.div(metres).add(shift)).level(pixel.sub(Math.log2(metres)).max(0)) as unknown as Node<'vec4'>;
+    // A ring of light runs along fine threads, and only brushes what lies between them.
+    If(lightRings.count.greaterThan(0), () => {
+      const net = threads(2.2, 0.21).toVar(), dust = threads(0.8, 0.6).a.toVar(), lines = smoothstep(0.68, 0.88, net.b).mul(dust.mul(1.6).add(0.3)).add(smoothstep(0.66, 0.85, dust).mul(0.55));
+      outLeafLight.addAssign(lightRings.at(positionWorld).mul(mix(lines.mul(1.7).add(luminance(colour).mul(2.2).add(0.05).min(0.4)).mul(smoothstep(0.1, 0.75, n.y).mul(0.75).add(0.25)), lines.mul(0.45).add(0.4), wood)).mul(surface.w.mul(surface.w)).mul(CONFIG.rings.ground));
+    });
+    const grown = mix(mossAmount.mul(leafage.mul(0.8).oneMinus()), clings.mul(CONFIG.night.cliff / CONFIG.night.moss), rocky).mul(crusted.oneMinus()).toVar();
+    if (!cave) If(atmosphere.stars.greaterThan(0.01).and(grown.greaterThan(0.03)), () => {
+      const net = threads(3.1, 0).toVar(), dust = threads(0.95, 0.37).a.toVar(), pulse = sin(worldTime.mul(0.5).sub(wide.r.mul(34)).sub(net.r.mul(9))).mul(0.42).add(0.58);
+      const colony = smoothstep(0.5, 0.66, mid.g.mul(0.6).add(wide.b.mul(0.4))).mul(0.9).add(0.1), veins = smoothstep(0.765, 0.9, net.b).mul(dust.mul(1.9).add(0.05)).mul(0.85).add(smoothstep(0.72, 0.86, dust).mul(smoothstep(0.45, 0.7, net.g).mul(1.5).add(0.12))).mul(pulse).mul(colony);
+      // The ground keeps to the first two colours of its region. The third is for flowers and lamps.
+      outLeafLight.addAssign(night(shadeOf(p.xz, mid.a).mul(0.5)).mul(veins).mul(surface.w.mul(surface.w).mul(1.2)).mul(grown).mul(atmosphere.stars).mul(CONFIG.night.moss));
+    });
+    if (island) {
+      const spots = texture(noise, p.xz.div(3.1).add(p.y.mul(0.13)));
+      outLeafLight.addAssign(tint(G.rootGlowColour).mul(smoothstep(0.56, 0.8, spots.r.mul(0.5).add(mid.g.mul(0.2)).add(surface.w.mul(0.3)))).mul(luminance(colour).mul(3).min(1)).mul(wood).mul(n.y.max(0)).mul(atmosphere.daylight.oneMinus()).mul(G.rootGlow));
+    }
+    return vec4(colour, 1);
+  })();
+  material.normalNode = cameraViewMatrix.mul(vec4(outNormal, 0)).xyz.normalize();
+  material.roughnessNode = outRoughness;
+  material.aoNode = outOcclusion;
+  material.emissiveNode = outLeafLight;
+  if (cave) {
+    material.fog = false; // no mist from the canyon gets in here
+    const sky = varying(attribute('color', 'vec4')) as unknown as Node<'vec4'>;
+    material.receivedShadowNode = ((shadow: Float) => shadow.mul(smoothstep(0.03, 0.2, sky.r))) as never; // and no sun, once the forest is no longer drawn
+  }
+  return material;
+};

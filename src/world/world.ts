@@ -1,0 +1,382 @@
+import { Frustum, Group, Matrix4, Scene, type Color, type Mesh, type Object3D, type DataTexture, type PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { CONFIG } from '../config.ts';
+import { trianglesIn } from '../core/thrift.ts';
+import { Atmosphere } from '../rendering/atmosphere.ts';
+import { createGroundMaterial } from '../rendering/groundMaterial.ts';
+import { LAYERS, loadGroundTextures, type GroundTextures } from '../rendering/groundTextures.ts';
+import { LightWaves } from '../rendering/lightWaves.ts';
+import { createNoiseTexture } from '../rendering/noiseTexture.ts';
+import { Sky } from '../rendering/sky.ts';
+import { Sun } from '../rendering/sun.ts';
+import { wetness } from '../rendering/groundMaterial.ts';
+import { humField } from '../rendering/humField.ts';
+import { Motes } from '../rendering/motes.ts';
+import { Rain } from '../rendering/rain.ts';
+import { Seeds, type Air } from '../rendering/seeds.ts';
+import { lightRings } from '../rendering/lightRings.ts';
+import { nightColour, shadeAt } from '../rendering/night.ts';
+import { touchLight } from '../rendering/touchLight.ts';
+import { worldTime } from '../rendering/worldTime.ts';
+import { Weather } from './weather.ts';
+import { leafLight } from '../rendering/plantMaterials.ts';
+import { Wind } from '../rendering/wind.ts';
+import { between, DayClock, emptyLight, keyHours, lightAt, starFrame, sunAt, sunIsLamp } from './day.ts';
+import { createMapTexture, Forest } from './forest.ts';
+import { heir } from './growth.ts';
+import { Places, placesOf } from './places.ts';
+import { Planting } from './planting.ts';
+import { flowersOf, touchable, waveTrees, type Flower, type ForestPlan, type Plant } from './forestPlan.ts';
+import { LivingFloor } from './floor.ts';
+import { Cave } from './cave.ts';
+import type { CavePlan } from './cavePlan.ts';
+import { caveFloor } from './caveShape.ts';
+import { collisionMesh } from './geometry.ts';
+import { Garden, type GardenPlan } from './garden.ts';
+import { GardenMap } from '../rendering/gardenMap.ts';
+import { Islands, type IslandPlan } from './islands.ts';
+import { Land } from './land.ts';
+import { unpackMap } from './packed.ts';
+import { Physics } from './physics.ts';
+import { addRafts, raftSpots, raftUnder } from './rafts.ts';
+import { Rocks, type RockRow } from './rocks.ts';
+import { SingingStones } from './singingStones.ts';
+import { addStones, stoneBodies, stoneSpots } from './stoneCircle.ts';
+import { Terrain } from './terrain.ts';
+import { addCave, addGarden, addPoolFloors, addTrunks, gardenPlants } from './colliders.ts';
+import { Water, type FallRow } from './water.ts';
+import { Wildlife, type Presence } from '../wildlife/wildlife.ts';
+
+interface Assets {
+  terrain: GLTF;
+  rockShapes: GLTF;
+  rockRows: { rocks: RockRow[] };
+  textures: GroundTextures;
+  islands: GLTF;
+  islandLeaves: GLTF;
+  islandPlan: IslandPlan & { garden: GardenPlan };
+  forest: GLTF;
+  plan: ForestPlan;
+  field: ArrayBuffer;
+  water: GLTF;
+  falls: { falls: FallRow[] };
+  mist: ArrayBuffer;
+  grazer: GLTF;
+  cave: GLTF;
+  cavePlan: CavePlan;
+}
+
+/** Everything in the scene, assembled once and updated every frame. */
+export class World {
+  readonly scene = new Scene();
+  readonly physics: Physics;
+  readonly sun: Sun;
+  readonly sky: Sky;
+  readonly atmosphere: Atmosphere;
+  readonly waves: LightWaves;
+  readonly clock: DayClock;
+  readonly weather = new Weather();
+  readonly rain: Rain;
+  private readonly motes: Motes;
+  /** A fish has broken the surface. */
+  onSplash: (at: { x: number; y: number; z: number }, strength: number) => void = () => {};
+  /** Someone steps on one of the great pads. `share`: 0 for the first one of the row, 1 for the last. */
+  onPad: (at: { x: number; y: number; z: number }, share: number) => void = () => {};
+  /** Set by photo mode: more or less light on the film. */
+  exposure = 1;
+  private readonly light = emptyLight();
+  private readonly terrain: Terrain;
+  private readonly rocks: Rocks;
+  private readonly islands: Islands;
+  private readonly forest: Forest;
+  readonly wind: Wind;
+  readonly water: Water;
+  readonly land: Land;
+  /** The garden aloft, and the bridge to it. */
+  readonly garden: Garden;
+  /** The hidden cave behind the fall. */
+  readonly cave: Cave;
+  readonly wildlife: Wildlife;
+  readonly floor: LivingFloor;
+  readonly noise: DataTexture;
+  readonly mist: DataTexture;
+  private readonly frustum = new Frustum();
+  private readonly projection = new Matrix4();
+  private readonly renderer: WebGPURenderer;
+  private readonly flowers: Flower[];
+  readonly seeds: Seeds;
+  /** What the player has planted. */
+  readonly planting: Planting;
+  /** What there is to find, and what has been found. */
+  readonly places: Places;
+  readonly trees: Plant[];
+  readonly plants: Plant[];
+  /** The singing stones of the Windmoor. */
+  readonly stones: SingingStones;
+  private readonly rafts = raftSpots();
+  private readonly pads: Plant[];
+  private pad = -1;
+  private readonly air: Air;
+  /** All that can only be seen from outside the cave. */
+  private readonly outdoors = new Group();
+
+  private constructor(renderer: WebGPURenderer, physics: Physics, assets: Assets, hour: number | undefined) {
+    const noise = createNoiseTexture(), field = createMapTexture(assets.field, CONFIG.forest.fieldSize);
+    this.noise = noise;
+    this.mist = createMapTexture(assets.mist, CONFIG.water.mist.mapSize);
+    this.physics = physics;
+    this.renderer = renderer;
+    this.atmosphere = new Atmosphere();
+    this.sky = new Sky(this.atmosphere, noise);
+    this.sun = new Sun(this.scene, this.atmosphere);
+    this.clock = new DayClock(hour);
+    this.land = new Land(assets.field);
+    const { garden } = assets.islandPlan, low = this.bare(assets.plan, garden), high = gardenPlants(low, garden), plan: ForestPlan = { ...low, plants: [...low.plants, ...high] }, map = new GardenMap(garden);
+    this.garden = new Garden(garden, this.land, physics, map);
+    // Where the garden is, light falls on its floor. The land far below gets none.
+    this.waves = new LightWaves(waveTrees(plan), (x, z) => (Math.hypot(x - garden.x, z - garden.z) < garden.radius ? garden.level : this.land.height(x, z)));
+    const { atmosphere, waves } = this, ground = { atmosphere, waves, maps: assets.textures, noise, field, garden: map };
+    this.terrain = new Terrain(assets.terrain, createGroundMaterial(ground, 'terrain'), physics);
+    this.rocks = new Rocks(assets.rockShapes, assets.rockRows.rocks, createGroundMaterial(ground, 'rock'), physics);
+    this.wind = new Wind(noise);
+    this.forest = new Forest(assets.forest, plan, { ...ground, wind: this.wind }, assets.islandPlan.trees);
+    this.islands = new Islands(assets.islands, assets.islandLeaves, assets.islandPlan, { ...ground, wind: this.wind });
+    this.water = new Water(assets.water, assets.falls.falls, garden.pool, { atmosphere, waves, wind: this.wind, noise });
+    this.cave = new Cave(assets.cave, assets.cavePlan, ground, this.water.shading);
+    this.rain = new Rain(atmosphere, this.wind, field);
+    this.motes = new Motes(atmosphere, this.wind, field, map);
+    this.stones = new SingingStones(stoneSpots((x, z) => this.land.height(x, z)), ground);
+    this.wildlife = new Wildlife(assets.grazer, this.land, assets.plan, assets.rockRows.rocks, field, { ...ground, wind: this.wind }, (x, z) => this.water.levelAt(x, z), assets.forest, garden, stoneBodies(this.stones.spots));
+    this.wildlife.shoal.onSplash = (x, y, z, strength) => { this.water.burst(x, y, z, strength); this.onSplash({ x, y, z }, strength); };
+    const { striders } = this.wildlife.newcomers;
+    striders.onRipple = (x, z, strength) => this.water.splash(x, z, strength);
+    this.floor = new LivingFloor(this.garden, noise, [...this.wildlife.herd.everyone, ...striders.all.map((s) => s.tracks)]);
+    this.flowers = flowersOf(plan);
+    const all = touchable(plan), { land, wind } = this;
+    this.trees = all.filter((p) => p.kind === 'tree');
+    this.plants = all.filter((p) => p.kind !== 'tree');
+    this.pads = this.rafts.map((r) => this.plants.find((p) => p.species === 'raft' && Math.hypot(p.x - r.x, p.z - r.z) < 0.05)!);
+    this.seeds = new Seeds(atmosphere);
+    const { stones, spawn } = CONFIG.world, foot = garden.path.filter(([x, y, z]) => y < this.land.height(x, z) + 3.5).map(([x, , z]) => ({ x, z, r: 2.6 }));
+    this.places = new Places(placesOf(garden, this.rafts, this.water.foot));
+    this.wildlife.young.sights = () => this.places.left;
+    this.planting = new Planting({
+      kinds: plan.kinds, fields: this.forest.fields, trees: this.trees, plants: this.plants, flowers: this.flowers, waves,
+      keep: [{ x: spawn.x, z: spawn.z, r: 3 }, { x: stones.x, z: stones.z, r: stones.radius + 1.2 }, ...foot],
+      below: (at) => this.garden.ground(at),
+      green: (at) => (this.garden.below(at) ? 0 : this.garden.within(at) ? this.garden.green(at.x, at.z) : this.garden.aloft(at) ? 0 : land.fertility(at.x, at.z)),
+      aloft: (at) => this.garden.aloft({ ...at, y: at.y + 0.1 }),
+      post: (x, y, z, radius, aloft) => physics.addPost(x, y, z, radius, aloft),
+      block: (trunk, gone) => this.wildlife.block(trunk, gone),
+      haunt: (at, tree) => this.wildlife.moths.welcome({ ...at, r: tree ? 3 : 2.4, tree }),
+    });
+    const { cave } = this;
+    this.air = { height: (x, z) => (cave.deep ? caveFloor(x, z) : land.height(x, z)), gust: (x, z) => (cave.inside ? 0 : wind.gustAt(x, z)), direction: wind.direction.value, get strength() { return cave.inside ? 0 : wind.strength.value; } };
+    addTrunks(physics, low);
+    addTrunks(physics, { ...low, plants: high }, true);
+    addGarden(physics, garden);
+    addPoolFloors(physics);
+    addRafts(physics);
+    addCave(physics, ['entry_lod0', 'hall_lod0'].map((name) => collisionMesh(this.cave.group.getObjectByName(name === 'entry_lod0' ? 'cave_entry_0' : 'cave_hall') as Mesh)), assets.cavePlan);
+    addStones(physics, this.stones.spots);
+    physics.addBoundary();
+    physics.commit();
+    this.scene.fogNode = this.atmosphere.fogNode();
+    this.outdoors.name = 'outdoors';
+    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.stones.mesh, this.rain.mesh);
+    this.scene.add(this.outdoors, this.cave.group, this.floor.prints.mesh, this.seeds.mesh);
+    this.sky.bakeDay(renderer, this.scene, keyHours.length, (i) => this.lightFor(keyHours[i]));
+    this.lightFor(this.clock.hour);
+    leafLight.update(this.atmosphere.sunDirection.value, 1e3);
+  }
+
+  static async load(renderer: WebGPURenderer, base: string, hour: number | undefined, onProgress: (share: number) => void): Promise<World> {
+    const total = LAYERS.length * 2 + 16;
+    let done = 0;
+    const tick = () => onProgress(++done / total);
+    const counted = async <T>(p: Promise<T>): Promise<T> => { const v = await p; tick(); return v; };
+    const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const get = async (file: string) => {
+      const r = await fetch(`${base}assets/${file}`);
+      if (!r.ok) throw new Error(`${r.status} while loading ${file}`);
+      return r;
+    };
+    const [physics, terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, forest, plan, field, water, falls, mist, grazer, cave, cavePlan, textures] = await Promise.all([
+      counted(Physics.create()),
+      counted(gltf.loadAsync(`${base}assets/terrain.glb`)),
+      counted(gltf.loadAsync(`${base}assets/rocks.glb`)),
+      counted(get('rocks.json').then((r) => r.json() as Promise<{ rocks: RockRow[] }>)),
+      counted(gltf.loadAsync(`${base}assets/islands.glb`)),
+      counted(gltf.loadAsync(`${base}assets/islandLeaves.glb`)),
+      counted(get('islands.json').then((r) => r.json() as Promise<Assets['islandPlan']>)),
+      counted(gltf.loadAsync(`${base}assets/forest.glb`)),
+      counted(get('forest.json').then((r) => r.json() as Promise<ForestPlan>)),
+      counted(get('field.bin').then((r) => r.arrayBuffer()).then((b) => unpackMap(b, CONFIG.forest.fieldSize))),
+      counted(gltf.loadAsync(`${base}assets/water.glb`)),
+      counted(get('water.json').then((r) => r.json() as Promise<{ falls: FallRow[] }>)),
+      counted(get('mist.bin').then((r) => r.arrayBuffer()).then((b) => unpackMap(b, CONFIG.water.mist.mapSize))),
+      counted(gltf.loadAsync(`${base}assets/grazer.glb`)),
+      counted(gltf.loadAsync(`${base}assets/cave.glb`)),
+      counted(get('cave.json').then((r) => r.json() as Promise<CavePlan>)),
+      loadGroundTextures(renderer, base, tick),
+    ]);
+    return new World(renderer, physics, { terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, textures, forest, plan, field, water, falls, mist, grazer, cave, cavePlan }, hour);
+  }
+
+  /** Leaves out small plants where the bridge grows out of the ground. */
+  private bare(plan: ForestPlan, { path, width }: GardenPlan): ForestPlan {
+    return { ...plan, plants: plan.plants.filter((p) => plan.kinds[p[9]].trunk > 0 || !path.some(([x, y, z]) => Math.hypot(p[0] - x, p[2] - z) < width / 2 + 0.3 && y < p[1] + plan.kinds[p[9]].height * p[4])) };
+  }
+
+  /** Sets sky, sun, planet light, stars and exposure for an hour of the day. */
+  private lightFor(hour: number): void {
+    const A = this.atmosphere, light = lightAt(hour, this.light);
+    // Rain clouds take most of the sun and a little of the sky, and mist rises.
+    const R = CONFIG.rain, { rain } = this.weather;
+    light.power *= 1 - R.sun * rain;
+    light.brightness *= 1 - R.sky * rain;
+    light.mist *= 1 + R.mist * rain;
+    A.overcast.value = rain;
+    A.set(light);
+    sunAt(hour, A.sunDirection.value);
+    starFrame(hour, A.starFrame.value);
+    A.lampDirection.value.copy(sunIsLamp(hour) ? A.sunDirection.value : A.planetDirection.value);
+    A.lampDirection.value.y = Math.max(0.03, A.lampDirection.value.y); // never from below, while it fades out
+    A.lampDirection.value.normalize();
+    this.scene.environmentIntensity = CONFIG.light.environment * light.ambient * (1 - R.sky * 0.6 * rain);
+    // Eyes get used to the dark of the cave.
+    this.renderer.toneMappingExposure = (light.exposure + (CONFIG.cave.exposure - light.exposure) * this.cave.adapted) * this.exposure;
+  }
+
+  /** Shows everything, also what is seen only now and then, so that all of it is ready before it is needed. Returns how to undo that. */
+  showAll(): () => void {
+    const hidden: Object3D[] = [];
+    this.scene.traverse((o) => { if (!o.visible) hidden.push(o); });
+    for (const o of hidden) o.visible = true;
+    return () => { for (const o of hidden) o.visible = false; };
+  }
+
+  /** Bell flowers near a place, nearest first. */
+  flowersNear(at: { x: number; y: number; z: number }, within: number): Flower[] {
+    const off = (f: Flower) => Math.hypot(f.x - at.x, f.z - at.z) + (Math.abs(f.y - at.y) > 14 ? 1e3 : 0); // not those on the other level
+    return this.flowers.filter((f) => off(f) < within).sort((a, b) => off(a) - off(b));
+  }
+
+  /** Ferns, reeds and flowers around a place. */
+  plantsNear(at: { x: number; z: number }, within: number): Plant[] {
+    return this.plants.filter((p) => Math.abs(p.x - at.x) < within && Math.abs(p.z - at.z) < within);
+  }
+
+  /** The colour that a place, or a plant with its own `individual`, has at night. */
+  hueAt(at: { x: number; y: number; z: number }, individual = 0.5): Color {
+    return nightColour(at.x, at.y, shadeAt(at.x, at.z, individual));
+  }
+
+  /** One of the colours of a region: 0 for the first of the family, 0.5 for the second and 1 for the third. */
+  colourAt({ x, y }: { x: number; y: number }, shade: number): Color {
+    return nightColour(x, y, shade);
+  }
+
+  /** What would grow from a seed that lies on the ground here: more of what stands closest, or what is common in the region. */
+  seedAt(at: { x: number; y: number; z: number }): string {
+    let best = at.y < -7 ? 'rush0' : at.x > 77 ? 'cushion0' : 'fern0', least = 5;
+    for (const p of this.plantsNear(at, 5)) {
+      const kind = p.kind === 'tree' || Math.abs(p.y - at.y) > 3 ? null : heir(p.species, p.individual), d = Math.hypot(p.x - at.x, p.z - at.z);
+      if (kind && d < least) { least = d; best = kind; }
+    }
+    return best;
+  }
+
+  /** Light climbs a tree from its foot. At night the trees around it answer. */
+  wakeTree(tree: Plant): void {
+    touchLight.begin(tree, { x: tree.x, y: tree.y, z: tree.z });
+    if (this.night > 0.5) this.waves.begin(tree, undefined, 1);
+  }
+
+  /** How far along its row a great pad lies, 0..1. */
+  shareOf(pad: Plant): number {
+    return Math.max(0, this.pads.indexOf(pad)) / (this.pads.length - 1);
+  }
+
+  /** A great pad sinks a little, lights up and sings when someone steps on it. */
+  private step(feet: Presence): void {
+    const pad = raftUnder(this.rafts, feet);
+    if (pad === this.pad) return;
+    this.pad = pad;
+    if (pad < 0) return;
+    const { ring } = CONFIG.answers.pads, plant = this.pads[pad], at = { x: plant.x, y: feet.y, z: plant.z };
+    touchLight.begin(plant, at);
+    lightRings.begin(at, this.hueAt(plant, plant.individual), ring.reach, ring.strength);
+    this.water.splash(at.x, at.z, 1.1);
+    this.onPad(at, this.shareOf(plant));
+  }
+
+  /** 0 by day, 1 under the stars. Rain clouds don't count. */
+  get night(): number {
+    return Math.min(1, this.light.waves);
+  }
+
+  /** How much things that shine in the dark can be seen where the player is: like `night`, but it is always dark in the cave. */
+  get dark(): number {
+    return this.cave.inside ? 1 : this.night;
+  }
+
+  /** `ahead`: seconds that have passed besides, because the player turns the time ahead. */
+  update(camera: PerspectiveCamera, feet: Presence, dt = 0, ahead = 0): void {
+    camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
+    worldTime.value += dt;
+    this.clock.advance(dt);
+    this.weather.update(dt);
+    this.rain.update(this.weather.rain);
+    wetness.value = Math.max(CONFIG.ground.wetness, this.weather.wet * CONFIG.rain.wetness);
+    humField.update();
+    touchLight.update();
+    lightRings.update();
+    this.wind.update();
+    this.stones.update(dt);
+    this.cave.update(camera.position, dt);
+    this.hideOutdoors(this.cave.deep);
+    if (dt > 0) this.step(feet);
+    if (dt > 0) this.places.update(dt, feet);
+    this.lightFor(this.clock.hour);
+    const { from, to, share } = between(this.clock.hour);
+    this.sky.light(from, to, share);
+    this.motes.update(this.atmosphere.stars.value);
+    this.waves.update(dt, this.light.waves);
+    this.sky.follow(camera.position);
+    this.garden.update(camera.position);
+    if (dt > 0) this.planting.update(dt, feet, dt + ahead);
+    if (!this.cave.deep) this.sun.update();
+    this.rocks.update(camera, this.frustum);
+    leafLight.update(this.atmosphere.sunDirection.value, dt);
+    this.water.update(camera, this.frustum, feet, dt, this.cave.deep);
+    const mirror = this.water.reflection.active ? this.water.reflection.frustum : null;
+    this.terrain.update(camera.position, mirror);
+    this.islands.update(camera, this.frustum, mirror, this.atmosphere.lampDirection.value);
+    this.forest.update(camera, this.frustum, mirror, this.atmosphere.lampDirection.value);
+    this.wildlife.update(camera, this.frustum, mirror, feet, this.night, dt);
+    this.floor.update(feet, this.water.depthAt(feet), this.dark, dt);
+    this.seeds.update(dt, this.night, this.air, dt > 0 ? camera : null);
+  }
+
+  /** Deep in the cave nothing of the forest can be seen, so neither it nor its shadows are drawn. */
+  private hideOutdoors(hide: boolean): void {
+    if (this.outdoors.visible === !hide) return;
+    this.outdoors.visible = !hide;
+    this.atmosphere.enclosed.value = hide ? 1 : 0;
+    this.sun.pause(hide);
+  }
+
+  /** Triangles in the view of the last update, without shadows and mirror images. */
+  triangles(camera: PerspectiveCamera): number {
+    return trianglesIn(this.scene, camera, this.frustum);
+  }
+
+  /** Draws the mirror image in the nearest pool. Runs just before the main view. */
+  reflect(): void {
+    this.wildlife.simulate(this.renderer);
+    this.water.reflection.render(this.renderer, this.scene, this.sun);
+  }
+}

@@ -1,0 +1,138 @@
+import { CONFIG } from '../config.ts';
+import { settings, type Action } from '../core/settings.ts';
+
+/** Standard gamepad buttons for actions that happen once per press. */
+const PAD_BUTTONS: [Action, number][] = [['hold', 12], ['sit', 1], ['photo', 3], ['touch', 2]];
+
+/** Keyboard, mouse and gamepad, merged into one state. Key bindings and sensitivity come from the settings. */
+export class Input {
+  /** Look change since the last frame, in radians. */
+  yaw = 0;
+  pitch = 0;
+  /** Movement wish: x right, y forward, length 0..1. */
+  x = 0;
+  y = 0;
+  brisk = false;
+  /** The player hums, for as long as this is true. */
+  hum = false;
+  /** The touch key is down. Some things take a hand that stays. */
+  touch = false;
+  /** Gamepad triggers: down -1, up 1. Photo mode flies with them. */
+  lift = 0;
+  /** Moves the time of day: -1 back, 1 ahead. */
+  time = 0;
+  active = false;
+  onLockChange: (locked: boolean) => void = () => {};
+
+  private readonly canvas: HTMLCanvasElement;
+  private readonly down = new Set<string>();
+  private readonly pressed = new Map<string, Action>();
+  private readonly listeners = new Map<Action, () => void>();
+  private dragging = false;
+  private skipMove = 0;
+  private readonly padWas = new Map<Action, boolean>();
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    settings.watch((s) => {
+      this.pressed.clear();
+      for (const [action, codes] of Object.entries(s.keys)) for (const code of codes) this.pressed.set(code, action as Action);
+    });
+
+    addEventListener('keydown', (e) => {
+      const action = this.pressed.get(e.code);
+      if (!action || e.metaKey || e.ctrlKey || e.altKey) return;
+      // While a menu is open, arrow keys belong to its controls.
+      if ((this.active && (e.code.startsWith('Arrow') || e.code === 'Space')) || e.code === 'F3') e.preventDefault();
+      if (!e.repeat) this.listeners.get(action)?.();
+      this.down.add(e.code);
+    });
+    addEventListener('keyup', (e) => this.down.delete(e.code));
+    addEventListener('blur', () => { this.down.clear(); this.dragging = false; });
+    document.addEventListener('pointerlockchange', () => {
+      this.skipMove = 2; // browsers can report one large jump right after locking
+      if (!this.locked) this.down.clear();
+      this.onLockChange(this.locked);
+    });
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!this.active) return;
+      if (e.pointerType === 'mouse' && !this.locked) void this.lock();
+      this.dragging = true;
+    });
+    addEventListener('pointerup', () => { this.dragging = false; });
+    addEventListener('pointermove', (e) => {
+      if (!this.active || !(this.locked || this.dragging)) return;
+      if (this.skipMove > 0) { this.skipMove--; return; }
+      const k = CONFIG.input.mouseRadians * settings.values.mouse;
+      this.yaw -= e.movementX * k;
+      this.pitch -= e.movementY * k * (settings.values.invertY ? -1 : 1);
+    });
+  }
+
+  get locked(): boolean {
+    return document.pointerLockElement === this.canvas;
+  }
+
+  /** False when the browser refuses. Dragging with the mouse still turns the view then. */
+  async lock(): Promise<boolean> {
+    try {
+      await this.canvas.requestPointerLock();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  on(action: Action, run: () => void): void {
+    this.listeners.set(action, run);
+  }
+
+  private held(action: Action): boolean {
+    return settings.values.keys[action].some((c) => this.down.has(c));
+  }
+
+  poll(dt: number): void {
+    const I = CONFIG.input;
+    this.x = Number(this.held('right')) - Number(this.held('left'));
+    this.y = Number(this.held('forward')) - Number(this.held('back'));
+    this.brisk = this.held('brisk');
+    this.hum = this.held('hum');
+    this.touch = this.held('touch');
+    this.lift = 0;
+    this.time = Number(this.held('timeAhead')) - Number(this.held('timeBack'));
+
+    const pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard');
+    if (pad) {
+      const stick = (a: number, b: number): [number, number] => {
+        const x = pad.axes[a] ?? 0, y = pad.axes[b] ?? 0, l = Math.hypot(x, y);
+        if (l < I.stickDeadzone) return [0, 0];
+        const k = Math.min(1, (l - I.stickDeadzone) / (1 - I.stickDeadzone)) / l;
+        return [x * k, y * k];
+      };
+      const [mx, my] = stick(0, 1), [lx, ly] = stick(2, 3);
+      this.x += mx;
+      this.y -= my;
+      const turn = I.stickRadians * settings.values.gamepad * dt;
+      this.yaw -= lx * Math.abs(lx) * turn;
+      this.pitch -= ly * Math.abs(ly) * turn * (settings.values.invertY ? -0.75 : 0.75);
+      this.brisk ||= Boolean(pad.buttons[10]?.pressed || pad.buttons[4]?.pressed);
+      this.hum ||= pad.buttons[0]?.pressed ?? false;
+      this.touch ||= pad.buttons[2]?.pressed ?? false;
+      this.lift = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0);
+      // Direction pad: up holds the time, left and right move it.
+      this.time += Number(pad.buttons[15]?.pressed ?? false) - Number(pad.buttons[14]?.pressed ?? false);
+      for (const [action, button] of PAD_BUTTONS) {
+        const on = pad.buttons[button]?.pressed ?? false;
+        if (on && !this.padWas.get(action) && this.active) this.listeners.get(action)?.();
+        this.padWas.set(action, on);
+      }
+    }
+    const l = Math.hypot(this.x, this.y);
+    if (l > 1) { this.x /= l; this.y /= l; }
+    if (!this.active) { this.x = this.y = this.yaw = this.pitch = this.time = this.lift = 0; this.hum = this.touch = false; }
+  }
+
+  endFrame(): void {
+    this.yaw = this.pitch = 0;
+  }
+}

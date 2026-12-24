@@ -1,0 +1,346 @@
+import { PerspectiveCamera, Timer, Vector2, Vector3 } from 'three/webgpu';
+import { Soundscape } from './audio/soundscape.ts';
+import { CONFIG } from './config.ts';
+import { createBench } from './core/bench.ts';
+import { changeQuality, flags, qualityName } from './core/quality.ts';
+import { Keepsake } from './core/keepsake.ts';
+import { DynamicResolution } from './core/resolution.ts';
+import { keyName, settings } from './core/settings.ts';
+import { Stats, type StatsSample } from './core/stats.ts';
+import { thrift } from './core/thrift.ts';
+import { PhotoMode } from './photo/photoMode.ts';
+import { Humming } from './player/humming.ts';
+import { Input } from './player/input.ts';
+import { Player } from './player/player.ts';
+import { Riding } from './player/riding.ts';
+import { Touching } from './player/touching.ts';
+import { humField } from './rendering/humField.ts';
+import { lightRings } from './rendering/lightRings.ts';
+import { Post } from './rendering/post.ts';
+import { createRenderer, drawOnce, NoGraphics } from './rendering/renderer.ts';
+import { Interface } from './ui/interface.ts';
+import type { Presence } from './wildlife/wildlife.ts';
+import { nameOf, recall, REFUSALS } from './world/growth.ts';
+import { World } from './world/world.ts';
+import { recallTune } from './world/caveSong.ts';
+
+const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
+const root = document.querySelector<HTMLElement>('#ui')!;
+const ui = new Interface(root);
+
+const start = async (): Promise<void> => {
+  const slow = setTimeout(() => ui.waiting(), CONFIG.startup.graphicsPatience * 1000);
+  const { renderer, backend } = await createRenderer(canvas).finally(() => clearTimeout(slow));
+  ui.waiting(false);
+  const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
+  const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
+  const player = new Player(world.physics, camera), input = new Input(canvas), touching = new Touching(world), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, places, cave, stones } = world, { young } = world.wildlife;
+  // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: planting.sown, seed: touching.carried, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune }));
+  for (const sown of recall(keepsake.first.sown, planting.kinds, keepsake.away)) planting.plant(sown);
+  young.trust = keepsake.first.young.trust;
+  for (const name of keepsake.first.found) places.found.add(name);
+  cave.song.tune = recallTune(keepsake.first.tune);
+  if (keepsake.first.seed && planting.kinds.some((k) => k.name === keepsake.first.seed)) touching.carry(keepsake.first.seed);
+  const stats = new Stats(renderer), resolution = new DynamicResolution(), timer = new Timer(), size = new Vector2();
+  timer.connect(document);
+  world.clock.held = flags.hold || flags.bench;
+  if (flags.bench) resolution.enabled = false;
+
+  const resize = () => {
+    renderer.setPixelRatio(resolution.pixelRatio(innerWidth, innerHeight));
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    world.sun.resize(camera);
+  };
+  addEventListener('resize', resize);
+  resize();
+
+  const post = new Post(renderer, world.scene, camera, world), ahead = new Vector3();
+  player.body.soft = { [Symbol.iterator]: () => (world.garden.apart(player.body.position) ? [][Symbol.iterator]() : world.wildlife.bodies()) };
+  const presence = (): Presence => ({ ...player.body.position, eye: player.eyes.height, yaw: player.eyes.yaw, speed: player.speed, sitting: player.stillness.sitting, level: riding.active ? 'aloft' : world.garden.below(player.body.position) ? 'below' : world.garden.aloft(player.body.position) ? 'aloft' : 'land' });
+  world.update(camera, presence());
+  const hideAgain = world.showAll();
+  await post.compile();
+  ui.progress(0.95);
+  // Shadows, the pool mirror and the effects are only compiled when a frame is drawn. Safari stands still meanwhile, for seconds
+  // on a first visit, so draw the first frames while the loading screen is still up.
+  for (let i = 0; i < 3; i++) {
+    if (i === 1) hideAgain();
+    if (i > 0) world.update(camera, presence(), 1 / 60);
+    await drawOnce(renderer, () => { world.reflect(); post.render(); });
+  }
+  ui.progress(1);
+
+  const info = () => {
+    renderer.getDrawingBufferSize(size);
+    return { backend, quality: qualityName, width: size.x, height: size.y, scale: resolution.scale };
+  };
+  const bench = flags.bench
+    ? createBench({
+        stats, player, canvas, root, tag: flags.tag, info,
+        countView: () => {
+          world.sun.pause(true);
+          renderer.info.reset();
+          post.render();
+          world.sun.pause(false);
+          const { triangles, drawCalls } = renderer.info.render;
+          return { triangles, drawCalls };
+        },
+      })
+    : null;
+
+  const samples: StatsSample[] = []; // for development tools only
+  const { clock } = world, still = player.stillness, sound = new Soundscape(world, settings.values.volume), humming = new Humming();
+  const photo = new PhotoMode({ camera, world, canvas, root, body: player.body });
+  let sinceStats = 0, hurry = 0, rescues = 0, fov = camera.fov, exporting = false;
+  /** menu: the welcome screen is open. photo: time stands still and the camera is free. */
+  let mode: 'menu' | 'play' | 'photo' = 'menu';
+
+  const enter = async () => {
+    mode = 'play';
+    input.active = true;
+    ui.hideWelcome();
+    sound.start();
+    sound.menu(false);
+    await input.lock();
+  };
+  const openMenu = (returning: boolean) => {
+    mode = 'menu';
+    input.active = false;
+    ui.showWelcome(returning);
+    sound.menu(true);
+  };
+  ui.onEnter = () => void enter();
+  input.onLockChange = (locked) => { if (!locked && mode === 'play') openMenu(true); };
+
+  const playing = (run: () => void) => () => { if (mode === 'play') run(); };
+  input.on('stats', () => ui.toggleStats());
+  input.on('sit', playing(() => { if (!riding.active) still.toggle(); }));
+  input.on('hold', playing(() => {
+    clock.held = !clock.held;
+    ui.note(clock.held ? `Holding this time: ${clock.name}` : 'Time moves on');
+  }));
+  input.on('rain', playing(() => {
+    const on = world.weather.toggle();
+    settings.change((v) => { v.weather = 'natural'; });
+    ui.note(on ? 'Clouds are drawing in' : 'The rain moves on');
+  }));
+  input.on('photo', () => {
+    if (mode === 'photo') return photo.close();
+    if (mode !== 'play') return;
+    mode = 'photo';
+    ui.photo(true);
+    photo.open();
+    document.exitPointerLock();
+  });
+  photo.onClose = () => {
+    mode = 'play';
+    ui.photo(false);
+    fov = 0; // zoomed in photo mode, so set it again
+    void input.lock();
+  };
+  photo.onSaved = (file) => ui.note(file ? `Saved ${file}` : 'The picture could not be saved. Try the smaller size', 4);
+
+  // A hum opens the flowers around, each with a note of its own. At night the trees join in.
+  humming.onBegin = () => {
+    const at = { ...player.body.position }, H = CONFIG.hum, circle = CONFIG.world.stones;
+    sound.hum(true);
+    if (world.garden.below(at)) return cave.hum(at);
+    humField.begin(at.x, at.z);
+    if (Math.hypot(at.x - circle.x, at.z - circle.z) < circle.radius + 5) stones.round.hum(CONFIG.cave.song.old);
+    world.flowersNear(at, H.reach * 0.85).slice(0, 7).forEach((f, i) => sound.flower(f, 0.35 + humField.delay(at, f) + i * 0.09, i));
+    if (world.night > 0.5) {
+      world.waves.begin(at, undefined, 0.85);
+      lightRings.begin(at, world.colourAt(at, 0.1), CONFIG.rings.hum.reach, CONFIG.rings.hum.strength);
+    }
+    world.wildlife.listen();
+  };
+  humming.onEnd = () => sound.hum(false);
+  still.onChange = (sitting) => ui.still(sitting);
+  touching.onSound = (kind, at, size) => { sound.touch(kind, at, size); ui.touched(kind); };
+  touching.onSeed = (kind, what) => {
+    if (what === 'caught') ui.note(`The seed of ${nameOf(kind)}. Look at green ground to plant it`, 4);
+    else if (what === 'planted' && planting.count === 0) ui.note('It will grow, also while you are away', 4.5);
+    keepsake.write();
+  };
+  touching.onAnswer = (kind, at, share) => sound.answer(kind, at, share);
+  touching.onShy = () => ui.note('It would rather keep its distance. Be still for a moment');
+  input.on('touch', playing(() => (riding.active ? stepOff() : touching.press())));
+
+  // The stones of the Windmoor and the crystals of the hidden cave know the same songs.
+  stones.round.onTune = (tune) => {
+    const { x, z } = player.body.position, first = !cave.song.tune;
+    if (Math.hypot(x - CONFIG.world.stones.x, z - CONFIG.world.stones.z) > CONFIG.answers.stones.hears * 0.5) return;
+    cave.song.tune = tune;
+    keepsake.write();
+    if (first && !places.found.has('cave')) ui.note('Such a song would echo beautifully behind falling water', 6);
+    else if (first) ui.note('The crystals in the cave would like this song', 5);
+  };
+  let waited = false;
+  cave.song.onWaiting = () => { if (!waited) ui.note('The crystals answer. They seem to wait for a song', 5); waited = true; };
+  cave.onAwake = () => {
+    sound.swell();
+    // The song climbs up through the roots, into the great tree above.
+    const { heroTree } = CONFIG.world, tree = world.trees.find((t) => t.species === 'hero' || Math.hypot(t.x - heroTree.x, t.z - heroTree.z) < 1);
+    if (tree) world.wakeTree(tree);
+    if (mode === 'play') ui.note('The cave remembers the song of the stones', 5);
+  };
+
+  // The great sky ray. It never asks for anything, so the notes only say what it does.
+  let offered = 0, asked = -1e9, up = 0;
+  const touchKey = () => { const [key] = settings.values.keys.touch; return key ? keyName(key) : 'the touch key'; };
+  const stepOff = () => {
+    if (riding.state !== 'air') return;
+    if (performance.now() - asked < 4000) return riding.leave();
+    asked = performance.now();
+    ui.note(`Press ${touchKey()} once more to get off here`, 4);
+  };
+  touching.offers = (eye, look) => riding.offers(eye, look);
+  touching.onRide = () => { if (riding.board()) great.call('touch', 3); };
+  riding.onFade = () => ui.blink();
+  riding.onState = (state) => {
+    if (state === 'air') ui.note('Look around as you like. It will bring you back here', 6);
+    if (state === 'ground') { asked = -1e9; offered = 9; }
+  };
+  great.onMood = (mood) => {
+    const here = mode === 'play' && !riding.active && world.wildlife.visitor.level === 'aloft';
+    if (here && mood === 'come') ui.note('The great sky ray is coming to the edge', 5);
+    if (here && mood === 'wait' && !great.ridden) ui.note('It waits for you at the edge', 5);
+  };
+  great.onHeard = () => { if (mode === 'play') { offered = 1; ui.note('A great sky ray has noticed you, out over the canyon', 5); } };
+  /** At night, the canyon lights up below those who fly over it. */
+  const below = { rings: 0, waves: 0 };
+  const wakeBelow = (dt: number) => {
+    const W = CONFIG.ride.wake;
+    if (riding.state !== 'air' || world.night < 0.3) return;
+    const { x, z } = great.ahead(W.ahead), at = { x, y: Math.max(world.land.height(x, z), world.water.levelAt(x, z, 0)), z };
+    if ((below.rings += great.speed * dt) > W.every) { below.rings = 0; lightRings.begin(at, world.colourAt(at, (great.flown * 0.0137) % 1), W.reach, W.strength * world.night); }
+    if ((below.waves += great.speed * dt) > W.waves) { below.waves = 0; world.waves.begin(at, undefined, 0.8); }
+  };
+  /** Once per visit, someone who looks around in the garden hears about the ray. */
+  const mention = (dt: number) => {
+    if (offered || mode !== 'play' || great.mood !== 'circle' || !world.garden.within(player.body.position)) return;
+    if ((up += dt) < 9) return;
+    offered = 1;
+    ui.note('A great sky ray circles out there. Sit down and be still, or hum to it', 7);
+  };
+
+  // Friendship with the young grazer, and what it knows about the canyon.
+  young.onNews = (what) => {
+    if (what === 'curious' && young.trust < 0.3) ui.note('The young grazer is curious. Stay still, and hum to it', 5);
+    if (what === 'friend') { ui.note('The young grazer trusts you. It will walk with you, and come when you hum', 7); keepsake.write(); }
+    if (what === 'lead') ui.note('It wants to show you something', 4.5);
+  };
+  places.onFound = (place) => { if (mode === 'play') ui.note(place.title, 4); };
+  ui.settings.remembers = () => {
+    const n = planting.count, trust = young.friend ? 'the young grazer is your friend' : young.trust > 0.12 ? 'the young grazer has begun to trust you' : '', plants = n ? `${n === 1 ? 'one plant grows' : `${n} plants grow`} here that you have planted` : '', all = [plants, trust].filter(Boolean).join(', and ');
+    return all ? `${all[0].toUpperCase()}${all.slice(1)}.` : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : null;
+  };
+  ui.settings.onForget = () => {
+    planting.clear();
+    touching.empty();
+    young.trust = 0;
+    places.found.clear();
+    cave.song.tune = null;
+    keepsake.write();
+  };
+
+  ui.onHold = (on) => { clock.held = on; };
+  ui.onTime = (hour) => clock.set(hour);
+  ui.settings.onQuality = (name) => changeQuality(name, clock);
+  ui.showTime(clock);
+  input.on('qualityLow', () => changeQuality('low', clock));
+  input.on('qualityMedium', () => changeQuality('medium', clock));
+  input.on('qualityHigh', () => changeQuality('high', clock));
+  settings.watch((v) => {
+    sound.volume(v.volume);
+    world.weather.mode = flags.bench ? (flags.rain ? 'rain' : 'dry') : flags.rain ? 'rain' : v.weather;
+    world.wind.strength.value = CONFIG.forest.wind.strength * (v.reducedMotion ? 0.4 : 1);
+    if (!flags.bench) resolution.enabled = v.dynamicResolution;
+    if (!v.dynamicResolution && resolution.scale < 1) { resolution.scale = 1; resize(); }
+  });
+  if (flags.rain) world.weather.rain = world.weather.wet = 1;
+  if (flags.stats) ui.toggleStats(true);
+  if (bench) ui.hideWelcome();
+  else ui.showWelcome(false);
+
+  renderer.setAnimationLoop((now: number) => {
+    timer.update(now);
+    // After a pause or a hidden tab, carry on gently instead of jumping ahead.
+    const real = Math.min(timer.getDelta(), 0.05), dt = photo.active ? 0 : real;
+    stats.begin(now);
+    input.poll(real);
+    if (photo.active) photo.update(input, real);
+    else {
+      great.update(dt, world.wildlife.visitor);
+      riding.update(dt);
+      mention(dt);
+      wakeBelow(dt);
+      player.wade = world.water.depthAt(player.body.position);
+      player.update(input, dt);
+      humming.update(dt, input.hum);
+      if (input.time) clock.shift(input.time * CONFIG.day.scrubSpeed * dt);
+      // Whoever turns the time ahead sees their plants grow.
+      hurry = Math.max(0, input.time) * (CONFIG.day.scrubSpeed / 24) * CONFIG.day.minutes * 60 * dt;
+      const want = settings.values.fov - (settings.values.reducedMotion ? 0 : CONFIG.stillness.narrow * still.value);
+      if (Math.abs(want - fov) > 0.01) {
+        camera.fov = fov = want;
+        camera.updateProjectionMatrix();
+      }
+    }
+    input.endFrame();
+    if (player.body.rescues !== rescues) { rescues = player.body.rescues; ui.blink(); }
+
+    const size = photo.size;
+    if (size && !exporting) {
+      exporting = true;
+      renderer.setPixelRatio(1);
+      renderer.setSize(size.width, size.height, false);
+    } else if (!size && exporting) {
+      exporting = false;
+      resize();
+    }
+    post.stillness.value = photo.active ? 0 : still.value;
+    post.blur.value = photo.active ? photo.blur : 1;
+    world.update(camera, presence(), dt, hurry);
+    hurry = 0;
+    camera.getWorldDirection(ahead);
+    const solid = world.physics.distance(camera.position, ahead, 80, player.body.collider) ?? 80;
+    if (!photo.active && !riding.active) touching.update(dt, camera.position, ahead, solid, input.touch);
+    const reach = riding.active ? null : touching.reach;
+    if (mode !== 'play' || !reach || reach.kind === 'ground') ui.reach(null);
+    else if (reach.kind === 'soil') ui.reach('soil', reach.why ? REFUSALS[reach.why] : '');
+    else ui.reach('plant' in reach && !touching.carried && planting.owns(reach.plant) ? 'own' : reach.kind);
+    post.update((photo.active && photo.focus) || Math.min(solid, world.wildlife.distance(camera.position, ahead)), real);
+    sound.update({ eye: camera.position, ahead, feet: player.body.position, still: still.value, speed: photo.active ? 0 : player.speed, wade: player.wade, brisk: input.brisk, flight: riding.active && !photo.active ? great.speed : 0 }, real);
+    world.reflect();
+    post.render();
+    photo.drawn();
+    stats.end();
+
+    if (bench) return bench.frame(now);
+    thrift.drawn(renderer.info.render.drawCalls);
+    thrift.update(real, () => world.triangles(camera));
+    keepsake.update(real);
+    sinceStats += real;
+    if (sinceStats >= CONFIG.hud.refreshSeconds) {
+      const sample = stats.take();
+      if (import.meta.env.DEV) samples.push(sample);
+      if (!photo.active && !exporting && resolution.update(sample, sinceStats)) resize();
+      ui.updateStats(sample, { ...info(), time: clock });
+      ui.showTime(clock);
+      sinceStats = 0;
+    }
+  });
+
+  if (import.meta.env.DEV) Object.assign(window, { virelune: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, planting, keepsake, thrift } });
+};
+
+start().catch((error: unknown) => {
+  console.error(error);
+  ui.problem(error instanceof NoGraphics
+    ? 'The graphics of this browser did not start.\n\nPlease quit the browser completely and open it again; closing the tab is not enough. If that does not help, check that hardware acceleration is on and that the browser is up to date.'
+    : `Virelune could not start.\n${error instanceof Error ? error.message : String(error)}`);
+});

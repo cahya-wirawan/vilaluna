@@ -1,0 +1,44 @@
+import { CONFIG, type QualityName, type QualityPreset } from '../config.ts';
+
+const KEY = 'virelune.quality';
+const isName = (v: string | null): v is QualityName => v === 'low' || v === 'medium' || v === 'high';
+
+const params = new URLSearchParams(globalThis.location?.search ?? '');
+
+const number = (name: string): number | undefined => {
+  const v = parseFloat(params.get(name) ?? '');
+  return Number.isFinite(v) ? v : undefined;
+};
+
+/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?fresh (forgets nothing, but neither reads nor writes what was planted) */
+export const flags = {
+  webgl: params.has('webgl'),
+  bench: params.has('bench'),
+  stats: params.has('stats'),
+  time: number('time'),
+  hold: params.has('hold'),
+  rain: params.has('rain'),
+  fresh: params.has('fresh'),
+  tag: params.get('tag') ?? '',
+};
+
+const stored = (): string | null => {
+  try { return localStorage.getItem(KEY); } catch { return null; }
+};
+
+const fromUrl = params.get('quality');
+const saved = stored();
+export const qualityName: QualityName = isName(fromUrl) ? fromUrl : isName(saved) ? saved : CONFIG.quality.default;
+export const quality: QualityPreset = CONFIG.quality.presets[qualityName];
+
+/** MSAA and shadow layout are fixed when the renderer starts, so a new preset restarts the page. The time of day comes along. */
+export const changeQuality = (name: QualityName, clock: { hour: number; held: boolean }): void => {
+  if (name === qualityName) return;
+  try { localStorage.setItem(KEY, name); } catch { /* private mode: the URL still carries it */ }
+  const url = new URL(location.href);
+  url.searchParams.set('quality', name);
+  url.searchParams.set('time', clock.hour.toFixed(2));
+  if (clock.held) url.searchParams.set('hold', '');
+  else url.searchParams.delete('hold');
+  location.replace(url);
+};

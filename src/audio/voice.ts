@@ -1,0 +1,153 @@
+import { CONFIG } from '../config.ts';
+import type { Engine, Place } from './engine.ts';
+import type { Harmony } from './harmony.ts';
+import { bell, bowl, harp, reed } from './instruments.ts';
+
+const A = CONFIG.audio.voice;
+
+/** What a hand can lie on, apart from animals. */
+export type Touched = 'tree' | 'lantern' | 'sail' | 'flower' | 'globe' | 'fern' | 'raft' | 'stone' | 'crystal' | 'water' | 'spring' | 'root' | 'ground' | 'sapling' | 'seed' | 'soil' | 'sprout' | 'back';
+
+/** The player's own hum, the flowers that answer it, and the notes that come from a touch. */
+export class Voice {
+  /** Steps of the last few hums. The music likes to pick them up later. */
+  readonly motif: number[] = [];
+  private readonly e: Engine;
+  private readonly harmony: Harmony;
+  private step = 2;
+  private note: { amp: GainNode; oscillators: OscillatorNode[]; chain: AudioNode[] } | null = null;
+
+  constructor(e: Engine, harmony: Harmony) {
+    this.e = e; this.harmony = harmony;
+  }
+
+  /** Starts to hum. Each hum moves on to a neighbouring note, so a few in a row make a small tune. */
+  begin(): void {
+    this.end();
+    const { e, harmony } = this, t = e.now + 0.01, leap = [2, -2, 1, 3, -1, -3][Math.floor(Math.random() * 6)];
+    let next = harmony.settle(this.step + leap);
+    if (next < -1 || next > 8 || next === this.step) next = harmony.settle(3);
+    this.step = next;
+    this.motif.push(next);
+    if (this.motif.length > 5) this.motif.shift();
+    const f = harmony.pitch(next), amp = e.gain(0), lips = e.filter('lowpass', 880, 0.6), nose = e.filter('bandpass', 290, 1.1), head = e.filter('bandpass', 1020, 5), body = e.gain(1.3), shine = e.gain(0.32), breath = e.gain(0.05);
+    amp.gain.setValueAtTime(0, t);
+    amp.gain.linearRampToValueAtTime(A.hum, t + 0.28);
+    const oscillators = (['sawtooth', 'triangle', 'sine'] as const).map((type, i) => {
+      const o = new OscillatorNode(e.ctx, { type, frequency: f * 0.95 }), g = e.gain([0.4, 0.55, 0.3][i]);
+      o.frequency.setValueAtTime(f * 0.95, t);
+      o.frequency.setTargetAtTime(f, t, 0.07);
+      o.detune.value = [4, -4, 0][i];
+      o.connect(g);
+      g.connect(nose); g.connect(head);
+      o.start(t);
+      return o;
+    });
+    const wave = new OscillatorNode(e.ctx, { frequency: 5.1 }), depth = e.gain(0);
+    depth.gain.setValueAtTime(0, t + 0.5);
+    depth.gain.linearRampToValueAtTime(f * 0.007, t + 1.5);
+    wave.connect(depth);
+    for (const o of oscillators) depth.connect(o.frequency);
+    wave.start(t);
+    const air = e.hiss('pink');
+    air.connect(breath).connect(nose);
+    nose.connect(body).connect(lips); head.connect(shine).connect(lips);
+    lips.connect(amp).connect(e.bus.voice);
+    this.note = { amp, oscillators: [...oscillators, wave, air as unknown as OscillatorNode], chain: [amp, lips, nose, head, body, shine, breath, depth] };
+  }
+
+  end(): void {
+    const n = this.note, { e } = this;
+    if (!n) return;
+    this.note = null;
+    n.amp.gain.cancelScheduledValues(e.now);
+    n.amp.gain.setTargetAtTime(0, e.now, 0.24);
+    n.oscillators.forEach((o) => o.stop(e.now + 1.8));
+    n.oscillators[0].onended = () => n.chain.forEach((c) => c.disconnect());
+  }
+
+  /** What a hand wakes: a run of plucked notes that climbs a tree, a handful of bells from a flower, or one soft note. */
+  touch(kind: Touched, at: Place, size: number): void {
+    const { e, harmony } = this, t = e.now + 0.02;
+    if (kind === 'stone' || kind === 'crystal' || kind === 'root') return; // these sing by themselves
+    if (kind === 'raft') return this.pad(at, size);
+    if (kind === 'sail') {
+      // The sails fill, one after the other, and the gust carries their tone away.
+      const out = e.place({ ...at, y: at.y + size * 0.6 }, 9, 0.8);
+      [-7, -3, 0, 4].forEach((step, i) => reed(e, out, harmony.pitch(harmony.settle(step)), t + 0.1 + i * 0.32, A.touch * (0.62 - i * 0.09), 5.2));
+      out.connect(e.bus.voice);
+      return;
+    }
+    const height = size;
+    if (kind === 'tree' || kind === 'lantern') {
+      const n = Math.min(10, 5 + Math.round(height / 3)), climb = (height * 0.8) / CONFIG.touch.climb;
+      let last = -99;
+      for (let i = 0; i < n; i++) {
+        const share = i / (n - 1), step = Math.max(last + 1, harmony.settle(-7 + Math.round(i * 2.2))), panner = e.place({ x: at.x, y: at.y + height * 0.7 * share, z: at.z }, 5, 1);
+        last = step;
+        harp(e, panner, harmony.pitch(step), t + 0.15 + share * climb, A.touch * (0.95 - 0.4 * share), 3.4);
+        panner.connect(e.bus.voice);
+      }
+      return;
+    }
+    const panner = e.place(at, 2.6, 1);
+    panner.connect(e.bus.voice);
+    // A seed: up into the hand, down into the ground, a sprout that climbs out of it, and the same way back.
+    const runs: Partial<Record<Touched, [steps: number[], apart: number, loud: number]>> = { seed: [[7, 11], 0.09, 0.5], soil: [[-3, -7], 0.16, 0.7], sprout: [[0, 2, 4, 7, 9, 11], 0.13, 0.5], back: [[11, 9, 7, 4, 2], 0.09, 0.45] }, run = runs[kind];
+    if (run) {
+      let last = -99;
+      run[0].forEach((step, i) => {
+        const note = harmony.settle(step), climbs = run[0][1] > run[0][0], next = i && climbs ? Math.max(last + 1, note) : note, f = harmony.pitch(next);
+        last = next;
+        harp(e, panner, f, t + i * run[1], A.touch * run[2], 2.2);
+        if (kind === 'seed' || kind === 'sprout') bell(e, panner, f * 2, t + i * run[1] + 0.03, A.touch * run[2] * 0.3, 2.4, 0.3);
+      });
+      return;
+    }
+    if (kind === 'flower' || kind === 'globe') {
+      let when = t;
+      for (let i = 0; i < 7; i++) { bell(e, panner, harmony.pitch(harmony.settle(9 + Math.floor(Math.random() * 12))), when, A.touch * (i ? 0.34 : 0.7), i ? 1.6 : 3, 0.35); when += 0.09 + 0.16 * Math.random(); }
+    } else if (kind === 'water' || kind === 'spring') bell(e, panner, harmony.pitch(harmony.settle(7)), t, A.touch * 0.55, 3.4, 0.2);
+    else harp(e, panner, harmony.pitch(harmony.settle(kind === 'fern' || kind === 'sapling' ? 7 : 2) + 0), t, A.touch * 0.55, 1.8);
+  }
+
+  /** Something further away answers a hand. `share`: 0..1, how high up its note is. */
+  answer(kind: 'lantern' | 'globe' | 'root' | 'spring', at: Place, share: number): void {
+    const { e, harmony } = this, t = e.now + 0.02, far = kind === 'root' ? 6 : 9, out = e.place(at, far, 0.8);
+    out.connect(e.bus.voice);
+    if (kind === 'lantern') {
+      // Deep glass, with its octave a moment later.
+      const f = harmony.pitch(harmony.settle(Math.round(-6 + share * 13)));
+      bell(e, out, f, t, A.touch * 0.95, 5, 0.22);
+      bell(e, out, f * 2, t + 0.22, A.touch * 0.24, 3.4, 0.15);
+    } else if (kind === 'root') harp(e, out, harmony.pitch(harmony.settle(Math.round(-5 + share * 19))), t, A.touch * 1.05, 3.6);
+    else {
+      const n = kind === 'spring' ? 9 : 3;
+      for (let i = 0; i < n; i++) bell(e, out, harmony.pitch(harmony.settle(kind === 'spring' ? 16 - i * 2 : 11 + Math.floor(Math.random() * 9))), t + i * (kind === 'spring' ? 0.11 : 0.17) + 0.05 * Math.random(), A.touch * (kind === 'spring' ? 0.6 : 0.3), 2.6, 0.3);
+    }
+  }
+
+  /** A singing stone. `first`: a hand has just woken it, so it rings a little louder. `pitch`: in a song, its note is given. */
+  stone(at: Place, step: number, first: boolean, pitch?: number): void {
+    const { e, harmony } = this, out = e.place(at, 6, 1);
+    out.connect(e.bus.voice);
+    bowl(e, out, pitch ?? harmony.pitch(harmony.settle(step - 3)), e.now + 0.02, A.stone * (first ? 1.5 : 1), 4.6);
+  }
+
+  /** A great pad gives way under a foot: a round, wet drum note that climbs along the row. */
+  pad(at: Place, share: number): void {
+    const { e, harmony } = this, t = e.now + 0.02, out = e.place(at, 4, 1), f = harmony.pitch(harmony.settle(Math.round(-7 + share * 16))), amp = e.envelope(t, A.touch * 1.25, 0.012, 1.1), tone = e.tone('sine', f, t, 2, [amp]);
+    tone.frequency.setValueAtTime(f * 0.86, t);
+    tone.frequency.exponentialRampToValueAtTime(f, t + 0.09);
+    tone.connect(amp).connect(out);
+    harp(e, out, f * 2, t + 0.03, A.touch * 0.34, 1.7);
+    out.connect(e.bus.voice);
+  }
+
+  /** A flower opens and gives one clear note. `index`: 0 for the nearest, rising with distance. */
+  flower(at: Place, seconds: number, index: number): void {
+    const { e, harmony } = this, panner = e.place(at, 3.2, 1.1), t = e.now + seconds, step = harmony.settle(harmony.chord[index % harmony.chord.length] + 7 + 7 * Math.floor(index / 4) % 14);
+    bell(e, panner, harmony.pitch(step), t, A.flower, 2.6, 0.5, [panner]);
+    panner.connect(e.bus.voice);
+  }
+}

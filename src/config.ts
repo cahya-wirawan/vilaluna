@@ -1,0 +1,1196 @@
+// Every tunable value in Virelune lives here.
+// This file is pure data: the browser game and the offline tools in /tools both import it.
+// Values marked [bake] shape the terrain mesh. After changing one, run `npm run bake`.
+//
+// Axes: +Y is up. -Z looks down the canyon, as in the opening view, so +Z is the high back wall,
+// +X is to the right and -X to the left. Units are metres.
+
+export type QualityName = 'low' | 'medium' | 'high';
+
+export interface QualityPreset {
+  /** Upper limit on rendered pixels. The canvas is scaled to fit, whatever the display density. */
+  maxPixels: number;
+  msaa: boolean;
+  shadowMapSize: number;
+  shadowCascades: number;
+  shadowDistance: number;
+  /** Top mip levels left out of GPU memory (0 = full 2K textures). */
+  skipMips: number;
+  anisotropy: number;
+  /** Multiplies every LOD switch distance. */
+  lodScale: number;
+  /** Glass bark and water bend the real scene behind them. Off, bark bends the sky only and water is plainly see-through. */
+  refraction: boolean;
+  /** Size of the mirror image in pools, as a share of the screen. 0 reflects the sky only. */
+  reflection: number;
+  /** Samples per pixel for occlusion and ground mist. Both run at half resolution. */
+  occlusionSamples: number;
+  mistSteps: number;
+  focusBlur: boolean;
+  bloomScale: number;
+  /** Number of moths, and of raindrops around the camera. */
+  moths: number;
+  rainDrops: number;
+}
+
+export const CONFIG = {
+  world: {
+    seed: 7341,
+    spawn: { x: 1, z: 39.5, yawDeg: 9, pitchDeg: -5 },
+    /** [bake] A low rise under the spawn point, for a view over the terraces. */
+    lookout: { x: 1, z: 40, radius: 7, height: 1.5 },
+
+    /** [bake] Terrace steps from the back wall to the rim. `edge` is the z of the step at x = 0. */
+    terraces: [
+      { edge: 36, drop: 9.4, wrap: 22, ramps: [16, -36] },
+      { edge: 4, drop: 8, wrap: 24, ramps: [31, -45] },
+      { edge: -32, drop: 7.4, wrap: 20, ramps: [13, -36] },
+    ],
+    cliffHalfWidth: 0.6, // [bake] horizontal half-width of a terrace cliff
+    /** [bake] Ramp half-length per metre of drop. 1.45 gives slopes of about 27 degrees at most. */
+    rampLength: 1.45,
+    rampHalfWidth: 3.4, // [bake]
+
+    /** [bake] Edges of the walkable area. */
+    halfWidth: 67,
+    backWall: 67,
+    frontRim: -63,
+
+    /** [bake] Canyon wall steps outside the walkable area: distance from the edge, and rise. */
+    wallSteps: [
+      { at: 1.5, rise: 11 },
+      { at: 9, rise: 15 },
+      { at: 19, rise: 18 },
+      { at: 33, rise: 15 },
+      { at: 52, rise: 10 },
+    ],
+    /** [bake] Wall height multipliers. The right side stays low so sunlight reaches the terraces. */
+    wallScale: { left: 1.15, back: 0.85, right: 0.42 },
+    /** [bake] The drop beyond the far rim of the Lowfen. Together with the step down into the fen it is 52 m deep. */
+    canyonSteps: [
+      { at: 0, drop: 7 },
+      { at: 6, drop: 13 },
+      { at: 15, drop: 20 },
+    ],
+
+    /**
+     * [bake] The Lowfen: a wide wetland below the front rim. `drop` is the step down from the lowest terrace,
+     * `water` the level of its shallow ponds. `bay` widens it to the right, below the cliffs of the heath.
+     * `causeways` are dry ways through it.
+     */
+    fen: {
+      drop: 12,
+      ramps: [24, -52],
+      farRim: -204,
+      water: -12.15,
+      /** The island of the elder, the largest lantern-cap. */
+      elder: { x: -8, z: -114, radius: 8 },
+      bay: { x: 92, z: -108, radius: 40 },
+      causeways: [
+        [[24, -84], [19, -98], [8, -110], [3, -124], [2, -140], [-10, -152], [-22, -168], [-30, -184], [-34, -200]],
+        [[-52, -84], [-50, -102], [-42, -116], [-34, -128], [-32, -142], [-22, -168]],
+        [[19, -98], [36, -97], [50, -106], [64, -112], [74, -96], [92, -90], [108, -98]],
+      ] as [number, number][][],
+    },
+    /**
+     * [bake] The Windmoor: a high, rolling heath to the right of the terraces, reached through a pass from the
+     * highest one. `x` and `z` are its middle, `halfX` and `halfZ` its size, `round` the radius of its corners.
+     */
+    heath: { x: 131, z: 10, halfX: 50, halfZ: 60, round: 28, level: 31, roll: 5.2, pass: { z: 50, halfWidth: 3.6, from: 61, to: 85 }, knoll: { x: 91, z: -30, radius: 9, height: 2.6 },
+      // A shallow dale that leads the brook of the heath to its fall into the bay of the fen.
+      dale: { path: [[121, -14], [112, -27], [106, -38], [102, -52]], width: 8, from: 30.6, to: 29.7 } },
+
+    /** The part of the world covered by the maps of the ground, of mist and of night light: middle and half width. */
+    map: { x: 36, z: -68, half: 148 },
+
+    /**
+     * [bake] Warm mineral pools. `level` is the height of the water; the ground around is shaped to hold it.
+     * The three steps form a chain of small basins, close enough for fish to leap between them.
+     */
+    pools: [
+      { name: 'main', x: -17, z: -8, rx: 11.5, rz: 9.5, depth: 1.5, level: 7.65 },
+      { name: 'upper', x: -20, z: 14, rx: 5.6, rz: 4.4, depth: 0.9, level: 15.4 },
+      { name: 'mirror', x: -7, z: 9, rx: 5.4, rz: 4, depth: 0.8, level: 15.22 },
+      { name: 'step1', x: -14.2, z: -20, rx: 3, rz: 2.1, depth: 0.7, level: 7.3 },
+      { name: 'step2', x: -11.8, z: -24, rx: 2.7, rz: 1.9, depth: 0.65, level: 6.95 },
+      { name: 'step3', x: -10, z: -27.6, rx: 2.3, rz: 1.6, depth: 0.6, level: 6.6 },
+      { name: 'lower', x: -5, z: -46, rx: 8.5, rz: 6.2, depth: 1.2, level: 0.08 },
+      { name: 'side', x: 37, z: -17, rx: 4.2, rz: 3.4, depth: 0.7, level: 7.42 },
+      // Deeper places in the Lowfen. They have no rim of their own, since the water goes on around them.
+      { name: 'basin', x: 3, z: -80, rx: 7, rz: 5.8, depth: 1.3, level: -12.15, open: true },
+      { name: 'eye', x: -15, z: -133, rx: 13, rz: 11, depth: 1.5, level: -12.15, open: true },
+      { name: 'west', x: -62, z: -122, rx: 8, rz: 7.5, depth: 1.2, level: -12.15, open: true },
+      { name: 'bay', x: 88, z: -110, rx: 13, rz: 10, depth: 1.4, level: -12.15, open: true },
+      { name: 'tarn', x: 121, z: -14, rx: 6, rz: 5, depth: 0.9, level: 30.5 },
+    ] as { name: string; x: number; z: number; rx: number; rz: number; depth: number; level: number; open?: boolean }[],
+    /** [bake] Streams run downhill along these points. Where the ground drops away, they become waterfalls. */
+    streams: [
+      { width: 1, path: [[-24, 74], [-25, 69], [-26, 60], [-27, 50], [-23, 39], [-21.5, 32], [-20, 22], [-20, 15]] },
+      { width: 0.85, path: [[-20, 13], [-19, 8], [-17.5, 3], [-17, -3]] },
+      { width: 0.7, path: [[-18, 13], [-14, 11.4], [-11, 9.8], [-8, 9]] },
+      { width: 0.62, path: [[-8, 8], [-9.6, 4], [-10.6, 0], [-12, -4]] },
+      { width: 0.9, path: [[-15.6, -13], [-14.2, -20]] },
+      { width: 0.8, path: [[-14.2, -20], [-11.8, -24]] },
+      { width: 0.75, path: [[-11.8, -24], [-10, -27.6]] },
+      { width: 0.95, path: [[-10, -27.6], [-9, -31], [-8, -36], [-6, -44]] },
+      { width: 1, path: [[-4, -48], [-2, -54], [1, -59], [2, -64], [2.6, -69], [3, -75], [3, -80]] },
+      { width: 1, path: [[121, -14], [112, -27], [106, -38], [102, -50], [100, -56], [98, -63], [96, -71], [94, -80], [91, -94], [88, -110]] },
+    ] as { width: number; path: [number, number][] }[],
+    streamDepth: 0.3, // [bake]
+    /** [bake:water] More mist runs down the terraces here, besides the mist that follows every stream. */
+    mistRivers: [
+      [[46, 62], [41, 46], [41, 30], [39, 12], [37, -2], [36, -17], [31, -30], [30, -42], [28, -55], [27, -70]],
+      [[-58, 30], [-54, 12], [-50, -6], [-47, -24], [-40, -42], [-36, -60]],
+    ] as [number, number][][],
+
+    /** [bake] A raised clearing kept for the hero tree. */
+    heroTree: { x: 9, z: 17, radius: 9, mound: 0.9 },
+
+    /** [bake] Rock spires. `top` is height above the terrace, or absolute when `canyon` is set. */
+    spires: [
+      { x: 47, z: -36, r: 2.6, top: 9, canyon: false },
+      { x: -53, z: 27, r: 3.0, top: 12, canyon: false },
+      { x: 50, z: 24, r: 2.2, top: 7, canyon: false },
+      { x: -34, z: -98, r: 8, top: 15, canyon: true },
+      { x: 27, z: -116, r: 10, top: 5, canyon: true },
+      { x: 15, z: -166, r: 11, top: 26, canyon: true },
+      { x: 55, z: -92, r: 6, top: 4, canyon: true },
+      { x: -66, z: -140, r: 9, top: 4, canyon: true },
+      { x: -28, z: -212, r: 11, top: 12, canyon: true },
+      { x: -72, z: -262, r: 13, top: 16, canyon: true },
+      { x: 12, z: -270, r: 15, top: 4, canyon: true },
+      { x: 74, z: -132, r: 5, top: 9, canyon: true },
+    ],
+
+    /**
+     * [islands] Floating rocks, made by `npm run bake:islands`. `x` and `z` are the middle, `bottom` the height of the
+     * lowest tip, `radius` that of the crown. Shapes are listed in tools/islandShapes.ts.
+     */
+    islands: {
+      seed: 9173,
+      rocks: [
+        { name: 'great', shape: 'bulb', x: -64, z: -106, bottom: 8, height: 47, radius: 17 },
+        { name: 'twin', shape: 'bulb', x: -22, z: -132, bottom: 11, height: 25, radius: 8 },
+        { name: 'carrot', shape: 'carrot', x: -50, z: -162, bottom: 32, height: 27, radius: 5.6 },
+        { name: 'hammer', shape: 'hammer', x: 50, z: -142, bottom: 9, height: 39, radius: 10.5, turnDeg: 190 },
+        { name: 'stack', shape: 'stack', x: 0, z: -186, bottom: 14, height: 30, radius: 9.5 },
+        { name: 'crumb', shape: 'carrot', x: 24, z: -160, bottom: 34, height: 13, radius: 3.4 },
+        { name: 'bay', shape: 'stack', x: 112, z: -122, bottom: 13, height: 27, radius: 8 },
+        { name: 'terrace', shape: 'bulb', x: 47, z: -38, bottom: 31, height: 21, radius: 6.8 },
+        { name: 'far', shape: 'bulb', x: -92, z: -290, bottom: 26, height: 64, radius: 24, distant: true },
+        { name: 'farther', shape: 'hammer', x: 46, z: -318, bottom: 14, height: 62, radius: 18, turnDeg: 20, distant: true },
+        { name: 'east', shape: 'bulb', x: 208, z: -62, bottom: 45, height: 40, radius: 13.5 },
+        { name: 'dawn', shape: 'stack', x: 206, z: 42, bottom: 54, height: 29, radius: 9 },
+        { name: 'garden', shape: 'table', x: -39, z: -9, bottom: 19.5, height: 17.5, radius: 10.5 },
+      ] as { name: string; shape: 'bulb' | 'carrot' | 'hammer' | 'stack' | 'table'; x: number; z: number; bottom: number; height: number; radius: number; turnDeg?: number; /** Too far away for anyone to come close. */ distant?: boolean }[],
+      /** Sagging roots from one rock to another, or to a pillar. `at` is where they join, as a share of a rock's height. */
+      bridges: [
+        { from: 'great', at: 0.21, to: { x: -36, y: 11, z: -98 }, sag: 7, radius: 1.25 },
+        { from: 'great', at: 0.3, to: 'twin', toAt: 0.2, sag: 9, radius: 1.05 },
+        { from: 'hammer', at: 0.1, to: { x: 29, y: 2.4, z: -118 }, sag: 4, radius: 1.3 },
+      ] as { from: string; at: number; to: string | { x: number; y: number; z: number }; toAt?: number; sag: number; radius: number }[],
+      /** Water that falls from a crown into a pool far below, and trees that grow up there. */
+      springs: [{ from: 'twin', towardDeg: -8, width: 0.85, into: 'eye' }, { from: 'garden', towardDeg: 0, width: 0.6, into: 'main' }],
+      trees: { great: 3, twin: 1, hammer: 2, stack: 1, terrace: 1, east: 2, dawn: 1 } as Record<string, number>,
+      /** Small stones that hover around the rocks. They rise and sink by `bob` metres and turn slowly. */
+      stones: { count: 46, size: [0.35, 1.7], bob: [0.15, 0.55], riseSeconds: [9, 17], turnSeconds: [70, 180] },
+      /**
+       * The one crown that people can reach: a garden on the rock of that name, and a bridge of living roots that leads up
+       * to it. Angles are seen from the middle of the garden: 0 is +X, 90 is +Z.
+       */
+      garden: {
+        /** Side with low plants only, for the view: its middle and half its width, in degrees. */
+        view: { deg: -62, half: 52 },
+        /** A rise at the edge of the view, a good place to sit. */
+        knoll: { deg: -80, off: 5.6, radius: 3.4, height: 0.65 },
+        /** The spring. Its water leaves toward the fall listed in `springs`. */
+        pool: { off: 3.7, radius: 1.5, depth: 0.42, below: 0.1 },
+        /** Plants by kind (see tools/plants.ts), and trees at chosen places. */
+        trees: [{ kind: 'tree0', deg: 152, off: 6.1, scale: 0.92 }, { kind: 'tree3', deg: 212, off: 5.6, scale: 0.86 }, { kind: 'tree4', deg: 46, off: 6.2, scale: 1.05 }],
+        plants: { fern0: 7, fern1: 7, bell0: 14, reed0: 4, cushion0: 5, cushion1: 4 } as Record<string, number>,
+        /** The bridge: where it leaves the land, how far it sags, its walkable width and the height of its handrails. */
+        bridge: { x: -47, y: 24.72, z: 40, sag: 1.5, sway: 1.4, width: 1.9, rail: 0.95 },
+      },
+    },
+
+    /** [forest] Great pads that lie across the pond called eye, one after the other: the way they follow, and the metres between them. */
+    pads: { way: [[-0.6, -130.6], [-5.6, -129.6], [-10.6, -130.2], [-15.2, -132.4], [-19.8, -134.9], [-24.2, -134.4], [-28.4, -132.8]] as [number, number][], every: 2.02, size: [0.9, 1.04] },
+    /**
+     * [bake] The cave behind the right-hand fall into the main pool. A passage bends out of sight and leads to a hall below the
+     * hero tree. `path`: x, floor, z and half width of the passage. `halls`: rounded rooms that run into each other, with the
+     * height of their ceiling. `seam`: from here inward the rock belongs to the cave and no longer to the cliff. `bend`: what
+     * lies beyond can't be seen from outside. `deep`: from here inward, outside can't be seen either.
+     */
+    cave: {
+      path: [[-10.3, 7.95, -0.4, 1.2], [-10.5, 7.95, 4.4, 1.2], [-9.4, 7.8, 7.2, 1.3], [-6.2, 7.35, 9, 1.35], [-2.6, 6.7, 11, 1.5], [1.2, 5.95, 13.8, 1.9]],
+      headroom: 2.75,
+      halls: [{ x: 5.5, z: 18, rx: 8.6, rz: 7.4, top: 12.3 }, { x: 12.5, z: 22, rx: 6.6, rz: 6.2, top: 10.8 }, { x: 3, z: 26, rx: 4.8, rz: 4.6, top: 9.8 }],
+      pillars: [{ x: 7.6, z: 24.4, r: 0.62 }, { x: 0.4, z: 20.6, r: 0.5 }],
+      pool: { x: 12.4, z: 21.4, r: 4.5, level: 5.2, depth: 0.7 },
+      seam: 2.6, bend: -5.2, deep: -4.6,
+      /** Dry ground beside the fall. A grazer that wants to show the cave goes this far. */
+      outside: { x: -6.6, z: -1.2 },
+      /** The crystals that sing: how many, and the height of the lowest and the highest one. The lowest is the tallest. */
+      voices: { count: 8, height: [2.3, 1.05] },
+      /** Small crystals, roots that hang down from the great tree, and stones that drip from the ceiling. */
+      small: 420, roots: 13, drips: 70,
+    },
+    /** [forest] A circle of singing stones on the Windmoor: its middle and radius, and their heights in metres, tallest first. */
+    stones: { x: 124.5, z: 34, radius: 4.3, count: 8, height: [2.55, 1.35] },
+
+    /** [bake] */
+    rocks: { fen: { large: 46, small: 130 }, heath: { large: 34, small: 90 } }, // the terraces keep the 534 in tools/terraces.json
+  },
+
+  /** The hidden cave: its light, its crystals and the song they remember. */
+  cave: {
+    /** Colours of the singing crystals, from the lowest note to the highest, and of the pool, the roots and the bend in the passage. */
+    colours: ['#5b5cff', '#2f8dff', '#19cfe0', '#1fe0a0', '#ffc04d', '#ff7a4a', '#ff5a9e', '#f0dcff'],
+    pool: '#12c9b8', root: '#ffb060', bend: '#2fb6d8',
+    /** Light of a crystal at rest, when it sings, and while the whole cave is awake. */
+    rest: 0.12, sung: 1.15, awake: 0.3,
+    /** Seconds that a sung note stays in the crystal, and how fast light climbs in it, in metres per second. */
+    fade: 1.9, climb: 3.4,
+    /** How far a crystal lights the rock, in metres, and how strongly. Gloss is the shine of wet stone. */
+    reach: 13, light: 10, gloss: 0.5,
+    /** Light that has bounced from wall to wall and reaches every corner. */
+    bounce: 4.2,
+    crystal: 1.35, roots: 0.85, motes: { count: 120, size: 0.011, glow: 1.5 },
+    /** Eyes get used to the dark: brightness of the picture inside, and the seconds it takes. */
+    exposure: 1.45, adaptSeconds: 2.2,
+    song: {
+      /** Seconds from one beat to the next. */
+      beat: 0.66,
+      /** The song of the singing stones: 0 is the lowest stone and 7 the highest, null is a rest. */
+      old: [3, null, 5, 4, null, 6, 5, null, 7, null, 6, 5, null, 4, 3, null, 5, null, 4, 1, null, 0] as (number | null)[],
+      /** Whoever plays a few notes hears them again after this many seconds of silence. */
+      echoAfter: 2.1, echoMost: 14, echo: 0.5,
+      /** Seconds that the cave stays awake after a whole song. */
+      awake: 48,
+    },
+  },
+
+  /** [forest] Values marked [forest] are used by `npm run bake:forest`, which grows and places all plants. */
+  forest: {
+    seed: 5209,
+    /** [forest] The terraces keep the 1180 plants listed in tools/terraces.json. These are the plants of the new regions. */
+    fen: { lanterns: 34, spacing: 7.5, rushes: 250, pads: 120, vines: 190 },
+    heath: { sails: 21, spacing: 9, globes: 52, cushions: 250, reeds: 60 },
+    /** [forest] Resolution of the map that tells grass how high and how fertile the ground is. */
+    fieldSize: 896,
+
+    wind: {
+      /** 0 is still air, 1 is a light breeze. */
+      strength: 1,
+      /** Degrees, like the sky: 0 blows down the canyon, 90 to the right. */
+      towardsDeg: -62,
+      gustMetres: 48,
+      gustSpeed: 2.6,
+      trunkSway: 0.011,
+      branchSway: 0.055,
+      flutter: 0.34,
+    },
+    /** Leaves turn toward the sun: the quickest and slowest ones take this many seconds. */
+    leafTurnSeconds: [5, 16],
+    /** 0 keeps leaves as they grew, 1 faces them fully to the light. */
+    leafTurn: 0.62,
+
+    leaf: {
+      /** From deep to fresh green; every plant has its own place between them. Only a few reach the accent. */
+      emerald: '#0e4a30',
+      green: '#2a7030',
+      lime: '#6f9c35',
+      accent: '#a04a9e',
+      /** Share of the undergrowth and hanging vines that wears the accent. */
+      accentShare: 0.08,
+      /** Light that has passed through a leaf shifts toward this. */
+      through: '#c9f060',
+      translucency: 1,
+    },
+    bark: {
+      /** Glass in the depth of a trunk, and the paler glass of its ridges and twigs. */
+      glass: '#a9c79a',
+      ridge: '#e2ead8',
+      sap: '#ffb648',
+      sapDeep: '#f0703a',
+      /** Speed of the rising sap in metres per second. */
+      sapSpeed: 0.22,
+      /** How far below the surface the sap appears, in metres. */
+      sapDepth: 0.11,
+      translucency: 1.25,
+      /** How much each metre of glass absorbs, for red, green and blue: bottle green in the trunk, clear in twigs. */
+      absorption: [1.15, 0.5, 1.05] as [number, number, number],
+      /** 1 lets all unabsorbed light through. Lower looks frosted. */
+      clarity: 0.8,
+      /** Glow that remains without any sunlight. The night waves in step 4 raise it. */
+      innerGlow: 0.3,
+    },
+    /** The thin, veined plants of the Lowfen and the Windmoor. */
+    skin: {
+      translucency: 1.1,
+      /** Light that has passed through, and their own faint light at night. */
+      through: '#d2f07a',
+      glow: '#9dffc8',
+      nightGlow: 0.75,
+      /** How far a gust fills a sail, in metres, and how far a pad sinks under something that passes. */
+      billow: 0.55,
+      dip: 0.12,
+    },
+    grass: { near: 6.3, far: 25, spacing: [0.17, 0.42], height: 0.19,
+      /** Tall feather-grass covers the Windmoor, sedge the Lowfen: how much taller they are, and the colour of the plumes. */
+      moor: 3.1, fen: 1.75, plume: '#d3e8b4' },
+    /** Distance in metres at which each level of detail hands over to the next. */
+    lod: { hero: 7, heroFar: 100, trees: [11, 40], shadow: 20, plants: [9, 22], plantCull: 62, vineCull: 130, skins: [9, 30], elder: 14 },
+  },
+
+  camera: { fov: 62, near: 0.12, far: 1600 },
+
+  player: {
+    height: 1.72,
+    eyeHeight: 1.6,
+    /** Only when a player asks for it: height of the sway, and steps per metre. */
+    headBob: { height: 0.022, side: 0.012, perMetre: 0.62 },
+    radius: 0.32,
+    walkSpeed: 2.1,
+    briskSpeed: 3.5,
+    /** Seconds to settle into a new speed. Higher feels softer. */
+    acceleration: 0.24,
+    gravity: 12,
+    maxFallSpeed: 14,
+    maxSlopeDeg: 44,
+    slideSlopeDeg: 58,
+    stepHeight: 0.36,
+    groundSnap: 0.45,
+    /** Seconds of smoothing on camera height, so steps and bumps glide. */
+    heightSmoothing: 0.11,
+    /** Falling below this height gently returns the player to the last safe spot. */
+    rescueBelow: -20,
+  },
+
+  /** Sitting still, anywhere. */
+  /** Seeds that are caught and planted. They stay in this browser, and keep growing while nobody is there. */
+  planting: {
+    /** Plants that can grow at the same time, and how many of them may be trees. */
+    most: 40,
+    trees: 14,
+    /** Seconds until a sprout stands there, and the share of its full height that it has by then. */
+    sproutSeconds: 7,
+    sprout: { tree: 0.12, small: 0.42 },
+    /** Minutes until it is grown. A day in the canyon lasts twelve. */
+    minutes: { tree: 30, small: 9 },
+    /** Height of a grown tree in metres, give or take. */
+    treeHeight: 5,
+    /** Metres between a new plant and others: from tree to tree, and around small plants. */
+    room: { tree: 2.7, small: 0.42 },
+    /** Poorest and steepest ground that takes a seed. */
+    soil: 0.2,
+    slope: 0.62,
+    /** How far from the middle of the view a drifting seed can be caught, in metres, and how far away. */
+    hand: 0.34,
+    reach: 2.6,
+    /** Seconds the key is held until a plant starts to turn back into a seed, and how long that takes. */
+    hold: 0.55,
+    back: 1.1,
+    /** Light around someone who carries a seed. */
+    lantern: { radius: 4.2, strength: 0.6 },
+  },
+  stillness: {
+    eyeHeight: 0.95,
+    /** Seconds to sit down, to settle completely, and to come back. */
+    sitSeconds: 1.8,
+    settleSeconds: 16,
+    wakeSeconds: 2.5,
+    /** Degrees by which the view narrows, how much the edges darken, and the share of the mouse speed that is left. */
+    narrow: 5,
+    vignette: 0.4,
+    lookSpeed: 0.55,
+  },
+
+  input: {
+    speedScale: 1,
+    mouseSensitivity: 1,
+    gamepadSensitivity: 1,
+    /** Radians per pixel of mouse travel at sensitivity 1. */
+    mouseRadians: 0.0017,
+    /** Radians per second at full stick at sensitivity 1. */
+    stickRadians: 1.9,
+    /** Seconds of look smoothing. 0 is raw input. */
+    lookSmoothing: 0.035,
+    stickDeadzone: 0.16,
+    pitchLimitDeg: 84,
+    /** KeyboardEvent.code values. Players can change them in the settings. */
+    keys: {
+      forward: ['KeyW', 'ArrowUp'],
+      back: ['KeyS', 'ArrowDown'],
+      left: ['KeyA', 'ArrowLeft'],
+      right: ['KeyD', 'ArrowRight'],
+      brisk: ['ShiftLeft', 'ShiftRight'],
+      /** Sit down and be still. Any step stands you up again. */
+      sit: ['KeyC', 'Space'],
+      /** Hold for a longer note. */
+      hum: ['KeyH'],
+      /** Touches whatever is close and in the middle of the view. */
+      touch: ['KeyE'],
+      photo: ['KeyP'],
+      rain: ['KeyR'],
+      stats: ['F3', 'Backquote'],
+      /** Hold down to move the time of day. */
+      timeBack: ['KeyK'],
+      timeAhead: ['KeyL'],
+      /** Holds the time of day, or lets it run again. */
+      hold: ['KeyT'],
+      qualityLow: ['Digit1'],
+      qualityMedium: ['Digit2'],
+      qualityHigh: ['Digit3'],
+    },
+  },
+
+  sky: {
+    /** Strength of full sunlight. `power` in the day table is a share of this. */
+    sunIntensity: 5.6,
+    /** Density of the stars, their size in radians, and their brightness. The band is a faint river of light among them. */
+    stars: { cells: 74, share: 0.17, size: 0.00125, brightness: 0.55, band: 0.02 },
+    clouds: { cover: 0.47, opacity: 0.42, drift: 0.0016 },
+    planet: {
+      azimuthDeg: -12,
+      elevationDeg: 15.5,
+      radiusDeg: 12.5,
+      /** Tilt of the rings toward the viewer, and their roll across the sky. */
+      ringOpening: 0.24,
+      ringRollDeg: -21,
+      ringInner: 1.28,
+      ringOuter: 2.25,
+      brightness: 0.6,
+      /** How much of the blue air is kept off the lit side, so that it stays amber. */
+      holdBackSky: 0.62,
+      /** Faint light on the night side, so the globe never vanishes against the sky. */
+      nightSide: 0.07,
+      dark: '#5a1c06',
+      amber: '#c9560a',
+      cream: '#ee9f3e',
+      ring: '#d98f45',
+    },
+  },
+
+  /**
+   * One day. Hours run from 0 to 24, and the whole cycle takes `minutes` of real time.
+   * Between two entries of `keys`, everything changes smoothly.
+   */
+  day: {
+    minutes: 12,
+    startHour: 9.6,
+    sunrise: 6,
+    sunset: 19,
+    /** Azimuth 0 looks down the canyon and 90 is to the right. The sun sets down the canyon, beside the planet. */
+    sun: { riseAzimuthDeg: 148, noonAzimuthDeg: 80, noonElevationDeg: 47, setAzimuthDeg: 13 },
+    /** At these hours light and shadows change over between the sun and the planet, fading out and in over `lampFade` hours. */
+    lampChange: [5.6, 19.35],
+    lampFade: 0.55,
+    /** Hours per second while a time key is held down. */
+    scrubSpeed: 2,
+    /**
+     * zenith, middle, horizon, glow: the sky, and the halo around the sun. `lamp` and `power`: colour and strength
+     * of the sun, or of the planet at night. `ambient` scales the light from the sky, `mist` the ground mist.
+     * `waves` is the strength of the light that passes from tree to tree.
+     */
+    keys: [
+      { hour: 0, zenith: '#16306e', middle: '#20637f', horizon: '#4f7aa8', glow: '#ff9a5a', brightness: 0.12, lamp: '#a0a8ff', power: 0.12, ambient: 2.9, exposure: 1.4, mist: 1, stars: 1, waves: 1, planetGlow: 0.3 },
+      { hour: 4.2, zenith: '#183370', middle: '#2c6888', horizon: '#6c7eae', glow: '#ff9a5a', brightness: 0.125, lamp: '#b4a8ff', power: 0.15, ambient: 2.9, exposure: 1.4, mist: 1.25, stars: 1, waves: 1, planetGlow: 0.35 },
+      { hour: 5.3, zenith: '#2a5484', middle: '#7486ac', horizon: '#e8988e', glow: '#ff9a78', brightness: 0.24, lamp: '#e0b0d8', power: 0.13, ambient: 2.1, exposure: 1.2, mist: 1.6, stars: 0.35, waves: 0.45, planetGlow: 0.25 },
+      { hour: 6.3, zenith: '#2f6a8a', middle: '#9aa2b2', horizon: '#ffb290', glow: '#ff9c62', brightness: 0.55, lamp: '#ffab70', power: 0.5, ambient: 1.05, exposure: 1.02, mist: 1.7, stars: 0, waves: 0, planetGlow: 0.1 },
+      { hour: 7.8, zenith: '#22668c', middle: '#7fb0ae', horizon: '#dcd9b8', glow: '#ffd08c', brightness: 0.76, lamp: '#ffe0b4', power: 0.9, ambient: 1, exposure: 0.95, mist: 1.3, stars: 0, waves: 0, planetGlow: 0 },
+      { hour: 10.5, zenith: '#1b5f8c', middle: '#6aa8ae', horizon: '#bcd8c6', glow: '#ffe2ae', brightness: 0.8, lamp: '#fff0d8', power: 1, ambient: 1, exposure: 0.95, mist: 1, stars: 0, waves: 0, planetGlow: 0 },
+      { hour: 14.5, zenith: '#1b5f8c', middle: '#6aa8ae', horizon: '#bcd8c6', glow: '#ffe2ae', brightness: 0.8, lamp: '#fff0d8', power: 1, ambient: 1, exposure: 0.95, mist: 1, stars: 0, waves: 0, planetGlow: 0 },
+      { hour: 17, zenith: '#1f5478', middle: '#83a6a0', horizon: '#e4cf9e', glow: '#ffc47c', brightness: 0.75, lamp: '#ffdca6', power: 0.95, ambient: 1, exposure: 0.95, mist: 1, stars: 0, waves: 0, planetGlow: 0 },
+      { hour: 18.5, zenith: '#25426b', middle: '#97828f', horizon: '#ff9a5c', glow: '#ff8038', brightness: 0.6, lamp: '#ff9a52', power: 0.8, ambient: 1, exposure: 1, mist: 1.1, stars: 0, waves: 0, planetGlow: 0 },
+      { hour: 19.35, zenith: '#2a3c70', middle: '#86698f', horizon: '#ff805a', glow: '#ff6a3c', brightness: 0.42, lamp: '#ff8048', power: 0.3, ambient: 1.75, exposure: 1.24, mist: 1.2, stars: 0.05, waves: 0.12, planetGlow: 0.3 },
+      { hour: 20.2, zenith: '#204070', middle: '#4a6e98', horizon: '#a4789a', glow: '#ff7a52', brightness: 0.2, lamp: '#d8a6dc', power: 0.11, ambient: 2.4, exposure: 1.36, mist: 1.1, stars: 0.6, waves: 0.75, planetGlow: 0.25 },
+      { hour: 21.3, zenith: '#16306e', middle: '#20637f', horizon: '#4f7aa8', glow: '#ff9a5a', brightness: 0.125, lamp: '#a0a8ff', power: 0.11, ambient: 2.9, exposure: 1.4, mist: 1, stars: 1, waves: 1, planetGlow: 0.3 },
+    ],
+  },
+
+  /** Slow waves of light that pass from tree to tree at night, like breathing. */
+  audio: {
+    /** Overall level at full volume, and the share that is left behind a menu. */
+    loudness: 1.6,
+    menuLevel: 0.3,
+    /** Volumes before the player changes them. */
+    volume: { master: 0.8, music: 0.7, nature: 0.8, animals: 0.8 },
+    echo: { level: 1.1, seconds: 4.6 },
+    /** Stillness: more bass in decibels, where highs begin to fade in hertz, and how much more echo there is. */
+    still: { bassDb: 5, highs: 5200, echo: 0.7 },
+    music: { pad: 0.075, lead: 0.12, drone: 0.1, swell: 0.03, /** Seconds per chord, and between phrases. */ chord: [15, 23], phrase: [6, 15] },
+    nature: { fall: 0.4, stream: 0.45, pool: 0.5, wind: 0.46, leaves: 0.08, /** The sail trees of the Windmoor, humming in the wind. */ sails: 0.5, rain: 0.26, drop: 0.09, bubble: 0.16, splash: 0.34, step: 0.18 },
+    animals: { hum: 0.17, young: 0.12, bite: 0.08, step: 0.3, wings: 0.11, chime: 0.03 },
+    voice: { hum: 0.085, flower: 0.1, touch: 0.12, stone: 0.1 },
+    /** The hidden cave: how long and how loud its echo is, how much of the outside is left deep inside, drops and crystals. */
+    cave: { echo: 1.5, seconds: 5.5, outside: 0.1, music: 0.4, drop: 0.12, air: 0.05, crystal: 0.13 },
+  },
+  photo: {
+    fov: [16, 95],
+    /** Metres per second, and how far the camera may leave the player. */
+    speed: 1.6,
+    reach: 14,
+    /** Longer side of a large picture, in pixels. */
+    longEdge: 3840,
+  },
+  /** Humming: what the player's voice does to the plants around. The voice itself is in `audio`. */
+  hum: {
+    /** Metres that a hum carries, and how fast it travels outward. */
+    reach: 11,
+    speed: 4.6,
+    openSeconds: 1.5,
+    staySeconds: 13,
+    closeSeconds: 7,
+    /** Seconds before the next hum can begin, and the longest breath. */
+    rest: 0.7,
+    longest: 4.5,
+    /** Light in opened plants, and in the ring that runs through the moss. */
+    glow: 0.5,
+    ring: 0.5,
+    colour: '#ffb070',
+  },
+  /** The living floor: what feet do to the plants they pass. */
+  floor: {
+    /** Metres around the player in which the ground remembers, and texels of the map that holds it. */
+    wide: 16,
+    mapSize: 128,
+    /** Grass bends away within `press` metres of a foot, and takes `rise` seconds to stand up again. */
+    press: 0.62,
+    rise: 4.5,
+    /** Ferns, reeds and flowers fold within this distance. Seconds to fold, to stay folded, and to open. */
+    fold: 1.25,
+    foldSeconds: 0.35,
+    foldStay: 1.8,
+    foldOpen: 3.4,
+    /** How far folding plants lean out of the way, in metres at their tips. */
+    lean: 0.24,
+    /** Glowing footprints: seconds until they have faded, brightness by night, colour, metres between steps, and how far apart left and right are. */
+    print: { seconds: 11, glow: 1.5, colour: '#5dffc4', stride: 0.74, apart: 0.13, length: 0.29 },
+    /** Light that a print lends to the grass and plants around it. */
+    printLight: 0.55,
+  },
+  /** The touch key: how far a hand reaches, and what answers it. The sounds are in `audio`. */
+  /**
+   * The great sky ray, which circles in front of the garden in the sky. It comes to whoever sits quietly up there, and carries
+   * them once around the whole canyon.
+   */
+  ride: {
+    span: 8.6,
+    /** What feels gentle: metres per second, metres per second² ahead and sideways, and radians per second of turning. Alone, it is quicker by `alone`, and by `eager` on top of that once it has heard someone. */
+    gentle: { speed: 6, push: 0.45, side: 0.85, turn: 0.2 },
+    alone: 1.35,
+    eager: 1.4,
+    beat: 0.24,
+    /** It comes when someone in the garden is as calm as this for some seconds, or at once when they hum. */
+    calm: 0.4,
+    patience: 2.5,
+    /** Seconds it waits at the edge while nobody is near, and seconds before a quiet person can call it again after it has left. */
+    waits: 45,
+    rest: 25,
+    /** Metres from which one can climb on. */
+    reach: 7.5,
+    /** Where one sits: height of the eyes above the back and metres ahead of the middle, or behind it if below 0. Seconds to climb on and off. */
+    seat: { up: 1.45, ahead: -0.95 },
+    climbSeconds: 4.6,
+    /** How far away it answers a hum. */
+    hears: 90,
+    /** At night the land below lights up: a ring of light every so many metres, how far ahead it begins, how far it reaches and how bright it is, and a wave through the trees every so many metres. */
+    wake: { every: 17, ahead: 17, reach: 27, strength: 1.7, waves: 75 },
+    /** Small sky rays that fly along over the Windmoor: metres aside, behind (ahead if below 0) and above. */
+    escort: [[-7.5, -5.5, -0.7], [8.2, -7.5, 0.2], [-11, -10.5, 0.9]],
+    /** Loudness of the air that streams past, of the slow wings, and of its own song while one sits right above it (share). */
+    voice: { air: 0.16, wings: 0.1, song: 0.62 },
+    /**
+     * Its ways through the air: x, height, z. They are smooth curves that pass close by these points, not exactly through them.
+     * `perch` is where it waits beside the garden. `come` and `leave` connect it with the circle. All are checked by tools/test-ride.ts.
+     */
+    perch: [[-46.6, 36.6, -24.9], [-35.6, 37.45, -21.7], [-24.6, 37.6, -18.9]],
+    circle: [[-53, 37.5, -53], [-48, 40, -37], [-30, 41.5, -32.5], [-5, 42, -34], [14, 42, -47], [15, 41, -70], [-4, 40, -86], [-29, 38, -82], [-47, 36.5, -70]],
+    come: { from: 7, via: [[-52, 35, -39]] },
+    leave: { via: [[-9, 39, -22], [7, 41, -33], [15.5, 42, -52]], to: 5 },
+    tour: [
+      // Out over the terraces and down along the falls into the Lowfen.
+      [-9, 37, -21], [6, 35.5, -34], [12, 32, -54], [9, 27, -74], [4, 21, -94], [0, 14.5, -114], [-5, 9, -133], [-13, 4.5, -151], [-28, 2, -163], [-44, 1, -160], [-51, 0, -143], [-52, -1, -124],
+      // Under the hanging root of the great rock, along the foot of the falls, and up through the bay.
+      [-55, -2, -106], [-54.5, -0.8, -89], [-44, 2.5, -76.5], [-27, 6, -73.5], [-7, 9.5, -77], [13, 13, -86], [34, 17, -98], [58, 22, -107], [82, 27, -104], [104, 32.5, -92], [118, 38, -74],
+      // Over the Windmoor and its singing stones.
+      [124, 43.5, -53], [128, 47.5, -30], [131, 49.5, -6], [131, 50, 16], [123, 50, 36], [106, 49, 46], [84, 47.5, 48], [62, 46, 49],
+      // Past the great tree, between its crown and the garden, and around to the edge.
+      [40, 43.5, 49], [18, 41, 47], [-1, 38.5, 41], [-13, 36, 27], [-17, 35, 9], [-16, 35.5, -10], [-16, 37, -30], [-24, 37, -48], [-40, 36, -56], [-53, 35, -48], [-54, 35.2, -33],
+    ],
+    /** Where someone stands who gets off on the way: x, z and direction. */
+    landings: [{ x: 1, z: 39.5, yaw: 9 }, { x: 4, z: -118, yaw: 108 }, { x: -28, z: -150, yaw: 141 }, { x: 124, z: 41, yaw: 0 }],
+    /** Where they stand after the flight, up in the garden. */
+    home: { x: -37.6, z: -15.4, yaw: -10 },
+  },
+
+  touch: {
+    /** Metres from the eyes. */
+    reach: { grazer: 3.4, water: 3.2, plant: 2.9, tree: 2.7, ground: 2.6 },
+    /** Seconds before the next touch. */
+    rest: 0.5,
+    /** Light in a touched tree: size of the glow under the palm, metres per second up the trunk, length of the trail, and seconds until all is dark again. */
+    palm: 0.42,
+    climb: 5,
+    trail: 2.6,
+    lastsSeconds: 11,
+    /** How much brighter it is by day, to be seen in the sun. */
+    dayBoost: 1.9,
+    sap: '#ffc061',
+    seed: '#8dffd8',
+    /** Light in the rings that a hand leaves on water. */
+    ringGlow: 0.3,
+    /** Light of an opened flower at night. */
+    bloom: 0.2,
+    /** `lift`: metres per second at which the seeds of a drift-globe rise. */
+    seeds: { most: 220, lift: 0.42, perFlower: 24, seconds: [11, 18], size: 0.024, glow: 1.7,
+      /** The one seed that a touched tree lets go: larger, brighter, and slower to sink. */
+      treeSize: 0.05 },
+    /** Animals: how calm the player must be for a grazer to lean in, and how long fish stay curious about rings in the water. */
+    calm: 0.3,
+    /** Metres by which its head comes closer than it would otherwise. */
+    lean: 0.45,
+    lureSeconds: 20,
+  },
+  rain: {
+    /** Seconds without rain and with rain, when the weather is left to itself. */
+    drySeconds: [260, 520],
+    rainSeconds: [80, 160],
+    fadeSeconds: 14,
+    wetSeconds: 38,
+    drySurfaceSeconds: 170,
+    /** Wetness of all surfaces at the end of a shower. */
+    wetness: 0.85,
+    /** Width and height in metres of the box around the camera that is filled with drops. */
+    box: [22, 11],
+    speed: 6.2,
+    slant: 0.13,
+    length: 0.26,
+    width: 0.0032,
+    opacity: 0.55,
+    rings: 0.34,
+    /** What clouds do to the light: share of sun, sky, stars, aurora and of the planet at night that is lost, and how much mist rises. */
+    sun: 0.62,
+    sky: 0.2,
+    stars: 0.75,
+    aurora: 0.35,
+    planet: 0.5,
+    /** Colour of rain clouds at night, lit from above by the aurora. */
+    nightClouds: '#7f8cff',
+    mist: 1.2,
+    clouds: 0.24,
+  },
+  /**
+   * Colours that wake after dark. Every region has three of its own; plants, moss, water and the lights in the air share
+   * them. All strengths are those of deep night, and fade with the stars.
+   */
+  night: {
+    colours: {
+      terraces: ['#17d9a8', '#2f7bff', '#ff4aa6'],
+      fen: ['#12e6c4', '#2a78ff', '#a03cff'],
+      moor: ['#35e08c', '#ffa62e', '#ff4a8c'],
+      /** The garden, the bridge and all floating rocks. */
+      aloft: ['#2fd0e8', '#7a5cff', '#ff58b8'],
+    },
+    /** Leaves of trees and vines, and of small plants; sap in the smaller trees. Only some leaves of a plant glow. */
+    leaf: 0.85,
+    undergrowth: 1.1,
+    sap: 0.3,
+    /** Thin skins of the fen and the heath, by the light their veins hold. */
+    skin: 1.6,
+    /** How dark their bodies are, so that the colours stand out. */
+    skinShade: 0.5,
+    /** Threads of light in the moss, and the tips of some blades of grass. */
+    moss: 0.7,
+    /** The same on cliffs. */
+    cliff: 0.1,
+    grass: 0.45,
+    /** Tiny living lights in the water. They gather where it moves. */
+    water: 0.8,
+    fall: 0.5,
+    /** What trees throw on the ground around them. */
+    lamp: 0.3,
+    /** Curtains of light in the sky. */
+    aurora: { strength: 0.3, low: '#22f0b4', middle: '#4a78ff', high: '#e04fc8' },
+    /** Lights that drift through the air around the player: number, box in metres, size and strength. */
+    motes: { count: 260, wide: 26, high: 3.6, size: 0.011, glow: 2.6 },
+  },
+  /** Rings of coloured light that spread from a hum, a singing stone, the roots of the bridge or falling light. */
+  rings: {
+    /** Metres per second, width of the bright front in metres, and seconds of light behind it. */
+    speed: 9,
+    width: 1.5,
+    trail: 0.8,
+    plants: 0.55,
+    ground: 0.8,
+    /** How far the ring of a hum goes, and how bright it is. Only at night. */
+    hum: { reach: 24, strength: 0.8 },
+  },
+  /** What the lands beyond the terraces do when someone touches them. */
+  answers: {
+    /** Lantern-caps pass a touch on: to how many others, how far, and how fast in metres per second. */
+    lanterns: { most: 8, within: 60, speed: 9, strength: 0.85, /** Metres that a touched one swings. */ swing: 0.16 },
+    /** A hand on a sail tree calls a gust: how fast it spreads, how far, how long it blows, and how strong it is. */
+    wind: { speed: 8.5, reach: 75, seconds: 3.4, strength: 0.95, /** Drift-globes let seeds go as it passes: how many of them, and how many seeds each. */ globes: 9, seeds: 10 },
+    /** Touching the roots of the bridge. */
+    roots: { reach: 52, strength: 1.5, notes: 11 },
+    /** Light poured into the spring of the garden falls with the water into the pool below. */
+    spring: { strength: 3.2, ring: { reach: 19, strength: 1.4 } },
+    /** Great pads carry you over the pond. Each one sings and lights up under your feet. */
+    pads: { above: 0.055, glow: 1.5, ring: { reach: 4.2, strength: 0.8 } },
+    /**
+     * Singing stones. A touch wakes a stone or puts it back to sleep. A light goes round the circle, `beat` seconds from one
+     * stone to the next, and whoever is awake sings as it passes. They fall asleep by themselves after `rounds`.
+     */
+    stones: { beat: 0.62, rounds: 45, hears: 70, ring: { reach: 6.5, strength: 0.36 }, glow: 1.7 },
+  },
+  waves: {
+    colours: ['#ff9d3c', '#ff6a55', '#ffe6cf'],
+    /** Metres per second from tree to tree, and up from the roots into the crown. */
+    speed: 6.5,
+    climb: 5.5,
+    /** Seconds a tree takes to brighten and to fade, and up to how long it hesitates before it answers. */
+    inhale: 1.9,
+    exhale: 4.2,
+    lag: 1.3,
+    /** Seconds from one wave to the next. Every other wave starts at the hero tree. */
+    every: 13,
+    /** Faint light that never quite leaves the trees at night. */
+    ember: 0.05,
+    leaf: 0.65,
+    bark: 1.15,
+    /** Brightness of ferns, reeds, flowers and vines compared with trees. */
+    undergrowth: 0.5,
+    /** Light that falls from the crowns on the ground, on water and into the mist. */
+    ground: 1.6,
+    water: 0.7,
+    mist: 2.4,
+    /** Size of the map that holds this light, and how far it reaches beyond a crown, as a multiple of its radius. */
+    mapSize: 224,
+    reach: 2.3,
+  },
+
+  wildlife: {
+    /** How animals judge the player. Calm runs from 0 (restless) to 1 (utterly still). */
+    calm: {
+      /** Slower than this counts as still, faster than `rushAbove` as rushing. Metres per second. */
+      stillBelow: 0.12,
+      rushAbove: 2.7,
+      /** Seconds until calm is full while sitting, and while standing, where it stops at `standing`. */
+      sitSeconds: 20,
+      standSeconds: 34,
+      standing: 0.62,
+      /** A slow walk settles here. Then seconds until calm is lost by walking and by rushing. */
+      walking: 0.22,
+      lostWalking: 3.5,
+      lostRushing: 0.9,
+    },
+    grazers: {
+      size: [1, 0.84],
+      /** They start here, and stay within `radius` of home most of the time. */
+      start: [{ x: 22, z: 22, yawDeg: 60 }, { x: 27, z: 15, yawDeg: -20 }],
+      /** Home drifts toward wherever the player lingers, over about this many seconds. */
+      home: { x: 14, z: 16, radius: 22, driftSeconds: 100 },
+      stayWithin: 15,
+      /** How far away they answer someone who hums. */
+      hears: 32,
+      /** Half the width of the body with some room to spare, in metres, and the steepest ground they take. */
+      girth: 1.25,
+      maxSlope: 0.66,
+      walkSpeed: 0.55,
+      leaveSpeed: 0.95,
+      turnRate: 0.36,
+      /** Seconds from one call to the next. The other one always answers. */
+      humEvery: [32, 58],
+      /** They look up when the player passes this close, at most every so many seconds. */
+      lookWithin: 14,
+      lookEvery: 22,
+      /** They move off when someone rushes about within this distance. */
+      shyWithin: 9,
+      /** They come to see a player this calm, from this far away, and stop with their body at the first distance, or at the second for someone they trust. */
+      visitCalm: 0.5,
+      visitWithin: 42,
+      visitDistance: [6.4, 3.7],
+      /** Lips never come closer to the eyes than this. */
+      nearestTouch: 0.75,
+      /** Distances in metres at which simpler bodies take over. */
+      lod: [11, 40],
+      /** The young one. It is shy at first, and gets to know someone who sits still and hums. */
+      young: {
+        size: 0.5,
+        /** How much larger its head is for its size. */
+        head: 1.2,
+        girth: 0.6,
+        gait: { turnRate: 1.7, turnSoft: 0.2, change: 2.2, step: [0.16, 0.8], tidy: 0.5, trot: [1.05, 1.7], bounce: 0.028, climb: 0.4 },
+        /** Metres per second: at a walk, at play, and to catch up with someone. */
+        walk: 0.8,
+        play: 2.1,
+        run: 4,
+        /** Trust gained per minute of quiet company, by a hum, and by a hand; lost by a fright. From `friend` on it walks along. */
+        trust: { sit: 0.13, hum: 0.045, hand: 0.1, scare: 0.03, friend: 0.72 },
+        /** Seconds before another hum, hand or fright counts again. */
+        rest: { hum: 7, hand: 14, scare: 12 },
+        /** How calm someone has to be for it to come, from how far, and how close: when it does not know you, and when it does. */
+        calm: 0.42,
+        within: 26,
+        distance: [8, 1.8],
+        /** Within these distances it hides from haste, notices a hum, and comes to a friend who hums. */
+        hides: 9,
+        hears: 26,
+        comes: 70,
+        /** Walking along: how near it stays, and when it has lost sight of you. */
+        beside: [2.1, 3.9],
+        lost: 46,
+        /** How far it strays from the bold grazer. */
+        stray: 6.5,
+        /** Seconds between games. */
+        playEvery: [35, 80],
+        /** Seconds of walking together until it wants to show you something, how far away that may be, and how far ahead it goes. */
+        showEvery: [70, 130],
+        showWithin: 130,
+        ahead: 8,
+      },
+    },
+    moths: {
+      flocks: 6,
+      /** Wingspan in metres, top speed in m/s, and full wing beats per second. */
+      span: 0.46,
+      speed: 1.9,
+      beat: 2.6,
+      /** They notice each other within `sight`, and keep `space` between them. */
+      sight: 3,
+      space: 0.65,
+      /** Seconds a flock stays in one place. */
+      stay: [26, 55],
+      /** Share of the moths that come to look at someone who sits still. */
+      curious: 0.3,
+      farthest: 75,
+      /** Their own light at night. */
+      nightGlow: 0.13,
+      amber: '#ff9a1f',
+      coral: '#ff4a35',
+      teal: '#0fb5a0',
+      blue: '#2a5cff',
+      violet: '#9a3df0',
+      pearl: '#ffe9c4',
+    },
+    fish: {
+      /** How many live in each pool at first, and how many fit in it. */
+      living: { main: 9, upper: 3, mirror: 3, step1: 1, step2: 1, step3: 1, lower: 5, basin: 3, eye: 8, west: 3, bay: 7, tarn: 2 } as Record<string, number>,
+      most: { main: 11, upper: 4, mirror: 4, step1: 2, step2: 2, step3: 2, lower: 5, basin: 4, eye: 9, west: 4, bay: 8, tarn: 3 } as Record<string, number>,
+      length: [0.72, 1.35],
+      speed: 0.36,
+      /** How far the swimming wave turns from head to tail, in radians. */
+      wave: 8,
+      /** Seconds between leaps, how high they rise above the water, and how close the player must be. */
+      leaps: { wait: [5, 13], height: [0.55, 0.95], within: 42 },
+      farthest: 60,
+      lift: 2,
+      nightGlow: 0.5,
+      coral: '#ff5a3c',
+      teal: '#12a7a0',
+      violet: '#8f68dc',
+      amber: '#ffa838',
+      pearl: '#fff0da',
+    },
+    /** Tall waders of the fen. */
+    striders: {
+      home: { x: -14, z: -138, radius: 50 },
+      size: [1.06, 1, 0.82],
+      /** Room around the body in metres, steepest ground, and deepest water they walk into. */
+      needs: { girth: 0.95, slope: 0.6, depth: 0.88 },
+      gait: { turnRate: 0.42, stride: [0.62, 0.95], change: 0.4 },
+      walkSpeed: 0.52,
+      leaveSpeed: 1.05,
+      stayWithin: 16,
+      /** They come to see a player this calm, from this far away, and stop at the first distance, or at the second for someone they trust. */
+      visitCalm: 0.5,
+      visitWithin: 34,
+      visitDistance: [4.4, 2.5],
+      lookWithin: 17,
+      shyWithin: 10,
+      /** Seconds from one song to the next, and how far away they hear someone who hums. */
+      callEvery: [38, 70],
+      hears: 38,
+      lod: [13, 38],
+      voice: { call: 0.065, drip: 0.05 },
+      nightGlow: 0.85,
+      back: '#1f6a58',
+      dusk: '#123c3a',
+      pearl: '#efe2c8',
+      plume: '#3f8f4c',
+      plumeTip: '#d6cf7a',
+      leg: '#25403f',
+      coral: '#ff6f4e',
+      amber: '#ffb347',
+      glow: '#7dffd2',
+    },
+    /** Snails with shells of glowing glass. */
+    snails: {
+      home: { x: -14, z: -138, radius: 50 },
+      count: 16,
+      /** How many of them climb trees, and how high they go, in metres. */
+      climbers: 5,
+      climb: [0.45, 1.7],
+      size: [0.25, 0.45],
+      needs: { girth: 0.3, slope: 0.8, depth: 0.015 },
+      /** Metres per second. */
+      speed: 0.02,
+      /** They draw in when someone hurries past within `shyWithin`, or puts a foot down closer than `tooClose`. Then seconds until they peek out. */
+      shyWithin: 2.8,
+      tooClose: 0.34,
+      hideSeconds: [3.2, 6.5],
+      /** Light they leave on the ground: size in metres and strength. */
+      trail: { radius: 0.24, strength: 0.42 },
+      lod: 11,
+      farthest: 55,
+      nightGlow: 1.15,
+      voice: { chime: 0.045 },
+      amber: '#ffab3d',
+      coral: '#ff6b52',
+      teal: '#1fc7a6',
+      pearl: '#ffe8c6',
+      skin: '#8fa58c',
+      skinDark: '#3f5a52',
+    },
+    /** Gliders over the heath. */
+    rays: {
+      home: { x: 130, z: 10, radius: 42 },
+      count: 8,
+      span: [2.2, 3.4],
+      /** Lowest and highest flight in metres, counted from the ground in the middle of their home, and least room to the ground and to crowns below. */
+      height: [3.5, 15.5],
+      clearance: 2.2,
+      /** They also fly out this far over the land beyond the edge, in the direction `towards`. */
+      beyond: { x: -1, z: 0, metres: 25 },
+      /** Metres per second while gliding, and passing by a player. Then the fastest turn in radians per second. */
+      speed: 3.5,
+      passSpeed: 2.5,
+      turnRate: 0.6,
+      /** Full wing beats per second. */
+      beat: 0.42,
+      /** Seconds from one low pass to the next, how calm the player must be, and how close they come: metres aside, and above the eyes. */
+      passEvery: [38, 75],
+      passCalm: 0.3,
+      passBy: { aside: 1.9, above: 0.55 },
+      callEvery: [22, 46],
+      hears: 60,
+      lod: 13,
+      farthest: 190,
+      voice: { call: 0.13, wings: 0.06 },
+      nightGlow: 0.9,
+      top: '#0f5f56',
+      leaf: '#3fae6a',
+      belly: '#f3e6cf',
+      amber: '#ffb54a',
+      coral: '#ff7657',
+      glow: '#86ffe0',
+    },
+    /** Round feathery hoppers of the heath, who let the wind carry them. */
+    tumblers: {
+      home: { x: 130, z: 10, radius: 40 },
+      count: 14,
+      /** Width of the rolled-up ball in metres. */
+      size: [0.3, 0.45],
+      needs: { girth: 0.35, slope: 0.62, depth: 0.01 },
+      hop: { length: 0.62, height: 0.2, seconds: 0.42 },
+      /** A gust this strong makes them curl up. Then how hard it pushes, and how fast they may roll. */
+      gust: 0.42,
+      push: 3.1,
+      rollSpeed: 2.6,
+      shyWithin: 5.5,
+      /** They come to a player this calm, the bold ones first, from this far away, and sit down around them this close. */
+      visitCalm: [0.32, 0.8],
+      visitWithin: 24,
+      visitDistance: [0.95, 2.3],
+      hears: 26,
+      lod: 9,
+      farthest: 85,
+      voice: { chirp: 0.05, purr: 0.12, rustle: 0.05 },
+      nightGlow: 0.7,
+      cream: '#f4e6cb',
+      sage: '#7fae7c',
+      teal: '#2c8f83',
+      amber: '#ffb257',
+      coral: '#ff7d5c',
+      glow: '#8dffd0',
+    },
+    look: {
+      hide: '#8d7480',
+      hideDark: '#5f4d5c',
+      belly: '#cfae9b',
+      /** Metres covered by one repeat of the scans, and how deep they look. */
+      hideTile: 0.85,
+      mossTile: 0.8,
+      relief: 0.55,
+      iris: '#8a4a1c',
+      /** Pores along the neck that light up with the voice. */
+      pore: '#ffc37a',
+      poreGlow: 2.4,
+      fanInner: '#8f5f6c',
+      fanRim: '#e88b62',
+    },
+  },
+
+  light: {
+    /** 'aces' has more contrast and colour, 'agx' is softer. */
+    toneMapping: 'aces' as 'aces' | 'agx',
+    /** Strength of the HDR environment baked from the sky. */
+    environment: 2.2,
+    /** Colour of sunlit rock, used as bounce light from below. */
+    bounce: '#6d7a55',
+    bounceStrength: 0.85,
+    /** Per cascade, near to far. Far cascades use simpler meshes and need more slack. */
+    shadowNormalBias: [0.05, 0.12, 0.3],
+    shadowBias: -0.0003,
+    shadowRadius: 1.6,
+  },
+
+  haze: {
+    /** General air: density at y = 0, and the height over which it thins out. */
+    air: { density: 0.0021, falloff: 60 },
+    /** Mist lying in the canyon below the rim. */
+    mist: { density: 0.035, level: -36, falloff: 8 },
+    /** Mist never hides more than this share of the view. */
+    maxOpacity: 0.985,
+  },
+
+  water: {
+    /** Light lost per metre of water, for red, green and blue. Red goes first, which makes the depths teal. */
+    absorption: [1.75, 0.5, 0.56] as [number, number, number],
+    /** Milky minerals that scatter sunlight back out of the water. */
+    milk: '#4fc4b4',
+    milkiness: 0.34,
+    /** Strength of the small wind ripples, and of the rings made by falls, feet and, later, fish and rain. */
+    ripples: 0.05,
+    rings: 0.075,
+    roughness: 0.09,
+    refraction: 0.55,
+    /** Average colour of the bed. Only Low uses it, where the water can't see the picture behind it. */
+    bed: '#b39b7a',
+    /** Share of light mirrored when looking straight down, and how fast it grows toward the horizon (real water: 0.02 and 5). */
+    mirror: { least: 0.05, falloff: 3.7 },
+    caustics: 0.75,
+    foam: '#fff3e2',
+    /** Reflections are drawn once per frame for the nearest pool in view. */
+    reflection: { within: 70, fadeSeconds: 0.5, plants: 34, /** The fen mirrors a round patch ahead of the camera, while that is no higher above the water than `below`. */ fen: { ahead: 22, radius: 32, below: 6 } },
+    /** Pools hold you up at this depth, so the view always stays above water. */
+    wadeDepth: 0.85,
+    /** Share of the walking speed that is left when wading at full depth. */
+    wadeSpeed: 0.55,
+    /** [bake:water] Falls look calmer in slightly weaker gravity. */
+    fall: { gravity: 6.4, colour: '#eef8f2', /** Where it bends over the lip. */ clear: '#7ccbb9', drops: 90 },
+    /** Drops thrown up by one splash. */
+    burstDrops: 26,
+    mist: {
+      /** [bake:water] Resolution of the map that tells mist where to run. */
+      mapSize: 448,
+      /** Density of the ground mist and of the spray below falls, per metre. */
+      density: 0.075,
+      spray: 0.16,
+      /** How fast mist drifts down the canyon, in metres per second. */
+      drift: 0.55,
+      /** Strength of the light shafts between trees, and how far mist and shafts reach. */
+      shafts: 0.0095,
+      reach: 95,
+    },
+  },
+
+  post: {
+    /** Darkening in corners and under leaves. `radius` in metres. */
+    occlusion: { strength: 0.85, radius: 0.55 },
+    bloom: { strength: 0.22, radius: 0.55, threshold: 1.1 },
+    /** Focus follows what you look at. `near` and `far` are blur strengths, 0 to 1. */
+    focus: { near: 0.8, far: 0.35, seconds: 0.55, range: 0.65 },
+  },
+
+  ground: {
+    /** Metres covered by one texture repeat. */
+    scale: { soil: 2.4, moss: 2.8, gravel: 2.6, rock: 3.2, cliff: 5.8, bark: 1.15 },
+    /** Rock switches to a scan enlarged this much with distance, which hides the repeats. */
+    cliffFarScale: 5.3,
+    farScale: 4.7,
+    normalStrength: { ground: 1.0, cliff: 1.15 },
+    mossDeep: '#175c3a',
+    mossFresh: '#54852f',
+    /** Moss and grass in the Lowfen and on the Windmoor. */
+    regions: { fenDeep: '#115848', fenFresh: '#3f8a4a', moorDeep: '#2c7443', moorFresh: '#6aa84f' },
+    /** How much of the open ground moss and grass cover, 0 to about 0.3. */
+    mossCover: 0.17,
+    /** Moss that clings to the cliffs, 0 for bare stone. */
+    cliffMoss: 0.85,
+    soilTint: '#968f7c',
+    gravelTint: '#b5b2a2',
+    cliffStone: '#9c9a8c',
+    cliffCream: '#d3d2c0',
+    cliffUmber: '#585f5a',
+    /** Floating rocks: the roots between them, and how dark it is between the leaves of their bushes. */
+    rootWood: '#6d6a50',
+    /** Moss on roots aloft that glows faintly at night, so that the way up can be found. */
+    rootGlow: 0.55,
+    rootGlowColour: '#5dffc4',
+    bushShade: 0.2,
+    mineral: '#fff0d6',
+    /** Green light that reaches the ground through leaves. */
+    leafLight: 0.8,
+    leafLightColour: '#cfee8c',
+    /** 0 = dry. The weather drives this while playing. */
+    wetness: 0,
+  },
+
+  /** `islands`: as many times the size of a floating rock. `islandLeaves`: share of its leaves kept at the middle level. */
+  lod: { terrain: [8.5, 43], rocks: [14, 38], rockCull: 150, islands: [24, 48], islandLeaves: 0.5, stones: 34 },
+
+  quality: {
+    default: 'medium' as QualityName,
+    presets: {
+      low: { maxPixels: 1280 * 720, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 80, skipMips: 1, anisotropy: 2, lodScale: 0.7, refraction: false, reflection: 0, occlusionSamples: 5, mistSteps: 7, focusBlur: false, bloomScale: 0.25, moths: 56, rainDrops: 600 },
+      medium: { maxPixels: 1920 * 1080, msaa: true, shadowMapSize: 2048, shadowCascades: 3, shadowDistance: 118, skipMips: 0, anisotropy: 4, lodScale: 0.8, refraction: true, reflection: 0.4, occlusionSamples: 8, mistSteps: 9, focusBlur: true, bloomScale: 0.25, moths: 96, rainDrops: 1400 },
+      high: { maxPixels: 2560 * 1440, msaa: true, shadowMapSize: 3072, shadowCascades: 3, shadowDistance: 190, skipMips: 0, anisotropy: 8, lodScale: 1.5, refraction: true, reflection: 0.55, occlusionSamples: 14, mistSteps: 20, focusBlur: true, bloomScale: 0.5, moths: 160, rainDrops: 2600 },
+    } satisfies Record<QualityName, QualityPreset>,
+  },
+
+  /** Keeps the triangles of a frame below their limit on Low and Medium: plants simplify a little sooner from `above` this share on, up to `most` times, and recover below the other. Looked at every so many seconds.
+   * `calls`: with more draw calls than this, planted ones leave out distant shadows and mirror images of their own, until there are `spare` fewer. */
+  thrift: { every: 0.2, triangles: 1_500_000, above: 0.975, below: 0.92, pace: 0.4, back: 0.03, most: 1.6, calls: 284, spare: 14 },
+
+  dynamicResolution: {
+    enabled: true,
+    targetFps: 60,
+    minScale: 0.6,
+    step: 0.1,
+    /** Seconds between changes. */
+    cooldown: 1.5,
+    /** After this many smooth seconds, try a sharper picture. The wait doubles each time that fails. */
+    retrySeconds: 10,
+  },
+
+  hud: { refreshSeconds: 0.5 },
+
+  startup: { /** Seconds to wait for the browser's graphics before telling the player. */ graphicsPatience: 5 },
+
+  /** Viewpoints measured by ?bench. */
+  bench: {
+    secondsPerView: 2,
+    views: [
+      { name: 'arrival', x: 1, z: 39.5, yawDeg: 9, pitchDeg: -5 },
+      { name: 'hero-clearing', x: 4, z: 28, yawDeg: -20, pitchDeg: 12 },
+      { name: 'under-the-crown', x: 13, z: 21, yawDeg: 60, pitchDeg: 38 },
+      { name: 'main-pool', x: -4, z: -12, yawDeg: 78, pitchDeg: -5 },
+      { name: 'looking-back', x: 8, z: -52, yawDeg: 172, pitchDeg: 6 },
+      { name: 'rim', x: -2, z: -57, yawDeg: 14, pitchDeg: -12 },
+      { name: 'left-wall', x: -48, z: 10, yawDeg: 70, pitchDeg: 14 },
+      { name: 'across', x: -52, z: -20, yawDeg: -100, pitchDeg: 2 },
+      { name: 'ground', x: 24, z: 14, yawDeg: 140, pitchDeg: -42 },
+      { name: 'fen', x: 18, z: -92, yawDeg: 24, pitchDeg: -3 },
+      { name: 'elder', x: 6, z: -122, yawDeg: 52, pitchDeg: 10 },
+      { name: 'fen-looking-back', x: -30, z: -180, yawDeg: 192, pitchDeg: 5 },
+      { name: 'bay', x: 92, z: -92, yawDeg: 178, pitchDeg: 12 },
+      { name: 'heath', x: 125, z: 20, yawDeg: -30, pitchDeg: -3 },
+      { name: 'heath-edge', x: 100, z: -46, yawDeg: 30, pitchDeg: -10 },
+      { name: 'root-bridge', x: -43.5, z: 24, yawDeg: -4, pitchDeg: 4, aloft: true },
+      { name: 'garden', x: -41, z: -4, yawDeg: -28, pitchDeg: -8, aloft: true },
+    ] as { name: string; x: number; z: number; yawDeg: number; pitchDeg: number; aloft?: boolean }[],
+  },
+};

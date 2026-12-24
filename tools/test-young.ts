@@ -1,0 +1,217 @@
+// Makes friends with the young grazer, without a browser: node tools/test-young.ts [--part k/n]
+import { readFile } from 'node:fs/promises';
+import { Vector3 } from 'three/webgpu';
+import { CONFIG } from '../src/config.ts';
+import { bridgeFoot, obstaclesOf } from '../src/world/colliders.ts';
+import type { ForestPlan } from '../src/world/forestPlan.ts';
+import type { GardenPlan } from '../src/world/garden.ts';
+import { unpackMap } from '../src/world/packed.ts';
+import { Land } from '../src/world/land.ts';
+import { stoneBodies, stoneSpots } from '../src/world/stoneCircle.ts';
+import type { RockRow } from '../src/world/rocks.ts';
+import { Calm, type Visitor } from '../src/wildlife/calm.ts';
+import { Herd } from '../src/wildlife/grazers.ts';
+import { EVERYWHERE, Paths, type Spot } from '../src/wildlife/paths.ts';
+import type { Doing } from '../src/wildlife/youngGrazer.ts';
+
+const ASSETS = new URL('../public/assets/', import.meta.url).pathname, DT = 1 / 60;
+const [part, parts] = (process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '1/1').split('/').map(Number);
+let failed = 0;
+const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fail'}  ${text}`); if (!ok) failed++; };
+const json = async <T>(file: string) => JSON.parse(await readFile(ASSETS + file, 'utf8')) as T;
+
+const land = new Land(await unpackMap(new Uint8Array(await readFile(ASSETS + 'field.bin')).buffer, CONFIG.forest.fieldSize)), plan = await json<ForestPlan>('forest.json'), { rocks } = await json<{ rocks: RockRow[] }>('rocks.json'), { garden } = await json<{ garden: GardenPlan }>('islands.json');
+const obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, (x, z) => land.height(x, z)), ...stoneBodies(stoneSpots((x, z) => land.height(x, z)))], terraces = new Paths(land, obstacles), wide = new Paths(land, obstacles, EVERYWHERE);
+
+/** Milliseconds that this thread has worked. Other programs, and other parts of the test beside it, don't count. */
+const worked = () => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000; };
+/** A player and a herd of their own for each story. */
+const story = (trust = 0) => {
+  const herd = new Herd(land, terraces, wide), young = herd.young!, mother = herd.all[0], calm = new Calm();
+  young.trust = trust;
+  const visitor: Visitor = { x: 1, y: land.height(1, 39.5), z: 39.5, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' };
+  const worst = { slide: 0, strain: 0, jump: 0, buried: 0, inside: 9, adults: 9, near: 9, slow: 0 }, last = { feet: young.walker.feet.map((f) => ({ ...f })), stands: [true, true, true, true], head: new Vector3(), set: false }, lips = new Vector3(), eye = new Vector3(), did = new Map<Doing, number>();
+  const step = () => {
+    calm.update(DT, visitor.speed, visitor.sitting);
+    visitor.calm = calm.value; visitor.alarm = calm.alarm;
+    const before = worked(), jumped = { x: young.x, z: young.z };
+    herd.update(DT, visitor.level !== 'land' ? { ...visitor, z: visitor.z + 500, calm: 0, alarm: 0, speed: 0, sitting: false } : visitor, visitor);
+    worst.slow = Math.max(worst.slow, worked() - before);
+    did.set(young.doing, (did.get(young.doing) ?? 0) + DT);
+    const w = young.walker, carried = last.stands, away = Math.hypot(young.x - jumped.x, young.z - jumped.z) > 1;
+    last.stands = w.feet.map((_, i) => w.stands(i));
+    w.feet.forEach((f, i) => { if (carried[i] && last.stands[i] && !away) worst.slide = Math.max(worst.slide, Math.hypot(f.x - last.feet[i].x, f.z - last.feet[i].z)); worst.buried = Math.min(worst.buried, f.y - land.height(f.x, f.z)); Object.assign(last.feet[i], f); });
+    if (process.env.STRAIN && young.pose.strain > 0.05 && young.pose.strain > worst.strain) console.log('strain', young.pose.strain.toFixed(3), young.doing, 'speed', w.speed.toFixed(2), 'turning', w.turning.toFixed(2), 'pitch', w.pitch.toFixed(2), 'lift', w.lift.toFixed(3), 'low', (young.y - young.stance.y).toFixed(2), 'stands', w.feet.map((_, i) => Number(w.stands(i))).join(''), 'feet', w.feet.map((f) => Math.hypot(f.x - w.x, f.z - w.z).toFixed(2)).join(' '));
+    worst.strain = Math.max(worst.strain, young.pose.strain * young.size);
+    const head = young.pose.at[7];
+    if (!Number.isFinite(head.x + head.y + head.z)) throw new Error('not a number');
+    if (last.set && !away) worst.jump = Math.max(worst.jump, head.distanceTo(last.head) / DT - w.speed);
+    last.head.copy(head); last.set = !away;
+    for (const o of obstacles) worst.inside = Math.min(worst.inside, Math.hypot(o.x - young.x, o.z - young.z) - o.r);
+    for (const g of herd.all) for (const along of [-0.95, 0, 0.95]) worst.adults = Math.min(worst.adults, Math.hypot(g.x + Math.sin(g.walker.yaw) * along * g.size - young.x, g.z + Math.cos(g.walker.yaw) * along * g.size - young.z) - 0.62 * g.size);
+    worst.near = Math.min(worst.near, young.pose.lips(lips).distanceTo(eye.set(visitor.x, visitor.y + visitor.eye, visitor.z)));
+  };
+  const run = (seconds: number, each?: (t: number) => void | false): number => { for (let t = 0; t < seconds; t += DT) { step(); if (each?.(t) === false) return t; } return seconds; };
+  const at = (x: number, z: number) => { visitor.x = x; visitor.z = z; visitor.y = land.height(x, z); };
+  /** The player walks along a path. */
+  const walk = (path: Spot[], speed: number, each?: (t: number) => void | false) => {
+    let t = 0;
+    for (const p of path) for (;;) {
+      const dx = p.x - visitor.x, dz = p.z - visitor.z, d = Math.hypot(dx, dz), on = Math.min(d, speed * DT);
+      if (d < 0.05) break;
+      visitor.speed = speed; visitor.yaw = Math.atan2(-dx, -dz);
+      at(visitor.x + (dx / d) * on, visitor.z + (dz / d) * on);
+      step(); t += DT;
+      if (each?.(t) === false) { visitor.speed = 0; return t; }
+    }
+    visitor.speed = 0;
+    return t;
+  };
+  const away = () => Math.hypot(young.x - visitor.x, young.z - visitor.z);
+  const report = (what: string) => {
+    check(worst.slide < 1e-6 && worst.buried > -0.03, `${what}: feet never slide (${(worst.slide * 1000).toFixed(2)} mm) or sink in (${(worst.buried * 100).toFixed(1)} cm)`);
+    check(worst.strain < 0.04, `${what}: legs hardly ever stretch (${(worst.strain * 100).toFixed(1)} cm)`);
+    check(worst.jump < 5, `${what}: the head moves smoothly (${worst.jump.toFixed(2)} m/s at most)`);
+    check(worst.inside > 0.25 && worst.adults > -0.05, `${what}: keeps clear of trunks and boulders (${worst.inside.toFixed(2)} m) and of the grown ones (${worst.adults.toFixed(2)} m)`);
+    check(worst.slow < 14, `${what}: never holds up a frame (${worst.slow.toFixed(1)} ms at most)`);
+  };
+  return { herd, young, mother, visitor, run, walk, at, away, report, did, worst };
+};
+const way = (from: Spot, to: Spot) => { const goal = wide.nearest(to, to, 8), path = goal && wide.route(from, goal, 420); if (!path) throw new Error(`no way to ${to.x}, ${to.z}`); return path; };
+const doings = (did: Map<Doing, number>) => [...did].map(([k, v]) => `${k} ${v.toFixed(0)} s`).join(', ');
+
+const stories: (() => void)[] = [
+  () => {
+    const s = story();
+    let far = 0, moved = 0, plays = 0, bites = 0, was = { x: s.young.x, z: s.young.z }, fast = 0;
+    s.young.onBite = () => bites++;
+    s.at(118, -40); // nobody is near
+    s.run(420, () => { far = Math.max(far, Math.hypot(s.young.x - s.mother.x, s.young.z - s.mother.z)); moved += Math.hypot(s.young.x - was.x, s.young.z - was.z); was = { x: s.young.x, z: s.young.z }; if (s.young.walker.speed > 1.6 && fast <= 1.6) plays++; fast = s.young.walker.speed; });
+    console.log(`      7 minutes alone: ${doings(s.did)}; ${moved.toFixed(0)} m walked, ${plays} runs, ${bites} bites`);
+    check(far < 16, `it stays with its mother (${far.toFixed(1)} m apart at most)`);
+    check(plays >= 3 && bites > 15 && moved > 60, 'it grazes, and plays now and then');
+    s.report('alone');
+  },
+  () => {
+    const s = story(), spot = wide.nearest({ x: 14, z: 27 }, s.mother, 8)!, news: string[] = [];
+    s.young.onNews = (what) => news.push(what);
+    // Someone comes running.
+    s.at(s.young.x + 14, s.young.z + 6);
+    s.young.trust = 0.2;
+    s.walk([{ x: s.young.x + 4, z: s.young.z + 2 }], 3.5);
+    check(s.young.doing === 'hide' && s.young.trust < 0.2, `someone runs up: it hides, and trusts them less (${s.young.trust.toFixed(2)})`);
+    s.run(5);
+    const m = s.mother, side = ((s.young.x - m.x) * (s.visitor.x - m.x) + (s.young.z - m.z) * (s.visitor.z - m.z)) / (Math.hypot(s.young.x - m.x, s.young.z - m.z) * Math.hypot(s.visitor.x - m.x, s.visitor.z - m.z));
+    check(s.away() > 5 || side < 0.3, `it stands behind its mother (${s.away().toFixed(1)} m away)`);
+    // Then they sit down, and hum now and then.
+    s.young.trust = 0;
+    s.at(spot.x, spot.z);
+    Object.assign(s.visitor, { speed: 0, sitting: true, eye: 0.95, yaw: Math.atan2(s.visitor.x - s.young.x, s.visitor.z - s.young.z) });
+    let hum = 12, answers = 0, friends = 0;
+    const near: string[] = [], marks = [0.1, 0.3, 0.5, 0.7];
+    s.young.onHum = () => answers++;
+    let settled = 0, distances: number[] = [];
+    const took = s.run(420, (t) => {
+      if ((hum -= DT) < 0) { hum = 9; s.herd.hear(s.visitor); }
+      if (s.young.trust > marks[0] && s.away() < 14) { settled += DT; if (settled > 6) { settled = 0; near.push(`${marks[0]}: ${s.away().toFixed(1)} m`); distances.push(s.away()); marks.shift(); } }
+      if (s.young.friend && !friends) friends = t;
+      return friends && t > friends + 40 ? false : undefined;
+    });
+    console.log(`      trust and distance: ${near.join(', ')}; ${answers} hums`);
+    check(friends > 60 && friends < 240, `sitting still and humming makes a friend in ${friends.toFixed(0)} s`);
+    check(distances.length >= 3 && distances.every((d, i) => !i || d < distances[i - 1] + 1.2) && distances[0] > distances.at(-1)! + 2, 'it comes closer as it learns to trust');
+    check(answers >= 5 && news.join() === 'curious,friend', `it answers, and says so when it is curious and when it is a friend (${news.join()})`);
+    check(s.young.doing === 'rest' && s.away() < 3 && s.young.stance.y < s.young.y - 0.2, `at last it lies down beside them, ${s.away().toFixed(1)} m away`);
+    check(s.worst.near > 0.45, `lips never come closer than ${s.worst.near.toFixed(2)} m to the eyes`);
+    void took;
+    s.report('with a visitor');
+  },
+  () => {
+    const s = story(0.8), P = CONFIG.player;
+    s.at(8, 30);
+    s.run(20);
+    check(s.young.doing === 'follow' && s.away() < 5, `a friend stands there: it comes over (${s.away().toFixed(1)} m)`);
+    for (const [name, to, speed] of [['the Lowfen', { x: -20, z: -112 }, P.walkSpeed], ['the terraces', { x: 6, z: 20 }, P.briskSpeed], ['the Windmoor', { x: 112, z: -44 }, P.walkSpeed]] as const) {
+      const path = way(s.visitor, to);
+      let far = 0, sum = 0, n = 0, under = 0;
+      const t = s.walk(path, speed, () => { const d = s.away(); far = Math.max(far, d); sum += d; n++; if (d < 0.75) under++; });
+      s.run(12);
+      check(far < (speed > 3 ? 20 : 12) && s.away() < 6, `it walks along to ${name} (${(t * speed).toFixed(0)} m in ${t.toFixed(0)} s at ${speed} m/s): ${(sum / n).toFixed(1)} m behind on average, ${far.toFixed(1)} m at most, ${s.away().toFixed(1)} m at the end`);
+      check(under * DT < 1.5, `it is hardly ever underfoot (${(under * DT).toFixed(1)} s)`);
+    }
+    s.report('on the way');
+  },
+  () => {
+    const s = story(0.8), [bx, by, bz] = garden.path[0], foot = wide.nearest({ x: bx, z: bz }, { x: bx, z: bz }, 6)!, near = wide.nearest({ x: 10, z: 10 }, { x: 10, z: 10 }, 8)!;
+    s.at(near.x, near.z);
+    s.run(15);
+    s.walk(way(s.visitor, foot), 2.1);
+    // Up the bridge, for two minutes.
+    const [ux, uy, uz] = garden.path[12];
+    Object.assign(s.visitor, { x: ux, z: uz, y: uy, level: 'aloft' });
+    s.run(4);
+    Object.assign(s.visitor, { x: garden.x, z: garden.z, y: garden.level });
+    let far = 0;
+    s.run(120, () => { far = Math.max(far, Math.hypot(s.young.x - foot.x, s.young.z - foot.z)); });
+    check(s.young.doing === 'wait' && far < 14, `the friend goes up to the garden (${by.toFixed(0)} m to ${garden.level} m): it waits below, ${far.toFixed(1)} m from the bridge at most`);
+    s.visitor.level = 'land';
+    s.at(foot.x, foot.z);
+    s.run(12);
+    check(s.young.doing === 'follow' && s.away() < 6, `they come back: it is there again (${s.away().toFixed(1)} m)`);
+    // The friend goes far away, and it goes home.
+    s.at(118, -40);
+    s.run(150);
+    check(s.young.doing === 'home' && Math.hypot(s.young.x - s.mother.x, s.young.z - s.mother.z) < 12, 'the friend is gone: it goes back to its mother');
+    // They hum from sixty metres away.
+    const hill = way(s.mother, { x: 1, z: -30 }).find((p) => Math.hypot(p.x - s.mother.x, p.z - s.mother.z) > 49) ?? { x: 1, z: -30 };
+    s.at(hill.x, hill.z);
+    const from = s.away();
+    let left = 1e9;
+    s.run(80, (t) => { if (t % 20 < DT) s.herd.hear(s.visitor); left = Math.min(left, s.away()); });
+    check(left < 5, `they hum ${from.toFixed(0)} m away: it comes (${left.toFixed(1)} m)`);
+    s.report('waiting and coming');
+  },
+  () => {
+    const s = story(0.9), sight = { name: 'elder', x: CONFIG.world.fen.elder?.x ?? -20, z: CONFIG.world.fen.elder?.z ?? -112 }, start = wide.nearest({ x: 10, z: 12 }, { x: 10, z: 12 }, 8)!;
+    let found = false, led = 0;
+    s.young.sights = () => (found ? [] : [sight]);
+    s.young.onNews = (what) => { if (what === 'lead') led++; };
+    s.at(start.x, start.z);
+    s.run(10);
+    // Walk to and fro until it has an idea, then go where it goes.
+    const other = wide.nearest({ x: 16, z: -6 }, start, 8)!;
+    for (let i = 0; i < 14 && !led; i++) s.walk(way(s.visitor, i % 2 ? start : other), 2.1, () => (led ? false : undefined));
+    check(led === 1 && s.young.sight?.name === 'elder', 'after a while it wants to show something');
+    let far = 0, t = 0, still = 0;
+    for (; t < 200 && !found && s.young.doing === 'lead'; ) {
+      const d = s.away();
+      far = Math.max(far, d);
+      if (d > 4) { const p = way(s.visitor, s.young)[0]; const l = Math.hypot(p.x - s.visitor.x, p.z - s.visitor.z) || 1; t += s.walk([{ x: s.visitor.x + ((p.x - s.visitor.x) / l) * Math.min(1, l), z: s.visitor.z + ((p.z - s.visitor.z) / l) * Math.min(1, l) }], 2.1); }
+      else { t += s.run(0.4); still += 0.4; }
+      if (Math.hypot(s.visitor.x - sight.x, s.visitor.z - sight.z) < 13) found = true;
+    }
+    check(found, `it leads the way to the elder of the fen in ${t.toFixed(0)} s, ${far.toFixed(1)} m ahead at most`);
+    s.run(2);
+    check(s.young.doing === 'follow', 'once they are there, it walks along again');
+    s.report('leading');
+  },
+  () => {
+    // Its mother stands right beside the two when the friend gets up and leaves. She is as wide as a gate, and never looks out for it.
+    let starts = 0, most = 0, last = 0, slow = 0;
+    for (let k = 0; k < 24; k++) {
+      const s = story(0.8), m = s.mother, a = k * 0.9, beside = (turn: number) => wide.nearest({ x: m.x + Math.sin(a + turn) * 3.4, z: m.z + Math.cos(a + turn) * 3.4 }, m, 6)!, own = beside(0.8), seat = beside(0);
+      s.young.walker.place(own.x, own.z, 0); s.at(seat.x, seat.z); s.visitor.yaw = a; s.visitor.sitting = true;
+      s.run(14); s.visitor.sitting = false;
+      const goal = Array.from({ length: 12 }, (_, j) => a + 2.1 + j * 0.5 * (j % 2 ? 1 : -1)).map((b) => ({ x: s.visitor.x + Math.sin(b) * 17, z: s.visitor.z + Math.cos(b) * 17 })).find((q) => wide.clear(s.visitor, q));
+      if (!goal) continue;
+      starts++;
+      s.walk([goal], CONFIG.player.walkSpeed, () => { most = Math.max(most, s.away()); });
+      s.run(3.5); last = Math.max(last, s.away()); slow = Math.max(slow, s.worst.slow);
+    }
+    check(starts > 15 && most < 14 && last < 6.5, `${starts} times it finds its way around its mother to follow (${most.toFixed(1)} m behind at most, ${last.toFixed(1)} m a moment later)`);
+    check(slow < 14, `and never holds up a frame meanwhile (${slow.toFixed(1)} ms at most)`);
+  },
+];
+stories.forEach((run, i) => { if (i % parts === part - 1) run(); });
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,138 @@
+import { Vector3, type PerspectiveCamera } from 'three/webgpu';
+import type { Collider } from '@dimforge/rapier3d-compat';
+import { CONFIG } from '../config.ts';
+import type { Input } from '../player/input.ts';
+import type { World } from '../world/world.ts';
+import { PhotoPanel } from './photoPanel.ts';
+
+const P = CONFIG.photo, RAD = Math.PI / 180;
+
+/**
+ * The world holds its breath while the camera moves freely around the spot where the player stands.
+ * Pictures are saved as PNG, on this computer only.
+ */
+export class PhotoMode {
+  active = false;
+  readonly panel: PhotoPanel;
+  /** Metres to the sharp plane, or null to focus on whatever is in the middle. */
+  focus: number | null = null;
+  /** Strength of the blur. 1 is the way the game looks. */
+  blur = 1;
+  onClose: () => void = () => {};
+  onSaved: (file: string) => void = () => {};
+  private readonly camera: PerspectiveCamera;
+  private readonly world: World;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly body: { collider: Collider };
+  private readonly at = new Vector3();
+  private readonly from = new Vector3();
+  private readonly step = new Vector3();
+  private readonly held = new Set<string>();
+  private yaw = 0;
+  private pitch = 0;
+  private roll = 0;
+  private fov = 60;
+  /** Frames to draw at full size before the picture is taken. */
+  private countdown = 0;
+  private large = true;
+
+  constructor(o: { camera: PerspectiveCamera; world: World; canvas: HTMLCanvasElement; root: HTMLElement; body: { collider: Collider } }) {
+    this.camera = o.camera; this.world = o.world; this.canvas = o.canvas; this.body = o.body;
+    this.panel = new PhotoPanel(o.root, {
+      zoom: (v) => { this.fov = v; }, tilt: (v) => { this.roll = v * RAD; }, light: (v) => { this.world.exposure = 2 ** v; }, blur: (v) => { this.blur = v; },
+      focus: (v) => { this.focus = v; }, time: (v) => { this.world.clock.set(v); }, large: (v) => { this.large = v; }, save: () => this.save(), close: () => this.close(),
+    });
+    addEventListener('keydown', (e) => {
+      if (!this.active || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.code === 'Escape') this.close();
+      else if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) this.save();
+      else if (e.code === 'KeyH') this.panel.fold();
+      else this.held.add(e.code);
+    });
+    addEventListener('keyup', (e) => this.held.delete(e.code));
+    addEventListener('blur', () => this.held.clear());
+    o.canvas.addEventListener('wheel', (e) => {
+      if (!this.active) return;
+      e.preventDefault();
+      this.fov = Math.min(P.fov[1], Math.max(P.fov[0], this.fov * Math.exp(e.deltaY * 0.0012)));
+      this.panel.setZoom(this.fov);
+    }, { passive: false });
+  }
+
+  open(): void {
+    if (this.active) return;
+    this.active = true;
+    this.at.copy(this.camera.position);
+    this.from.copy(this.at);
+    this.yaw = this.camera.rotation.y;
+    this.pitch = this.camera.rotation.x;
+    this.roll = 0;
+    this.fov = this.camera.fov;
+    this.focus = null;
+    this.blur = 1;
+    this.world.exposure = 1;
+    this.held.clear();
+    this.panel.open({ zoom: this.fov, hour: this.world.clock.hour, large: this.large });
+  }
+
+  close(): void {
+    if (!this.active || this.countdown) return;
+    this.active = false;
+    this.world.exposure = 1;
+    this.panel.close();
+    this.onClose();
+  }
+
+  save(): void {
+    if (this.countdown) return;
+    this.countdown = 4;
+    this.panel.busy(true);
+  }
+
+  /** Moves the camera. Takes the place of the player while photo mode is on. */
+  update(input: Input, dt: number): void {
+    const c = this.camera, slow = Math.min(1, this.fov / 60);
+    this.yaw += input.yaw * slow;
+    this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + input.pitch * slow));
+    const up = Number(this.held.has('KeyE')) - Number(this.held.has('KeyQ')) + input.lift, sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), tilt = Math.sin(this.pitch), flat = Math.cos(this.pitch);
+    this.step.set(input.x * cos - input.y * sin * flat, input.y * tilt + up, -input.x * sin - input.y * cos * flat);
+    const l = this.step.length();
+    if (l > 0.01 && !this.countdown) {
+      const speed = P.speed * (input.brisk ? 2.5 : 1) * dt, dir = this.step.divideScalar(l), free = (this.world.physics.distance(this.at, dir, 1, this.body.collider) ?? 1) - 0.25, length = Math.max(0, Math.min(speed * Math.min(1, l), free));
+      this.at.addScaledVector(dir, length);
+      // Stay near the player, and above ground and water.
+      const off = this.at.clone().sub(this.from), d = off.length();
+      if (d > P.reach) this.at.copy(this.from).addScaledVector(off, P.reach / d);
+      const floor = Math.max(this.world.garden.ground(this.at), this.world.water.levelAt(this.at.x, this.at.z, this.at.y)) + 0.25;
+      this.at.y = Math.max(this.at.y, floor);
+    }
+    c.position.copy(this.at);
+    c.rotation.set(this.pitch, this.yaw, this.roll);
+    if (c.fov !== this.fov) { c.fov = this.fov; c.updateProjectionMatrix(); }
+  }
+
+  /** Size to draw at, in pixels, while a picture is being taken. */
+  get size(): { width: number; height: number } | null {
+    if (!this.countdown) return null;
+    const scale = this.large ? Math.max(1, P.longEdge / Math.max(innerWidth, innerHeight)) : Math.min(2, devicePixelRatio || 1);
+    return { width: Math.round(innerWidth * scale), height: Math.round(innerHeight * scale) };
+  }
+
+  /** Call right after drawing: the canvas can only be read in the same task. Returns true when the normal size should come back. */
+  drawn(): boolean {
+    if (!this.countdown || --this.countdown > 0) return false;
+    const { width, height } = this.canvas, now = new Date(), two = (n: number) => String(n).padStart(2, '0');
+    const name = `virelune-${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.png`;
+    this.canvas.toBlob((blob) => {
+      this.panel.busy(false);
+      if (!blob) return this.onSaved('');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 20000);
+      this.onSaved(`${name} (${width} x ${height})`);
+    }, 'image/png');
+    return true;
+  }
+}

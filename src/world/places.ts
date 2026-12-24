@@ -1,0 +1,47 @@
+// Places worth finding. The young grazer knows them all and likes to show them to a friend.
+import { CONFIG } from '../config.ts';
+import type { Spot } from '../wildlife/paths.ts';
+import type { GardenPlan } from './garden.ts';
+import type { Raft } from './rafts.ts';
+
+export interface Place extends Spot { /** For the notes that the game keeps. */ name: string; title: string; r: number; /** Up on the floating rock, or down in the cave. Otherwise it is on the land. */ level: Level; /** Where a grazer would lead a friend, if it can't get there itself. */ near?: Spot }
+export type Level = 'land' | 'aloft' | 'below';
+
+export const placesOf = (garden: GardenPlan, rafts: readonly Raft[], foot: Spot): Place[] => {
+  const { stones, fen, heroTree, pools, cave } = CONFIG.world, [hall] = cave.halls, pool = (name: string) => pools.find((p) => p.name === name)!, [bx, , bz] = garden.path[0], tarn = pool('tarn');
+  return [
+    { name: 'tree', title: 'The great fan tree', x: heroTree.x, z: heroTree.z, r: 11, level: 'land' },
+    { name: 'bridge', title: 'The bridge of roots', x: bx, z: bz, r: 5, level: 'land' },
+    { name: 'garden', title: 'The garden in the sky', x: garden.x, z: garden.z, r: garden.radius - 2, level: 'aloft' },
+    { name: 'foot', title: 'Where the spring comes down', x: foot.x, z: foot.z, r: 9, level: 'land' },
+    { name: 'elder', title: 'The elder of the Lowfen', x: fen.elder.x, z: fen.elder.z, r: 13, level: 'land' },
+    { name: 'pads', title: 'The great pads', x: rafts[0].x, z: rafts[0].z, r: 7, level: 'land' },
+    { name: 'stones', title: 'The singing stones', x: stones.x, z: stones.z, r: stones.radius + 6, level: 'land' },
+    { name: 'cave', title: 'The cave of echoes', x: hall.x, z: hall.z, r: hall.rx + 1.5, level: 'below', near: cave.outside },
+    { name: 'tarn', title: 'The tarn on the Windmoor', x: tarn.x, z: tarn.z, r: 11, level: 'land' },
+  ];
+};
+
+/** Which of them the player has seen. */
+export class Places {
+  readonly all: readonly Place[];
+  readonly found = new Set<string>();
+  /** The player gets there for the first time. */
+  onFound: (place: Place) => void = () => {};
+  private wait = 0;
+
+  constructor(all: readonly Place[]) {
+    this.all = all;
+  }
+
+  /** Those that a grazer could still show. */
+  get left(): Place[] {
+    return this.all.filter((p) => (p.level === 'land' || p.near) && !this.found.has(p.name)).map((p) => (p.near ? { ...p, ...p.near } : p));
+  }
+
+  update(dt: number, at: Spot & { level: Level }): void {
+    if ((this.wait -= dt) > 0) return;
+    this.wait = 0.5;
+    for (const p of this.all) if (p.level === at.level && !this.found.has(p.name) && Math.hypot(p.x - at.x, p.z - at.z) < p.r) { this.found.add(p.name); this.onFound(p); }
+  }
+}

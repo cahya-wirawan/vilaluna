@@ -1,0 +1,60 @@
+// The whole world as walls and floors, without graphics. Tests that walk through it share this.
+import { readFile } from 'node:fs/promises';
+import { NodeIO } from '@gltf-transform/core';
+import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
+import type { Node } from '@gltf-transform/core';
+import { MeshoptDecoder } from 'meshoptimizer';
+import { CONFIG } from '../src/config.ts';
+import type { CavePlan } from '../src/world/cavePlan.ts';
+import { addCave, addGarden, addPoolFloors, addRock, addTrunks, gardenPlants } from '../src/world/colliders.ts';
+import type { ForestPlan } from '../src/world/forestPlan.ts';
+import type { GardenPlan } from '../src/world/garden.ts';
+import { Land } from '../src/world/land.ts';
+import { unpackMap } from '../src/world/packed.ts';
+import { Physics, type CollisionMesh } from '../src/world/physics.ts';
+import { addRafts } from '../src/world/rafts.ts';
+import type { RockRow } from '../src/world/rocks.ts';
+import { addStones, stoneSpots } from '../src/world/stoneCircle.ts';
+
+const ASSETS = new URL('../public/assets/', import.meta.url).pathname;
+await MeshoptDecoder.ready;
+const io = new NodeIO().registerExtensions([KHRMeshQuantization, EXTMeshoptCompression]).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+const doc = await io.read(ASSETS + 'terrain.glb');
+export const physics = await Physics.create();
+const solid = (node: Node): CollisionMesh => {
+  const prim = node.getMesh()!.listPrimitives()[0], pos = prim.getAttribute('POSITION')!, m = node.getWorldMatrix();
+  const positions = new Float32Array(pos.getCount() * 3), e = [0, 0, 0];
+  for (let i = 0; i < pos.getCount(); i++) {
+    pos.getElement(i, e);
+    for (let r = 0; r < 3; r++) positions[i * 3 + r] = m[r] * e[0] + m[4 + r] * e[1] + m[8 + r] * e[2] + m[12 + r];
+  }
+  return { positions, indices: new Uint32Array(prim.getIndices()!.getArray()!) };
+};
+for (const node of doc.getRoot().listNodes()) if (/^terrain_\d+_of\d+_lod0$/.test(node.getName())) physics.addTerrain(solid(node));
+export const cave = JSON.parse(await readFile(ASSETS + 'cave.json', 'utf8')) as CavePlan;
+{
+  const nodes = (await io.read(ASSETS + 'cave.glb')).getRoot().listNodes();
+  addCave(physics, ['entry_lod0', 'hall_lod0'].map((name) => solid(nodes.find((n) => n.getName() === name)!)), cave);
+}
+export const { rocks } = JSON.parse(await readFile(ASSETS + 'rocks.json', 'utf8')) as { rocks: RockRow[] };
+export const plan = JSON.parse(await readFile(ASSETS + 'forest.json', 'utf8')) as ForestPlan;
+{
+  const shapes = await io.read(ASSETS + 'rocks.glb');
+  const hulls = [0, 1, 2, 3].map((kind) => {
+    const node = shapes.getRoot().listNodes().find((n) => n.getName() === `rock_${kind}_lod2`)!, pos = node.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!, m = node.getWorldMatrix(), e = [0, 0, 0];
+    return Float32Array.from({ length: pos.getCount() * 3 }, (_, i) => { pos.getElement(Math.floor(i / 3), e); const r = i % 3; return m[r] * e[0] + m[4 + r] * e[1] + m[8 + r] * e[2] + m[12 + r]; });
+  });
+  for (const r of rocks) addRock(physics, r, hulls[r[8]]);
+  addTrunks(physics, plan);
+}
+export const trees = plan.plants.filter((p) => plan.kinds[p[9]].trunk > 0).map((p) => ({ x: p[0], z: p[2], r: plan.kinds[p[9]].name === 'hero' ? 3.2 : plan.kinds[p[9]].trunk * p[4] }));
+export const { garden } = JSON.parse(await readFile(ASSETS + 'islands.json', 'utf8')) as { garden: GardenPlan };
+addTrunks(physics, { ...plan, plants: gardenPlants(plan, garden) }, true);
+addGarden(physics, garden);
+addPoolFloors(physics);
+addRafts(physics);
+export const land = new Land(await unpackMap(new Uint8Array(await readFile(ASSETS + 'field.bin')).buffer, CONFIG.forest.fieldSize));
+export const stones = stoneSpots((x, z) => land.height(x, z));
+addStones(physics, stones);
+physics.addBoundary();
+physics.commit();

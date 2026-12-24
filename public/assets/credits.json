@@ -1,0 +1,221 @@
+[
+  {
+    "layer": "soil",
+    "id": "brown_mud_leaves_01",
+    "name": "Brown Mud Leaves 01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "page": "https://polyhaven.com/a/brown_mud_leaves_01",
+    "license": "CC0 1.0",
+    "files": [
+      {
+        "map": "albedo",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_leaves_01/brown_mud_leaves_01_diff_2k.jpg",
+        "bytes": 4539452,
+        "md5": "e8b45aee8e00a253eb3a2b08cea89776"
+      },
+      {
+        "map": "normal",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_leaves_01/brown_mud_leaves_01_nor_gl_2k.jpg",
+        "bytes": 5688696,
+        "md5": "eb2c704d2889e1e5a53148dc6a2ebdf4"
+      },
+      {
+        "map": "arm",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_leaves_01/brown_mud_leaves_01_arm_2k.jpg",
+        "bytes": 3697743,
+        "md5": "62ef9ac8da61a02f78e05d35ad05438d"
+      },
+      {
+        "map": "height",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_leaves_01/brown_mud_leaves_01_disp_2k.jpg",
+        "bytes": 1788400,
+        "md5": "cbf64ab799b5d9fa5ef27da55692e563"
+      }
+    ]
+  },
+  {
+    "layer": "moss",
+    "id": "forrest_ground_01",
+    "name": "Forest Ground 01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "page": "https://polyhaven.com/a/forrest_ground_01",
+    "license": "CC0 1.0",
+    "files": [
+      {
+        "map": "albedo",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forrest_ground_01/forrest_ground_01_diff_2k.jpg",
+        "bytes": 3077552,
+        "md5": "18fa30c294be21805159ca6e73a5e5fa"
+      },
+      {
+        "map": "normal",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forrest_ground_01/forrest_ground_01_nor_gl_2k.jpg",
+        "bytes": 5551101,
+        "md5": "7bb5186bd63bef99f6d21316718896f2"
+      },
+      {
+        "map": "arm",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forrest_ground_01/forrest_ground_01_arm_2k.jpg",
+        "bytes": 1160819,
+        "md5": "bb5d791e2697b0b4b8703963c42a70d4"
+      },
+      {
+        "map": "height",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forrest_ground_01/forrest_ground_01_disp_2k.jpg",
+        "bytes": 1036491,
+        "md5": "50750c4535f53817d141412e819f7aea"
+      }
+    ]
+  },
+  {
+    "layer": "gravel",
+    "id": "rocks_ground_02",
+    "name": "Rocks Ground 02",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "page": "https://polyhaven.com/a/rocks_ground_02",
+    "license": "CC0 1.0",
+    "files": [
+      {
+        "map": "albedo",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocks_ground_02/rocks_ground_02_col_2k.jpg",
+        "bytes": 3224700,
+        "md5": "209e3774a61a94460574e74bed8de7e1"
+      },
+      {
+        "map": "normal",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocks_ground_02/rocks_ground_02_nor_gl_2k.jpg",
+        "bytes": 5387529,
+        "md5": "2d602f31a283804983f726e025f3b0f1"
+      },
+      {
+        "map": "arm",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocks_ground_02/rocks_ground_02_arm_2k.jpg",
+        "bytes": 1098966,
+        "md5": "4b157462c4afe41bd33dd441682d58be"
+      },
+      {
+        "map": "height",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocks_ground_02/rocks_ground_02_height_2k.jpg",
+        "bytes": 452171,
+        "md5": "4ffd1290ceb916df1d28ee0f07b5d114"
+      }
+    ]
+  },
+  {
+    "layer": "rock",
+    "id": "mossy_rock",
+    "name": "Mossy Rock",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "page": "https://polyhaven.com/a/mossy_rock",
+    "license": "CC0 1.0",
+    "files": [
+      {
+        "map": "albedo",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mossy_rock/mossy_rock_diff_2k.jpg",
+        "bytes": 4535360,
+        "md5": "8e55bbeeef1db0d2d0cae85515812c46"
+      },
+      {
+        "map": "normal",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mossy_rock/mossy_rock_nor_gl_2k.jpg",
+        "bytes": 4033031,
+        "md5": "e6b611c8a6f8e3276e7f5491c8e66a0f"
+      },
+      {
+        "map": "arm",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mossy_rock/mossy_rock_arm_2k.jpg",
+        "bytes": 3799947,
+        "md5": "7aa8634ba2202439a413113c9e617b83"
+      },
+      {
+        "map": "height",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/mossy_rock/mossy_rock_disp_2k.jpg",
+        "bytes": 644550,
+        "md5": "d22857010ae3d07e42c5548126cf386c"
+      }
+    ]
+  },
+  {
+    "layer": "cliff",
+    "id": "cliff_side",
+    "name": "Cliff Side",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden",
+      "Dario Barresi"
+    ],
+    "page": "https://polyhaven.com/a/cliff_side",
+    "license": "CC0 1.0",
+    "files": [
+      {
+        "map": "albedo",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/cliff_side/cliff_side_diff_2k.jpg",
+        "bytes": 3387348,
+        "md5": "6d129836144e271b30071281241e237d"
+      },
+      {
+        "map": "normal",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/cliff_side/cliff_side_nor_gl_2k.jpg",
+        "bytes": 3585856,
+        "md5": "8209033c3ad15185977d91c92cf5866f"
+      },
+      {
+        "map": "arm",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/cliff_side/cliff_side_arm_2k.jpg",
+        "bytes": 2130381,
+        "md5": "124bf28fe0bb3733901c7d4bfcf7a13d"
+      },
+      {
+        "map": "height",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/cliff_side/cliff_side_disp_2k.jpg",
+        "bytes": 628945,
+        "md5": "0cff18e450837d68f545e011aa8a84fa"
+      }
+    ]
+  },
+  {
+    "layer": "bark",
+    "id": "bark_willow",
+    "name": "Bark Willow",
+    "authors": [
+      "Dario Barresi",
+      "Dimitrios Savva"
+    ],
+    "page": "https://polyhaven.com/a/bark_willow",
+    "license": "CC0 1.0",
+    "files": [
+      {
+        "map": "albedo",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_willow/bark_willow_diff_2k.jpg",
+        "bytes": 3154082,
+        "md5": "83d9b8f937142151313dc21270ff15f9"
+      },
+      {
+        "map": "normal",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_willow/bark_willow_nor_gl_2k.jpg",
+        "bytes": 5586193,
+        "md5": "5ec97758109361e8630e90ae00f414d2"
+      },
+      {
+        "map": "arm",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_willow/bark_willow_arm_2k.jpg",
+        "bytes": 3684160,
+        "md5": "6bb0f9c138e0a59f940e791208b5aec5"
+      },
+      {
+        "map": "height",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_willow/bark_willow_disp_2k.jpg",
+        "bytes": 1212681,
+        "md5": "872acf5178628554c888b2869f99fdff"
+      }
+    ]
+  }
+]

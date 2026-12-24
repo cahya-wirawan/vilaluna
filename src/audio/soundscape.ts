@@ -1,0 +1,138 @@
+import { CONFIG } from '../config.ts';
+import { watercourse } from '../world/terrainShape.ts';
+import type { World } from '../world/world.ts';
+import { caveDepth } from '../world/caveShape.ts';
+import { RANKS } from '../world/stoneCircle.ts';
+import { Cavern, songPitch } from './cavern.ts';
+import { Creatures } from './creatures.ts';
+import { Engine, type Place } from './engine.ts';
+import { Harmony } from './harmony.ts';
+import { Music, type Setting } from './music.ts';
+import { Nature } from './nature.ts';
+import { Voice, type Touched } from './voice.ts';
+
+const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+export interface Volumes { master: number; music: number; nature: number; animals: number }
+export interface Hearing { eye: Place; ahead: Place; feet: Place; still: number; speed: number; wade: number; brisk: boolean; /** Speed through the air in m/s, on the back of the great ray. */ flight: number }
+
+/** Everything there is to hear. Silent, and without an audio context, until `start`. */
+export class Soundscape {
+  private readonly world: World;
+  private volumes: Volumes;
+  private ctx: AudioContext | null = null;
+  private engine: Engine | null = null;
+  private nature!: Nature;
+  private creatures!: Creatures;
+  private music!: Music;
+  private voice!: Voice;
+  private cavern!: Cavern;
+  private wait = 0;
+  private stride = 0;
+  private ears: Place = { x: 0, y: 0, z: 0 };
+
+  constructor(world: World, volumes: Volumes) {
+    this.world = world;
+    this.volumes = volumes;
+  }
+
+  /** Must run inside a click, or the browser keeps it silent. */
+  start(): void {
+    if (this.ctx) { void this.ctx.resume(); return; }
+    this.ctx = new AudioContext({ latencyHint: 'playback' });
+    this.build(this.ctx);
+    void this.ctx.resume();
+    document.addEventListener('visibilitychange', () => void (document.hidden ? this.ctx?.suspend() : this.ctx?.resume()));
+  }
+
+  /** Separate from `start`, so that tests can render the sound faster than time. */
+  build(ctx: BaseAudioContext): Engine {
+    const { world } = this, e = new Engine(ctx), harmony = new Harmony();
+    this.engine = e;
+    this.voice = new Voice(e, harmony);
+    this.nature = new Nature(e, harmony, world.water.falls, watercourse(), world.land, world.garden);
+    this.creatures = new Creatures(e, harmony, world.wildlife, this.voice.motif);
+    this.music = new Music(e, harmony, this.voice.motif);
+    this.cavern = new Cavern(e, harmony, world.cave);
+    this.cavern.onDrip = (at) => world.water.splash(at.x, at.z, 0.55);
+    world.cave.onSing = (at, voice, strength) => this.cavern.sing(at, voice, strength);
+    world.onSplash = (at, strength) => this.nature.splash(at, strength);
+    world.onPad = (at, share) => { this.voice.pad(at, share); this.nature.splash(at, 0.22); };
+    world.stones.onSing = (at, step, first) => { if (Math.hypot(at.x - this.ears.x, at.z - this.ears.z) < CONFIG.answers.stones.hears) this.voice.stone(at, step, first, world.stones.round.recital ? songPitch(harmony, RANKS[world.stones.spots.findIndex((s) => s.step === step)]) * 2 : undefined); };
+    world.waves.onBegin = () => { if (world.waves.amount.value > 0.4) this.music.swell(); };
+    e.volume(this.volumes);
+    return e;
+  }
+
+  get running(): boolean {
+    return this.engine !== null;
+  }
+
+  volume(v: Volumes): void {
+    this.volumes = v;
+    this.engine?.volume(v);
+  }
+
+  /** Quieter while a menu is open. */
+  menu(open: boolean): void {
+    this.engine?.duck(open);
+  }
+
+  hum(on: boolean): void {
+    if (!this.engine) return;
+    if (on) this.voice.begin();
+    else this.voice.end();
+  }
+
+  flower(at: Place, seconds: number, index: number): void {
+    if (this.engine) this.voice.flower(at, seconds, index);
+  }
+
+  /** The touch key. Animals have voices of their own. */
+  touch(kind: 'animal' | 'ride' | Touched, at: Place, size: number): void {
+    if (!this.engine || kind === 'animal' || kind === 'ride') return;
+    this.voice.touch(kind, at, size);
+    if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
+  }
+
+  /** The whole cave wakes up. */
+  swell(): void {
+    if (this.engine) this.cavern.swell();
+  }
+
+  /** Something further away answers a hand. */
+  answer(kind: 'lantern' | 'globe' | 'root' | 'spring', at: Place, share: number): void {
+    if (!this.engine) return;
+    this.voice.answer(kind, at, share);
+    if (kind === 'spring') this.nature.splash(at, 0.6);
+  }
+
+  update(h: Hearing, dt: number): void {
+    const e = this.engine, { world } = this;
+    if (!e || dt <= 0) return;
+    e.listen(h.eye, h.ahead);
+    this.ears = h.eye;
+    this.stride += h.speed * dt;
+    const pace = h.brisk ? 1.05 : 0.8;
+    if (h.speed < 0.2) this.stride = pace * 0.6;
+    else if (this.stride > pace) { this.stride -= pace; this.nature.step(h.feet, h.wade, h.brisk); }
+    if ((this.wait -= dt) > 0) return;
+    this.wait = 0.1;
+
+    const { hour } = world.clock, night = world.night, tree = CONFIG.world.heroTree, { rain } = world.weather;
+    const { x, y, z } = h.feet, moor = smooth(26.6, 29.4, y) * smooth(70, 84, x), fen = smooth(-5, -9.5, y);
+    let water = 1e9;
+    for (const p of CONFIG.world.pools) water = Math.min(water, Math.max(0, Math.hypot(p.x - x, p.z - z) - Math.max(p.rx, p.rz)));
+    const indoors = world.cave.inside ? smooth(0.12, 0.85, caveDepth(h.eye.x, h.eye.z)) : 0;
+    const setting: Setting = {
+      hour, night, rain, still: h.still, day: clamp(1 - night) * smooth(5, 9, hour) * smooth(20.5, 17, hour),
+      tree: smooth(26, 7, Math.hypot(tree.x - x, tree.z - z)) * (1 - indoors), water: Math.max(smooth(13, 2, water), fen * 0.85), open: smooth(2, 14, y - 8),
+      moor, fen,
+    };
+    e.enclose(indoors);
+    e.deepen(h.still);
+    this.cavern.tick(indoors);
+    this.nature.tick({ ...h.eye, gust: world.wind.gustAt(x, z), rain, night, moor, fen, air: Math.min(1, h.flight / CONFIG.ride.gentle.speed) });
+    this.creatures.tick(h.eye);
+    this.music.tick(setting);
+  }
+}

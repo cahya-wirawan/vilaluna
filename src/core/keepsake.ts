@@ -1,0 +1,65 @@
+// What the forest remembers from one visit to the next. Kept in this browser only.
+const KEY = 'virelune.forest', VERSION = 1;
+
+export interface Kept {
+  /** When this was written, in milliseconds. */
+  at: number;
+  /** Everything planted, checked by `recall` before it is used. */
+  sown: unknown;
+  /** Kind of the seed in the player's hand. */
+  seed: string | null;
+  young: { trust: number };
+  /** Names of the places that the player has found. */
+  found: string[];
+  /** The melody that the crystals of the cave remember, checked by `recallTune` before it is used. */
+  tune: unknown;
+}
+
+const nothing = (): Kept => ({ at: Date.now(), sown: [], seed: null, young: { trust: 0 }, found: [], tune: null });
+
+/** `off`: neither reads nor writes anything, for tests and measurements. */
+export class Keepsake {
+  readonly first: Kept;
+  private readonly off: boolean;
+  private readonly now: () => Kept;
+  private since = 0;
+
+  constructor(off: boolean, now: () => Kept) {
+    this.off = off;
+    this.now = now;
+    this.first = off ? nothing() : read();
+    if (off) return;
+    // Phones and laptops close a page without another word, so write as soon as it is out of sight.
+    addEventListener('pagehide', () => this.write());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.write(); });
+  }
+
+  /** Seconds since the last visit. */
+  get away(): number {
+    return Math.max(0, (Date.now() - this.first.at) / 1000);
+  }
+
+  /** Runs every frame, and writes now and then. */
+  update(dt: number): void {
+    if ((this.since += dt) > 20) this.write();
+  }
+
+  write(): void {
+    this.since = 0;
+    if (this.off) return;
+    try { localStorage.setItem(KEY, JSON.stringify({ v: VERSION, ...this.now() })); } catch { /* private mode, or no space left: it lasts until the page closes */ }
+  }
+}
+
+const read = (): Kept => {
+  const empty = nothing();
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as (Partial<Kept> & { v?: number }) | null;
+    if (!s || s.v !== VERSION) return empty;
+    const trust = Number(s.young?.trust);
+    return {
+      at: Number.isFinite(s.at) ? Math.min(Number(s.at), empty.at) : empty.at, sown: s.sown, seed: typeof s.seed === 'string' ? s.seed : null,
+      young: { trust: Number.isFinite(trust) ? Math.min(1, Math.max(0, trust)) : 0 }, found: Array.isArray(s.found) ? s.found.filter((f): f is string => typeof f === 'string').slice(0, 50) : [], tune: s.tune,
+    };
+  } catch { return empty; }
+};

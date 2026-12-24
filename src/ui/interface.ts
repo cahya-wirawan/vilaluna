@@ -1,0 +1,199 @@
+import type { StatsSample } from '../core/stats.ts';
+import { keyName, settings, type Action } from '../core/settings.ts';
+import { el } from './dom.ts';
+import { SettingsPanel } from './settingsPanel.ts';
+
+const LOADING = 'Finding a way down to the terraces.';
+
+interface Clock { hour: number; held: boolean; name: string }
+
+const clockText = (hour: number): string => {
+  const minutes = Math.floor(hour * 60) % 1440;
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+};
+
+/** Things whose answer is worth a hint. */
+const PROMISES: Record<string, string> = {
+  ride: 'climb on', seed: 'catch the seed', soil: 'plant it here', own: 'hold to take it back',
+  lantern: 'wake the lanterns', sail: 'call the wind', globe: 'let its seeds rise', stone: 'wake the stone', crystal: 'let it sing', root: 'let the roots sing', spring: 'pour light into the spring',
+};
+
+/** The welcome screen with its settings, the statistics, short notes and the fade. */
+export class Interface {
+  onEnter: () => void = () => {};
+  onHold: (on: boolean) => void = () => {};
+  onTime: (hour: number) => void = () => {};
+  readonly settings = new SettingsPanel();
+  private readonly welcome = el('section', 'welcome open loading');
+  private readonly stats = el('div', 'stats');
+  private readonly veil = el('div', 'veil');
+  private readonly notice = el('div', 'note');
+  private noticeTimer = 0;
+  /** A faint ring in the middle of the view: something is close enough to touch. */
+  private readonly ring = el('div', 'reach', '<i></i><span></span>');
+  private reaching = '';
+  /** The first few times, the ring says which key to press. */
+  private lessons = 5;
+  /** What has been touched already, and needs no more words. */
+  private readonly known = new Set<string>();
+  private readonly root: HTMLElement;
+  private clock: Clock = { hour: 0, held: false, name: '' };
+
+  constructor(root: HTMLElement) {
+    this.root = root;
+    this.welcome.innerHTML = '<h1>Virelune</h1><p>' + LOADING + '</p><div class="progress"><i></i></div>';
+    this.stats.hidden = true;
+    this.notice.setAttribute('role', 'status');
+    root.append(this.veil, this.ring, this.stats, this.notice, this.welcome, this.settings.element);
+    this.settings.onClose = () => this.openSettings(false);
+    settings.watch((s) => { root.classList.toggle('calm', s.reducedMotion); if (this.welcome.querySelector('dl')) this.drawKeys(); });
+  }
+
+  progress(share: number): void {
+    const bar = this.welcome.querySelector<HTMLElement>('.progress i');
+    if (bar) bar.style.width = `${Math.round(share * 100)}%`;
+  }
+
+  /** Shown before the first entry, and again whenever the player frees the mouse. */
+  showWelcome(returning: boolean): void {
+    this.welcome.innerHTML = `
+      <h1>Virelune</h1>
+      <p>${returning ? 'The canyon will wait for you.' : 'A quiet canyon on a moon far from here. There is nothing to win and nowhere you need to be.'}</p>
+      <div class="actions"><button type="button" class="enter">${returning ? 'Return' : 'Enter'}</button><button type="button" class="quiet">Settings</button></div>
+      <div class="time">
+        <label>Time of day <input type="range" min="0" max="23.95" step="0.05"><output></output></label>
+        <label><input type="checkbox"> Hold this time</label>
+      </div>
+      <dl></dl>`;
+    this.drawKeys();
+    this.welcome.classList.remove('loading');
+    this.welcome.classList.add('open');
+    const [time, box] = this.welcome.querySelectorAll<HTMLInputElement>('.time input');
+    time.addEventListener('input', () => { this.onTime(Number(time.value)); this.showTime(this.clock); });
+    box.addEventListener('change', () => this.onHold(box.checked));
+    this.showTime(this.clock);
+    const enter = this.welcome.querySelector<HTMLButtonElement>('.enter')!;
+    enter.addEventListener('click', () => this.onEnter());
+    this.welcome.querySelector('.quiet')!.addEventListener('click', () => this.openSettings(true));
+    enter.focus({ preventScroll: true });
+  }
+
+  /** What each key does, with the keys the player has chosen. */
+  private drawKeys(): void {
+    const keys = (a: Action) => settings.values.keys[a].map(keyName).join(' or ') || 'no key', first = (a: Action) => (settings.values.keys[a][0] ? keyName(settings.values.keys[a][0]) : '?');
+    const rows: [string, string][] = [
+      [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still'], [keys('hum'), 'hum'], [keys('touch'), 'touch what is close, catch or plant a seed, climb on, get off'], [keys('photo'), 'photo mode'],
+      [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],
+      ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, direction pad for time'],
+    ];
+    this.welcome.querySelector('dl')!.replaceChildren(...rows.map(([key, what]) => { const row = el('div'), dt = el('dt'), dd = el('dd'); dt.textContent = key; dd.textContent = what; row.append(dt, dd); return row; }));
+  }
+
+  private openSettings(on: boolean): void {
+    this.welcome.classList.toggle('aside', on);
+    if (on) return this.settings.open();
+    this.settings.close();
+    this.welcome.querySelector<HTMLElement>('.quiet')?.focus({ preventScroll: true });
+  }
+
+  hideWelcome(): void {
+    this.settings.close();
+    this.welcome.classList.remove('open', 'aside');
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  /** Keeps the time controls of the welcome screen up to date. */
+  showTime(clock: Clock): void {
+    this.clock = clock;
+    const [time, box] = this.welcome.querySelectorAll<HTMLInputElement>('.time input');
+    if (!time || !this.welcome.classList.contains('open')) return;
+    time.value = String(clock.hour);
+    time.setAttribute('aria-valuetext', `${clockText(clock.hour)}, ${clock.name}`);
+    box.checked = clock.held;
+    this.welcome.querySelector('output')!.textContent = clockText(clock.hour);
+  }
+
+  /** A short line at the bottom of the screen that fades by itself. */
+  note(text: string, seconds = 2.6): void {
+    this.notice.textContent = text;
+    this.notice.classList.add('on');
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = window.setTimeout(() => this.notice.classList.remove('on'), seconds * 1000);
+  }
+
+  /** `kind`: what a hand could touch now, or null. `why`: the reason if nothing would come of it. */
+  reach(kind: string | null, why = ''): void {
+    const now = kind ? `${kind} ${why}` : '';
+    if (now === this.reaching) return;
+    this.reaching = now;
+    this.ring.classList.toggle('on', kind !== null);
+    this.ring.classList.toggle('poor', why !== '');
+    this.ring.classList.toggle('offer', kind === 'ride');
+    if (kind) this.ring.lastElementChild!.textContent = why || this.lesson(kind);
+  }
+
+  /** The key, and for special things also what they do, until they have been touched once. */
+  private lesson(kind: string): string {
+    const what = this.known.has(kind) && kind !== 'ride' ? undefined : PROMISES[kind], key = settings.values.keys.touch[0];
+    return [key && (what || this.lessons > 0) ? keyName(key) : '', what ?? ''].filter(Boolean).join('  ');
+  }
+
+  /** Something was touched. */
+  touched(kind: string): void {
+    this.lessons--;
+    this.known.add(kind);
+    if (kind === 'back') this.known.add('own');
+    this.ring.lastElementChild!.textContent = kind === this.reaching.split(' ')[0] ? this.lesson(kind) : '';
+    this.ring.classList.remove('pulse');
+    void this.ring.offsetWidth; // start the animation again
+    this.ring.classList.add('pulse');
+  }
+
+  /** While someone sits still, everything but the canyon fades away. */
+  still(on: boolean): void {
+    this.root.classList.toggle('still', on);
+    if (on) this.note('Be still. Walk to stand up again');
+    else this.notice.classList.remove('on');
+  }
+
+  /** Statistics would spoil a picture. */
+  photo(on: boolean): void {
+    this.root.classList.toggle('photographing', on);
+  }
+
+  /** The browser's graphics are slow to answer. If they are stuck, Safari cannot draw any text either, so the tab's title says it too. */
+  waiting(on = true): void {
+    document.title = on ? 'Graphics not answering: restart the browser?' : 'Virelune';
+    const line = this.welcome.querySelector('p');
+    if (on && line) line.textContent = 'The graphics of this browser are slow to answer. If nothing happens for a minute, quit the browser completely and open it again.';
+    else if (line) line.textContent = LOADING;
+  }
+
+  problem(message: string): void {
+    document.title = 'Virelune could not start';
+    this.welcome.innerHTML = '<h1>Virelune</h1><p class="problem"></p>';
+    this.welcome.querySelector('p')!.textContent = message;
+    this.welcome.classList.add('open', 'loading');
+  }
+
+  /** Cuts to dark, then clears slowly. */
+  blink(): void {
+    this.veil.classList.add('on');
+    requestAnimationFrame(() => requestAnimationFrame(() => this.veil.classList.remove('on')));
+  }
+
+  toggleStats(show = this.stats.hidden): void {
+    this.stats.hidden = !show;
+  }
+
+  updateStats(s: StatsSample, info: { backend: string; quality: string; width: number; height: number; scale: number; time: Clock }): void {
+    if (this.stats.hidden) return;
+    this.stats.innerHTML = [
+      `<b>${s.fps.toFixed(0)}</b> FPS   slowest 1%: ${s.low.toFixed(0)}`,
+      `GPU ${s.gpuMs === null ? 'not available' : `${s.gpuMs.toFixed(1)} ms`}   CPU ${s.cpuMs.toFixed(1)} ms`,
+      `${s.drawCalls} draw calls   ${(s.triangles / 1e6).toFixed(2)} M triangles`,
+      `${info.width} x ${info.height} (${Math.round(info.scale * 100)}%)   ${info.quality}   ${info.backend}`,
+      `${clockText(info.time.hour)} ${info.time.name}${info.time.held ? ', held' : ''}`,
+    ].join('\n');
+  }
+}

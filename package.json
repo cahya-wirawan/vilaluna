@@ -1,0 +1,49 @@
+{
+  "name": "virelune",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit",
+    "assets:fetch": "node tools/fetch-textures.mjs",
+    "assets:encode": "node tools/encode-textures.mjs",
+    "bake": "node --max-old-space-size=8192 tools/bake-terrain.ts",
+    "bake:water": "node tools/bake-water.ts",
+    "bake:forest": "node tools/bake-forest.ts",
+    "bake:islands": "node tools/bake-islands.ts",
+    "bake:animals": "node tools/bake-animals.ts",
+    "bake:cave": "node tools/bake-cave.ts",
+    "test:day": "node tools/test-day.ts",
+    "test:animals": "node tools/run-parallel.ts tools/test-animals.ts 2",
+    "test:fish": "node tools/test-fish.ts",
+    "test:touch": "node tools/test-touch.ts",
+    "test:newcomers": "node tools/run-parallel.ts tools/test-newcomers.ts 5",
+    "test:mood": "node tools/test-mood.ts",
+    "test:islands": "node tools/test-islands.ts",
+    "test:answers": "node tools/test-answers.ts",
+    "test:planting": "node tools/run-parallel.ts tools/test-planting.ts 4",
+    "test:young": "node tools/run-parallel.ts tools/test-young.ts 6",
+    "test:cave": "node tools/run-parallel.ts tools/test-cave.ts 4",
+    "test:ride": "node tools/run-parallel.ts tools/test-ride.ts 8",
+    "test:walk": "node tools/run-parallel.ts tools/test-walk.ts 5"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "ktx2-encoder": "^0.6.0",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

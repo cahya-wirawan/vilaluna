@@ -1,0 +1,101 @@
+import { ClampToEdgeWrapping, DataTexture, Group, HalfFloatType, LinearFilter, RGBAFormat, type Frustum, type Mesh, type PerspectiveCamera, type Points, type Vector3 } from 'three/webgpu';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { CONFIG } from '../config.ts';
+import { quality } from '../core/quality.ts';
+import { createBarkMaterial, createLeafMaterial, type PlantShading } from '../rendering/plantMaterials.ts';
+import { createSkinMaterial } from '../rendering/skinMaterial.ts';
+import type { TreeRow } from './islands.ts';
+import { Grass } from './grass.ts';
+import type { ForestPlan } from './forestPlan.ts';
+import { PlantField, skinGeometry, unfoldLeaves, woodGeometry, type Level, type PlantRow } from './plantField.ts';
+
+/**
+ * A map of the land in half floats. field.bin: R height, G fertility, B moisture, A shade under the
+ * trees. mist.bin: R ground height, G mist, B its thickness, A spray.
+ */
+export const createMapTexture = (data: ArrayBuffer, n: number): DataTexture => {
+  const t = new DataTexture(new Uint16Array(data), n, n, RGBAFormat, HalfFloatType);
+  t.magFilter = t.minFilter = LinearFilter;
+  t.wrapS = t.wrapT = ClampToEdgeWrapping;
+  t.needsUpdate = true;
+  return t;
+};
+
+/** The hero tree, the smaller trees, undergrowth, hanging gardens and grass. */
+export class Forest {
+  readonly group = new Group();
+  /** One for each kind in the plan, in the same order. */
+  readonly fields: PlantField[] = [];
+  private readonly grass: Grass;
+
+  /** `aloft`: trees on the floating rocks. They are drawn like all others, but nobody can reach them. */
+  constructor(gltf: GLTF, plan: ForestPlan, shading: PlantShading, aloft: TreeRow[]) {
+    this.group.name = 'forest';
+    const leaf = createLeafMaterial(shading), bark = createBarkMaterial(shading), image = createBarkMaterial(shading, false), mirrors = quality.reflection > 0, near = CONFIG.water.reflection.plants, L = CONFIG.forest.lod, k = quality.lodScale;
+    const wood = (name: string, lod: number) => ({ geometry: woodGeometry(gltf.scene.getObjectByName(`${name}_wood_lod${lod}`) as Mesh), material: bark });
+    const leaves = (name: string, level: number, share = 1, grow = 1) => ({ geometry: unfoldLeaves(gltf.scene.getObjectByName(`${name}_leaves`) as Points, level, share, grow), material: leaf });
+    const thin = createSkinMaterial(shading), skin = (name: string, lod: number) => ({ geometry: skinGeometry(gltf.scene.getObjectByName(`${name}_skin_lod${lod}`) as Mesh), material: thin });
+    const [t0, t1] = L.trees.map((d) => d * k), h0 = L.hero * k, h1 = L.heroFar * k, [p0, p1] = L.plants.map((d) => d * k);
+    const nearShadow = L.shadow, farShadow = quality.shadowDistance;
+
+    plan.kinds.forEach(({ name, height, radius, trunk, skin: skinned }, kind) => {
+      const rows = [...plan.plants.filter((r) => r[9] === kind), ...aloft.filter((r) => r[9] === name).map((r) => r.slice(0, 9) as number[])].map(([x, y, z, yaw, scale, stretch, hue, sky, lean]): PlantRow => ({ x, y, z, yaw, scale, stretch, hue, sky, lean }));
+      let levels: Level[];
+      if (name === 'hero') {
+        levels = [
+          { parts: [wood(name, 0), leaves(name, 0)], cascades: [], visible: true, shows: (d, v) => v && d < h0 },
+          { parts: [wood(name, 1), leaves(name, 1)], cascades: [], visible: true, shows: (d, v) => v && d >= h0 && d < h1 },
+          { parts: [wood(name, 2), leaves(name, 2, 0.5, 1.36)], cascades: [], visible: true, shows: (d, v) => v && d >= h1 },
+          { parts: [wood(name, 2), leaves(name, 2)], cascades: [0], visible: false, shows: (d, _v, _m, c) => c && d < nearShadow },
+          { parts: [wood(name, 2), leaves(name, 2, 0.4, 1.52)], cascades: [1, 2], visible: false, shows: (d, _v, _m, c) => c && d < farShadow },
+        ];
+        if (mirrors) levels.push({ parts: [{ ...wood(name, 2), material: image }, leaves(name, 2, 0.6, 1.24)], cascades: [], visible: false, mirrored: true, shows: (_d, _v, m) => m });
+      } else if (skinned && trunk > 0) {
+        const near = (name.startsWith('elder') ? L.elder : L.skins[0]) * k, far = L.skins[1] * k;
+        levels = [
+          { parts: [skin(name, 0)], cascades: [0], visible: true, shows: (d, v) => v && d < near },
+          { parts: [skin(name, 1)], cascades: [], visible: true, shows: (d, v) => v && d >= near && d < far },
+          { parts: [skin(name, 2)], cascades: [], visible: true, shows: (d, v) => v && d >= far },
+          { parts: [skin(name, 1)], cascades: [0], visible: false, shows: (d, v, _m, c) => c && d < nearShadow && !(v && d < near) },
+          { parts: [skin(name, 2)], cascades: [1, 2], visible: false, shows: (d, _v, _m, c) => c && d < farShadow },
+        ];
+        if (mirrors) levels.push({ parts: [skin(name, 2)], cascades: [], visible: false, mirrored: true, shows: (_d, _v, m) => m });
+      } else if (skinned) {
+        const cull = L.plantCull * k * (name.startsWith('globe') ? 1.5 : 1);
+        levels = [
+          { parts: [skin(name, 0)], cascades: [0], visible: true, shows: (d, v) => v && d < p0 },
+          { parts: [skin(name, 1)], cascades: [0], visible: true, shows: (d, v) => v && d >= p0 && d < p1 },
+          { parts: [skin(name, 2)], cascades: [], visible: true, shows: (d, v) => v && d >= p1 && d < cull },
+        ];
+      } else if (name.startsWith('tree')) {
+        levels = [
+          { parts: [wood(name, 0), leaves(name, 0)], cascades: [], visible: true, shows: (d, v) => v && d < t0 },
+          { parts: [wood(name, 1), leaves(name, 1)], cascades: [], visible: true, shows: (d, v) => v && d >= t0 && d < t1 },
+          { parts: [wood(name, 2), leaves(name, 2, 0.42, 1.5)], cascades: [], visible: true, shows: (d, v) => v && d >= t1 },
+          { parts: [wood(name, 2), leaves(name, 2, 0.7, 1.18)], cascades: [0], visible: false, shows: (d, _v, _m, c) => c && d < nearShadow },
+          { parts: [wood(name, 3), leaves(name, 2, 0.25, 1.86)], cascades: [1, 2], visible: false, shows: (d, _v, _m, c) => c && d < farShadow },
+        ];
+        if (mirrors) levels.push({ parts: [{ ...wood(name, 2), material: image }, leaves(name, 2, 0.4, 1.54)], cascades: [], visible: false, mirrored: true, shows: (_d, _v, m) => m });
+      } else {
+        const cull = (name.startsWith('vine') ? L.vineCull : L.plantCull) * k;
+        levels = [
+          { parts: [wood(name, 0), leaves(name, 0)], cascades: [0], visible: true, shows: (d, v) => v && d < p0 },
+          { parts: [wood(name, 1), leaves(name, 1)], cascades: [0], visible: true, shows: (d, v) => v && d >= p0 && d < p1 },
+          { parts: [leaves(name, 2, name.startsWith('vine') ? 0.55 : 1, name.startsWith('vine') ? 1.32 : 1)], cascades: [], visible: true, shows: (d, v) => v && d >= p1 && d < cull },
+        ];
+        // Ferns and reeds close to the shore show up in the water beside them.
+        if (mirrors) levels.push({ parts: [{ ...wood(name, 1), material: image }, leaves(name, 1)], cascades: [], visible: false, mirrored: true, shows: (d, _v, m) => m && d < near });
+      }
+      const field = new PlantField(name, rows, { height, radius, hangs: name.startsWith('vine') }, levels);
+      this.fields.push(field);
+      this.group.add(field.group);
+    });
+    this.grass = new Grass(shading);
+    this.group.add(this.grass.group);
+  }
+
+  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, lamp: Vector3): void {
+    for (const f of this.fields) f.update(camera, frustum, mirror, lamp);
+    this.grass.update(camera);
+  }
+}

@@ -1,0 +1,518 @@
+// The young grazer. It keeps to its mother at first, gets to know someone who sits still and hums, and walks with a friend.
+import { CONFIG } from '../config.ts';
+import type { Land } from '../world/land.ts';
+import type { Visitor } from './calm.ts';
+import { apart } from './easing.ts';
+import { clamp, Grazer, headingTo, smooth } from './grazer.ts';
+import type { Paths, Spot } from './paths.ts';
+import { wrapAngle, type Gait } from './walker.ts';
+
+const Y = CONFIG.wildlife.grazers.young, T = Y.trust;
+
+/**
+ * home: near its mother, grazing or at play. hide: behind her. visit: coming to look at someone who is still. follow: walking
+ * with a friend. rest: lying beside a friend who sits. lead: going ahead to a place. wait: the friend has gone where it can't follow.
+ */
+export type Doing = 'home' | 'hide' | 'visit' | 'follow' | 'rest' | 'lead' | 'wait';
+/** Somewhere worth going. */
+export interface Sight extends Spot { name: string }
+
+export class YoungGrazer extends Grazer {
+  doing: Doing = 'home';
+  /** 0 a stranger, 1 a friend for life. */
+  trust = 0;
+  /** Places that the player has not seen yet. */
+  sights: () => readonly Sight[] = () => [];
+  /** It comes to look for the first time, it has made a friend, or it wants to show something. */
+  onNews: (what: 'curious' | 'friend' | 'lead') => void = () => {};
+  /** Where it is going to show the player around. */
+  sight: Sight | null = null;
+  private mother!: Grazer;
+  private grown: readonly Grazer[] = [];
+  /** Seconds until each of these may happen again. */
+  private readonly rests = { hum: 0, hand: 0, scare: 0, sing: 0, plan: 0, play: 12, look: 4, note: 0 };
+  /** A hum of its own: seconds until it begins, and how long it lasts. */
+  private tune: { wait: number; since: number; seconds: number } | null = null;
+  private search: { steps: Generator<void, Spot[] | null>; then: (path: Spot[] | null) => void } | null = null;
+  /** Seconds in which it will come to a friend from further away. */
+  private called = 0;
+  private together = 0;
+  private show = Y.showEvery[0];
+  private stuck = 0;
+  private playing = false;
+  private idle = 0;
+  private waited = 0;
+  private side: -1 | 1 = 1;
+  private route: Spot[] = [];
+  /** Where its friend has walked lately, the newest last. */
+  private readonly trail: Spot[] = [];
+  private readonly push: Spot = { x: 0, z: 0 };
+
+  constructor(land: Land, paths: Paths, at: Spot & { yaw: number }, rnd: () => number) {
+    super(land, paths, at, Y.size, false, rnd, Y.gait as unknown as Gait, Y.head);
+  }
+
+  get friend(): boolean { return this.trust >= T.friend; }
+  override get humming(): boolean { return this.tune !== null; }
+  protected override get song(): { calls: boolean; loud: number } {
+    const t = this.tune;
+    return t && t.wait <= 0 ? { calls: true, loud: smooth(0.1, 0.45, t.since) * smooth(t.seconds + 0.5, t.seconds, t.since) } : { calls: false, loud: 0 };
+  }
+
+  /** One frame. `mother` is one of `grown`, the other grazers that it has to walk around. */
+  live(dt: number, visitor: Visitor, mother: Grazer, grown: readonly Grazer[]): void {
+    this.mother = mother;
+    this.grown = grown;
+    this.clock += dt;
+    this.moodFor += dt;
+    for (const k of Object.keys(this.rests) as (keyof typeof this.rests)[]) this.rests[k] -= dt;
+    this.called -= dt;
+    const w = this.walker, away = visitor.level !== 'land' ? Infinity : apart(w, visitor);
+    this.learn(dt, visitor, away);
+    this.sing(dt);
+    this.think();
+    this.decide(visitor, away);
+
+    if (this.path.length === 0) this.dodge();
+    let speed = 0;
+    switch (this.doing) {
+      case 'home': speed = this.atHome(dt, visitor, away); break;
+      case 'hide': speed = this.hide(visitor); break;
+      case 'visit': speed = this.come(visitor, away); break;
+      case 'follow': speed = this.along(dt, visitor, away); break;
+      case 'rest': speed = this.lieDown(visitor, away); break;
+      case 'lead': speed = this.lead(dt, visitor, away); break;
+      case 'wait': speed = this.linger(dt, visitor); break;
+    }
+    if (this.mood === 'lean') { speed = 0; this.face = null; this.lookAt(visitor, 1); if (this.moodFor > 4.5) this.begin('watch', 2); }
+
+    // Down to the ground, and up again before it walks.
+    const lies = this.doing === 'rest' && this.path.length === 0 && this.moodFor > 1.5 && away < Y.distance[1] + 1.4 && !w.walking;
+    this.low += ((lies ? 0.66 : 0) - this.low) * (1 - Math.exp(-dt / (lies ? 1.1 : 0.4)));
+    if (this.low > 0.14 && !lies) speed = 0;
+    this.fond += ((this.mood === 'lean' ? 1 : 0) - this.fond) * (1 - Math.exp(-dt / 0.6));
+    w.update(dt, this.careful(dt, speed, visitor), this.face ?? w.yaw);
+    // The feet stay where they are, only the body gives way to a trunk.
+    if (this.paths.aside(w, 0.4, this.push)) { const k = 1 - Math.exp(-dt * 7); w.x += this.push.x * k; w.z += this.push.z * k; }
+    this.move(dt);
+    if (this.doing === 'rest' && this.low > 0.3) this.stance.lids = Math.max(this.stance.lids, 0.42 + 0.2 * Math.sin(this.clock * 0.5));
+  }
+
+  // ------------------------------------------------------------ trust
+
+  private learn(dt: number, visitor: Visitor, away: number): void {
+    if (away < 16 && visitor.calm > 0.5 && visitor.alarm < 0.1) this.gain((T.sit * dt) / 60);
+  }
+
+  private gain(share: number): void {
+    const before = this.friend;
+    this.trust = clamp(this.trust + share, 0, 1);
+    if (before || !this.friend) return;
+    this.onNews('friend');
+    this.sing1(0.3, 2);
+    this.rests.play = 2.5;
+  }
+
+  /** The player hums. */
+  hear(visitor: Visitor): void {
+    const away = visitor.level !== 'land' ? Infinity : apart(this.walker, visitor);
+    if (this.friend && away < Y.comes) this.called = 25;
+    if (away > (this.friend ? Y.comes : Y.hears) || visitor.alarm > 0.4) return;
+    if (this.rests.hum < 0 && this.doing !== 'hide') { this.rests.hum = Y.rest.hum; this.gain(T.hum); }
+    if (this.path.length === 0 && this.doing !== 'rest') { this.begin('watch', 4); this.rests.look = 8; }
+    if (this.trust > 0.12 || visitor.calm > 0.3) this.sing1(1.5 + this.rnd() * 0.7, 1.4 + this.rnd() * 0.7);
+  }
+
+  /** Soon answers with a short hum. */
+  private sing1(wait: number, seconds: number): void {
+    if (this.tune || this.rests.sing > 0) return;
+    this.tune = { wait, since: 0, seconds };
+  }
+
+  private sing(dt: number): void {
+    const t = this.tune;
+    if (!t) return;
+    if (t.wait > 0) { if ((t.wait -= dt) <= 0) this.onHum(t.seconds, true); return; }
+    if ((t.since += dt) > t.seconds + 0.6) { this.tune = null; this.rests.sing = 1.5; }
+  }
+
+  /** A hand reaches out. Only someone it knows a little may touch it. */
+  override touched(visitor: Visitor): boolean {
+    if (this.mood === 'lean') return true;
+    if (visitor.alarm > (this.friend ? 0.6 : 0.3) || (!this.friend && (visitor.calm < 0.2 || this.trust < 0.2))) {
+      this.startle(visitor, 0);
+      return false;
+    }
+    if (this.rests.hand < 0) { this.rests.hand = Y.rest.hand; this.gain(T.hand); }
+    if (this.doing !== 'rest') this.path = [];
+    this.begin('lean', 0);
+    this.sing1(0.4, 2.2);
+    return true;
+  }
+
+  private startle(visitor: Visitor, loss: number): void {
+    if (loss && this.rests.scare < 0) { this.rests.scare = Y.rest.scare; this.trust = Math.max(0, this.trust - loss); }
+    this.go('hide');
+    this.path = [];
+    this.rests.plan = 0;
+    void visitor;
+  }
+
+  // ------------------------------------------------------------ what to do
+
+  private go(doing: Doing): void {
+    if (this.doing === doing) return;
+    this.doing = doing;
+    this.path = [];
+    this.route = [];
+    this.search = null;
+    this.playing = false;
+    this.idle = this.waited = 0;
+    this.rests.plan = 0;
+    if (doing !== 'lead') this.sight = null;
+    this.begin(doing === 'home' ? 'graze' : 'watch', 1e9);
+  }
+
+  private decide(visitor: Visitor, away: number): void {
+    const near = this.distanceFor();
+    if (!this.friend) {
+      if (this.doing === 'hide') return;
+      if (visitor.alarm > 0.35 && away < Y.hides * (0.45 + 0.55 * visitor.alarm)) return this.startle(visitor, T.scare);
+      // Someone who comes closer than it likes. No harm done, but it would rather stand elsewhere.
+      if (away < near * 0.5 && visitor.speed > 0.5) return this.startle(visitor, 0);
+      if (this.doing === 'visit') { if (visitor.calm < 0.2 || away > Y.within + 8) this.go('home'); return; }
+      if (this.doing !== 'home') return this.go('home');
+      if (visitor.calm > Y.calm && away < Y.within && visitor.alarm < 0.1) { this.go('visit'); if (this.rests.note < 0) { this.rests.note = 1e9; this.onNews('curious'); } }
+      return;
+    }
+    const far = apart(this.walker, visitor);
+    if (visitor.level !== 'land') { if (this.doing !== 'home' && this.doing !== 'wait') this.go(far < Y.lost ? 'wait' : 'home'); return; }
+    if (this.doing === 'home' || this.doing === 'wait' || this.doing === 'hide') { if (away < Y.lost - 4 || (this.called > 0 && away < Y.comes)) this.go('follow'); return; }
+    if (away > (this.called > 0 ? Y.comes + 5 : Y.lost)) return this.go('home');
+    if (this.doing === 'visit') return this.go('follow');
+    if (visitor.sitting) { if (this.doing !== 'rest' && away < 20) this.go('rest'); return; }
+    if (this.doing === 'rest') this.go('follow');
+  }
+
+  /** How close it dares to come. */
+  protected override distanceFor(): number {
+    return Y.distance[0] + (Y.distance[1] - Y.distance[0]) * smooth(0, T.friend, this.trust);
+  }
+
+  // ------------------------------------------------------------ each of them
+
+  private atHome(dt: number, visitor: Visitor, away: number): number {
+    const m = this.mother, off = apart(this.walker, m);
+    // Left behind far from home, and nobody is there to see it: it has found its own way back.
+    if (off > 34 && apart(this.walker, visitor) > Y.lost - 2 && apart(m, visitor) > 30) {
+      const spot = this.paths.nearest({ x: m.x + 2.6, z: m.z + 1 }, m, 6);
+      if (spot) { this.walker.place(spot.x, spot.z, m.walker.yaw); this.path = []; }
+    }
+    if (this.path.length) return this.travel(this.playing ? Y.play : off > 11 ? Y.play : Y.walk);
+    if (off > Y.stray && this.rests.plan < 0) { this.rests.plan = 1.2; this.plan(this.besides(m, 2.8 + this.rnd() * 1.6, visitor)); }
+    return this.potter(dt, visitor, away, m);
+  }
+
+  /** Grazes, looks up, and plays around someone. */
+  private potter(dt: number, visitor: Visitor, away: number, centre: Spot): number {
+    if (this.path.length) return this.travel(this.playing ? Y.play : Y.walk);
+    this.playing = false;
+    if (this.mood === 'watch') {
+      this.lookAt(visitor, 1);
+      if (this.moodFor > Math.min(4, this.until)) this.begin('graze', 1e9);
+      return 0;
+    }
+    if (this.mood !== 'graze') this.begin('graze', 1e9);
+    if (this.rests.look < 0 && away < 15 && visitor.speed > 0.4) { this.rests.look = 9 + this.rnd() * 9; this.begin('watch', 2.5 + this.rnd() * 1.5); return 0; }
+    if (this.rests.play < 0 && this.play(centre)) return 0;
+    return this.graze(dt, this.mother);
+  }
+
+  protected override goSomewhere(): boolean { return false; }
+
+  /** A round at a trot, for no reason at all. */
+  private play(centre: Spot): boolean {
+    const [from, to] = Y.playEvery, w = this.walker, start = Math.atan2(w.x - centre.x, w.z - centre.z), way = this.rnd() < 0.5 ? 1 : -1, r = 3 + this.rnd() * 2.2, path: Spot[] = [];
+    this.rests.play = from + this.rnd() * (to - from);
+    let last: Spot = w;
+    for (let i = 1; i <= 6; i++) {
+      const a = start + way * i * 0.85, k = r * (0.85 + 0.3 * this.rnd()), p = { x: centre.x + Math.sin(a) * k, z: centre.z + Math.cos(a) * k };
+      if (!this.paths.clear(last, p) || this.crowded(p)) break;
+      path.push(p);
+      last = p;
+    }
+    if (path.length < 3) { this.rests.play = 3; return false; }
+    this.begin('wander', 1e9);
+    this.path = path;
+    this.playing = true;
+    return true;
+  }
+
+  private hide(visitor: Visitor): number {
+    const m = this.mother, w = this.walker;
+    if (this.path.length) return this.travel(Y.play + 0.4);
+    const spot = { x: m.x + ((m.x - visitor.x) / (apart(m, visitor) || 1)) * 2.4, z: m.z + ((m.z - visitor.z) / (apart(m, visitor) || 1)) * 2.4 };
+    if (apart(w, spot) > 2 && this.rests.plan < 0) { this.rests.plan = 1; this.plan(this.paths.nearest(spot, w, 4)); }
+    this.lookAt(visitor, 1);
+    if (this.moodFor > 4.5 && (visitor.alarm < 0.15 || apart(w, visitor) > 16) && !this.search) this.go(this.friend ? 'follow' : 'home');
+    return 0;
+  }
+
+  private come(visitor: Visitor, away: number): number {
+    const near = this.distanceFor();
+    if (this.path.length) {
+      this.lookAt(visitor, smooth(12, 4, away) * 0.7);
+      if (away < near) { this.path = []; this.begin('visit', 1e9); return 0; }
+      return this.travel(Y.walk * (0.7 + 0.3 * this.trust));
+    }
+    this.regard(visitor);
+    if (away > near + 0.8 && this.rests.plan < 0 && !this.search) { this.rests.plan = 2.5; this.plan(this.facingSpot(visitor, near)); }
+    return 0;
+  }
+
+  /** Stands and looks, turned toward the player. */
+  private regard(visitor: Visitor): void {
+    const w = this.walker, to = headingTo(w, visitor);
+    if (this.mood !== 'visit' && this.mood !== 'lean') this.begin('visit', 1e9);
+    if (Math.abs(wrapAngle(to - w.yaw)) > 0.3) this.face = to;
+    this.lookAt(visitor, 1);
+  }
+
+  private lieDown(visitor: Visitor, away: number): number {
+    const near = Y.distance[1];
+    if (this.path.length) return away < near ? ((this.path = []), 0) : this.travel(away > 6 ? Y.play : Y.walk);
+    if (away > near + 1.1 && this.rests.plan < 0 && !this.search) { this.rests.plan = 2; this.plan(this.facingSpot(visitor, near + 0.15)); }
+    if (this.low < 0.1) this.regard(visitor);
+    else { this.face = null; this.lookAt(visitor, 1); }
+    return 0;
+  }
+
+  /** Walks with a friend: a little behind and to one side, never underfoot. */
+  private along(dt: number, visitor: Visitor, away: number): number {
+    const [close, far] = Y.beside, w = this.walker, moves = visitor.speed > 0.35;
+    this.together += moves && away < 12 ? dt : 0;
+    this.remember(visitor);
+    if (this.together > this.show && moves && !this.search && this.offer()) return this.travel(Y.walk);
+    if (moves && away < close * 0.75 && this.rests.plan < 0) { this.rests.plan = 0.8; this.stepAside(visitor); }
+    if (moves || away > far + 0.8) {
+      this.idle = 0;
+      this.playing = false;
+      if (this.rests.plan < 0 && !this.search) {
+        this.rests.plan = 0.3;
+        const c = Math.cos(visitor.yaw), s = Math.sin(visitor.yaw), at = (side: number, back: number) => ({ x: visitor.x + c * side + s * back, z: visitor.z - s * side + c * back }), lx = (w.x - visitor.x) * c - (w.z - visitor.z) * s;
+        // It stays on the side where it is.
+        if (Math.abs(lx) > 0.8) this.side = lx > 0 ? 1 : -1;
+        // Beside the friend where there is a lane that goes on for a while, else right behind them, where they have just walked.
+        const lane = (side: number) => { const p = at(side, 0.7); return this.paths.clear(visitor, p) && this.paths.clear(p, at(side, -3.2)); }, goal = lane(this.side * 2.1) ? at(this.side * 2.1, 0.7) : lane(-this.side * 2.1) ? at(-this.side * 2.1, 0.7) : [at(0, 2.4), at(0, 1.6)].find((p) => this.paths.clear(visitor, p));
+        const step = away < 14 && goal && this.walkable(w, goal) ? goal : this.footstep(visitor);
+        if (step) this.path = apart(w, step) > 0.5 ? [step] : [];
+        else if (away > far) { this.rests.plan = 0.9; this.plan(goal ?? this.paths.nearest(visitor, w, 5), true); }
+      }
+      const gap = away - close, pace = clamp(gap * 0.6 + visitor.speed * 0.85, 0.35, Y.run);
+      if (this.path.length) return this.travel(pace);
+      this.lookAt(visitor, 1);
+      return 0;
+    }
+    // The friend stands still: look at them for a moment, then see what grows here.
+    if (!this.playing && this.idle === 0) { this.path = []; this.begin('watch', 3); }
+    this.idle += dt;
+    return this.potter(dt, visitor, away, visitor);
+  }
+
+  private remember({ x, z }: Visitor): void {
+    const { trail } = this, last = trail.at(-1), d = last ? apart(last, { x, z }) : 9;
+    if (d < 0.7) return;
+    if (d > 4) trail.length = 0; // from somewhere else altogether
+    trail.push({ x, z });
+    if (trail.length > 40) trail.shift();
+  }
+
+  /** The latest footstep of its friend that it can walk to in a straight line. Null when it stands there already, and something is in the way of the next. */
+  private footstep(visitor: Visitor): Spot | null {
+    for (let i = this.trail.length - 1; i >= 0; i--) { const s = this.trail[i]; if (apart(s, visitor) > 1.5 && this.walkable(this.walker, s)) return apart(s, this.walker) > 0.9 ? s : null; }
+    return null;
+  }
+
+  private stepAside(visitor: Visitor): void {
+    const w = this.walker, out = Math.atan2(w.x - visitor.x, w.z - visitor.z);
+    for (const turn of [0, 0.5, -0.5, 1, -1]) {
+      const p = { x: visitor.x + Math.sin(out + turn) * 2.8, z: visitor.z + Math.cos(out + turn) * 2.8 };
+      if (this.paths.clear(w, p)) { this.path = [p]; return; }
+    }
+  }
+
+  /** The friend is up on the bridge or in the garden. It stays near the place where they went, and looks up now and then. */
+  private linger(dt: number, visitor: Visitor): number {
+    if (this.rests.look < 0) { this.rests.look = 12 + this.rnd() * 10; if (!this.path.length) this.begin('watch', 4); }
+    return this.potter(dt, visitor, 20, this.walker);
+  }
+
+  // ------------------------------------------------------------ showing the way
+
+  /** Finds a place that the friend has not seen yet, and a way there. */
+  private offer(): boolean {
+    const w = this.walker, [from, to] = Y.showEvery;
+    this.together = 0;
+    this.show = from + this.rnd() * (to - from);
+    const sight = [...this.sights()].filter((s) => apart(s, w) > 14 && apart(s, w) < Y.showWithin).sort((a, b) => apart(a, w) - apart(b, w))[0], goal = sight && this.paths.nearest(sight, sight, 9);
+    if (!goal) return false;
+    this.search = { steps: this.paths.search(w, goal, Y.showWithin * 2.2), then: (path) => {
+      if (!path || !this.friend) return;
+      this.go('lead');
+      this.route = path;
+      this.sight = sight;
+      this.sing1(0.2, 1.8);
+      this.onNews('lead');
+    } };
+    return false;
+  }
+
+  private lead(dt: number, visitor: Visitor, away: number): number {
+    const w = this.walker, end = this.route.at(-1);
+    if (!end || !this.sight || !this.sights().some((s) => s.name === this.sight!.name) || apart(w, end) < 1.6) {
+      this.sing1(0.4, 2.2);
+      this.go('follow');
+      return 0;
+    }
+    // Too far ahead: stop, turn around, call.
+    const waits = away > (this.waited > 0 ? Y.ahead * 0.62 : Y.ahead);
+    if (waits) {
+      if (this.waited === 0 || this.waited % 9 < dt) this.sing1(0.6, 1.6);
+      this.waited += dt;
+      this.regard(visitor);
+      if (this.waited > 26 || away > 26) this.go('follow');
+      return 0;
+    }
+    if (this.waited > 0 || !this.path.length) { this.waited = 0; this.path = this.route; this.begin('wander', 1e9); }
+    return this.travel(clamp(visitor.speed * 0.9 + (Y.ahead * 0.8 - away) * 0.35, 0.7, Y.play + 0.5));
+  }
+
+  // ------------------------------------------------------------ getting there
+
+  /** A place beside someone, on the side away from the player. */
+  private besides(who: Grazer, r: number, visitor: Visitor): Spot | null {
+    const out = Math.atan2(who.x - visitor.x, who.z - visitor.z);
+    for (const turn of [0.9, -0.9, 0.3, -0.3, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+      const p = { x: who.x + Math.sin(out + turn) * r, z: who.z + Math.cos(out + turn) * r };
+      if (this.paths.free(p.x, p.z) && !this.crowded(p)) return p;
+    }
+    return this.paths.nearest(who, who, 8);
+  }
+
+  /** A place in front of the player's eyes, as near to the straight way there as it can be. */
+  private facingSpot(visitor: Visitor, near: number): Spot | null {
+    const w = this.walker, here = Math.atan2(w.x - visitor.x, w.z - visitor.z), front = visitor.yaw + Math.PI, side = clamp(wrapAngle(here - front), -0.65, 0.65);
+    for (let i = 0; i < 18; i++) {
+      const a = front + side + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.32, r = near + Math.floor(i / 6) * 0.5, p = { x: visitor.x + Math.sin(a) * r, z: visitor.z + Math.cos(a) * r };
+      if (this.paths.free(p.x, p.z) && !this.crowded(p)) return p;
+    }
+    return null;
+  }
+
+  override reconsider(): void {
+    const going = this.path.length > 0;
+    super.reconsider();
+    this.search = null;
+    if (going && !this.path.length && this.doing === 'lead') this.go('follow');
+  }
+
+  /** Looks for a way, a little in every frame. `keep`: goes on along the old one meanwhile. */
+  private plan(goal: Spot | null, keep = false): void {
+    if (!goal) return;
+    const w = this.walker;
+    if (!keep) this.path = [];
+    if (this.walkable(w, goal)) { this.set([goal]); return; }
+    // Around the grown ones, if that is no great detour. They may have moved on by the time it gets there.
+    const others = (p: Spot) => apart(p, w) < 12 && this.crowded(p, 0.1), then = (path: Spot[] | null) => { if (path) this.set(path); };
+    this.search = { steps: this.paths.search(w, goal, Math.min(130, apart(w, goal) * 1.6 + 8), 100, others), then: (path) => { if (path) then(path); else this.search = { steps: this.paths.search(w, goal, 130), then }; } };
+  }
+
+  private set(path: Spot[]): void {
+    // It has walked on while it was thinking. Don't turn back for corners that no longer matter.
+    while (path.length > 1 && this.walkable(this.walker, path[1])) path.shift();
+    this.path = path;
+    this.stuck = 0;
+    if (this.mood !== 'wander') this.begin('wander', 1e9);
+  }
+
+  private think(): void {
+    const s = this.search;
+    if (!s) return;
+    const step = s.steps.next();
+    if (!step.done) return;
+    this.search = null;
+    s.then(step.value); // which may begin another one
+  }
+
+  /** Follows its path. */
+  private travel(speed: number): number {
+    const w = this.walker, path = this.path;
+    if (this.mood !== 'wander' && this.mood !== 'lean') this.begin('wander', 1e9);
+    while (path.length && apart(path[0], w) < (path.length > 1 ? 0.75 : 0.35)) path.shift();
+    if (!path.length) { this.begin(this.doing === 'visit' || this.doing === 'rest' ? 'visit' : this.doing === 'home' ? 'graze' : 'watch', 2); return 0; }
+    const goal = path[0], left = apart(goal, w);
+    this.face = this.around(headingTo(w, goal));
+    const nod = Math.sin(this.clock * (3 + w.speed * 2)) * 0.045, side = clamp(wrapAngle(this.face - w.yaw), -0.7, 0.7);
+    this.wantHead.set(-Math.sin(side) * 1.1, 2.2 + nod, -2.35);
+    this.wantGaze.set(-Math.sin(side), -0.12 + nod, -Math.cos(side));
+    this.headSeconds = 0.9;
+    return path.length > 1 ? speed : Math.max(0.2, Math.min(speed, left * 1.5));
+  }
+
+  /** Circles that the grown ones stand in. */
+  private *bodies(): Generator<{ x: number; z: number; r: number }> {
+    for (const g of this.grown) for (const along of [-1.1, -0.3, 0.6, 1.3]) yield { x: g.x + Math.sin(g.walker.yaw) * along * g.size, z: g.z + Math.cos(g.walker.yaw) * along * g.size, r: 0.62 * g.size + 0.38 };
+  }
+
+  private crowded(p: Spot, room = 0): boolean {
+    for (const b of this.bodies()) if (Math.hypot(p.x - b.x, p.z - b.z) < b.r + room) return true;
+    return false;
+  }
+
+  /** Free ground all the way, and nobody stands on it. Looks at the others for a few metres only: they move. */
+  private walkable(a: Spot, b: Spot): boolean {
+    if (!this.paths.clear(a, b)) return false;
+    const d = apart(a, b), dx = (b.x - a.x) / (d || 1), dz = (b.z - a.z) / (d || 1);
+    for (let t = Math.min(0.6, d); t <= Math.min(d, 9); t += 0.4) if (this.crowded({ x: a.x + dx * t, z: a.z + dz * t })) return false;
+    return true;
+  }
+
+  /** Bends its way around the grown ones, who never look out for it. */
+  private around(face: number): number {
+    const w = this.walker;
+    if (!this.crowded(w, 2.6)) return face;
+    const open = (a: number) => [0.35, 0.7, 1.1, 1.6].every((d) => { const p = { x: w.x - Math.sin(a) * d, z: w.z - Math.cos(a) * d }; return !this.crowded(p) && this.paths.free(p.x, p.z); });
+    for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7]) if (open(face + turn)) return face + turn;
+    // Hemmed in: straight away from the nearest of them.
+    let near = 1e9, out = face;
+    for (const b of this.bodies()) { const d = Math.hypot(w.x - b.x, w.z - b.z) - b.r; if (d < near) { near = d; out = Math.atan2(b.x - w.x, b.z - w.z); } }
+    return out;
+  }
+
+  /** Steps out of the way of a grown one that comes too close. */
+  private dodge(): boolean {
+    const w = this.walker;
+    if (this.rests.plan > 0 || !this.crowded(w, 0.12)) return false;
+    this.rests.plan = 0.6;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + this.clock, p = { x: w.x + Math.sin(a) * 1.9, z: w.z + Math.cos(a) * 1.9 };
+      if (this.crowded(p, 0.3) || !this.paths.clear(w, p)) continue;
+      this.set([p]);
+      return true;
+    }
+    return false;
+  }
+
+  /** Never runs into anyone, and notices when it gets nowhere. */
+  private careful(dt: number, speed: number, visitor: Visitor): number {
+    if (speed <= 0) { this.stuck = 0; return 0; }
+    const w = this.walker, nose = 0.85, fx = w.x - Math.sin(w.yaw) * nose, fz = w.z - Math.cos(w.yaw) * nose;
+    if (visitor.level === 'land' && Math.hypot(visitor.x - fx, visitor.z - fz) < 0.85) speed = 0;
+    // Turn first, then go on, where a trunk or a grown one stands in the way.
+    if (this.crowded({ x: fx, z: fz }, -0.05)) speed = Math.min(speed, 0.25);
+    else if (Math.abs(wrapAngle((this.face ?? w.yaw) - w.yaw)) > 0.3 && !this.paths.free(fx - Math.sin(w.yaw) * w.speed * 0.25, fz - Math.cos(w.yaw) * w.speed * 0.25)) speed = Math.min(speed, 0.55);
+    this.stuck = w.speed < 0.08 && Math.abs(w.turning) < 0.1 ? this.stuck + dt : 0;
+    if (this.stuck > 1.6) { this.stuck = 0; this.path = []; this.rests.plan = 0.2; }
+    return speed;
+  }
+}

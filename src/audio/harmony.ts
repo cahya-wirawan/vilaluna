@@ -1,0 +1,42 @@
+// The notes of the place. Music, flowers, grazers and the player's own voice all take theirs from here, so nothing ever clashes.
+
+/** Steps of a scale in semitones, and chords built on it. The first number of a chord is its bass. */
+interface Mode { until: number; name: string; steps: number[]; chords: number[][] }
+
+/** From just before dawn to deep night: open and bright, warm and still, then darker and further away. */
+const MODES: Mode[] = [
+  { until: 4.6, name: 'night', steps: [0, 2, 3, 5, 7, 8, 10], chords: [[0, 4, 7, 9], [5, 9, 11, 14], [2, 6, 9, 11], [3, 7, 9, 12]] },
+  { until: 8, name: 'dawn', steps: [0, 2, 4, 6, 7, 9, 11], chords: [[0, 4, 8, 11], [1, 5, 8, 10], [4, 8, 9, 13], [2, 6, 9, 11]] },
+  { until: 16.8, name: 'day', steps: [0, 2, 4, 5, 7, 9, 11], chords: [[0, 4, 8, 9], [3, 7, 9, 11], [5, 9, 11, 14], [4, 8, 10, 12]] },
+  { until: 20.2, name: 'dusk', steps: [0, 2, 3, 5, 7, 9, 10], chords: [[0, 4, 8, 9], [3, 7, 9, 12], [6, 8, 10, 13], [1, 5, 7, 10]] },
+  { until: 24, name: 'night', steps: [0, 2, 3, 5, 7, 8, 10], chords: [[0, 4, 7, 9], [5, 9, 11, 14], [2, 6, 9, 11], [3, 7, 9, 12]] },
+];
+
+export class Harmony {
+  /** D3. */
+  readonly root = 146.83;
+  mode = MODES[2];
+  chord = MODES[2].chords[0];
+  private at = 0;
+
+  /** Moves on to the next chord. A new time of day brings its own scale with it. */
+  advance(hour: number): void {
+    const mode = MODES.find((m) => hour < m.until)!;
+    if (mode.name !== this.mode.name) { this.mode = mode; this.at = 0; }
+    else this.at = Math.random() < 0.3 ? 0 : (this.at + 1 + Math.floor(Math.random() * 2)) % mode.chords.length;
+    this.chord = mode.chords[this.at];
+  }
+
+  /** Frequency of a step of the scale. 7 is an octave up. */
+  pitch(step: number): number {
+    const { steps } = this.mode, octave = Math.floor(step / 7);
+    return this.root * 2 ** (octave + steps[step - octave * 7] / 12);
+  }
+
+  /** The step of the current chord that lies nearest. */
+  settle(step: number): number {
+    let best = step, off = 99;
+    for (const c of this.chord) for (const o of [-14, -7, 0, 7, 14]) { const d = Math.abs(c + o - step); if (d < off) { off = d; best = c + o; } }
+    return best;
+  }
+}
