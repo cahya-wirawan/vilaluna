@@ -5,7 +5,7 @@ import type { Visitor } from './calm.ts';
 import { apart } from './easing.ts';
 import { clamp, Grazer, headingTo, smooth } from './grazer.ts';
 import type { Paths, Spot } from './paths.ts';
-import { wrapAngle, type Gait } from './walker.ts';
+import { wrapAngle } from './walker.ts';
 
 const Y = CONFIG.wildlife.grazers.young, T = Y.trust;
 
@@ -66,7 +66,7 @@ export class YoungGrazer extends Grazer {
   private joined = false;
 
   constructor(land: Land, paths: Paths, at: Spot & { yaw: number }, rnd: () => number) {
-    super(land, paths, at, Y.size, false, rnd, Y.gait as unknown as Gait, Y.head);
+    super(land, paths, at, Y.size, false, rnd, Y.gait, Y.head);
   }
 
   get friend(): boolean { return this.trust >= T.friend; }

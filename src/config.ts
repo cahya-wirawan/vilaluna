@@ -819,7 +819,31 @@ export const CONFIG = {
       maxSlope: 0.66,
       walkSpeed: 0.55,
       leaveSpeed: 0.95,
-      turnRate: 0.36,
+      /** How they walk. Lengths are for an animal of size 1. */
+      gait: {
+        /** Radians per second, seconds to start and end a turn, change of speed in m/s per second, and how much slopes slow down its walk and its turns. */
+        turnRate: 0.36, turnSoft: 0.5, change: 0.42, climb: [1.1, 0],
+        /** Shortest and longest time a foot is in the air, and how long one quiet step takes when it stands. */
+        step: [0.42, 1.15], tidy: 0.85,
+        /** Metres from one step of a foot to the next: at a crawl, more per m/s, and how that grows less again. */
+        stride: [0.66, 0.8, -0.03],
+        /** How far the feet are from the middle when it turns. More than that makes shorter, quicker steps in a turn. */
+        pivot: 1.7,
+        /** Share of the time that a foot is in the air. */
+        air: 0.27,
+        /** How high it lifts its feet: at a crawl, and more for each m/s. */
+        lift: [0.11, 0.05],
+        /** How far a foot rolls over its toes before it leaves the ground, and how far it folds in the air. Radians. */
+        heel: 0.55, fold: 0.5,
+        /** How much closer together the feet come when it walks. */
+        narrow: 0.2,
+        /** How far a leg may reach back before it steps in any case, and how much further up the slope the feet stand on a hillside. */
+        latest: 1.25, uphill: 0.5,
+        /** Seconds the body takes to follow the ground, to sink before a leg has to reach far, and to rise again. */
+        ride: 0.2, sink: [0.065, 2.5],
+        /** Hips and shoulders rock in turn, the trunk rolls and the spine bends, the head nods and the tail swings. Radians, the nod in metres. */
+        rock: 0.016, roll: 0.035, bend: 0.045, nod: 0.03, wag: 0.12,
+      },
       /** Seconds from one call to the next. The other one always answers. */
       humEvery: [32, 58],
       /** They look up when the player passes this close, at most every so many seconds. */
@@ -841,26 +865,19 @@ export const CONFIG = {
         /** How much larger its head is for its size. */
         head: 1.2,
         girth: 0.6,
+        /** Its walk is light, and it trots when it is quick. See the values of the grown ones above. */
         gait: {
-          turnRate: 2.1, turnSoft: 0.2, change: 2.2, step: [0.18, 0.7], tidy: 0.5, climb: 0.4,
-          /** What makes its walk light. Lengths are for an animal of size 1. */
-          nimble: {
+          turnRate: 2.1, turnSoft: 0.2, change: 2.2, climb: [0.4, 1.7], step: [0.18, 0.7], tidy: 0.5,
+          stride: [0.62, 0.8, -0.03], pivot: 0.95, air: 0.34, lift: [0.15, 0.0375],
+          heel: 0.72, fold: 0.7, narrow: 0.2, latest: 1.2, uphill: 0.5,
+          ride: 0.14, sink: [0.045, 0.6], rock: 0.02, roll: 0.03, bend: 0.05, nod: 0.03, wag: 0.16,
+          trot: {
             /** Speeds between which the walk becomes a trot, and the speed of a full run. */
-            trot: [1.05, 1.7], run: 4,
-            /** Metres from one step of a foot to the next: at a crawl, more per m/s, and how that grows less again. */
-            stride: [0.62, 0.8, -0.03],
-            /** Share of the time that a foot is in the air: at a walk, a trot and a run. */
-            air: [0.34, 0.5, 0.64],
-            /** How high it lifts its feet, at a crawl and at a run. */
-            lift: [0.15, 0.3],
-            /** How far a foot rolls over its toes before it leaves the ground, and how far it folds in the air. Radians. */
-            heel: 0.72, fold: 0.7,
-            /** How much closer together the feet come when it walks. */
-            narrow: 0.2,
-            /** How far a leg may reach back before it steps in any case, and how much further up the slope the feet stand on a hillside. */
-            latest: 1.2, uphill: 0.5,
-            /** The body rises and falls at a trot. At a walk, hips and shoulders rock in turn, the trunk rolls and the spine bends. Metres and radians. */
-            bounce: 0.034, rock: 0.02, roll: 0.03, bend: 0.05,
+            from: 1.05, to: 1.7, run: 4,
+            /** Share of the time that a foot is in the air: at a trot and at a run. */
+            air: [0.5, 0.64],
+            /** The body rises and falls by this many metres, and the tail swings. */
+            bounce: 0.034, wag: 0.08,
           },
         },
         /** Metres per second: at a walk, at play, and to catch up with someone. */

@@ -77,16 +77,16 @@ export class Grazer {
   /** Grows while a hand rests on it. */
   protected fond = 0;
 
-  constructor(land: Land, paths: Paths, at: Spot & { yaw: number }, size: number, bold: boolean, rnd: () => number, gait?: Gait, skull?: number) {
+  constructor(land: Land, paths: Paths, at: Spot & { yaw: number }, size: number, bold: boolean, rnd: () => number, gait: Gait = G.gait, skull?: number) {
     this.land = land; this.paths = paths; this.size = size; this.bold = bold; this.rnd = rnd;
-    this.walker = new Walker(land, at.x, at.z, at.yaw, size, undefined, gait);
-    this.pose = new GrazerPose(size, skull);
+    this.walker = new Walker(land, at.x, at.z, at.yaw, size, gait);
+    this.pose = new GrazerPose(size, gait.sink, skull);
     this.head = new Eased(new Vector3(0, 2.3, -2.4));
     this.gaze = new Eased(new Vector3(0, -0.1, -1));
     this.clock = rnd() * 100;
     this.until = 14 + rnd() * 20;
     const w = this.walker;
-    this.stance = { x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: 0, roll: 0, sway: 0, bend: 0, feet: w.feet, toes: gait?.nimble ? 0.16 : 0, head: this.head.value.clone(), gaze: this.gaze.value, tilt: 0, jaw: 0, fans: 0, breath: 0, tail: 0, lids: 0, glow: 0 };
+    this.stance = { x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: 0, roll: 0, sway: 0, bend: 0, feet: w.feet, head: this.head.value.clone(), gaze: this.gaze.value, tilt: 0, jaw: 0, fans: 0, breath: 0, tail: 0, lids: 0, glow: 0 };
   }
 
   get x(): number { return this.walker.x; }
@@ -318,9 +318,9 @@ export class Grazer {
     if (!this.path.length || this.moodFor > 75) { this.path = []; return 0; }
     const goal = this.path[0], left = Math.hypot(goal.x - w.x, goal.z - w.z);
     this.face = headingTo(w, goal);
-    const nod = Math.sin(this.clock * 3.1) * 0.035, side = clamp(wrapAngle(this.face - w.yaw), -0.7, 0.7);
-    this.wantHead.set(-Math.sin(side) * 1.1, 2.02 + nod, -2.45);
-    this.wantGaze.set(-Math.sin(side), -0.16 + nod, -Math.cos(side));
+    const side = clamp(wrapAngle(this.face - w.yaw), -0.7, 0.7);
+    this.wantHead.set(-Math.sin(side) * 1.1, 2.02, -2.45);
+    this.wantGaze.set(-Math.sin(side), -0.16, -Math.cos(side));
     this.headSeconds = 2;
     void other;
     return this.path.length > 1 ? speed : Math.max(0.16, Math.min(speed, left * 0.55));
@@ -329,7 +329,9 @@ export class Grazer {
   /** Turns head and eyes to the player. At `share` 1 the neck follows too, and closes in as trust grows. */
   protected lookAt(v: Visitor, share: number): void {
     const w = this.walker, k = this.size, dx = v.x - w.x, dz = v.z - w.z, c = Math.cos(w.yaw), s = Math.sin(w.yaw), away = Math.hypot(dx, dz);
-    const lx = (dx * c - dz * s) / k, lz = (dx * s + dz * c) / k, ly = (v.y + v.eye - w.y) / k, side = clamp(Math.atan2(-lx, -lz), -1.5, 1.5);
+    const lx = (dx * c - dz * s) / k, lz = (dx * s + dz * c) / k, ly = (v.y + v.eye - w.y) / k, angle = Math.atan2(-lx, -lz);
+    // Someone right behind it: it keeps looking over the same shoulder.
+    const side = Math.abs(angle) > 2 ? -Math.sign(this.wantHead.x || -angle) * 1.5 : clamp(angle, -1.5, 1.5);
     const trust = Math.max(this.fond, v.calm > G.visitCalm ? smooth(0.7, 1, v.calm) * smooth(6, 3.6, away) : 0), sniff = trust * 0.045 * Math.sin(this.clock * 2.3) * smooth(0.2, 0.8, Math.sin(this.clock * 0.4));
     const reach = clamp(Math.hypot(lx, lz) - (G.nearestTouch + 0.75 - this.fond * CONFIG.touch.lean) / k, 1.5, 2.35 + trust * 0.4), height = clamp(ly + 0.28 + (1 - trust) * 0.42, 0.8, 2.75);
     const hx = -Math.sin(side) * (reach - 0.7), hz = -0.7 - Math.cos(side) * (reach - 0.7);

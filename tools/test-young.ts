@@ -13,7 +13,7 @@ import { Calm, type Visitor } from '../src/wildlife/calm.ts';
 import { Herd } from '../src/wildlife/grazers.ts';
 import { EVERYWHERE, Paths, type Spot } from '../src/wildlife/paths.ts';
 import { joint } from '../src/wildlife/grazerBody.ts';
-import { Walker, type Gait } from '../src/wildlife/walker.ts';
+import { Walker } from '../src/wildlife/walker.ts';
 import type { Doing } from '../src/wildlife/youngGrazer.ts';
 
 const ASSETS = new URL('../public/assets/', import.meta.url).pathname, DT = 1 / 60;
@@ -227,7 +227,7 @@ const stories: (() => void)[] = [
     // On level ground: which foot follows which, and how hurried its steps are.
     const level = { height: () => 0 } as unknown as Land, names = ['fore left', 'fore right', 'hind left', 'hind right'];
     for (const [speed, most] of [[0.8, 1.45], [2.1, 2.1], [4, 2.7]] as const) {
-      const w = new Walker(level, 0, 0, 0, CONFIG.wildlife.grazers.young.size, 0.3, CONFIG.wildlife.grazers.young.gait as unknown as Gait), lands: { foot: number; t: number }[] = [];
+      const w = new Walker(level, 0, 0, 0, CONFIG.wildlife.grazers.young.size, CONFIG.wildlife.grazers.young.gait, 0.3), lands: { foot: number; t: number }[] = [];
       let t = 0;
       w.onStep = (foot) => { if (t > 6) lands.push({ foot: w.feet.indexOf(foot), t }); };
       for (; t < 16; t += DT) w.update(DT, speed, 0);

@@ -10,8 +10,10 @@ import { stoneBodies, stoneSpots } from '../src/world/stoneCircle.ts';
 import type { RockRow } from '../src/world/rocks.ts';
 import { Calm, type Visitor } from '../src/wildlife/calm.ts';
 import type { Grazer } from '../src/wildlife/grazer.ts';
+import { joint } from '../src/wildlife/grazerBody.ts';
 import { Herd } from '../src/wildlife/grazers.ts';
 import { Paths } from '../src/wildlife/paths.ts';
+import { Walker } from '../src/wildlife/walker.ts';
 
 const ASSETS = new URL('../public/assets/', import.meta.url).pathname, G = CONFIG.wildlife.grazers;
 const [part, parts] = (process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '1/1').split('/').map(Number);
@@ -25,9 +27,9 @@ const DT = 1 / 60, calm = new Calm();
 const visitor: Visitor = { x: 1, y: land.height(1, 39.5), z: 39.5, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' };
 const go = (x: number, z: number) => { visitor.x = x; visitor.z = z; visitor.y = land.height(x, z); };
 /** Runs the herd, and measures everything that must never happen. */
-const worst = { slide: 0, strain: 0, jump: 0, turn: 0, inside: 9, buried: 0, near: 9, stretch: 0 };
+const worst = { slide: 0, strain: 0, jump: 0, turn: 0, inside: 9, buried: 0, near: 9, stretch: 0 }, jolts: number[] = [], air = { all: 0, pairs: 0 };
 const live = (herd: Herd, seconds: number, each?: (t: number) => void | false): number => {
-  const last = herd.all.map((g) => ({ feet: g.walker.feet.map((f) => ({ ...f })), stands: [true, true, true, true], head: new Vector3(), set: false })), p = new Vector3();
+  const last = herd.all.map((g) => ({ feet: g.walker.feet.map((f) => ({ ...f })), stands: [true, true, true, true], head: new Vector3(), hips: [0, 0], set: 0 })), p = new Vector3();
   for (let t = 0; t < seconds; t += DT) {
     calm.update(DT, visitor.speed, visitor.sitting);
     visitor.calm = calm.value; visitor.alarm = calm.alarm;
@@ -45,8 +47,15 @@ const live = (herd: Herd, seconds: number, each?: (t: number) => void | false): 
       });
       worst.strain = Math.max(worst.strain, g.pose.strain);
       const head = g.pose.at[7];
+      const hips = g.pose.at[joint('hips')].y;
+      if (l.set > 1 && g.walker.speed > 0.1) {
+        const [fl, fr, hl, hr] = l.stands;
+        jolts.push(Math.abs(hips - 2 * l.hips[0] + l.hips[1]) / DT / DT);
+        air.all++; if ((!fl && !fr) || (!hl && !hr)) air.pairs++;
+      }
+      l.hips = [hips, l.hips[0]];
       if (l.set) worst.jump = Math.max(worst.jump, head.distanceTo(l.head) / DT);
-      l.head.copy(head); l.set = true;
+      l.head.copy(head); l.set++;
       for (const o of obstacles) worst.inside = Math.min(worst.inside, Math.hypot(o.x - g.x, o.z - g.z) - o.r);
       worst.near = Math.min(worst.near, g.pose.lips(p).distanceTo(p.clone().set(visitor.x, visitor.y + visitor.eye, visitor.z)));
       if (!Number.isFinite(head.x + head.y + head.z)) throw new Error('not a number');
@@ -60,6 +69,10 @@ const report = (what: string) => {
   check(worst.slide < 1e-6, `${what}: feet on the ground never slide (${(worst.slide * 1000).toFixed(2)} mm)`);
   check(worst.buried > -0.03, `${what}: feet stay above the ground (${(worst.buried * 100).toFixed(1)} cm)`);
   check(worst.strain < 0.08, `${what}: legs hardly ever stretch (${(worst.strain * 100).toFixed(1)} cm)`);
+  jolts.sort((a, b) => a - b);
+  const jolt = jolts[Math.floor(jolts.length * 0.99)] ?? 0;
+  check(jolt < 15, `${what}: backs move smoothly over the steps (${jolt.toFixed(1)} m/s2 in the worst hundredth)`);
+  check(air.pairs < air.all * 0.02, `${what}: one foot of each pair stays on the ground (both up for ${((100 * air.pairs) / air.all).toFixed(1)}% of the way)`);
   check(worst.jump < 2.6, `${what}: heads move smoothly (${worst.jump.toFixed(2)} m/s at most)`);
   check(worst.inside > 0.4, `${what}: bodies keep clear of trunks and boulders (${worst.inside.toFixed(2)} m)`);
 };
@@ -108,6 +121,30 @@ const scenes: (() => void)[] = [
     check(fastest < G.leaveSpeed + 0.05, `and never run (${fastest.toFixed(2)} m/s)`);
     visitor.speed = 0;
     report('with a visitor');
+  },
+  () => {
+    // The walk itself, on level ground.
+    const level = { height: () => 0 } as unknown as Land, names = ['front left', 'front right', 'hind left', 'hind right'];
+    for (const size of G.size) for (const [speed, most] of [[G.walkSpeed, 0.65], [G.leaveSpeed, 0.9]] as const) {
+      const w = new Walker(level, 0, 0, 0, size, G.gait, 0.3), lands: { foot: number; t: number }[] = [];
+      let t = 0, rolls = 0, up = 0;
+      w.onStep = (f) => lands.push({ foot: w.feet.indexOf(f), t });
+      for (; t < 40; t += DT) {
+        w.update(DT, speed, 0);
+        if (t < 10) continue;
+        up = Math.max(up, w.feet[2].y);
+        if (w.stands(2)) rolls = Math.max(rolls, -w.feet[2].tip);
+      }
+      const from = lands.findIndex((l) => l.foot === 2 && l.t > 10), own = lands.slice(from).filter((l) => l.foot === 2), stride = (own.at(-1)!.t - own[0].t) / (own.length - 1), order = lands.slice(from, from + 4).map((l) => l.foot);
+      check(order.join() === '2,0,3,1', `size ${size} at ${speed} m/s: the feet come down in the order of a real walk (${order.map((i) => names[i]).join(', ')})`);
+      check(1 / stride < most / size ** 0.5, `size ${size} at ${speed} m/s: ${(1 / stride).toFixed(2)} strides a second, slow like a heavy animal`);
+      check(rolls > 0.2 && up > 0.1 * size && up < 0.25 * size, `size ${size} at ${speed} m/s: a foot rolls over its toes and is lifted by ${(up * 100).toFixed(0)} cm`);
+    }
+    // Turning round on the spot, for a heavy animal.
+    const w = new Walker(level, 0, 0, 0, 1, G.gait, 0.3);
+    let t = 0, reach = 0;
+    for (; t < 30 && Math.abs(w.yaw) < Math.PI - 0.1; t += DT) { w.update(DT, 0, t < 6 ? 3 : Math.PI); w.feet.forEach((f, i) => { if (w.stands(i)) reach = Math.max(reach, Math.hypot(f.x - w.x, f.z - w.z)); }); }
+    check(t < 13 && reach < 1.4, `it turns round in ${t.toFixed(1)} s, and no foot is left more than ${reach.toFixed(2)} m from the middle`);
   },
 ];
 scenes.forEach((run, i) => { if (parts === 1 || i % parts === part - 1) run(); });
