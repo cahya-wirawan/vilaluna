@@ -1,5 +1,7 @@
-// Voices of the fen and the heath: flutes of the reedstriders, glass of the snails, slow songs of the sky rays, chirps and purrs of the tumblers.
+// Voices of the fen, the heath and the garden: flutes of the reedstriders, glass of the snails, slow songs of the sky rays, chirps and purrs of the
+// tumblers, and the trills of the bloomtail.
 import { CONFIG } from '../config.ts';
+import type { Bloomtail, BloomtailSound } from '../wildlife/bloomtail.ts';
 import type { Newcomers as Life } from '../wildlife/newcomers.ts';
 import type { GreatRay } from '../wildlife/greatRay.ts';
 import type { Flyer, RayCall } from '../wildlife/rays.ts';
@@ -20,15 +22,21 @@ export class Newcomers {
   private readonly great: GreatRay;
   private beat = 0;
 
-  constructor(e: Engine, harmony: Harmony, life: Life) {
+  constructor(e: Engine, harmony: Harmony, life: Life, guest: Bloomtail) {
     this.e = e; this.harmony = harmony;
     for (const s of life.striders.all) s.onCall = (seconds, kind) => this.flute(s, seconds, kind);
     life.striders.onDrip = (at, strength) => this.drip(at, strength);
-    for (const s of life.snails.all) s.onSound = (what) => this.glass(s, what);
     for (const r of life.rays.all) { r.onCall = (seconds, kind) => this.song(r, seconds, kind); r.onPass = () => this.air(r); }
     this.great = life.great;
     life.great.onCall = (seconds, kind) => this.song(life.great, seconds, kind, 0.5, life.great.ridden ? CONFIG.ride.voice.song : 1);
-    for (const t of life.tumblers.all) t.onSound = (what) => this.tumbler(t, what);
+    for (const a of [...life.snails.all, ...life.tumblers.all]) this.give(a);
+    life.onWelcome = (who) => this.give(who);
+    guest.onSound = (what) => this.bloomtail(guest, what);
+  }
+
+  /** Gives a voice to a snail or a tumbler. */
+  private give(who: Snail | Tumbler): void {
+    if ('trunk' in who) who.onSound = (what) => this.glass(who, what); else who.onSound = (what) => this.tumbler(who, what);
   }
 
   private away(p: Place): number { return Math.hypot(p.x - this.ear.x, p.y - this.ear.y, p.z - this.ear.z); }
@@ -148,7 +156,7 @@ export class Newcomers {
   private tumbler(b: Tumbler, what: TumblerSound): void {
     const { e } = this, away = this.away(b), V = W.tumblers.voice;
     if (what === 'chirp' || what === 'answer') { if (away < 32) this.chirp(b, V.chirp * (what === 'answer' ? 1 : 0.7), what === 'answer' ? 0.3 + b.chance * 0.9 : 0); return; }
-    if (what === 'purr') { if (away < 12) { this.purr(b); this.chirp(b, V.chirp * 0.6, 0); } return; }
+    if (what === 'purr') { if (away < 12) { this.purr(b, V.purr, any(23, 27), -3); this.chirp(b, V.chirp * 0.6, 0); } return; }
     if (away > (what === 'land' ? 8 : 14)) return;
     // Down on dry leaves: a small brush, a longer one as it rolls off, a flutter as it shakes.
     const t = e.now, seconds = what === 'land' ? 0.09 : what === 'roll' ? 1.1 : 0.85, wait = what === 'shake' ? 0.9 : 0, panner = e.place(b, 1.4, 1.4), amp = e.gain(0), tone = e.filter('bandpass', any(1500, 2300), 0.7), peak = V.rustle * (what === 'land' ? 0.55 : 1);
@@ -171,17 +179,55 @@ export class Newcomers {
     }
   }
 
-  private purr(b: Tumbler): void {
+  /** `beat`: how many times per second it rolls. `step`: how high it is. */
+  private purr(b: Place, loud: number, beats: number, step: number): void {
     const { e } = this, t = e.now + 0.12, seconds = 4.2, panner = this.carry(() => b, 1.3, 1.3, t + seconds + 1), amp = e.gain(0), flutter = e.gain(0.5), depth = e.gain(0.5), body = e.filter('lowpass', 420, 0.9), hush = e.gain(0.5), chain = [amp, flutter, depth, body, hush];
     // In and out, like breath.
     amp.gain.setValueAtTime(0, t);
-    for (let i = 0; i < 3; i++) { amp.gain.linearRampToValueAtTime(W.tumblers.voice.purr * (1 - i * 0.18), t + i * 1.4 + 0.5); amp.gain.linearRampToValueAtTime(W.tumblers.voice.purr * 0.25, t + i * 1.4 + 1.3); }
+    for (let i = 0; i < 3; i++) { amp.gain.linearRampToValueAtTime(loud * (1 - i * 0.18), t + i * 1.4 + 0.5); amp.gain.linearRampToValueAtTime(loud * 0.25, t + i * 1.4 + 1.3); }
     amp.gain.setTargetAtTime(0, t + seconds - 0.3, 0.2);
-    const beat = e.tone('triangle', any(23, 27), t, seconds + 0.8, chain);
+    const beat = e.tone('triangle', beats, t, seconds + 0.8, chain);
     beat.connect(depth).connect(flutter.gain);
-    e.tone('triangle', this.harmony.pitch(this.harmony.settle(-3)), t, seconds + 0.8).connect(body);
+    e.tone('triangle', this.harmony.pitch(this.harmony.settle(step)), t, seconds + 0.8).connect(body);
     e.burst('brown', t, seconds + 0.6).connect(hush).connect(body);
     body.connect(flutter).connect(amp).connect(panner);
+  }
+
+  private bloomtail(b: Bloomtail, what: BloomtailSound): void {
+    const { e, harmony } = this, away = this.away(b), V = W.bloomtail.voice;
+    if (away > (what === 'trill' || what === 'answer' ? 26 : 13)) return;
+    if (what === 'purr') { this.purr(b, V.purr, any(29, 33), 1); this.trill(b, V.trill * 0.5, 14, 0.5, 0.1); return; }
+    if (what === 'trill') { this.trill(b, V.trill * 0.8, 15, 0.75, 0); return; }
+    if (what === 'answer') { this.trill(b, V.trill, 15, 0.6, 0.45); this.trill(b, V.trill * 0.85, 18, 0.95, 1.2); return; }
+    const t = e.now + 0.01, panner = e.place(b, 1.5, 1.3);
+    panner.connect(e.bus.animals);
+    if (what === 'give') {
+      // Two clear drops: here, for you.
+      [14, 19].forEach((n, i) => { const f = harmony.pitch(harmony.settle(n)), amp = e.envelope(t + i * 0.17, V.trill * 0.9, 0.006, 0.9), over = e.gain(0.16); e.tone('sine', f, t + i * 0.17, 1.3, i ? [amp, over, panner] : [amp, over]).connect(amp); e.tone('sine', f * 3.01, t + i * 0.17, 0.5).connect(over).connect(amp); amp.connect(panner); });
+      return;
+    }
+    // Leaves that are brushed aside. When it is startled, a small squeak goes before.
+    if (what === 'startle') { const f = harmony.pitch(harmony.settle(20)), amp = e.envelope(t, V.trill * 0.7, 0.012, 0.1), o = e.tone('sine', f, t, 0.3, [amp]); o.frequency.setValueAtTime(f * 1.18, t); o.frequency.exponentialRampToValueAtTime(f * 0.8, t + 0.14); o.connect(amp).connect(panner); }
+    const start = t + (what === 'startle' ? 0.12 : 0), seconds = what === 'startle' ? 0.35 : 0.7, amp = e.gain(0), tone = e.filter('bandpass', any(2100, 3000), 0.8);
+    amp.gain.setValueAtTime(0, start);
+    for (let i = 0; i < 4; i++) { amp.gain.linearRampToValueAtTime(V.rustle * (1 - i * 0.2) * any(0.6, 1), start + (i + 0.35) * seconds / 4); amp.gain.linearRampToValueAtTime(V.rustle * 0.15, start + (i + 1) * seconds / 4); }
+    amp.gain.linearRampToValueAtTime(0, start + seconds + 0.1);
+    e.burst('pink', start, seconds + 0.2, [amp, tone, panner]).connect(tone).connect(amp).connect(panner);
+  }
+
+  /** One soft note that rolls, and rises a little at its end. `rolls`: how many times per second. */
+  private trill(b: Bloomtail, loud: number, step: number, seconds: number, wait: number): void {
+    const { e, harmony } = this, t = e.now + 0.03 + wait, f = harmony.pitch(harmony.settle(step)), rolls = any(15, 18), panner = this.carry(() => ({ x: b.x, y: b.y + 0.2, z: b.z }), 2, 1.2, t + seconds + 0.6), amp = e.gain(0), roll = e.gain(0.62), depth = e.gain(0.38), bend = e.gain(f * 0.025), over = e.gain(0.09);
+    amp.gain.setValueAtTime(0, t);
+    amp.gain.linearRampToValueAtTime(loud, t + seconds * 0.3);
+    amp.gain.setTargetAtTime(0, t + seconds * 0.6, seconds * 0.16);
+    const tail = seconds + 0.45, o = e.tone('sine', f, t, tail, [amp, roll, depth, bend, over]), high = e.tone('triangle', f * 2, t, tail), beat = e.tone('sine', rolls, t, tail);
+    for (const [q, k] of [[o, 1], [high, 2]] as const) { q.frequency.setValueAtTime(f * k * 0.94, t); q.frequency.linearRampToValueAtTime(f * k, t + seconds * 0.35); q.frequency.linearRampToValueAtTime(f * k * 1.05, t + seconds); }
+    beat.connect(depth).connect(roll.gain);
+    beat.connect(bend).connect(o.frequency);
+    o.connect(roll);
+    high.connect(over).connect(roll);
+    roll.connect(amp).connect(panner);
   }
 
   /** Runs ten times per second. */

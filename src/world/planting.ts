@@ -3,6 +3,7 @@ import { CONFIG } from '../config.ts';
 import type { WaveTree } from '../rendering/lightWaves.ts';
 import { fullAge, fullScale, grown, refusal, type Refusal, type Soil, type Sown } from './growth.ts';
 import type { Flower, ForestPlan, Plant } from './forestPlan.ts';
+import type { Standing } from './guests.ts';
 import type { PlantRow } from './plantField.ts';
 import type { Post } from './physics.ts';
 
@@ -28,8 +29,8 @@ export interface Grounds {
   readonly keep: Soil['keep'];
   readonly waves: { welcome(tree: WaveTree, strength: number): void; leave(tree: WaveTree): void };
   post(x: number, y: number, z: number, radius: number, aloft: boolean): Post;
-  /** Animals on the land walk around a tree, or no longer have to. */
-  block(trunk: Trunk, gone: boolean): void;
+  /** Animals walk around a tree, or no longer have to. `aloft`: those on the floating rock. */
+  block(trunk: Trunk, gone: boolean, aloft: boolean): void;
   /** Moths like grown plants. Returns how to take the place from them. */
   haunt(at: Place, tree: boolean): () => void;
 }
@@ -66,6 +67,9 @@ export class Planting {
   get sown(): Sown[] { return this.all.map((g) => ({ ...g.sown, age: Math.round(g.sown.age) })); }
 
   get kinds(): readonly Kind[] { return this.at.kinds; }
+
+  /** What stands there now, for those who might like to live beside it. */
+  get standing(): Standing[] { return this.all.map((g) => ({ species: g.plant.species, x: g.sown.x, y: g.sown.y, z: g.sown.z, share: grown(g.sown.age, g.tree), height: g.plant.height, aloft: g.aloft })); }
   private kind(name: string): number { return this.at.kinds.findIndex((k) => k.name === name); }
 
   /** Whether a seed would grow at a place, and if not, why. */
@@ -95,7 +99,7 @@ export class Planting {
     // A young tree is within reach of a hand like any small plant. It joins the others once its trunk is there.
     this.at.plants.push(g.plant);
     if (g.flower) this.at.flowers.push(g.flower);
-    if (g.trunk && !g.aloft) this.at.block(g.trunk, false);
+    if (g.trunk) this.at.block(g.trunk, false, g.aloft);
     this.shape(g, null);
   }
 
@@ -127,7 +131,7 @@ export class Planting {
     g.post?.remove();
     g.unhaunt?.();
     if (g.wave) waves.leave(g.wave);
-    if (g.trunk && !g.aloft) block(g.trunk, true);
+    if (g.trunk) block(g.trunk, true, g.aloft);
     if (this.back === g) this.back = null;
   }
 

@@ -34,7 +34,8 @@
     "test:seeds": "node tools/test-seeds.ts",
     "test:wonders": "node tools/test-wonders.ts",
     "test:journal": "node tools/test-journal.ts",
-    "test:song": "node tools/test-song.ts"
+    "test:song": "node tools/test-song.ts",
+    "test:guests": "node tools/run-parallel.ts tools/test-guests.ts 5"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

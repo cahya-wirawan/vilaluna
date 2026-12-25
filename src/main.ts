@@ -30,7 +30,8 @@ import { Post } from './rendering/post.ts';
 import { createRenderer, drawOnce, NoGraphics } from './rendering/renderer.ts';
 import { Interface } from './ui/interface.ts';
 import type { Presence } from './wildlife/wildlife.ts';
-import { nameOf, recall, REFUSALS } from './world/growth.ts';
+import { heir, nameOf, NAMES, recall, REFUSALS } from './world/growth.ts';
+import type { Guest } from './world/guests.ts';
 import { World } from './world/world.ts';
 import { isWonder, type Wonder } from './world/wonders.ts';
 import { recallTune } from './world/caveSong.ts';
@@ -45,10 +46,12 @@ const start = async (): Promise<void> => {
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
-  const player = new Player(world.physics, camera), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, places, cave, stones, wonders } = world, { young } = world.wildlife;
+  const player = new Player(world.physics, camera), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, cave, stones, wonders } = world, { young, company } = world.wildlife;
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: planting.sown, seed: touching.carried, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen] } })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound });
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: planting.sown, guests: guests.kept, seed: touching.carried, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen] } })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound });
   for (const sown of recall(keepsake.first.sown, planting.kinds, keepsake.away)) planting.plant(sown);
+  /** Those who have come, or have built a nest, while nobody was there. */
+  let news = guests.restore(keepsake.first.guests, keepsake.away);
   young.trust = keepsake.first.young.trust;
   for (const name of keepsake.first.found) places.found.add(name);
   cave.song.tune = recallTune(keepsake.first.tune);
@@ -313,14 +316,48 @@ const start = async (): Promise<void> => {
     if (what === 'friend') { ui.note('The young grazer trusts you. It will walk with you, and come when you hum', 7); keepsake.write(); }
     if (what === 'lead' && mode === 'play') ui.note('It wants to show you something', 4.5);
   };
+  // Guests in the player's own garden. Each of them is introduced once somebody has seen what there is to see.
+  const MET: Record<Guest, readonly [trace: string, visit: string, nest: string]> = {
+    moths: ['Glittering dust below your bell flowers. Somebody has been here', 'Moths have moved in above your bell flowers', 'Cocoons, right beside your bell flowers. The moths mean to stay'],
+    snail: ['A silver trail winds around your reeds. Somebody has been here', 'A lamp snail has moved in beside your reeds', 'Small glass pearls. The lamp snail means to stay'],
+    tumbler: ['Tufts of down below your drift-globes. Somebody has been here', 'A tumbler has moved in below your drift-globes', 'A nest of straw and down. The tumbler means to stay'],
+    bloomtail: ['Small footprints, and a leaf with bites in it. You don\'t know anyone who does that', 'One of your flowers has legs', 'A small house of leaves. It lives here now'],
+  };
+  guests.onMeet = (guest, stage) => {
+    if (mode === 'play' && !guide.active) ui.note(MET[guest][stage - 1], 6);
+    news = [];
+    keepsake.write();
+  };
+  company.lodgers.bloomtail.onGift = (at) => {
+    // Something that does not grow here yet, if there is any such thing.
+    const all = Object.keys(NAMES).map((n) => heir(n, Math.random())!), grown = new Set(planting.standing.map((p) => p.species)), fresh = all.filter((k) => !grown.has(k.replace(/\d+$/, ''))), list = fresh.length ? fresh : all;
+    world.seeds.lay({ ...at, y: world.garden.ground(at) + 0.07 }, list[Math.floor(Math.random() * list.length)], world.hueAt(at, 0.2), CONFIG.wildlife.bloomtail.gift.waits);
+    lightRings.begin(at, world.hueAt(at, 0.2), 0.8, 0.35);
+    if (mode === 'play' && !guide.active) ui.note('It has brought you a seed', 4);
+  };
+  /** Someone who comes back hears that there is something new, but not what. */
+  let returned = 0;
+  const greet = (dt: number) => {
+    if (!news.length || mode !== 'play' || guide.active || (returned += dt) < 5) return;
+    news = [];
+    ui.note('While you were away, somebody has been where your plants grow', 6);
+  };
   places.onFound = (place) => { if (mode === 'play') ui.note(place.title, 4); };
   ui.settings.remembers = () => {
-    const n = planting.count, trust = young.friend ? 'the young grazer is your friend' : young.trust > 0.12 ? 'the young grazer has begun to trust you' : '', plants = n ? `${n === 1 ? 'one plant grows' : `${n} plants grow`} here that you have planted` : '', all = [plants, trust].filter(Boolean).join(', and ');
-    const { shared, heard } = singing.song, song = shared.size === 5 ? ' You can sing the whole song of the forest.' : shared.size ? ` You can sing ${shared.size} of the 5 pieces of the old song.` : '', pictures = journal.count ? ` Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.` : '', more = `${song}${pictures}`;
-    return all ? `${all[0].toUpperCase()}${all.slice(1)}.${more}` : more ? more.trim() : heard.size ? 'The canyon knows what you have found and heard.' : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : null;
+    const n = planting.count, GUEST: Record<Guest, string> = { moths: 'moths', snail: 'a lamp snail', tumbler: 'a tumbler', bloomtail: 'a bloomtail' }, here = guests.here.map((g) => GUEST[g]), { shared, heard } = singing.song;
+    const said = [
+      n && `${n === 1 ? 'One plant grows' : `${n} plants grow`} here that you have planted.`,
+      here.length && `Beside ${n === 1 ? 'it' : 'them'} ${here.length > 1 || here[0] === 'moths' ? 'live' : 'lives'} ${here.length > 1 ? `${here.slice(0, -1).join(', ')} and ${here.at(-1)}` : here[0]}.`,
+      young.friend ? 'The young grazer is your friend.' : young.trust > 0.12 && 'The young grazer has begun to trust you.',
+      shared.size === 5 ? 'You can sing the whole song of the forest.' : shared.size && `You can sing ${shared.size} of the 5 pieces of the old song.`,
+      journal.count && `Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.`,
+    ].filter(Boolean).join(' ');
+    return said || (heard.size ? 'The canyon knows what you have found and heard.' : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : null);
   };
   ui.settings.onForget = () => {
     planting.clear();
+    guests.restore(null);
+    news = [];
     touching.empty();
     young.trust = 0;
     places.found.clear();
@@ -394,6 +431,7 @@ const start = async (): Promise<void> => {
       great.update(dt, world.wildlife.visitor);
       riding.update(dt);
       mention(dt);
+      greet(dt);
       tell();
       wakeBelow(dt);
       player.wade = world.water.depthAt(player.body.position);

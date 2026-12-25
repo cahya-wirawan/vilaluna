@@ -10,14 +10,14 @@ import { GreatRay } from './greatRay.ts';
 import { RayMesh } from './rayMesh.ts';
 import { Rays, type Breeze, type Crown } from './rays.ts';
 import { SnailMesh } from './snailMesh.ts';
-import { Snails } from './snails.ts';
+import { Snail, Snails } from './snails.ts';
 import { StriderMesh } from './striderMesh.ts';
 import { Striders } from './striders.ts';
 import { TumblerMesh } from './tumblerMesh.ts';
-import { Tumblers } from './tumblers.ts';
+import { Tumbler, Tumblers } from './tumblers.ts';
 
-/** An animal within reach of a hand. False if it would rather not. */
-export interface Touchable { touched(visitor: Visitor): boolean }
+/** An animal within reach of a hand. False if it would rather not. `aloft`: it lives on the floating rock. */
+export interface Touchable { readonly aloft?: boolean; touched(visitor: Visitor): boolean }
 export interface Surroundings { land: Land; level: WaterLevel; obstacles: readonly { x: number; z: number; r: number; roots?: number }[]; /** Trunks that can be climbed around a home. */ trunks(home: Home, most: number): Trunk[]; /** Everything tall, for those who fly. */ crowns: readonly Crown[]; breeze: Breeze }
 export type Homes = Partial<Record<'striders' | 'snails' | 'rays' | 'tumblers', Home>>;
 type Place = { x: number; y: number; z: number };
@@ -34,6 +34,8 @@ export class Newcomers {
   private readonly snailMesh: SnailMesh;
   private readonly rayMesh: RayMesh;
   private readonly tumblerMesh: TumblerMesh;
+  /** One more has come, and needs a voice. */
+  onWelcome: (who: Snail | Tumbler) => void = () => {};
 
   constructor({ land, level, obstacles, trunks, crowns, breeze }: Surroundings, shading: AnimalShading, homes: Homes = {}) {
     this.group.name = 'newcomers';
@@ -48,12 +50,12 @@ export class Newcomers {
     for (const m of [this.striderMesh, this.snailMesh, this.rayMesh, this.tumblerMesh]) this.group.add(m.crowd.group);
   }
 
-  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, visitor: Visitor, night: number, dt: number): void {
+  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, visitor: Visitor, above: Visitor, night: number, dt: number): void {
     if (dt > 0) {
       this.striders.update(dt, visitor);
-      this.snails.update(dt, visitor, night);
+      this.snails.update(dt, visitor, night, above);
       this.rays.update(dt, visitor, this.great);
-      this.tumblers.update(dt, visitor);
+      this.tumblers.update(dt, visitor, above);
     }
     this.striderMesh.update(camera, frustum, mirror);
     this.snailMesh.update(camera, frustum);
@@ -66,7 +68,18 @@ export class Newcomers {
     for (const { range } of [this.striders, this.snails, this.tumblers]) range.block(trunk, gone);
   }
 
-  hear(visitor: Visitor): void { this.striders.hear(visitor); this.rays.hear(visitor); this.tumblers.hear(visitor); }
+  hear(visitor: Visitor, above: Visitor): void { this.striders.hear(visitor); this.rays.hear(visitor); this.tumblers.hear(visitor, above); }
+
+  /** Another one joins its kind, in a home of its own. */
+  welcome(who: Snail | Tumbler): void {
+    if (who instanceof Snail) this.snails.all.push(who); else this.tumblers.all.push(who);
+    this.onWelcome(who);
+  }
+
+  leave(who: Snail | Tumbler): void {
+    const all: (Snail | Tumbler)[] = who instanceof Snail ? this.snails.all : this.tumblers.all, i = all.indexOf(who);
+    if (i >= 0) all.splice(i, 1);
+  }
 
   bodies(): Iterable<{ x: number; z: number; r: number }> { return this.striders.bodies(); }
 

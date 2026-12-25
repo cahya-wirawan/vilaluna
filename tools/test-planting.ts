@@ -72,13 +72,13 @@ if (mine()) {
 if (mine()) {
   // ---------------------------------------------------------- the life of planted things
   const shapes: InstancedBufferGeometry[] = [], fields = plan.kinds.map((k) => { const geometry = new InstancedBufferGeometry(); shapes.push(geometry); return new PlantField(k.name, [], { height: k.height, radius: k.radius, hangs: false }, [{ parts: [{ geometry, material: new Material() }], cascades: [], visible: true, shows: (_d, inView) => inView }]); });
-  const trees: Plant[] = [], plants: Plant[] = [], flowers: Flower[] = [], waves = new Map<WaveTree, number>(), blocked = new Set<Trunk>(), posts = new Set<object>(), haunts = new Set<object>();
+  const trees: Plant[] = [], plants: Plant[] = [], flowers: Flower[] = [], waves = new Map<WaveTree, number>(), blocked = new Map<Trunk, boolean>(), posts = new Set<object>(), haunts = new Set<object>();
   let welcomes = 0, thick = 0, twice = 0;
   const planting = new Planting({
     kinds: plan.kinds, fields, trees, plants, flowers, keep: [], below: () => 0, green: () => 1, aloft: (at) => at.y > 3,
     waves: { welcome: (t, s) => { welcomes++; waves.set(t, s); }, leave: (t) => { waves.delete(t); } },
     post: (_x, _y, _z, r) => { const p = { grow: (radius: number) => { thick = Math.max(thick, radius); }, remove: () => { if (!posts.delete(p)) twice++; } }; thick = Math.max(thick, r); posts.add(p); return p; },
-    block: (t, gone) => { if (gone ? !blocked.delete(t) : blocked.has(t)) twice++; if (!gone) blocked.add(t); },
+    block: (t, gone, aloft) => { if (gone ? blocked.get(t) !== aloft || !blocked.delete(t) : blocked.has(t)) twice++; if (!gone) blocked.set(t, aloft); },
     haunt: () => { const h = {}; haunts.add(h); return () => { if (!haunts.delete(h)) twice++; }; },
   });
   const camera = new PerspectiveCamera(60, 1.6, 0.1, 500), frustum = new Frustum(), lamp = new Vector3(0.3, 0.8, 0.2);
@@ -89,7 +89,7 @@ if (mine()) {
   const live = (seconds: number, feet = away, pace = 1) => { for (let t = 0; t < seconds; t += DT) planting.update(DT, feet, DT * pace); };
 
   sow('tree1', 0, 0); sow('bell0', 2, 0); sow('lantern0', 5, 0, 4);
-  check(planting.count === 3 && plants.length === 3 && trees.length === 0 && flowers.length === 1 && blocked.size === 1 && drawn() === 3, 'three seeds: all are drawn, animals on the ground know of the one tree there');
+  check(planting.count === 3 && plants.length === 3 && trees.length === 0 && flowers.length === 1 && [...blocked.values()].sort().join() === 'false,true' && drawn() === 3, 'three seeds: all are drawn, animals know of the tree on the ground and of the one on the floating rock');
   check(plants[0].height < 0.05 && posts.size === 0, 'a seed is tiny, and nobody bumps into it');
   live(P.sproutSeconds + 0.5);
   check(plants[0].height > 0.5 && plants[0].height < 1 && plants[1].height > 0.2 && Math.abs(flowers[0].y - plants[1].height) < 1e-6, `sprouts after ${P.sproutSeconds} s: tree ${plants[0].height.toFixed(2)} m, flower ${plants[1].height.toFixed(2)} m`);
@@ -111,7 +111,7 @@ if (mine()) {
   let seed: string | null = null, frames = 0;
   while (!seed && frames++ < 200) { seed = planting.takeBack(oak, DT); planting.update(DT, away); }
   check(seed === 'tree1' && Math.abs(frames * DT - P.back) < 0.1, `held for ${(frames * DT).toFixed(1)} s it is a seed again: ${seed}`);
-  check(planting.count === 2 && trees.length === 1 && blocked.size === 0 && posts.size === 1 && waves.size === 1 && haunts.size === 2 && drawn() === 2, 'nothing of it is left behind');
+  check(planting.count === 2 && trees.length === 1 && [...blocked.values()].join() === 'true' && posts.size === 1 && waves.size === 1 && haunts.size === 2 && drawn() === 2, 'nothing of it is left behind');
   const kept = planting.sown; planting.clear();
   check(planting.count === 0 && !trees.length && !plants.length && !flowers.length && !waves.size && !blocked.size && !posts.size && !haunts.size && drawn() === 0 && twice === 0, 'the forest forgets all of it, and each thing only once');
   for (const s of recall(JSON.parse(JSON.stringify(kept)), plan.kinds, 1e5)) planting.plant(s);

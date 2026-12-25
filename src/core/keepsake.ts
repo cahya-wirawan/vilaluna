@@ -8,6 +8,8 @@ export interface Kept {
   at: number;
   /** Everything planted, checked by `recall` before it is used. */
   sown: unknown;
+  /** Who has come to live beside it, checked by `Guests.restore` before it is used. */
+  guests: unknown;
   /** Kind of the seed in the player's hand. */
   seed: string | null;
   young: { trust: number };
@@ -21,7 +23,7 @@ export interface Kept {
   days: { next: number; seen: string[] };
 }
 
-const nothing = (): Kept => ({ at: Date.now(), sown: [], seed: null, young: { trust: 0 }, found: [], tune: null, song: null, days: { next: 0, seen: [] } });
+const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, young: { trust: 0 }, found: [], tune: null, song: null, days: { next: 0, seen: [] } });
 
 /** `off`: neither reads nor writes anything, for tests and measurements. */
 export class Keepsake {
@@ -66,7 +68,7 @@ const read = (): Kept => {
     if (!s || s.v !== VERSION) return empty;
     const trust = Number(s.young?.trust), next = Number(s.days?.next), strings = (v: unknown) => (Array.isArray(v) ? v.filter((f): f is string => typeof f === 'string').slice(0, 50) : []);
     return {
-      at: Number.isFinite(s.at) ? Math.min(Number(s.at), empty.at) : empty.at, sown: s.sown, seed: typeof s.seed === 'string' ? s.seed : null,
+      at: Number.isFinite(s.at) ? Math.min(Number(s.at), empty.at) : empty.at, sown: s.sown, guests: s.guests, seed: typeof s.seed === 'string' ? s.seed : null,
       young: { trust: Number.isFinite(trust) ? Math.min(1, Math.max(0, trust)) : 0 }, found: strings(s.found), tune: s.tune, song: s.song,
       days: { next: Number.isInteger(next) && next >= 0 && next < 1e6 ? next : 0, seen: strings(s.days?.seen) },
     };

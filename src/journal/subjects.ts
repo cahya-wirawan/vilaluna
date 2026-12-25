@@ -2,10 +2,14 @@
 import type { Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
 import { quality } from '../core/quality.ts';
+import { Company } from '../wildlife/company.ts';
+import { reachOf } from '../wildlife/signs.ts';
 import type { World } from '../world/world.ts';
 import { PLANT_PAGES } from './pages.ts';
 import type { Around, Aloft, Scenery, Subject } from './sight.ts';
 
+/** The page of each nest. */
+const NESTS = { moths: 'cocoons', snail: 'pearls', tumbler: 'bowl', bloomtail: 'leafhouse' } as const;
 const L = CONFIG.journal.least, W = CONFIG.journal.weight, RAD = Math.PI / 180;
 
 /** Things that don't move and are never gone: places, and the plants of the canyon. Planted ones are added as they are. */
@@ -46,6 +50,9 @@ export class Subjects {
     for (const t of newcomers.tumblers.all) add('tumbler', t, 0.6 * t.size, 0.75 * t.size, L.tumbler);
     for (const r of newcomers.rays.all) add('ray', r, 0, 0.5 * r.span, L.ray);
     add('great', great, 0, 0.5 * great.span, L.great);
+    const { bloomtail, signs } = wildlife.company.lodgers;
+    if (bloomtail.present) add('bloomtail', bloomtail, 0.4 * bloomtail.size, 0.55 * bloomtail.size, L.bloomtail, weight * 1.15);
+    for (const s of signs) { const page = s.nest ? NESTS[s.guest] : 'trace'; add(page, Company.middle(s), 0, reachOf(s), L[page], W.sign); }
     const { moths } = this, all = moths ? Math.min(quality.moths, moths.length / 4) : 0;
     for (let i = 0; i < all; i++) add('moth', { x: moths![i * 4], y: moths![i * 4 + 1], z: moths![i * 4 + 2] }, 0, CONFIG.wildlife.moths.span * 0.5, L.moth);
     // Plants that are far away can't fill enough of a picture, also when it is zoomed in.

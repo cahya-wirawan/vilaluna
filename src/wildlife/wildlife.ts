@@ -7,9 +7,11 @@ import type { ForestPlan } from '../world/forestPlan.ts';
 import type { GardenPlan } from '../world/garden.ts';
 import type { GardenMap } from '../rendering/gardenMap.ts';
 import type { Land } from '../world/land.ts';
+import type { Standing } from '../world/guests.ts';
 import type { RockRow } from '../world/rocks.ts';
 import { roaming } from '../world/terrainShape.ts';
 import { Calm, type Visitor } from './calm.ts';
+import { Company, type Storey } from './company.ts';
 import { Shoal } from './fish.ts';
 import { FishMesh } from './fishMesh.ts';
 import type { Grazer } from './grazer.ts';
@@ -33,10 +35,14 @@ export class Wildlife {
   readonly moths: Moths;
   readonly shoal: Shoal;
   readonly newcomers: Newcomers;
+  /** Those who live where the player has planted something. */
+  readonly company: Company;
   readonly calm = new Calm();
   readonly visitor: Visitor = { x: 0, y: 0, z: 0, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' };
   /** The same for animals that live on the land. While the player is up in the garden, there is nobody near them. */
   private readonly passer: Visitor = { ...this.visitor };
+  /** And the same for those who live up there. */
+  private readonly above: Visitor = { ...this.visitor };
   private readonly grazers: GrazerMesh;
   private readonly fish: FishMesh;
   private readonly paths: Paths[];
@@ -44,7 +50,7 @@ export class Wildlife {
   private readonly obstacles: Obstacle[];
   private footpaths: Paths | null = null;
 
-  constructor(gltf: GLTF, land: Land, plan: ForestPlan, rocks: RockRow[], field: DataTexture, shading: AnimalShading & { garden: GardenMap }, level: WaterLevel, forest: GLTF, garden: GardenPlan, stones: { x: number; z: number; r: number }[]) {
+  constructor(gltf: GLTF, land: Land, plan: ForestPlan, rocks: RockRow[], field: DataTexture, shading: AnimalShading & { garden: GardenMap }, level: WaterLevel, forest: GLTF, garden: GardenPlan, stones: { x: number; z: number; r: number }[], lodging: { aloft: Storey; plants: () => readonly Standing[] }) {
     this.group.name = 'wildlife';
     const obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, (x, z) => land.height(x, z)), ...stones];
     this.land = land;
@@ -56,7 +62,8 @@ export class Wildlife {
     this.grazers = new GrazerMesh(gltf, shading, this.herd.everyone);
     this.moths = new Moths(land, garden, haunts(land, plan, garden), field, shading);
     this.newcomers = new Newcomers({ land, level, obstacles, trunks: (home, most) => trunksOf(plan, forest, home, most), crowns: crownsOf(plan), breeze: shading.wind }, shading);
-    this.group.add(this.grazers.group, this.moths.mesh, this.fish.mesh, this.newcomers.group);
+    this.company = new Company({ newcomers: this.newcomers, moths: this.moths, breeze: shading.wind, land: { ground: land, level, obstacles }, ...lodging }, shading);
+    this.group.add(this.grazers.group, this.moths.mesh, this.fish.mesh, this.newcomers.group, this.company.group);
   }
 
   update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, presence: Presence, night: number, dt: number): void {
@@ -65,7 +72,9 @@ export class Wildlife {
     v.calm = this.calm.value;
     v.alarm = this.calm.alarm;
     const passer = Object.assign(this.passer, v);
-    if (v.level !== 'land') Object.assign(passer, { z: v.z + 500, calm: 0, alarm: 0, speed: 0, sitting: false });
+    const far = { z: v.z + 500, calm: 0, alarm: 0, speed: 0, sitting: false }, above = Object.assign(this.above, v);
+    Object.assign(v.level === 'land' ? above : passer, far);
+    if (v.level === 'below') Object.assign(above, far);
     if (dt > 0) {
       this.herd.update(dt, passer, v);
       this.shoal.update(dt, passer);
@@ -74,7 +83,8 @@ export class Wildlife {
     this.moths.update(dt, night, v.level === 'below' ? passer : v);
     this.moths.cull(camera, frustum, mirror);
     this.grazers.update(camera, frustum, mirror);
-    this.newcomers.update(camera, frustum, mirror, passer, night, dt);
+    this.newcomers.update(camera, frustum, mirror, passer, above, night, dt);
+    this.company.update(camera, frustum, passer, above, night, dt);
   }
 
   /** The player hums: animals notice, and come a little closer to trusting them. `hushed`: they sing something that everybody listens to, so nobody answers. */
@@ -83,7 +93,8 @@ export class Wildlife {
     this.herd.hear(this.passer, this.visitor, hushed);
     this.shoal.stir();
     if (hushed) return;
-    this.newcomers.hear(this.passer);
+    this.newcomers.hear(this.passer, this.above);
+    this.company.lodgers.hear(this.passer, this.above);
     this.great.hear(this.visitor);
   }
 
@@ -99,8 +110,15 @@ export class Wildlife {
     return this.footpaths;
   }
 
+  /** Metres to the nearest trunk or boulder on the land. */
+  room(at: { x: number; z: number }): number {
+    return this.obstacles.reduce((least, o) => Math.min(least, Math.hypot(o.x - at.x, o.z - at.z) - o.r), Infinity);
+  }
+
   /** A tree has been planted in the way, or is `gone` again. */
-  block(trunk: { x: number; z: number; r: number }, gone: boolean): void {
+  block(trunk: { x: number; z: number; r: number }, gone: boolean, aloft: boolean): void {
+    this.company.lodgers.block(trunk, gone, aloft);
+    if (aloft) return;
     for (const p of this.paths) if (gone) p.unblock(trunk); else p.block(trunk);
     this.newcomers.block(trunk, gone);
     if (!gone) for (const g of this.herd.everyone) g.reconsider();
@@ -119,7 +137,7 @@ export class Wildlife {
 
   /** A hand on an animal. False if it turns away. */
   touch(who: Touchable): boolean {
-    const welcome = who.touched(this.passer);
+    const welcome = who.touched(who.aloft ? this.above : this.passer);
     if (welcome) this.calm.value = Math.min(1, this.calm.value + 0.1);
     return welcome;
   }
@@ -144,7 +162,10 @@ export class Wildlife {
       ball(at[8].x, at[8].y, at[8].z, 0.3 * k);
       if (nearest < before) who = g;
     }
-    const grazer = who as Grazer | null, other = this.newcomers.hit(from, towards);
+    const grazer = who as Grazer | null, other = this.newcomers.hit(from, towards), { bloomtail } = this.company.lodgers, before = nearest;
+    bloomtail.balls(ball);
+    if (nearest < before && nearest < (other?.distance ?? Infinity)) return { who: bloomtail, distance: nearest };
+    nearest = before;
     if (other && other.distance < nearest) return other;
     return grazer && { who: { touched: (visitor) => this.herd.touch(grazer, visitor) }, distance: nearest };
   }

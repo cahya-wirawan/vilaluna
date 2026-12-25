@@ -80,6 +80,12 @@ export class Seeds {
     }
   }
 
+  /** Puts a seed down for somebody. No wind takes it, and it waits for `seconds`. */
+  lay(at: Place, kind: string, colour: Color, seconds: number): void {
+    this.room();
+    this.all.push({ kind, heavy: true, bright: true, colour, lift: 0, x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, age: 0, life: seconds, phase: 1.3, size: P.flight.size });
+  }
+
   /** The oldest seed in the air makes room if there are too many. */
   private room(): void {
     if (this.all.length >= MOST) this.all.splice(Math.max(0, this.all.findIndex((s) => !s.heavy)), 1);

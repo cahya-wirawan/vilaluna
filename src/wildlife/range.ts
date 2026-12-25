@@ -1,8 +1,9 @@
 // The ground that one kind of animal lives on: a small map of where it can stand, and straight ways between such places.
-import type { Land } from '../world/land.ts';
 import type { Spot } from './paths.ts';
 
 export interface Home { x: number; z: number; radius: number }
+/** The ground of one level: the land, or the garden on the floating rock. */
+export interface Ground { height(x: number, z: number): number; fertility(x: number, z: number): number }
 /** Height of the water at a place, -Infinity where there is none. */
 export type WaterLevel = (x: number, z: number) => number;
 export interface Needs {
@@ -21,7 +22,7 @@ const STOREY = 4.5;
 
 export class Range {
   readonly home: Home;
-  readonly land: Land;
+  readonly land: Ground;
   readonly level: WaterLevel;
   private readonly n: number;
   private readonly open: Uint8Array;
@@ -31,7 +32,7 @@ export class Range {
   private readonly trunks: { x: number; z: number; r: number }[] = [];
   private readonly girth: number;
 
-  constructor(land: Land, level: WaterLevel, home: Home, obstacles: readonly { x: number; z: number; r: number }[], needs: Needs) {
+  constructor(land: Ground, level: WaterLevel, home: Home, obstacles: readonly { x: number; z: number; r: number }[], needs: Needs) {
     this.land = land; this.level = level; this.home = home;
     const n = this.n = Math.ceil((home.radius * 2) / CELL) + 1, near = obstacles.filter((o) => Math.hypot(o.x - home.x, o.z - home.z) < home.radius + o.r + needs.girth);
     const heights = new Float32Array(n * n);

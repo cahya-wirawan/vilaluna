@@ -2,7 +2,7 @@
 // something that can be photographed in subjects.ts.
 
 /** The song has a chapter of its own, which fills by singing instead of taking pictures: songbook.ts. */
-export type Chapter = 'animals' | 'plants' | 'places' | 'sky' | 'song';
+export type Chapter = 'animals' | 'plants' | 'guests' | 'places' | 'sky' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -14,11 +14,11 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'plants', title: 'Plants' }, { name: 'places', title: 'Places' }, { name: 'sky', title: 'Sky' }, { name: 'song', title: 'Song' },
+  { name: 'animals', title: 'Animals' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'sky', title: 'Sky' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
-const animal = page('animals'), plant = page('plants'), place = page('places'), sky = page('sky');
+const animal = page('animals'), plant = page('plants'), guest = page('guests'), place = page('places'), sky = page('sky');
 
 export const PAGES: readonly Page[] = [
   animal('moth', 'Six-winged moth', 'By day the flocks drift over water and flowers. After dark they gather around the trees. Every one of them steers by its neighbours, so a flock turns as if it were a single thought.', 'Small wings in a loose cloud, over water by day and around the trees at night. Keep still and they come closer than you can go to them.'),
@@ -40,6 +40,13 @@ export const PAGES: readonly Page[] = [
   plant('reed', 'Reed', 'It stands with its feet in the water along streams and pools. At night the blades glow from within, and the water glows with them.', 'Look where the water is shallow. Tall blades, close together.'),
   plant('cushion', 'Cushion moss', 'The heath keeps low and round, so that the wind has nothing to hold on to. In the shelter of each cushion are flowers no larger than a fingertip.', 'Green stones lie all over the high heath. Look closer: stones don\'t flower.'),
   plant('rush', 'Bead rush', 'Every stalk carries a single bead. It is hollow, and shines at night like a drop that never falls.', 'Thin stalks at the edge of the Lowfen, each with something small and pale at its tip.'),
+
+  guest('trace', 'First traces', 'Dust from many wings, a silver trail, tufts of down, or small footprints. Whoever it was came while nobody was looking, and means to come again.', 'Plant several of a kind close together, give them time, and then look at the ground between them.'),
+  guest('cocoons', 'Cocoons', 'Thin stalks bend over beside the bell flowers, with a sleeper in silk at the end of each. At night they glow, brighter and fainter, as if they were breathing.', 'At least three bell flowers of your own, close together. Somebody with six wings likes to stay there.'),
+  guest('pearls', 'Glass pearls', 'The lamp snail lays them in a coil on the ground, and there is a spark in every one. Each lamp in the Lowfen must have begun as small as this.', 'Three reeds or rushes, planted beside the water. Somebody slow will find them, sooner or later.'),
+  guest('bowl', 'A bowl of down', 'The tumbler has plaited it from straw and lined it with its own down. It comes home at night, curls up, and fits exactly.', 'Three drift-globes of your own, not too far apart. Somebody round likes to sleep below them.'),
+  guest('bloomtail', 'Bloomtail', 'It lives only where many different plants stand together. When it is startled it curls up under its own blossom, and is one of them. To its friends it brings seeds.', 'It comes only to gardens in which five different plants stand together, and it looks like the sixth.'),
+  guest('leafhouse', 'The house of leaves', 'Put together leaf by leaf, with a door just wide enough. When somebody is asleep inside, a blossom looks out of the roof.', 'The shyest guest of all builds last. Be a good neighbour, and don\'t run.'),
 
   place('at-tree', 'The great fan tree', 'The oldest thing in the canyon. Its roots go down through the rock into a hall that few have seen, and at night light runs through it from the ground to the last leaf.', 'You can see it from almost everywhere on the terraces, and it can see you.'),
   place('at-bridge', 'The bridge of roots', 'Living roots have grown across a deep drop, for many years, until they found the other side. It is steadier than it looks.', 'The rocks in the sky are not all out of reach. One of them has put down a root.'),

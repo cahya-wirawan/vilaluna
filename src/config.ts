@@ -425,6 +425,37 @@ export const CONFIG = {
       around: [0.35, 0.7],
     },
   },
+  /** Animals that settle where the player has planted something. */
+  guests: {
+    /** So many of these plants have to stand within so many metres, or so many different ones. Lamp snails also want water that close. */
+    needs: {
+      moths: { of: ['bell'], count: 3, within: 3.5, water: 0 },
+      snail: { of: ['reed', 'rush'], count: 3, within: 3.5, water: 3.5 },
+      tumbler: { of: ['globe'], count: 3, within: 5, water: 0 },
+      bloomtail: { of: null, count: 5, within: 6, water: 0 },
+    },
+    /** Plants count from this share of their full size. */
+    grown: 0.6,
+    /** Minutes until there is a trace, then until they come to visit, then until they have a nest. Each counts from when the player has found the one before. */
+    minutes: { trace: 2, visit: 5, nest: 12 },
+    /** Seconds until someone leaves whose plants are gone. */
+    patience: 20,
+    /** Seconds between two looks at all this. */
+    every: 0.5,
+    /** Nothing changes this close to the player, or up to this far away in front of them: within an angle with this cosine. */
+    close: 5,
+    sight: 32,
+    aside: 0.3,
+    /** How far away a trace, a visitor and a nest can be discovered, in metres, and how many seconds that takes. */
+    meet: [4, 11, 4.5],
+    look: 1,
+    /** How far from its nest each of them roams, in metres. */
+    roam: { snail: 4.5, tumbler: 7, bloomtail: 7.5 },
+    /** Their traces and nests are drawn up to this far away, in metres, and have a shadow up to `shadow`. */
+    farthest: 45,
+    shadow: 14,
+    colours: { silver: '#dff5ee', down: '#ffe6bd', silk: '#fff0d2', straw: '#b9b873', leaf: '#5fa055', petal: '#ff7f78', glow: '#8dffd0', warm: '#ffbe55', soil: '#1f2a1a', bare: '#747a52' },
+  },
   stillness: {
     eyeHeight: 0.95,
     /** Seconds to sit down, to settle completely, and to come back. */
@@ -654,11 +685,12 @@ export const CONFIG = {
     /** How much rather a picture fills an empty page. */
     fresh: 3,
     /** What a picture is about, if there are several things in it. */
-    weight: { animal: 1.6, plant: 1, tree: 0.85, place: 0.8, planet: 1, rare: 1.6 },
+    weight: { animal: 1.6, sign: 1.7, plant: 1, tree: 0.85, place: 0.8, planet: 1, rare: 1.6 },
     /** The least share of the picture's height that each has to fill. */
     least: {
       moth: 0.07, grazer: 0.25, young: 0.2, fish: 0.1, strider: 0.28, snail: 0.11, ray: 0.1, tumbler: 0.12, great: 0.18,
       fantree: 0.6, lantern: 0.6, sail: 0.55, globe: 0.4, bell: 0.24, fern: 0.32, reed: 0.36, cushion: 0.24, rush: 0.36,
+      trace: 0.16, cocoons: 0.16, pearls: 0.09, bowl: 0.16, bloomtail: 0.12, leafhouse: 0.18,
       hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, stones: 0.4, tarn: 0.4, planet: 0.25,
     },
   },
@@ -1234,6 +1266,37 @@ export const CONFIG = {
       glow: '#86ffe0',
     },
     /** Round feathery hoppers of the heath, who let the wind carry them. */
+    bloomtail: {
+      /** From nose to tail, in metres. */
+      size: 0.46,
+      needs: { girth: 0.2, slope: 0.7, depth: 0.01 },
+      /** Metres per second: on the way to the next plant, and when it runs. */
+      speed: [0.55, 2.3],
+      /** It runs from someone who hurries past this close, or puts a foot down closer than `tooClose`, and stays hidden for so many seconds. */
+      shyWithin: 5,
+      tooClose: 0.6,
+      hideSeconds: [6, 11],
+      /** It comes to a player this calm, before it has a nest and after, from this far away, and sits down this close: after and before. */
+      visitCalm: [0.55, 0.35],
+      visitWithin: 12,
+      visitDistance: [0.95, 1.9],
+      /** How far from a plant it sits up to smell it. */
+      beside: 0.42,
+      hears: 18,
+      /** Seconds until it has a seed for a friend, the first time and after that, and how long the seed waits for a hand. */
+      gift: { first: 12, every: 240, waits: 90 },
+      lod: 7,
+      farthest: 60,
+      voice: { trill: 0.045, purr: 0.1, rustle: 0.045 },
+      nightGlow: 0.42,
+      leaf: '#79b56a',
+      moss: '#2f7a5c',
+      cream: '#f3ead0',
+      rose: '#ff7f78',
+      pale: '#ffe9dc',
+      gold: '#ffbe55',
+      glow: '#9dffd6',
+    },
     tumblers: {
       home: { x: 130, z: 10, radius: 40 },
       count: 14,

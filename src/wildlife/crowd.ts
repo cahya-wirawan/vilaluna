@@ -19,20 +19,22 @@ export class Crowd {
   readonly rows: Float32Array;
   readonly stride: number;
   private readonly fields: readonly (readonly [string, number])[];
-  private readonly count: number;
+  /** How many there are now. Never more than at the beginning. */
+  count: number;
+  private readonly most: number;
   private readonly levels: Level[] = [];
   private readonly sphere = new Sphere(new Vector3(), 1);
 
   constructor(name: string, count: number, fields: readonly (readonly [string, number])[]) {
     this.group.name = name;
-    this.count = count;
+    this.count = this.most = count;
     this.fields = fields;
     this.stride = fields.reduce((n, [, size]) => n + size, 0);
     this.rows = new Float32Array(count * this.stride);
   }
 
   add(geometry: InstancedBufferGeometry, material: Material, { shows, cascades = [], use = 'view' }: LevelOptions): Mesh {
-    const rows = new InstancedInterleavedBuffer(new Float32Array(this.count * this.stride), this.stride).setUsage(DynamicDrawUsage) as InstancedInterleavedBuffer, mesh = new Mesh(geometry, material);
+    const rows = new InstancedInterleavedBuffer(new Float32Array(this.most * this.stride), this.stride).setUsage(DynamicDrawUsage) as InstancedInterleavedBuffer, mesh = new Mesh(geometry, material);
     let at = 0;
     for (const [name, size] of this.fields) { geometry.setAttribute(name, new InterleavedBufferAttribute(rows, size, at)); at += size; }
     geometry.instanceCount = 0;

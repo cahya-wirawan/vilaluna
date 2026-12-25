@@ -19,7 +19,7 @@ export class Creatures {
   /** `motif`: the notes that the player has hummed. The young grazer picks them up. */
   constructor(e: Engine, harmony: Harmony, life: Wildlife, motif: readonly number[] = []) {
     this.e = e; this.harmony = harmony; this.life = life;
-    this.newcomers = new Newcomers(e, harmony, life.newcomers);
+    this.newcomers = new Newcomers(e, harmony, life.newcomers, life.company.lodgers.bloomtail);
     for (const g of life.herd.everyone) {
       g.onHum = (seconds, answer) => (g === life.young ? this.sing(g, seconds, motif.at(-1)) : this.hum(g, seconds, answer));
       g.onBite = () => this.bite(this.mouth(g));

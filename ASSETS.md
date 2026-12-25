@@ -44,6 +44,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 | Six-winged moths | `src/wildlife/moths.ts`, `src/rendering/mothMaterial.ts` |
 | Ribbon fish | `src/wildlife/fishMesh.ts`, `src/rendering/fishMaterial.ts` |
 | Reedstriders, lantern snails, sky rays, tumblers | `src/wildlife/`, see `newcomers.ts` |
+| Bloomtail, traces and nests of the guests in a garden | `src/wildlife/`, see `company.ts` |
 | The great sky ray that carries you, and its way through the air (the same body as the small ones, finer) | `src/wildlife/greatRay.ts`, `src/wildlife/skyway.ts`, `src/rendering/rayMaterial.ts` |
 | Footprints and folding plants | `src/world/floor.ts`, `src/rendering/footprints.ts`, `src/rendering/touchField.ts` |
 | Touch light, rings of light and glowing seeds | `src/rendering/touchLight.ts`, `src/rendering/lightRings.ts`, `src/rendering/seeds.ts` |

@@ -1,4 +1,4 @@
-import { Frustum, Group, Matrix4, Scene, type Vector3, type Color, type Mesh, type Object3D, type DataTexture, type PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
+import { Frustum, Group, Matrix4, Scene, Vector3, type Color, type Mesh, type Object3D, type DataTexture, type PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CONFIG } from '../config.ts';
@@ -30,6 +30,7 @@ import { heir } from './growth.ts';
 import { OpenNight } from './openNight.ts';
 import { Places, placesOf } from './places.ts';
 import { Planting } from './planting.ts';
+import { Guests } from './guests.ts';
 import { flowersOf, touchable, waveTrees, type Flower, type ForestPlan, type Plant } from './forestPlan.ts';
 import { LivingFloor } from './floor.ts';
 import { Cave } from './cave.ts';
@@ -50,6 +51,7 @@ import { Terrain } from './terrain.ts';
 import { addCave, addGarden, addPoolFloors, addTrunks, gardenPlants } from './colliders.ts';
 import { Water, type FallRow } from './water.ts';
 import { Wonders } from './wonders.ts';
+import { storeyAloft } from '../wildlife/company.ts';
 import { Wildlife, type Presence } from '../wildlife/wildlife.ts';
 
 interface Assets {
@@ -120,12 +122,15 @@ export class World {
   readonly noise: DataTexture;
   readonly mist: DataTexture;
   private readonly frustum = new Frustum();
+  private readonly looks = new Vector3();
   private readonly projection = new Matrix4();
   private readonly renderer: WebGPURenderer;
   private readonly flowers: Flower[];
   readonly seeds: Seeds;
   /** What the player has planted. */
   readonly planting: Planting;
+  /** Who has come to live there. */
+  readonly guests: Guests;
   /** What there is to find, and what has been found. */
   readonly places: Places;
   readonly trees: Plant[];
@@ -167,7 +172,7 @@ export class World {
     this.rain = new Rain(atmosphere, this.wind, field);
     this.motes = new Motes(atmosphere, this.wind, field, map);
     this.stones = new SingingStones(stoneSpots((x, z) => this.land.height(x, z)), ground);
-    this.wildlife = new Wildlife(assets.grazer, this.land, assets.plan, assets.rockRows.rocks, field, { ...ground, wind: this.wind }, (x, z) => this.water.levelAt(x, z), assets.forest, garden, stoneBodies(this.stones.spots));
+    this.wildlife = new Wildlife(assets.grazer, this.land, assets.plan, assets.rockRows.rocks, field, { ...ground, wind: this.wind }, (x, z) => this.water.levelAt(x, z), assets.forest, garden, stoneBodies(this.stones.spots), { aloft: storeyAloft(this.garden, plan.kinds, (x, z) => this.water.levelAt(x, z, garden.level)), plants: () => this.planting.standing });
     this.wildlife.shoal.onSplash = (x, y, z, strength) => { this.water.burst(x, y, z, strength); this.onSplash({ x, y, z }, strength); };
     const { striders } = this.wildlife.newcomers;
     striders.onRipple = (x, z, strength) => this.water.splash(x, z, strength);
@@ -190,9 +195,13 @@ export class World {
       green: (at) => (this.garden.below(at) ? 0 : this.garden.within(at) ? this.garden.green(at.x, at.z) : this.garden.aloft(at) ? 0 : land.fertility(at.x, at.z)),
       aloft: (at) => this.garden.aloft({ ...at, y: at.y + 0.1 }),
       post: (x, y, z, radius, aloft) => physics.addPost(x, y, z, radius, aloft),
-      block: (trunk, gone) => this.wildlife.block(trunk, gone),
+      block: (trunk, gone, aloft) => this.wildlife.block(trunk, gone, aloft),
       haunt: (at, tree) => this.wildlife.moths.welcome({ ...at, r: tree ? 3 : 2.4, tree }),
     });
+    const { lodgers } = this.wildlife.company;
+    this.guests = new Guests({ ground: (at) => this.garden.ground({ ...at, y: at.y + 0.3 }), wet: (at) => this.water.levelAt(at.x, at.z, at.y) > this.garden.ground({ ...at, y: at.y + 0.3 }), room: (at) => this.roomAt(at) }, () => this.planting.standing);
+    this.guests.onChange = (guest, stay) => lodgers.settle(guest, stay);
+    this.guests.find = (guest) => lodgers.find(guest);
     const { cave } = this;
     this.air = { height: (x, z) => (cave.deep ? caveFloor(x, z) : land.height(x, z)), gust: (x, z) => (cave.inside ? 0 : wind.gustAt(x, z)), direction: wind.direction.value, get strength() { return cave.inside ? 0 : wind.strength.value; } };
     addTrunks(physics, low);
@@ -300,6 +309,13 @@ export class World {
     return this.plants.filter((p) => Math.abs(p.x - at.x) < within && Math.abs(p.z - at.z) < within);
   }
 
+  /** Metres to the nearest plant, trunk or boulder, if one is close. */
+  private roomAt(at: { x: number; y: number; z: number }): number {
+    let room = this.garden.aloft({ ...at, y: at.y + 0.1 }) ? 2 : Math.min(2, this.wildlife.room(at));
+    for (const list of [this.plants, this.trees]) for (const p of list) if (Math.abs(p.x - at.x) < 4 && Math.abs(p.z - at.z) < 4 && Math.abs(p.y - at.y) < 3) room = Math.min(room, Math.hypot(p.x - at.x, p.z - at.z) - p.trunk);
+    return room;
+  }
+
   /** Height of the ground at a place where grass grows, or null. `at.y`: on which level. */
   meadow(at: { x: number; y: number; z: number }): number | null {
     const { garden, land } = this, { x, z } = at, high = garden.within(at), y = high ? garden.height(x, z) : land.height(x, z);
@@ -399,6 +415,7 @@ export class World {
     this.sky.follow(camera.position);
     this.garden.update(camera.position);
     if (dt > 0) this.planting.update(dt, feet, dt + ahead);
+    if (dt > 0) this.guests.update(dt, dt + ahead, { x: camera.position.x, y: camera.position.y, z: camera.position.z, ahead: camera.getWorldDirection(this.looks) });
     if (!this.cave.deep) this.sun.update();
     this.rocks.update(camera, this.frustum);
     leafLight.update(this.atmosphere.sunDirection.value, dt);

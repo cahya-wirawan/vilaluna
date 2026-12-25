@@ -17,7 +17,7 @@ import { random } from '../world/noise.ts';
 import type { Visitor } from './calm.ts';
 
 type Vec4 = Node<'vec4'>;
-const M = CONFIG.wildlife.moths, WIDTH = 16;
+const M = CONFIG.wildlife.moths, WIDTH = 16, HOSTED = M.flocks - 1;
 
 export interface Haunt { x: number; y: number; z: number; r: number; /** Trees draw moths at night, water and flowers by day. */ tree: boolean }
 
@@ -40,6 +40,8 @@ export class Moths {
   private readonly goals: Haunt[];
   private readonly waits: number[];
   private readonly haunts: Haunt[];
+  /** One flock has settled here, and stays. */
+  private settled: Haunt | null = null;
   private readonly rnd = random(CONFIG.world.seed + 71);
   private readonly dt = uniform(0);
   private readonly clock = uniform(0);
@@ -177,7 +179,7 @@ export class Moths {
         this.waits[i] = M.stay[0] + this.rnd() * (M.stay[1] - M.stay[0]);
         this.goals[i] = this.choose(f, night, visitor);
       }
-      const g = this.goals[i], visits = i === near && visitor.calm > 0.4;
+      const g = (i === HOSTED && this.settled) || this.goals[i], visits = i === near && visitor.calm > 0.4;
       const x = visits ? visitor.x + fx * 3.4 : g.x, z = visits ? visitor.z + fz * 3.4 : g.z, y = visits ? (visitor.level === 'aloft' ? visitor.y : this.land.height(x, z)) + 1.7 : g.y, r = visits ? 2.4 : g.r;
       const dx = x - f.x, dy = y - f.y, dz = z - f.z, d = Math.hypot(dx, dy, dz), step = Math.min(d, M.speed * 0.6 * dt, d * soft);
       if (d > 0.01) { f.x += (dx / d) * step; f.y += (dy / d) * step; f.z += (dz / d) * step; }
@@ -193,6 +195,16 @@ export class Moths {
     this.ahead.value.set(fx, 0, fz);
     this.alarm.value = visitor.alarm;
   }
+
+  /** One flock moves in at a place, or is free again. */
+  settle(haunt: Haunt | null): void {
+    this.settled = haunt;
+    // Before the first frame nobody has seen where they were.
+    if (haunt && this.fresh.value > 0) this.flocks[HOSTED].set(haunt.x, haunt.y, haunt.z, haunt.r);
+  }
+
+  /** The flock that has settled somewhere. */
+  get hosted(): Vector4 | null { return this.settled && this.flocks[HOSTED]; }
 
   /** One more place they like. Returns how to take it from them again. */
   welcome(haunt: Haunt): () => void {

@@ -5,7 +5,10 @@ import { CONFIG } from '../config.ts';
 import { SINGERS } from '../world/forestSong.ts';
 import { heir } from '../world/growth.ts';
 import type { Bearing } from '../wildlife/skyway.ts';
+import type { Guest } from '../world/guests.ts';
 import type { Plant } from '../world/forestPlan.ts';
+import { Company } from '../wildlife/company.ts';
+import { doorOf } from '../wildlife/signs.ts';
 import type { Spot } from '../wildlife/paths.ts';
 import type { Act, Chapter, Guide } from './guide.ts';
 import { bridgeWay, CAVE_WAY, LAND, PADS, PLACES } from './ways.ts';
@@ -616,9 +619,67 @@ function* oldSong(g: Guide): Act {
 
 // ---------------------------------------------------------------- the rest
 
+/** Three kinds of guests like it here, and it is small enough to see from one place. */
+const GARDEN: readonly (readonly [kind: string, x: number, z: number])[] = [['bell0', 6, 27], ['bell0', 6.8, 27.5], ['bell0', 5.4, 27.8], ['globe0', 9, 25], ['globe0', 10.4, 26], ['globe0', 9.6, 23.6], ['fern0', 4, 26], ['cushion0', 4.6, 24.8], ['rush0', 7.5, 29]];
+
+function* guestsInGarden(g: Guide): Act {
+  const { world, touching } = g.game, { planting, guests } = world, { lodgers } = world.wildlife.company, { bloomtail } = lodgers, middle = { x: 6.4, y: world.land.height(6.4, 26.6) + 0.4, z: 26.6 };
+  const sign = (guest: Guest) => (): Place | null => { const s = lodgers.signs.find((s) => s.guest === guest); return s ? Company.middle(s) : null; };
+  yield* g.scene({ ...LAND.moss, yaw: -20, pitch: -12, hour: 9.6, ready: () => {
+    planting.clear();
+    // Each a little aside, if something else grows there already.
+    for (const [kind, x, z] of GARDEN) for (let i = 0; i < 40; i++) {
+      const r = 0.22 * Math.sqrt(i) * 1.6, a = i * 2.4, at = { x: x + Math.sin(a) * r, y: 0, z: z + Math.cos(a) * r };
+      at.y = world.land.height(at.x, at.z);
+      if (planting.refuse(kind, at)) continue;
+      planting.plant({ kind, ...at, y: at.y - 0.01, yaw: i + x, hue: 0.3, own: (x * 0.37 + z * 0.61) % 1, age: 1e5 });
+      break;
+    }
+    guests.restore(null, 86400);
+  } });
+  g.look(middle);
+  yield* g.say('Plant a few of a kind close together, or many different ones, and somebody notices.');
+  yield* g.wait(1.5);
+  const print = sign('bloomtail')();
+  g.check('somebody has left a trace', print !== null && lodgers.signs.length === 3 && !lodgers.signs.some((s) => s.nest));
+  if (print) yield* g.approach(print, 1.5, { pace: 0.7 });
+  g.look(sign('bloomtail'));
+  yield* g.say('At first there is only a trace. These are small footprints, and somebody has tasted a leaf.');
+  yield* g.wait(2.5);
+  yield* g.say('Once you have found it, they come back, and stay a little longer each time. But never while you look, and often while you\'re away.');
+  yield* g.wait(1);
+  yield* g.scene(() => {
+    guests.restore(Object.fromEntries(Object.entries(guests.kept).map(([guest, s]) => [guest, { ...s, stage: s.home ? 3 : 0, met: true, since: 0 }])));
+    // In front of the house, where one can see the door.
+    const home = guests.all.bloomtail.home ?? middle, door = doorOf(home), front = Math.atan2(door.x - home.x, door.z - home.z), paths = world.wildlife.onFoot, spots: (Spot & { cost: number })[] = [];
+    for (let i = -7; i <= 7; i++) for (const d of [2.6, 3.2]) { const a = front + i * 0.4, x = home.x + Math.sin(a) * d, z = home.z + Math.cos(a) * d; if (paths.free(x, z)) spots.push({ x, z, cost: Math.abs(i) + d + (world.plantsNear({ x: (x + home.x) / 2, z: (z + home.z) / 2 }, 0.8).length ? 3 : 0) }); }
+    const at = spots.sort((a, b) => a.cost - b.cost)[0] ?? LAND.moss;
+    return { x: at.x, z: at.z, yaw: Math.atan2(at.x - home.x, at.z - home.z) / RAD, pitch: -18, hour: 16.2 };
+  });
+  g.look(sign('bloomtail'));
+  yield* g.say('One day they build a nest. What you plant decides who comes, and this one lives nowhere else.');
+  yield* g.wait(1.5);
+  g.look(sign('moths'));
+  yield* g.wait(2.2);
+  g.look(sign('tumbler'));
+  yield* g.wait(2.2);
+  g.check('three nests', lodgers.signs.filter((s) => s.nest).length === 3 && bloomtail.settled);
+  yield* g.say('Sit down, and it comes to you. It might even bring you something.', 'sit');
+  g.look(() => ({ x: bloomtail.x, y: bloomtail.y + 0.25, z: bloomtail.z }));
+  yield* g.wait(0.6);
+  if (!g.game.player.stillness.sitting) yield* g.tap('sit');
+  g.check('it brings something', yield* g.until(() => bloomtail.mood === 'give', 34));
+  g.check('it comes close', distanceTo(feet(g), bloomtail) < 2);
+  yield* g.wait(1.4);
+  yield* g.say('A seed of something that doesn\'t grow in this garden yet.', 'touch');
+  yield* catchSeed(g, () => g.wait(0.8));
+  g.check('catch the seed', touching.carried !== null);
+  yield* g.wait(2);
+}
+
 function* rareDays(g: Guide): Act {
-  const { world, touching } = g.game, { wonders, falling } = world, { heroTree } = CONFIG.world;
-  yield* g.scene({ ...LAND.lookout, yaw: 10, pitch: 3, hour: 11.15, rare: 'eclipse' });
+  const { world, touching } = g.game, { wonders, falling, planting, guests } = world, { heroTree } = CONFIG.world;
+  yield* g.scene({ ...LAND.lookout, yaw: 10, pitch: 3, hour: 11.15, rare: 'eclipse', ready: () => { planting.clear(); guests.restore(null); } });
   g.look(planet(g));
   yield* g.say('Some days are rare, and nothing announces them. On this one, the sun goes behind the planet.');
   g.check('the sun goes behind the planet', yield* g.until(() => wonders.dark > 0.98, 16));
@@ -674,7 +735,7 @@ function* yours(g: Guide): Act {
   if (ui.showsStats !== shown) yield* g.tap('stats');
   yield* g.say('A gamepad works as well: the sticks walk and look, A hums, X touches, B sits, Y takes a picture.');
   yield* g.wait(3);
-  yield* g.say('What you plant, who trusts you, and what you have found is kept in this browser. It will be there when you come back.');
+  yield* g.say('What you plant, who lives there, who trusts you, and what you have found is kept in this browser. It will be there when you come back.');
   if (g.whole) g.check(`all places seen: ${world.places.found.size} of ${world.places.all.length}`, world.places.found.size === world.places.all.length);
   yield* g.wait(3);
   yield* g.say('That was all of it. The canyon is yours now.');
@@ -698,6 +759,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'stones', title: 'The singing stones', seconds: 38, run: stones },
   { name: 'cave', title: 'The cave of echoes', seconds: 71, run: hiddenCave },
   { name: 'song', title: 'The song of the forest', seconds: 72, run: oldSong },
+  { name: 'guests', title: 'Guests', seconds: 34, run: guestsInGarden },
   { name: 'rare', title: 'Rare days', seconds: 51, run: rareDays },
   { name: 'yours', title: 'Make it yours', seconds: 38, run: yours },
 ];

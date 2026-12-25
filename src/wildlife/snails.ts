@@ -21,6 +21,8 @@ export class Snail {
   readonly hue: number;
   readonly trunk: Trunk | null;
   readonly turn = new Quaternion();
+  /** Lives in a garden on the floating rock. */
+  aloft = false;
   mood: 'creep' | 'rest' | 'hide' = 'creep';
   /** 0 stretched out, 1 all in the shell. */
   readonly tuck = new Glide(0);
@@ -158,5 +160,6 @@ export class Snails {
     });
   }
 
-  update(dt: number, visitor: Visitor, night: number): void { for (const s of this.all) s.update(dt, visitor, night); }
+  /** `above`: the same visitor for those who live on the floating rock. */
+  update(dt: number, visitor: Visitor, night: number, above = visitor): void { for (const s of this.all) s.update(dt, s.aloft ? above : visitor, night); }
 }

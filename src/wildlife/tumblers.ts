@@ -26,6 +26,12 @@ export class Tumbler {
   readonly size: number;
   readonly chance: number;
   readonly turn = new Quaternion();
+  /** Lives in a garden on the floating rock. */
+  aloft = false;
+  /** Has come alone to a garden, and has a nest there where it sleeps at night. */
+  alone = false;
+  den: Spot | null = null;
+  sleepy = false;
   mood: TumblerMood = 'sit';
   /** 1 is a closed ball. */
   curl = 0;
@@ -125,7 +131,7 @@ export class Tumbler {
         this.gaze(visitor, away);
         if (gust > T.gust && this.moodFor > 2 && this.rnd() < dt * 0.9) this.hide(false);
         else if (visitor.calm > need && away < T.visitWithin && away > 0.5 && this.moodFor > 1.5) this.begin('visit');
-        else if (this.moodFor > this.until && !this.jump) this.wander(others, visitor);
+        else if (this.moodFor > this.until && !this.jump) { if (this.den && this.sleepy) this.rest(this.den); else this.wander(others, visitor); }
         break;
       case 'hop':
         if (!this.goal && !this.jump) { this.hurry = 0; this.begin('sit', 3 + this.rnd() * 10); }
@@ -163,6 +169,15 @@ export class Tumbler {
     else if (this.rnd() < 0.3) this.onSound('chirp');
   }
 
+  /** Home to the nest, and there into a ball. */
+  private rest(den: Spot): void {
+    if (apart(this, den) < 0.2) { this.hide(false); return; }
+    const step = this.range.clear(this, den) ? den : this.range.pick(this.rnd, this, 1, 5, (p) => -apart(p, den));
+    this.hurry = 0.15;
+    this.goal = step && { x: step.x, z: step.z };
+    this.begin(step ? 'hop' : 'sit', step ? 0 : 3);
+  }
+
   private flee(visitor: Visitor): void {
     this.hurry = 1;
     this.goal = this.range.pick(this.rnd, this, 4, 9, (p) => apart(p, visitor) - Math.abs(wrapAngle(headingTo(this, p) - headingTo(visitor, this))) * 1.6, 20);
@@ -171,6 +186,8 @@ export class Tumbler {
 
   private wait(gust: number, visitor: Visitor, away: number): void {
     if (this.curl < 0.97) return;
+    // Asleep in its nest, no wind takes it.
+    if (this.den && this.sleepy && apart(this, this.den) < 0.3) { this.moodFor = Math.min(this.moodFor, this.until - 1.5); return; }
     if (gust > T.gust * 0.8) { this.vx = this.vz = 0; this.still = 0; this.begin('roll'); this.onSound('roll'); return; }
     if (this.moodFor < this.until || (this.scared && visitor.alarm > 0.25 && away < T.shyWithin)) return;
     this.open();
@@ -347,13 +364,14 @@ export class Tumblers {
     });
   }
 
-  update(dt: number, visitor: Visitor): void {
+  /** `above`: the same visitor for those who live on the floating rock. */
+  update(dt: number, visitor: Visitor, above = visitor): void {
     let sitting = 0;
-    for (const t of this.all) { t.update(dt, visitor, this.all, sitting); if (t.mood === 'visit') sitting++; }
+    for (const t of this.all) { t.update(dt, t.aloft ? above : visitor, t.alone ? [t] : this.all, sitting); if (t.mood === 'visit') sitting++; }
   }
 
-  hear(visitor: Visitor): void {
-    const near = this.all.filter((t) => apart(t, visitor) < T.hears).sort((a, b) => apart(a, visitor) - apart(b, visitor));
+  hear(visitor: Visitor, above = visitor): void {
+    const near = this.all.filter((t) => apart(t, t.aloft ? above : visitor) < T.hears).sort((a, b) => apart(a, visitor) - apart(b, visitor));
     near.forEach((t, i) => t.hear(i < 3));
   }
 }

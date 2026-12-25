@@ -11,15 +11,17 @@ export class SnailMesh {
   readonly crowd: Crowd;
   private readonly animals: readonly Snail[];
 
+  /** There is room for one more, which may come later. */
   constructor(animals: readonly Snail[], shading: AnimalShading) {
     this.animals = animals;
-    const S = CONFIG.wildlife.snails, material = createSnailMaterial(shading), near = S.lod * quality.lodScale, far = S.farthest * quality.lodScale, crowd = this.crowd = new Crowd('snails', animals.length, [['iPlace', 4], ['iTurn', 4], ['iPose', 4], ['iLook', 4]]);
+    const S = CONFIG.wildlife.snails, material = createSnailMaterial(shading), near = S.lod * quality.lodScale, far = S.farthest * quality.lodScale, crowd = this.crowd = new Crowd('snails', animals.length + 1, [['iPlace', 4], ['iTurn', 4], ['iPose', 4], ['iLook', 4]]);
     crowd.add(snailGeometry(0), material, { shows: (s) => s.seen && s.distance < near });
     crowd.add(snailGeometry(1), material, { shows: (s) => s.seen && s.distance >= near && s.distance < far });
   }
 
   update(camera: PerspectiveCamera, frustum: Frustum): void {
     const { rows, stride } = this.crowd;
+    this.crowd.count = this.animals.length;
     this.animals.forEach((a, i) => {
       const k = i * stride, t = a.turn;
       rows[k] = a.x; rows[k + 1] = a.y; rows[k + 2] = a.z; rows[k + 3] = a.size;
