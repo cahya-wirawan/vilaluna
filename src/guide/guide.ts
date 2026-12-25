@@ -12,6 +12,7 @@ import type { Reach, Touching } from '../player/touching.ts';
 import type { Cap } from '../ui/guidePanel.ts';
 import type { Interface } from '../ui/interface.ts';
 import type { Spot } from '../wildlife/paths.ts';
+import type { Wonder } from '../world/wonders.ts';
 import type { World } from '../world/world.ts';
 import { distanceTo, isPlace, lookOf, rideOn, Way, wrapAngle, type Gaze } from './steps.ts';
 
@@ -43,6 +44,8 @@ export interface Scene {
   from?: number;
   hour?: number;
   rain?: boolean;
+  /** The rare day or night that it is. Usually none. */
+  rare?: Wonder;
   /** Runs in the dark, once the visitor stands there. */
   ready?: () => void;
 }
@@ -359,6 +362,7 @@ export class Guide implements Pilot {
       touching.empty();
       player.stillness.rest();
       world.clock.held = false;
+      world.wonders.only = s.rare ?? 'none';
       if (s.hour !== undefined) world.clock.set(s.hour);
       world.weather.set(s.rain ?? false);
       player.place(s.x, s.z, s.yaw, s.pitch ?? -4, s.aloft, s.from);

@@ -4,6 +4,7 @@ import {
 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import { wetness } from './groundMaterial.ts';
+import { flowering } from './flowering.ts';
 import { humField } from './humField.ts';
 import { breathe, nightHue, shadeOf } from './night.ts';
 import { attr, colour, instance, lit, passed, standsClear, thin, within, type PlantShading } from './plantMaterials.ts';
@@ -39,7 +40,7 @@ export const createSkinMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     const weight = touchField.at(rest.xz, afloat).xy.length().min(1), rock = sin(time.mul(0.9).add(rest.x.mul(1.1)).add(rest.z.mul(0.8)).add(sway.y.mul(6))).mul(0.008);
     moved.y.addAssign(rock.sub(weight.mul(K.dip)).mul(sway.w));
     // A hum or a hand makes small plants swell.
-    const open = humField.open(it.place.xz, it.individual).mul(small).max(touched);
+    const open = humField.open(it.place.xz, it.individual).max(flowering.open(it.place.xz, it.individual)).mul(small).max(touched);
     moved.addAssign(rest.sub(it.place.xyz).mul(open.mul(0.07)));
 
     // Someone has touched a lantern-cap: the whole of it swings, and what hangs from it swings further.

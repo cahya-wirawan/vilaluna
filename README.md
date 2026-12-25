@@ -19,7 +19,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 12 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 13 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -52,6 +52,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **The Lowfen:** a wetland with lantern trees, floating pads that ring under your feet, and long-legged mist-striders.
 - **The Windmoor:** a windy heath with sail trees, tumblers and a circle of singing stones.
 - **A hidden cave:** it's behind one of the waterfalls.
+- **Rare days and nights:** every few days, the sky or the forest does something it usually doesn't. Nothing announces it, so look up now and then.
 
 Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants, the places you've found and the young grazer's trust are saved in your browser only.
 
@@ -73,7 +74,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 74 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 15 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 16 test suites; the others are listed in [package.json](package.json) |
 
 `dist/` contains only static files, so any web host can serve it.
 
@@ -117,6 +118,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `time=22` | Starts at this hour, from 0 to 24 |
 | `hold` | Keeps the time of day where it is |
 | `rain` | Starts with rain |
+| `wonder=eclipse`, `stars` or `bloom` | Makes every day or night that rare one. The eclipse comes around noon, the other two late in the evening |
 | `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
 | `fresh` | Ignores your saved forest and doesn't change it |
 | `webgl` | Uses WebGL 2 instead of WebGPU |

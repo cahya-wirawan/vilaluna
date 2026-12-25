@@ -1,4 +1,4 @@
-import { Frustum, Group, Matrix4, Scene, type Color, type Mesh, type Object3D, type DataTexture, type PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
+import { Frustum, Group, Matrix4, Scene, type Vector3, type Color, type Mesh, type Object3D, type DataTexture, type PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CONFIG } from '../config.ts';
@@ -15,6 +15,7 @@ import { humField } from '../rendering/humField.ts';
 import { Motes } from '../rendering/motes.ts';
 import { Rain } from '../rendering/rain.ts';
 import { Seeds, type Air } from '../rendering/seeds.ts';
+import { FallingStars } from '../rendering/fallingStars.ts';
 import { lightRings } from '../rendering/lightRings.ts';
 import { nightColour, shadeAt } from '../rendering/night.ts';
 import { touchLight } from '../rendering/touchLight.ts';
@@ -22,9 +23,10 @@ import { worldTime } from '../rendering/worldTime.ts';
 import { Weather } from './weather.ts';
 import { leafLight } from '../rendering/plantMaterials.ts';
 import { Wind } from '../rendering/wind.ts';
-import { between, DayClock, emptyLight, keyHours, lightAt, starFrame, sunAt, sunIsLamp } from './day.ts';
+import { between, DayClock, eclipsed, emptyLight, keyHours, lightAt, starFrame, sunAt, sunIsLamp } from './day.ts';
 import { createMapTexture, Forest } from './forest.ts';
 import { heir } from './growth.ts';
+import { OpenNight } from './openNight.ts';
 import { Places, placesOf } from './places.ts';
 import { Planting } from './planting.ts';
 import { flowersOf, touchable, waveTrees, type Flower, type ForestPlan, type Plant } from './forestPlan.ts';
@@ -46,6 +48,7 @@ import { addStones, stoneBodies, stoneSpots } from './stoneCircle.ts';
 import { Terrain } from './terrain.ts';
 import { addCave, addGarden, addPoolFloors, addTrunks, gardenPlants } from './colliders.ts';
 import { Water, type FallRow } from './water.ts';
+import { Wonders } from './wonders.ts';
 import { Wildlife, type Presence } from '../wildlife/wildlife.ts';
 
 interface Assets {
@@ -67,6 +70,12 @@ interface Assets {
   cavePlan: CavePlan;
 }
 
+/** Lifts a light in the sky by up to so many degrees. Close to the horizon it stays where it is, as sunrise and sunset should. */
+const raise = (light: Vector3, degrees: number): void => {
+  const up = Math.asin(light.y), k = Math.min(1, Math.max(0, up / 0.16)), to = up + degrees * (Math.PI / 180) * k * k * (3 - 2 * k), flat = Math.cos(to) / Math.cos(up);
+  light.set(light.x * flat, Math.sin(to), light.z * flat);
+};
+
 /** Everything in the scene, assembled once and updated every frame. */
 export class World {
   readonly scene = new Scene();
@@ -77,6 +86,10 @@ export class World {
   readonly waves: LightWaves;
   readonly clock: DayClock;
   readonly weather = new Weather();
+  /** Rare days and nights: what the calendar says, the stars that fall, and the flowers that open. */
+  readonly wonders: Wonders;
+  readonly falling: FallingStars;
+  readonly openNight: OpenNight;
   readonly rain: Rain;
   private readonly motes: Motes;
   /** A fish has broken the surface. */
@@ -128,9 +141,11 @@ export class World {
     this.physics = physics;
     this.renderer = renderer;
     this.atmosphere = new Atmosphere();
-    this.sky = new Sky(this.atmosphere, noise);
+    this.falling = new FallingStars(this.atmosphere);
+    this.sky = new Sky(this.atmosphere, noise, this.falling);
     this.sun = new Sun(this.scene, this.atmosphere);
     this.clock = new DayClock(hour);
+    this.wonders = new Wonders(this.clock);
     this.land = new Land(assets.field);
     const { garden } = assets.islandPlan, low = this.bare(assets.plan, garden), high = gardenPlants(low, garden), plan: ForestPlan = { ...low, plants: [...low.plants, ...high] }, map = new GardenMap(garden);
     this.garden = new Garden(garden, this.land, physics, map);
@@ -158,6 +173,7 @@ export class World {
     this.plants = all.filter((p) => p.kind !== 'tree');
     this.pads = this.rafts.map((r) => this.plants.find((p) => p.species === 'raft' && Math.hypot(p.x - r.x, p.z - r.z) < 0.05)!);
     this.seeds = new Seeds(atmosphere);
+    this.openNight = new OpenNight(this);
     const { stones, spawn } = CONFIG.world, foot = garden.path.filter(([x, y, z]) => y < this.land.height(x, z) + 3.5).map(([x, , z]) => ({ x, z, r: 2.6 }));
     this.places = new Places(placesOf(garden, this.rafts, this.water.foot));
     this.wildlife.young.sights = () => this.places.left;
@@ -186,7 +202,8 @@ export class World {
     this.outdoors.name = 'outdoors';
     this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.stones.mesh, this.rain.mesh);
     this.scene.add(this.outdoors, this.cave.group, this.floor.prints.mesh, this.seeds.mesh);
-    this.sky.bakeDay(renderer, this.scene, keyHours.length, (i) => this.lightFor(keyHours[i]));
+    // The last one is the darkness of an eclipse.
+    this.sky.bakeDay(renderer, this.scene, keyHours.length + 1, (i) => (i < keyHours.length ? this.lightFor(keyHours[i]) : this.lightFor(12.5, { low: 1, sunlight: 0, dark: 1 })));
     this.lightFor(this.clock.hour);
     leafLight.update(this.atmosphere.sunDirection.value, 1e3);
   }
@@ -229,19 +246,28 @@ export class World {
     return { ...plan, plants: plan.plants.filter((p) => plan.kinds[p[9]].trunk > 0 || !path.some(([x, y, z]) => Math.hypot(p[0] - x, p[2] - z) < width / 2 + 0.3 && y < p[1] + plan.kinds[p[9]].height * p[4])) };
   }
 
-  /** Sets sky, sun, planet light, stars and exposure for an hour of the day. */
-  private lightFor(hour: number): void {
-    const A = this.atmosphere, light = lightAt(hour, this.light);
+  /** Sets sky, sun, planet light, stars and exposure for an hour of the day. `rare`: what the planet does to the light of the sun. */
+  private lightFor(hour: number, rare: Pick<Wonders, 'low' | 'sunlight' | 'dark'> = { low: 0, sunlight: 1, dark: 0 }): void {
+    const A = this.atmosphere, light = eclipsed(lightAt(hour, this.light), rare.sunlight, rare.dark);
+    A.sunlight.value = rare.sunlight;
+    A.eclipse.value = rare.dark;
     // Rain clouds take most of the sun and a little of the sky, and mist rises.
     const R = CONFIG.rain, { rain } = this.weather;
     light.power *= 1 - R.sun * rain;
     light.brightness *= 1 - R.sky * rain;
-    light.mist *= 1 + R.mist * rain;
+    const E = CONFIG.wonders.eclipse, front = rare.low * (1 - rare.dark);
+    light.mist *= (1 + R.mist * rain) * (1 - (1 - E.day.mist) * front);
+    if (sunIsLamp(hour)) {
+      light.power *= 1 - (1 - E.day.sun) * front;
+      light.ambient *= 1 + (E.day.sky - 1) * front * Math.min(1, light.brightness * 1.3);
+    }
     A.overcast.value = rain;
     A.set(light);
-    sunAt(hour, A.sunDirection.value);
+    A.bounce.value.multiplyScalar(1 + (E.day.bounce - 1) * front);
+    sunAt(hour, A.sunDirection.value, rare.low);
     starFrame(hour, A.starFrame.value);
     A.lampDirection.value.copy(sunIsLamp(hour) ? A.sunDirection.value : A.planetDirection.value);
+    if (rare.low > 0 && sunIsLamp(hour)) raise(A.lampDirection.value, E.day.liftDeg * rare.low);
     A.lampDirection.value.y = Math.max(0.03, A.lampDirection.value.y); // never from below, while it fades out
     A.lampDirection.value.normalize();
     this.scene.environmentIntensity = CONFIG.light.environment * light.ambient * (1 - R.sky * 0.6 * rain);
@@ -266,6 +292,12 @@ export class World {
   /** Ferns, reeds and flowers around a place. */
   plantsNear(at: { x: number; z: number }, within: number): Plant[] {
     return this.plants.filter((p) => Math.abs(p.x - at.x) < within && Math.abs(p.z - at.z) < within);
+  }
+
+  /** Height of the ground at a place where grass grows, or null. `at.y`: on which level. */
+  meadow(at: { x: number; y: number; z: number }): number | null {
+    const { garden, land } = this, { x, z } = at, high = garden.within(at), y = high ? garden.height(x, z) : land.height(x, z);
+    return (high ? garden.green(x, z) : land.fertility(x, z)) > 0.35 && this.water.levelAt(x, z, y) < y ? y : null;
   }
 
   /** The colour that a place, or a plant with its own `individual`, has at night. */
@@ -328,6 +360,8 @@ export class World {
     this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     worldTime.value += dt;
     this.clock.advance(dt);
+    this.wonders.update();
+    this.weather.fair = this.wonders.fair;
     this.weather.update(dt);
     this.rain.update(this.weather.rain);
     wetness.value = Math.max(CONFIG.ground.wetness, this.weather.wet * CONFIG.rain.wetness);
@@ -341,9 +375,14 @@ export class World {
     this.hideOutdoors(this.cave.deep);
     if (dt > 0) this.step(feet);
     if (dt > 0) this.places.update(dt, feet);
-    this.lightFor(this.clock.hour);
+    const { wonders } = this;
+    this.lightFor(this.clock.hour, wonders);
+    // An eclipse comes at midday, when two entries of the table are the same. So one of the two maps is free for the dark.
     const { from, to, share } = between(this.clock.hour);
-    this.sky.light(from, to, share);
+    if (wonders.dark > 0) this.sky.light(from, keyHours.length, wonders.dark);
+    else this.sky.light(from, to, share);
+    if (dt > 0 && !this.cave.inside) this.falling.update(dt, wonders.shower, feet.yaw);
+    this.openNight.update(dt, wonders.bloom, feet, this.cave.inside);
     this.motes.update(this.atmosphere.stars.value);
     this.waves.update(dt, this.light.waves);
     this.sky.follow(camera.position);

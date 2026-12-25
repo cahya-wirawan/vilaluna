@@ -25,6 +25,7 @@ import { Interface } from './ui/interface.ts';
 import type { Presence } from './wildlife/wildlife.ts';
 import { nameOf, recall, REFUSALS } from './world/growth.ts';
 import { World } from './world/world.ts';
+import { isWonder, type Wonder } from './world/wonders.ts';
 import { recallTune } from './world/caveSong.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -37,13 +38,16 @@ const start = async (): Promise<void> => {
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
-  const player = new Player(world.physics, camera), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, places, cave, stones } = world, { young } = world.wildlife;
+  const player = new Player(world.physics, camera), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, places, cave, stones, wonders } = world, { young } = world.wildlife;
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: planting.sown, seed: touching.carried, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune }));
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: planting.sown, seed: touching.carried, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune, days: { next: wonders.next, seen: [...wonders.seen] } }));
   for (const sown of recall(keepsake.first.sown, planting.kinds, keepsake.away)) planting.plant(sown);
   young.trust = keepsake.first.young.trust;
   for (const name of keepsake.first.found) places.found.add(name);
   cave.song.tune = recallTune(keepsake.first.tune);
+  world.clock.day = keepsake.first.days.next;
+  for (const kind of keepsake.first.days.seen) if (isWonder(kind)) wonders.seen.add(kind);
+  wonders.only = isWonder(flags.wonder) ? flags.wonder : flags.bench ? 'none' : null;
   if (keepsake.first.seed && planting.kinds.some((k) => k.name === keepsake.first.seed)) touching.carry(keepsake.first.seed);
   const stats = new Stats(renderer), resolution = new DynamicResolution(), timer = new Timer(), size = new Vector2();
   timer.connect(document);
@@ -216,6 +220,23 @@ const start = async (): Promise<void> => {
     if (here && mood === 'wait' && !great.ridden) ui.note('It waits for you at the edge', 5);
   };
   great.onHeard = () => { if (mode === 'play') { offered = 1; ui.note('A great sky ray has noticed you, out over the canyon', 5); } };
+  // Rare days and nights. Nothing announces them. The first time, a line says what is going on once it has begun.
+  const RARE: Record<Wonder, string> = { eclipse: 'The planet hides the sun. For the forest it is night', stars: 'Stars are falling. Look up', bloom: 'Tonight every flower opens' };
+  wonders.onBegin = (kind) => { if (kind === 'eclipse') sound.eclipse(false); };
+  wonders.onEnd = (kind) => { if (kind === 'eclipse') sound.eclipse(true); };
+  /** Not while a menu is open or a picture is taken, and not to someone in the cave, who can't see any of it. */
+  const tell = () => {
+    const { now, seen } = wonders;
+    if (!now || seen.has(now) || guide.active || mode !== 'play' || cave.inside) return;
+    ui.note(RARE[now], 5);
+    seen.add(now);
+    keepsake.write();
+  };
+  world.falling.onFall = (from, to, seconds, great) => {
+    const { x, y, z } = camera.position, at = (d: Vector3) => ({ x: x + d.x * 30, y: y + d.y * 30, z: z + d.z * 30 }); // far enough to stay up there, whoever walks below
+    sound.star(at(from), at(to), seconds, great);
+    if (great && world.night > 0.5) world.waves.begin(CONFIG.world.heroTree, undefined, 1);
+  };
   /** At night, the canyon lights up below those who fly over it. */
   const below = { rings: 0, waves: 0 };
   const wakeBelow = (dt: number) => {
@@ -250,6 +271,7 @@ const start = async (): Promise<void> => {
     young.trust = 0;
     places.found.clear();
     cave.song.tune = null;
+    wonders.seen.clear();
     keepsake.write();
   };
 
@@ -315,6 +337,7 @@ const start = async (): Promise<void> => {
       great.update(dt, world.wildlife.visitor);
       riding.update(dt);
       mention(dt);
+      tell();
       wakeBelow(dt);
       player.wade = world.water.depthAt(player.body.position);
       player.update(input, dt);

@@ -540,6 +540,70 @@ export const CONFIG = {
     ],
   },
 
+  /**
+   * Rare days and nights. Nothing announces them. Each kind comes once in six days, on either day of a pair, so there are one to
+   * three days between two of them.
+   */
+  wonders: {
+    /** What the first six days of a new visitor bring. A night belongs to the day before it. */
+    first: ['stars', null, 'eclipse', null, 'bloom', null] as ('eclipse' | 'stars' | 'bloom' | null)[],
+    /** The sun passes behind the planet in the middle of the day. */
+    eclipse: {
+      /** On such a day the sun stays low. It rises and sets here, and stands right behind the planet halfway between. */
+      sun: { riseAzimuthDeg: 71, setAzimuthDeg: -95 },
+      /** Hours of the night during which the sun, far below the horizon, changes over to that path, and back again a day later. */
+      turn: [21.5, 27.5],
+      /** Radii from the middle of the globe at which the sunlight begins to go, and at which the last of it is gone. */
+      sunlight: [1.1, 0.95],
+      /** The same for the light of the sky. */
+      sky: [1.5, 0.93],
+      /** Share of the sunlight that the rings hold back. */
+      rings: 0.62,
+      /** The sky and the light of those minutes, like an entry of the day table. */
+      light: { zenith: '#10204f', middle: '#255a86', horizon: '#5f93b4', glow: '#ff9a94', brightness: 0.16, lamp: '#b7b0ff', power: 0.05, ambient: 2.6, exposure: 1.38, mist: 1, stars: 0.88, waves: 0.9, planetGlow: 0.1 },
+      /**
+       * The low sun shines into the canyon from the front all day, and the ground would only show its sheen. So its light falls on
+       * the land from so many degrees higher than one sees it, it is a little weaker, less mist lies in its way, and the sky gives
+       * more light. That keeps the land green.
+       */
+      day: { liftDeg: 22, sun: 0.8, mist: 0.3, sky: 1.2, bounce: 1.4 },
+      /** The air around the globe glows with the sun behind it: colour close to the globe and further out, how thick it is in radii, and how bright. */
+      rim: { inner: '#ffd9a0', outer: '#ff6f86', width: 0.014, glow: 6.5 },
+      /** How bright the rings are with the sun behind them, and how much of the sky the dark globe hides. */
+      ringGlow: 1.6,
+      globe: 0.72,
+    },
+    /** Slow shooting stars, all from one part of the sky. */
+    stars: {
+      /** Hours between which they come, with the first and the last of them being rare. */
+      hours: [21.5, 27.6],
+      soft: 0.7,
+      /** Where they seem to come from. */
+      from: { azimuthDeg: 28, elevationDeg: 66 },
+      /** Seconds from one to the next. */
+      every: [1.4, 4.6],
+      /** Degrees that one crosses, seconds that it takes, degrees of its tail, and seconds until that has faded. */
+      arcDeg: [15, 28], seconds: [2.4, 3.8], tailDeg: 12, fade: 2.4,
+      /** Every so many of them is a great one: how much longer and brighter it is. The trees answer it with a wave of light. */
+      great: { every: 7, longer: 1.6, brighter: 1.7 },
+      /** Most of them pass within so many degrees of where one looks, at these heights. */
+      asideDeg: 46, heightDeg: [11, 40],
+      /** Half their width in radians, their brightness, and the colours of the tail. */
+      width: 0.0017, glow: 3.4, colours: ['#7ff5da', '#8fb4ff', '#e79bff'],
+    },
+    /** The night on which every flower opens. */
+    bloom: {
+      /** Hours at which they begin to open, at which all are open, at which they begin to close, and at which all are closed. */
+      hours: [20.9, 23, 27.2, 29],
+      /** It spreads from the great tree. Metres to the last ones, and the share of the time that distance and mood make a plant wait. */
+      reach: 150, late: [0.45, 0.3],
+      /** How much brighter flowers and leaves shine, how many more tips of grass, and how bright those are. */
+      petals: 0.6, leaves: 0.6, tips: 0.5, tipGlow: 0.9, moss: 0.5,
+      /** Seeds that the plants around let go: how many per second, from how far away, the share that comes out of the grass, and the share that rises. */
+      seeds: { rate: 14, within: 17, grass: 0.7, rising: 0.55 },
+    },
+  },
+
   /** Slow waves of light that pass from tree to tree at night, like breathing. */
   audio: {
     /** Overall level at full volume, and the share that is left behind a menu. */
@@ -554,6 +618,8 @@ export const CONFIG = {
     nature: { fall: 0.4, stream: 0.45, pool: 0.5, wind: 0.46, leaves: 0.08, /** The sail trees of the Windmoor, humming in the wind. */ sails: 0.5, rain: 0.26, drop: 0.09, bubble: 0.16, splash: 0.34, step: 0.18 },
     animals: { hum: 0.17, young: 0.12, bite: 0.08, step: 0.3, wings: 0.11, chime: 0.03 },
     voice: { hum: 0.085, flower: 0.1, touch: 0.12, stone: 0.1 },
+    /** Rare days and nights: one note of a falling star, the chords, and the strings when the sun comes back. */
+    wonders: { star: 0.028, swell: 0.045, light: 0.085 },
     /** The hidden cave: how long and how loud its echo is, how much of the outside is left deep inside, drops and crystals. */
     cave: { echo: 1.5, seconds: 5.5, outside: 0.1, music: 0.4, drop: 0.12, air: 0.05, crystal: 0.13 },
   },

@@ -11,7 +11,7 @@ const number = (name: string): number | undefined => {
   return Number.isFinite(v) ? v : undefined;
 };
 
-/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted) */
+/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one) */
 export const flags = {
   webgl: params.has('webgl'),
   bench: params.has('bench'),
@@ -22,6 +22,8 @@ export const flags = {
   fresh: params.has('fresh'),
   /** The guided walk begins by itself, at the chapter of this name if there is one. */
   tour: params.get('tour'),
+  /** Every day, or every night, is this rare one. */
+  wonder: params.get('wonder'),
   tag: params.get('tag') ?? '',
 };
 

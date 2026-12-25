@@ -8,6 +8,7 @@ import type { Atmosphere } from './atmosphere.ts';
 import type { CaveLight } from './caveLight.ts';
 import { LAYERS, type GroundTextures, type Layer } from './groundTextures.ts';
 import type { Drift } from './drift.ts';
+import { flowering } from './flowering.ts';
 import type { GardenMap } from './gardenMap.ts';
 import { lightRings } from './lightRings.ts';
 import type { LightWaves } from './lightWaves.ts';
@@ -210,7 +211,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       const net = threads(3.1, 0).toVar(), dust = threads(0.95, 0.37).a.toVar(), pulse = sin(worldTime.mul(0.5).sub(wide.r.mul(34)).sub(net.r.mul(9))).mul(0.42).add(0.58);
       const colony = smoothstep(0.5, 0.66, mid.g.mul(0.6).add(wide.b.mul(0.4))).mul(0.9).add(0.1), veins = smoothstep(0.765, 0.9, net.b).mul(dust.mul(1.9).add(0.05)).mul(0.85).add(smoothstep(0.72, 0.86, dust).mul(smoothstep(0.45, 0.7, net.g).mul(1.5).add(0.12))).mul(pulse).mul(colony);
       // The ground keeps to the first two colours of its region. The third is for flowers and lamps.
-      outLeafLight.addAssign(night(shadeOf(p.xz, mid.a).mul(0.5)).mul(veins).mul(surface.w.mul(surface.w).mul(1.2)).mul(grown).mul(atmosphere.stars).mul(CONFIG.night.moss));
+      outLeafLight.addAssign(night(shadeOf(p.xz, mid.a).mul(0.5)).mul(veins).mul(surface.w.mul(surface.w).mul(1.2)).mul(grown).mul(atmosphere.stars).mul(flowering.amount.mul(CONFIG.wonders.bloom.moss).add(1)).mul(CONFIG.night.moss));
     });
     if (island) {
       const spots = texture(noise, p.xz.div(3.1).add(p.y.mul(0.13)));

@@ -6,12 +6,14 @@ import {
   cross, dot, exp, float, Fn, fwidth, hash, If, mix, normalize, pmremTexture, positionLocal, sin, smoothstep, sqrt, step, texture, uint, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
-import { direction, type Atmosphere, type Vec3 } from './atmosphere.ts';
+import { planetFrame } from '../world/planet.ts';
+import type { Atmosphere, Vec3 } from './atmosphere.ts';
+import type { FallingStars } from './fallingStars.ts';
 import { reflectIn } from './reflection.ts';
 import { worldTime as time } from './worldTime.ts';
 
 type Float = Node<'float'>;
-const P = CONFIG.sky.planet;
+const P = CONFIG.sky.planet, E = CONFIG.wonders.eclipse;
 
 /** Sky dome with the ringed planet, high cloud and sun. Also bakes the HDR environment light. */
 export class Sky {
@@ -23,9 +25,11 @@ export class Sky {
   private from!: PMREMNode;
   private to!: PMREMNode;
   private readonly share = uniform(0);
+  private readonly falling: FallingStars;
 
-  constructor(atmosphere: Atmosphere, noise: DataTexture) {
+  constructor(atmosphere: Atmosphere, noise: DataTexture, falling: FallingStars) {
     this.atmosphere = atmosphere;
+    this.falling = falling;
     this.noise = noise;
 
     const material = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
@@ -49,7 +53,7 @@ export class Sky {
   }
 
   /**
-   * Renders the sky into one filtered HDR environment map per entry of the day table, while loading.
+   * Renders the sky into one filtered HDR environment map per entry of the day table, and one for an eclipse, while loading.
    * During play, materials mix the two nearest ones, so the light never jumps and nothing is baked.
    */
   bakeDay(renderer: WebGPURenderer, scene: Scene, count: number, show: (entry: number) => void): void {
@@ -83,10 +87,13 @@ export class Sky {
       // The planet sits behind the air, so it glows through the sky and pales toward the horizon.
       // Pure blue air on top would bleach the amber, so its lit side holds some of that back.
       const lit = smoothstep(0.02, 0.4, planet.r).mul(planet.a);
-      colour.mulAssign(lit.mul(P.holdBackSky).oneMinus());
+      // With the sun behind it, the globe is darker than the sky around it, for the air in front of it lies in its shadow.
+      colour.mulAssign(lit.mul(P.holdBackSky).max(planet.a.mul(A.eclipse).mul(E.globe)).oneMinus());
       colour.addAssign(planet.rgb.mul(smoothstep(-0.02, 0.5, dir.y).mul(0.5).add(0.5)).mul(veiled.mul(CONFIG.rain.planet).oneMinus()));
 
       if (withSun) colour.addAssign(this.auroraNode(dir).mul(planet.a.mul(0.75).oneMinus()));
+      // Shooting stars burn in the air, much closer than the planet.
+      if (withSun) colour.addAssign(this.falling.node(dir));
 
       const plane = dir.xz.div(dir.y.max(0).add(0.14)).toVar();
       const drift = time.mul(C.drift);
@@ -155,18 +162,14 @@ export class Sky {
   /** The gas giant, drawn analytically in its own tangent plane. No mesh, no texture, always sharp. */
   private planetNode(dir: Vec3): Node<'vec4'> {
     const A = this.atmosphere, noise = this.noise;
-    const centre = direction(P.azimuthDeg, P.elevationDeg);
-    const roll = (P.ringRollDeg * Math.PI) / 180;
-    const right = new Vector3().crossVectors(centre, new Vector3(0, 1, 0)).normalize();
-    const up = new Vector3().crossVectors(right, centre).normalize();
-    const U = right.clone().multiplyScalar(Math.cos(roll)).addScaledVector(up, Math.sin(roll));
-    const V = up.clone().multiplyScalar(Math.cos(roll)).addScaledVector(right, -Math.sin(roll));
+    const { centre, along: U, above: V } = planetFrame;
     const c = uniform(centre), u = uniform(U), v = uniform(V);
-    const size = uniform(Math.tan((P.radiusDeg * Math.PI) / 180));
+    const size = uniform(planetFrame.size);
     const axis = uniform(new Vector3(0, Math.sqrt(1 - P.ringOpening ** 2), P.ringOpening));
 
     const dark = uniform(new Color(P.dark)), amber = uniform(new Color(P.amber));
     const cream = uniform(new Color(P.cream)), ringTint = uniform(new Color(P.ring));
+    const inner = uniform(new Color(E.rim.inner)), outer = uniform(new Color(E.rim.outer));
 
     const ringDensity = (radius: Float): Float => {
       const x = radius.sub(P.ringInner).div(P.ringOuter - P.ringInner);
@@ -223,7 +226,18 @@ export class Sky {
       const covered = disc.mul(depth.lessThan(height).select(float(1), float(0)));
       const ringAlpha = density.mul(0.86).mul(covered.oneMinus()).toVar();
 
-      const colour = globe.mul(disc).mul(ringAlpha.oneMinus()).add(ring.mul(ringAlpha));
+      const colour = globe.mul(disc).mul(ringAlpha.oneMinus()).add(ring.mul(ringAlpha)).toVar();
+      // An eclipse: sunlight bends around the globe through its air and draws a thin ring of fire, brightest where the sun is
+      // closest. The rings are lit from behind, and their thin bands shine more than the dense ones.
+      If(A.eclipse.greaterThan(0.001), () => {
+        const near = dot(dir, A.sunDirection).max(0).toVar(), off = r.sub(1).toVar(), W = E.rim.width;
+        // Clouds high in its air let more light through at some places than at others.
+        const cloudy = texture(noise, vec2(latitude.mul(0.9), along.mul(0.35).add(0.6))).level(float(1)).g.mul(1.5).add(0.2);
+        const air = off.lessThan(0).select(exp(off.div(W)), exp(off.div(-W * 2.2)).mul(0.8)).mul(cloudy).toVar(), wide = exp(off.abs().div(-W * 12)).mul(0.08);
+        const fire = mix(inner, outer, smoothstep(0, W * 3, off)).mul(air.add(wide)).mul(near.pow(48).mul(0.75).add(near.pow(420).mul(1.6)).add(0.06)).mul(E.rim.glow);
+        const shine = mix(ringTint, cream, 0.4).mul(density.mul(density.mul(0.8).oneMinus())).mul(covered.oneMinus()).mul(shade).mul(near.pow(9)).mul(E.ringGlow);
+        colour.addAssign(fire.mul(ringAlpha.mul(0.7).oneMinus()).add(shine).mul(A.eclipse).div(P.brightness));
+      });
       return vec4(colour.mul(P.brightness).mul(front), disc.max(ringAlpha).mul(front));
     })();
   }

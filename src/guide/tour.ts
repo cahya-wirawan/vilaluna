@@ -74,6 +74,17 @@ function* upTo(g: Guide, tree: Plant, kind: 'tree' | 'lantern'): Act {
   if (at) yield* g.walk([at], { look });
 }
 
+/** Catches a seed that drifts by. They move, so it takes whichever is easiest just now. `none`: what to do when all of them are gone. */
+function* catchSeed(g: Guide, none: () => Act): Act {
+  const { touching, camera, world: { seeds } } = g.game, ahead = new Vector3();
+  let one: ReturnType<typeof seeds.easiest> = null;
+  const easiest = () => (one = seeds.easiest(camera.position, camera.getWorldDirection(ahead), 2.4, one));
+  for (let i = 0; i < 6 && !touching.carried; i++) {
+    if (easiest()) yield* g.touch('seed', easiest, { limit: 3.5, only: true });
+    else yield* none();
+  }
+}
+
 /** Somewhere to walk to, about so many metres away, where no animal stands in the way. */
 const openWay = (g: Guide, metres: number): Spot | null => {
   const { wildlife, land } = g.game.world, f = feet(g), { yaw } = g.game.player.look, ways: { to: Spot; worth: number }[] = [];
@@ -139,7 +150,7 @@ function* greatTree(g: Guide): Act {
 }
 
 function* aSeed(g: Guide): Act {
-  const { world, touching, player } = g.game, { planting, seeds, clock } = world;
+  const { world, touching, player } = g.game, { planting, clock } = world;
   yield* g.scene({ follows: true, ...LAND.flowers, yaw: 20, hour: 9.4, ready: () => planting.clear() });
   const flower = closest(g, LAND.flowers, (p) => p.species === 'bell');
   if (!flower) return;
@@ -148,13 +159,7 @@ function* aSeed(g: Guide): Act {
   yield* g.touch('flower', heart(flower));
   yield* g.wait(1.1);
   yield* g.say('Look at a seed that drifts by and catch it, with the same key.', 'touch');
-  // They drift, so it takes whichever is easiest just now, and another flower if all of them are gone.
-  let one: ReturnType<typeof seeds.easiest> = null;
-  const { camera } = g.game, ahead = new Vector3(), easiest = () => (one = seeds.easiest(camera.position, camera.getWorldDirection(ahead), 2.4, one));
-  for (let i = 0; i < 6 && !touching.carried; i++) {
-    if (easiest()) yield* g.touch('seed', easiest, { limit: 3.5, only: true });
-    else { yield* g.touch('flower', heart(flower)); yield* g.wait(1); }
-  }
+  yield* catchSeed(g, function* () { yield* g.touch('flower', heart(flower)); yield* g.wait(1); });
   g.check('catch a seed', touching.carried !== null);
   if (!touching.carried) touching.carry(heir('bell')!);
   yield* g.wait(1);
@@ -558,6 +563,41 @@ function* hiddenCave(g: Guide): Act {
 
 // ---------------------------------------------------------------- the rest
 
+function* rareDays(g: Guide): Act {
+  const { world, touching } = g.game, { wonders, falling } = world, { heroTree } = CONFIG.world;
+  yield* g.scene({ ...LAND.lookout, yaw: 10, pitch: 3, hour: 11.15, rare: 'eclipse' });
+  g.look(planet(g));
+  yield* g.say('Some days are rare, and nothing announces them. On this one, the sun goes behind the planet.');
+  g.check('the sun goes behind the planet', yield* g.until(() => wonders.dark > 0.98, 16));
+  yield* g.wait(1.5);
+  yield* g.say('It is night at noon, and the forest begins to glow.');
+  yield* g.wait(1.5);
+  g.look({ x: heroTree.x, y: feet(g).y + 2, z: heroTree.z });
+  yield* g.wait(3.5);
+  yield* g.scene({ ...LAND.tarn, yaw: 36, pitch: 9, hour: 22.9, rare: 'stars' });
+  const before = falling.total;
+  yield* g.say('On some nights stars fall, slowly enough to follow each of them. Still water shows them once more.');
+  yield* g.wait(9);
+  g.check('stars fall', falling.total > before + 2);
+  yield* g.scene({ ...LAND.moss, yaw: 50, hour: 20.6, rare: 'bloom' });
+  yield* g.say('And once in a while, every flower opens on the same night. The ones around the great tree are the first.', 'timeAhead');
+  yield* g.to(LAND.bells, { pace: 0.8 });
+  const flower = closest(g, feet(g), (p) => p.species === 'bell');
+  if (flower) yield* g.aim(heart(flower), 0.08);
+  yield* g.hold('timeAhead', 4, () => wonders.bloom >= 1);
+  g.check('every flower opens', wonders.bloom >= 1);
+  yield* g.wait(3);
+  yield* g.say('Then the air is full of seeds, and you can catch any of them.', 'touch');
+  yield* g.aim(aside(g, 35, 4), 0.1);
+  yield* g.wait(3);
+  yield* catchSeed(g, () => g.wait(0.8));
+  g.check('catch one of its seeds', touching.carried !== null);
+  yield* g.wait(1);
+  yield* g.say('Nobody knows which one comes next.');
+  yield* g.aim(planet(g), 0.1);
+  yield* g.wait(2.5);
+}
+
 function* yours(g: Guide): Act {
   const { ui, world } = g.game, { spawn } = CONFIG.world;
   yield* g.scene({ x: spawn.x, z: spawn.z, yaw: 6, pitch: 0, hour: 5.1 });
@@ -604,5 +644,6 @@ export const TOUR: readonly Chapter[] = [
   { name: 'moor', title: 'The Windmoor', seconds: 45, run: windmoor },
   { name: 'stones', title: 'The singing stones', seconds: 38, run: stones },
   { name: 'cave', title: 'The cave of echoes', seconds: 71, run: hiddenCave },
+  { name: 'rare', title: 'Rare days', seconds: 51, run: rareDays },
   { name: 'yours', title: 'Make it yours', seconds: 38, run: yours },
 ];

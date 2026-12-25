@@ -34,7 +34,9 @@ Licence: MIT, see [LICENSE](LICENSE).
 | Pools, streams and waterfalls | `src/world/watercourse.ts`, `tools/bake-water.ts` |
 | Ripple, caustic and foam texture | `src/rendering/waterTexture.ts` |
 | Mist map | `tools/bake-water.ts` |
-| Sky, planet, rings, clouds | `src/rendering/sky.ts` |
+| Sky, planet, rings, clouds, the eclipse | `src/rendering/sky.ts` |
+| Shooting stars | `src/rendering/fallingStars.ts` |
+| The night on which every flower opens | `src/rendering/flowering.ts`, `src/world/openNight.ts` |
 | Tiling noise texture | `src/rendering/noiseTexture.ts` |
 | Moss-backed grazers | `src/wildlife/grazerBody.ts`, `tools/grazerShape.ts`, `tools/bake-animals.ts` |
 | The young grazer (the same body, smaller, with a larger head and a gait of its own) | `src/wildlife/youngGrazer.ts`, `src/wildlife/grazerPose.ts` |

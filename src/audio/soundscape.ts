@@ -10,6 +10,7 @@ import { Harmony } from './harmony.ts';
 import { Music, type Setting } from './music.ts';
 import { Nature } from './nature.ts';
 import { Voice, type Touched } from './voice.ts';
+import { WonderSounds } from './wonders.ts';
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export interface Volumes { master: number; music: number; nature: number; animals: number }
@@ -26,6 +27,7 @@ export class Soundscape {
   private music!: Music;
   private voice!: Voice;
   private cavern!: Cavern;
+  private wonders!: WonderSounds;
   private wait = 0;
   private stride = 0;
   private ears: Place = { x: 0, y: 0, z: 0 };
@@ -54,6 +56,8 @@ export class Soundscape {
     this.music = new Music(e, harmony, this.voice.motif);
     this.cavern = new Cavern(e, harmony, world.cave);
     this.cavern.onDrip = (at) => world.water.splash(at.x, at.z, 0.55);
+    this.wonders = new WonderSounds(e, harmony);
+    world.openNight.onOpen = (flower) => this.voice.flower(flower, 0.05, Math.floor(flower.individual * 8));
     world.cave.onSing = (at, voice, strength) => this.cavern.sing(at, voice, strength);
     world.onSplash = (at, strength) => this.nature.splash(at, strength);
     world.onPad = (at, share) => { this.voice.pad(at, share); this.nature.splash(at, 0.22); };
@@ -92,6 +96,18 @@ export class Soundscape {
     if (!this.engine || kind === 'animal' || kind === 'ride') return;
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
+  }
+
+  /** A star falls over the canyon. */
+  star(from: Place, to: Place, seconds: number, great: boolean): void {
+    if (this.engine) this.wonders.star(from, to, seconds, great);
+  }
+
+  /** The planet takes the light of the sun away, or gives it back. */
+  eclipse(over: boolean): void {
+    if (!this.engine) return;
+    if (over) this.wonders.light();
+    else this.wonders.shade();
   }
 
   /** The whole cave wakes up. */

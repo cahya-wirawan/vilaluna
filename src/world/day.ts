@@ -1,8 +1,9 @@
 import { Color, Matrix3, Matrix4, Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
 import { direction } from '../rendering/atmosphere.ts';
+import { planetFrame } from './planet.ts';
 
-const D = CONFIG.day;
+const D = CONFIG.day, E = CONFIG.wonders.eclipse;
 
 /** Everything about the light that changes with the hour. */
 export interface DayLight {
@@ -12,7 +13,8 @@ export interface DayLight {
 
 const COLOURS = ['zenith', 'middle', 'horizon', 'glow', 'lamp'] as const;
 const NUMBERS = ['brightness', 'power', 'ambient', 'exposure', 'mist', 'stars', 'waves', 'planetGlow'] as const;
-const keys = D.keys.map((k) => ({ hour: k.hour, ...Object.fromEntries(COLOURS.map((c) => [c, new Color(k[c])])), ...Object.fromEntries(NUMBERS.map((n) => [n, k[n]])) })) as unknown as (DayLight & { hour: number })[];
+const entry = (k: typeof E.light) => ({ ...Object.fromEntries(COLOURS.map((c) => [c, new Color(k[c])])), ...Object.fromEntries(NUMBERS.map((n) => [n, k[n]])) }) as unknown as DayLight;
+const keys = D.keys.map((k) => ({ hour: k.hour, ...entry(k) })), shade = entry(E.light);
 
 /** Hours at which the table has an entry. The sky light is baked once for each. */
 export const keyHours = keys.map((k) => k.hour);
@@ -47,33 +49,55 @@ export const emptyLight = (): DayLight => ({
 /** True while the sun is the lamp. Otherwise light and shadows come from the planet. */
 export const sunIsLamp = (hour: number): boolean => wrap(hour) > D.lampChange[0] && wrap(hour) < D.lampChange[1];
 
-// The sun moves on a circle through three points: sunrise, noon and sunset.
-const rise = direction(D.sun.riseAzimuthDeg, 0), noon = direction(D.sun.noonAzimuthDeg, D.sun.noonElevationDeg), set = direction(D.sun.setAzimuthDeg, 0);
-const pole = new Vector3().crossVectors(noon.clone().sub(rise), set.clone().sub(rise)).normalize();
-const centre = pole.clone().multiplyScalar(pole.dot(rise));
-const angleOf = (p: Vector3) => {
-  const x = noon.clone().sub(centre), y = new Vector3().crossVectors(pole, x), q = p.clone().sub(centre);
-  return Math.atan2(q.dot(y), q.dot(x));
+/** A circle over the sky through three points: where the sun rises, where it stands at its highest, and where it sets. */
+const circle = (rise: Vector3, noon: Vector3, set: Vector3) => {
+  const pole = new Vector3().crossVectors(noon.clone().sub(rise), set.clone().sub(rise)).normalize(), centre = pole.clone().multiplyScalar(pole.dot(rise));
+  const angleOf = (p: Vector3) => {
+    const x = noon.clone().sub(centre), y = new Vector3().crossVectors(pole, x), q = p.clone().sub(centre);
+    return Math.atan2(q.dot(y), q.dot(x));
+  };
+  const first = angleOf(rise), last = angleOf(set), full = Math.PI * 2 * Math.sign(last - first);
+  /** How far the sky has turned since noon, in radians. */
+  const angle = (hour: number): number => {
+    const h = wrap(hour), { sunrise, sunset } = D;
+    if (h >= sunrise && h <= sunset) return first + (last - first) * (h - sunrise) / (sunset - sunrise);
+    return last + (first + full - last) * wrap(h - sunset) / (24 - (sunset - sunrise));
+  };
+  return { pole, angle, at: (hour: number, out: Vector3): Vector3 => out.copy(noon).sub(centre).applyAxisAngle(pole, angle(hour)).add(centre).normalize() };
 };
-const riseAngle = angleOf(rise), setAngle = angleOf(set);
+const usual = circle(direction(D.sun.riseAzimuthDeg, 0), direction(D.sun.noonAzimuthDeg, D.sun.noonElevationDeg), direction(D.sun.setAzimuthDeg, 0));
+/** The path on the day of an eclipse. In the middle of it lies the planet. */
+const behind = circle(direction(E.sun.riseAzimuthDeg, 0), planetFrame.centre.clone(), direction(E.sun.setAzimuthDeg, 0));
+const aim = new Vector3(), axis = new Vector3();
 
-/** How far the sky has turned since noon, in radians. */
-export const skyAngle = (hour: number): number => {
-  const h = wrap(hour), { sunrise, sunset } = D;
-  if (h >= sunrise && h <= sunset) return riseAngle + (setAngle - riseAngle) * (h - sunrise) / (sunset - sunrise);
-  const full = Math.PI * 2 * Math.sign(setAngle - riseAngle);
-  return setAngle + (riseAngle + full - setAngle) * wrap(h - sunset) / (24 - (sunset - sunrise));
+/** Where the sun is. `low`: 0 on its usual path, 1 on the one that leads behind the planet. */
+export const sunAt = (hour: number, out: Vector3, low = 0): Vector3 => {
+  if (low >= 1) return behind.at(hour, out);
+  usual.at(hour, out);
+  if (low <= 0) return out;
+  behind.at(hour, aim);
+  axis.crossVectors(out, aim).normalize();
+  return out.applyAxisAngle(axis, out.angleTo(aim) * low).normalize();
 };
 
-export const sunAt = (hour: number, out: Vector3): Vector3 => out.copy(noon).sub(centre).applyAxisAngle(pole, skyAngle(hour)).add(centre).normalize();
+/** What is left of the light when the planet stands before the sun. `sunlight`: what still gets past it. `dark`: how dark the sky has become. */
+export const eclipsed = (light: DayLight, sunlight: number, dark: number): DayLight => {
+  const power = light.power * sunlight + shade.power * dark;
+  for (const c of COLOURS) light[c].lerp(shade[c], dark);
+  for (const n of NUMBERS) light[n] += (shade[n] - light[n]) * dark;
+  light.power = power;
+  return light;
+};
 
 const turn = new Matrix4();
 /** Turns a direction in the sky back into the frame of the stars. */
-export const starFrame = (hour: number, out: Matrix3): Matrix3 => out.setFromMatrix4(turn.makeRotationAxis(pole, -skyAngle(hour)));
+export const starFrame = (hour: number, out: Matrix3): Matrix3 => out.setFromMatrix4(turn.makeRotationAxis(usual.pole, -usual.angle(hour)));
 
 /** The time of day. It runs by itself, can be moved, and can be held. */
 export class DayClock {
   hour: number;
+  /** Midnights that have passed. Turning the time back past midnight takes one away. */
+  day = 0;
   held = false;
 
   constructor(hour = D.startHour) {
@@ -85,7 +109,9 @@ export class DayClock {
   }
 
   shift(hours: number): void {
-    this.hour = wrap(this.hour + hours);
+    const to = this.hour + hours;
+    this.day += Math.floor(to / 24);
+    this.hour = wrap(to);
   }
 
   set(hour: number): void {

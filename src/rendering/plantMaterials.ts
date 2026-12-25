@@ -9,6 +9,7 @@ import { quality } from '../core/quality.ts';
 import type { GardenMap } from './gardenMap.ts';
 import { wetness } from './groundMaterial.ts';
 import { LAYERS, type GroundTextures } from './groundTextures.ts';
+import { flowering } from './flowering.ts';
 import { humField } from './humField.ts';
 import { lightRings } from './lightRings.ts';
 import type { LightWaves } from './lightWaves.ts';
@@ -127,9 +128,9 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     const face = mix(it.turn(attr('normal', 'vec3')), light, eager).normalize().toVar();
     const stem = it.turn(stemAo.xyz).toVar();
     stem.assign(stem.sub(face.mul(dot(stem, face))).normalize());
-    // A hum opens small plants: petals fold back like an opening hand, leaves lift and spread.
+    // A hum opens small plants: petals fold back like an opening hand, leaves lift and spread. On one rare night all of them do.
     // Someone brushing past makes them fold: each leaf lifts and closes like a fan.
-    const open = humField.open(it.place.xz, it.individual).mul(small).mul(fold.oneMinus()).max(touched).toVar(), petal = step(0.96, random).toVar(), lift = open.mul(mix(0.26, 1.05, petal)).add(fold.mul(1.05)).toVar();
+    const open = humField.open(it.place.xz, it.individual).max(flowering.open(it.place.xz, it.individual)).mul(small).mul(fold.oneMinus()).max(touched).toVar(), petal = step(0.96, random).toVar(), lift = open.mul(mix(0.26, 1.05, petal)).add(fold.mul(1.05)).toVar();
     const lifted = stem.mul(cos(lift)).add(face.mul(sin(lift))).toVar();
     face.assign(face.mul(cos(lift)).sub(stem.mul(sin(lift))));
     stem.assign(lifted);
@@ -192,7 +193,13 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
   m.roughnessNode = mix(float(0.52), float(0.2), wetness);
   m.aoNode = vLook.z.mul(vLook.w.mul(0.75).add(0.25));
   // Some leaves of every plant hold a light of their own, a few of them much more than the rest.
-  const own = ownLight(atmosphere.stars as unknown as Float, () => { const leaf = attr('aLeaf', 'vec4'), small = step(attr('iMore', 'vec4').x, 4.2); return smoothstep(0.45, 1, leaf.y.mul(9.17).fract()).mul(1.25).add(small.mul(0.35)).add(0.06).mul(mix(CONFIG.night.leaf, CONFIG.night.undergrowth, small)); });
+  const own = ownLight(atmosphere.stars as unknown as Float, () => {
+    const leaf = attr('aLeaf', 'vec4'), small = step(attr('iMore', 'vec4').x, 4.2);
+    const usual = smoothstep(0.45, 1, leaf.y.mul(9.17).fract()).mul(1.25).add(small.mul(0.35)).add(0.06).mul(mix(CONFIG.night.leaf, CONFIG.night.undergrowth, small));
+    // On the night of the flowers all leaves shine more, and the petals most of all.
+    const B = CONFIG.wonders.bloom, open = flowering.open(attr('iPlace', 'vec4').xz, attr('iMore', 'vec4').y);
+    return usual.mul(open.mul(B.leaves).add(1)).add(open.mul(step(0.96, leaf.y)).mul(B.petals)) as unknown as Float;
+  });
   m.emissiveNode = lit(waves, atmosphere.stars as unknown as Float).mul(outNight).mul(CONFIG.waves.leaf).add(own.mul(outRim));
   m.receivedShadowPositionNode = positionWorld.add(atmosphere.lampDirection.mul(0.12));
   m.transmission = thin(outThrough, F.leaf.translucency);
@@ -344,8 +351,8 @@ export const createGrassMaterial = ({ atmosphere, wind, noise, field, waves, gar
     const light = smoothstep(0.46, 0.68, wide.g.mul(0.6).add(mid.r.mul(0.4))).toVar();
     vTint.assign(regional(mix(colour(G.mossDeep), colour(G.mossFresh), light), light, fen.max(lawn.mul(0.45)), moor));
     // At night some tufts carry a light in their tips. On the moor a gust wakes more of them. They come and go softly: a light that
-    // is simply switched on and off looks like flicker once a whole meadow does it.
-    const own = r1.mul(7.13).fract().sub(mix(0.8, 0.62, fen.max(lawn))).toVar(), awake = step(0, own).max(smoothstep(0, 0.4, own.add(gust.mul(0.55))).mul(moor)).mul(breathe(time, r3));
+    // is simply switched on and off looks like flicker once a whole meadow does it. On the night of the flowers most of them do.
+    const own = r1.mul(7.13).fract().sub(mix(0.8, 0.62, fen.max(lawn))).toVar(), open = flowering.open(xz, r3).toVar(), more = CONFIG.wonders.bloom, awake = step(0, own).max(smoothstep(0, 0.4, own.add(gust.mul(0.55))).mul(moor)).max(smoothstep(0, 0.1, own.add(open.mul(more.tips))).mul(open)).mul(breathe(time, r3)).mul(open.mul(more.tipGlow).add(1));
     vTip.assign(nightHue(xz.x, ground.r, shadeOf(xz, r4)).mul(awake).mul(atmosphere.stars).mul(CONFIG.night.grass));
     normalLocal.assign(n);
     return vec3(xz.x.add(flat.x), ground.r.sub(0.02).add(up.mul(tall).mul(up.mul(0.22).oneMinus()).mul(bent.mul(0.76).oneMinus())).sub(push.mul(bent.oneMinus()).mul(0.35)), xz.y.add(flat.y));

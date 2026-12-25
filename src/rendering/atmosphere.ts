@@ -43,6 +43,10 @@ export class Atmosphere {
   readonly starFrame = uniform(new Matrix3());
   readonly planetDirection = uniform(direction(CONFIG.sky.planet.azimuthDeg, CONFIG.sky.planet.elevationDeg));
   readonly planetGlow = uniform(new Color());
+  /** 1 while the sun is in the open, 0 when it stands behind the planet. Its glare goes with it. */
+  readonly sunlight = uniform(1);
+  /** 0 on a usual day, 1 when the planet has taken all light from the sky. */
+  readonly eclipse = uniform(0);
   readonly airDensity = uniform(CONFIG.haze.air.density);
   readonly mistDensity = uniform(CONFIG.haze.mist.density);
 
@@ -67,7 +71,7 @@ export class Atmosphere {
     const toSun = dot(dir, this.sunDirection).max(0).toVar();
     const low = up.oneMinus().pow(2.4).toVar();
     const base = mix(mix(this.zenith, this.middle, low), this.horizon, up.oneMinus().pow(8));
-    const halo = toSun.pow(6).mul(0.22).add(toSun.pow(48).mul(0.4)).add(toSun.pow(400).mul(1.2));
+    const halo = toSun.pow(6).mul(0.22).add(toSun.pow(48).mul(0.4).add(toSun.pow(400).mul(1.2)).mul(this.sunlight));
     // At night the planet lights the air around it.
     const near = this.planetGlow.mul(dot(dir, this.planetDirection).max(0).pow(7)).mul(low.mul(0.5).add(0.5));
     return base.add(this.glow.mul(halo).mul(low.mul(0.6).add(0.4))).add(near).mul(this.brightness);

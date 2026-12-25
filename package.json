@@ -31,7 +31,8 @@
     "test:ride": "node tools/run-parallel.ts tools/test-ride.ts 8",
     "test:walk": "node tools/run-parallel.ts tools/test-walk.ts 5",
     "test:guide": "node tools/test-guide.ts",
-    "test:seeds": "node tools/test-seeds.ts"
+    "test:seeds": "node tools/test-seeds.ts",
+    "test:wonders": "node tools/test-wonders.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
