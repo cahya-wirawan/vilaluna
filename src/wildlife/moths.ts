@@ -227,6 +227,12 @@ export class Moths {
     this.dt.value = 0;
   }
 
+  /** Where all of them are right now, four numbers for each. It takes a moment, for only the graphics chip knows. */
+  async whereabouts(renderer: WebGPURenderer): Promise<Float32Array> {
+    const from = this.place[this.now];
+    return await renderer.readRenderTargetPixelsAsync(from, 0, 0, from.width, from.height) as Float32Array;
+  }
+
   /** Picks the flocks that can be seen, directly or in the water. */
   cull(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null): void {
     const list = this.who.array as Float32Array;

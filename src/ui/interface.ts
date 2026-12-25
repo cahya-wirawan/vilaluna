@@ -24,6 +24,8 @@ export class Interface {
   onEnter: () => void = () => {};
   /** The player would like to be shown around. */
   onGuide: () => void = () => {};
+  /** The player would like to read in the journal. */
+  onJournal: () => void = () => {};
   onHold: (on: boolean) => void = () => {};
   onTime: (hour: number) => void = () => {};
   readonly settings = new SettingsPanel();
@@ -66,7 +68,7 @@ export class Interface {
     this.welcome.innerHTML = `
       <h1>Vilaluna</h1>
       <p>${returning ? 'The canyon will wait for you.' : 'A quiet canyon on a moon far from here. There is nothing to win and nowhere you need to be.'}</p>
-      <div class="actions"><button type="button" class="enter">${returning ? 'Return' : 'Enter'}</button><button type="button" class="quiet tour">Show me around</button><button type="button" class="quiet options">Settings</button></div>
+      <div class="actions"><button type="button" class="enter">${returning ? 'Return' : 'Enter'}</button><button type="button" class="quiet tour">Show me around</button><button type="button" class="quiet book">Journal</button><button type="button" class="quiet options">Settings</button></div>
       <p class="about">Show me around: a guided walk of about ${this.minutes} minutes to every place, with everything one can do there. Your own forest stays as it is.</p>
       <div class="time">
         <label>Time of day <input type="range" min="0" max="23.95" step="0.05"><output></output></label>
@@ -84,6 +86,7 @@ export class Interface {
     enter.addEventListener('click', () => this.onEnter());
     this.welcome.querySelector('.tour')!.addEventListener('click', () => this.onGuide());
     this.welcome.querySelector('.options')!.addEventListener('click', () => this.openSettings(true));
+    this.welcome.querySelector('.book')!.addEventListener('click', () => this.onJournal());
     enter.focus({ preventScroll: true });
   }
 
@@ -91,9 +94,9 @@ export class Interface {
   private drawKeys(): void {
     const keys = (a: Action) => settings.values.keys[a].map(keyName).join(' or ') || 'no key', first = (a: Action) => (settings.values.keys[a][0] ? keyName(settings.values.keys[a][0]) : '?');
     const rows: [string, string][] = [
-      [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still'], [keys('hum'), 'hum'], [keys('touch'), 'touch what is close, catch, plant or throw a seed, climb on, get off'], [keys('photo'), 'photo mode'],
+      [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still'], [keys('hum'), 'hum'], [keys('touch'), 'touch what is close, catch, plant or throw a seed, climb on, get off'], [keys('photo'), 'photo mode'], [keys('journal'), 'field journal, and in photo mode: keep the picture there'],
       [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],
-      ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, direction pad for time'],
+      ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, View for the journal, direction pad for time'],
     ];
     this.welcome.querySelector('dl')!.replaceChildren(...rows.map(([key, what]) => { const row = el('div'), dt = el('dt'), dd = el('dd'); dt.textContent = key; dd.textContent = what; row.append(dt, dd); return row; }));
   }
@@ -103,6 +106,34 @@ export class Interface {
     if (on) return this.settings.open();
     this.settings.close();
     this.welcome.querySelector<HTMLElement>('.options')?.focus({ preventScroll: true });
+  }
+
+  /** Something lies over the welcome screen, and takes the keys. */
+  covered(on: boolean): void {
+    this.welcome.inert = this.settings.element.inert = on;
+    if (!on) this.welcome.querySelector<HTMLElement>('.book')?.focus({ preventScroll: true });
+  }
+
+  /** A picture has found its page. It shows for a moment, like a print that is put on the table. */
+  kept(title: string, url: string): void {
+    const card = el('figure', 'kept-card'), picture = el('img'), words = el('figcaption');
+    picture.src = url;
+    picture.alt = '';
+    words.textContent = title;
+    const small = el('small');
+    small.textContent = 'In the journal';
+    words.append(small);
+    card.setAttribute('role', 'status');
+    card.append(picture, words);
+    this.root.querySelector('.kept-card')?.remove();
+    this.root.append(card);
+    setTimeout(() => card.classList.add('gone'), 3600);
+    setTimeout(() => card.remove(), 4600);
+  }
+
+  /** The print is in the way. */
+  clearKept(): void {
+    this.root.querySelector('.kept-card')?.remove();
   }
 
   hideWelcome(): void {

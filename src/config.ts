@@ -463,6 +463,8 @@ export const CONFIG = {
       /** Touches whatever is close and in the middle of the view. */
       touch: ['KeyE'],
       photo: ['KeyP'],
+      /** Opens the field journal. In photo mode it keeps the picture there. */
+      journal: ['KeyJ'],
       rain: ['KeyR'],
       stats: ['F3', 'Backquote'],
       /** Hold down to move the time of day. */
@@ -630,6 +632,33 @@ export const CONFIG = {
     reach: 14,
     /** Longer side of a large picture, in pixels. */
     longEdge: 3840,
+  },
+  /** The field journal: what counts as a picture of something, and how the pictures are kept. */
+  journal: {
+    /** Longer side of a picture in pixels, and its quality as a JPEG. */
+    longEdge: 1280,
+    quality: 0.86,
+    /** Seconds between two looks at what is in the picture. */
+    every: 0.3,
+    /** How far from the middle something may be, in halves of the picture's height. */
+    edge: 0.55,
+    /** Metres that a wall may reach into something, and how far away rock still hides the sky. */
+    slack: 0.4,
+    far: 320,
+    /** How many of each kind are checked for walls in between. */
+    tries: 4,
+    /** Share of the least size from which it says that something is there, but too small. */
+    hint: 0.3,
+    /** How much rather a picture fills an empty page. */
+    fresh: 3,
+    /** What a picture is about, if there are several things in it. */
+    weight: { animal: 1.6, plant: 1, tree: 0.85, place: 0.8, planet: 1, rare: 1.6 },
+    /** The least share of the picture's height that each has to fill. */
+    least: {
+      moth: 0.07, grazer: 0.25, young: 0.2, fish: 0.1, strider: 0.28, snail: 0.11, ray: 0.1, tumbler: 0.12, great: 0.18,
+      fantree: 0.6, lantern: 0.6, sail: 0.55, globe: 0.4, bell: 0.24, fern: 0.32, reed: 0.36, cushion: 0.24, rush: 0.36,
+      hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, stones: 0.4, tarn: 0.4, planet: 0.25,
+    },
   },
   /** Humming: what the player's voice does to the plants around. The voice itself is in `audio`. */
   hum: {

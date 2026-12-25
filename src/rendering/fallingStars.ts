@@ -76,6 +76,11 @@ export class FallingStars {
     this.count.value = upTo(this.all, (s) => s !== null);
   }
 
+  /** Directions of those that can be seen at this moment. */
+  get visible(): Vector3[] {
+    return this.heads.filter((_, i) => this.looks[i].x > 0.25).map((h) => new Vector3(h.x, h.y, h.z));
+  }
+
   /** What they add to the sky in a direction. */
   node(dir: Vec3): Vec3 {
     const A = this.atmosphere, [near, middle, far] = S.colours.map((hex) => uniform(new Color(hex)) as unknown as Vec3);

@@ -2,7 +2,7 @@ import { CONFIG } from '../config.ts';
 import { settings, type Action } from '../core/settings.ts';
 
 /** Standard gamepad buttons for actions that happen once per press. */
-const PAD_BUTTONS: [Action, number][] = [['hold', 12], ['sit', 1], ['photo', 3], ['touch', 2]];
+const PAD_BUTTONS: [Action, number][] = [['hold', 12], ['sit', 1], ['photo', 3], ['touch', 2], ['journal', 8]];
 
 /** Someone else holds the controls: the guided walk. Its wishes, in the same terms as those of keys, mouse and sticks. */
 export interface Pilot {

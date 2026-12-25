@@ -48,6 +48,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 | Footprints and folding plants | `src/world/floor.ts`, `src/rendering/footprints.ts`, `src/rendering/touchField.ts` |
 | Touch light, rings of light and glowing seeds | `src/rendering/touchLight.ts`, `src/rendering/lightRings.ts`, `src/rendering/seeds.ts` |
 | Night colours of each region | `src/rendering/night.ts` |
+| The journal: its leaf, and the sketches on its pages | `src/journal/sketches.ts`, `src/journal/book.ts` |
 | Rain | `src/rendering/rain.ts` |
 | All sounds, voices and music (synthesized while you play, no recordings) | `src/audio/` |
 

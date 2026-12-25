@@ -6,7 +6,7 @@ import { choice, el, slider, toggle } from './dom.ts';
 
 const ACTIONS: [Action, string][] = [
   ['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Step left'], ['right', 'Step right'], ['brisk', 'Walk faster'], ['sit', 'Sit and be still'], ['hum', 'Hum'], ['touch', 'Touch'],
-  ['photo', 'Photo mode'], ['hold', 'Hold this time'], ['timeBack', 'Turn time back'], ['timeAhead', 'Turn time ahead'], ['rain', 'Start or stop rain'], ['stats', 'Statistics'],
+  ['photo', 'Photo mode'], ['journal', 'Field journal'], ['hold', 'Hold this time'], ['timeBack', 'Turn time back'], ['timeAhead', 'Turn time ahead'], ['rain', 'Start or stop rain'], ['stats', 'Statistics'],
 ];
 
 /** Sound, comfort, picture and keys. Every change applies at once and is remembered. */
@@ -85,7 +85,7 @@ export class SettingsPanel {
     reset.addEventListener('click', () => { settings.reset(); this.draw(); });
 
     const memory = this.remembers(), kept = el('p', 'kept'), forget = el('button', 'quiet');
-    kept.textContent = memory ? `${memory} This browser keeps it for your next visit.` : 'What you plant, and who trusts you, is kept in this browser for your next visit.';
+    kept.textContent = memory ? `${memory} This browser keeps it for your next visit.` : 'What you plant, who trusts you and the pictures in your journal are kept in this browser for your next visit.';
     forget.type = 'button';
     forget.disabled = !memory;
     forget.textContent = this.sure ? 'Yes, forget all of it' : 'Forget all of it';

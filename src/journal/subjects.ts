@@ -1,0 +1,68 @@
+// Everything that can be photographed for the journal, from the world as it is at this moment.
+import type { Vector3 } from 'three/webgpu';
+import { CONFIG } from '../config.ts';
+import { quality } from '../core/quality.ts';
+import type { World } from '../world/world.ts';
+import { PLANT_PAGES } from './pages.ts';
+import type { Around, Aloft, Scenery, Subject } from './sight.ts';
+
+const L = CONFIG.journal.least, W = CONFIG.journal.weight, RAD = Math.PI / 180;
+
+/** Things that don't move and are never gone: places, and the plants of the canyon. Planted ones are added as they are. */
+const placesIn = (world: World): Subject[] => {
+  const { garden, stones } = world, { plan } = garden, tarn = CONFIG.world.pools.find((p) => p.name === 'tarn')!, foot = world.water.foot, circle = CONFIG.world.stones, middle = plan.path[Math.floor(plan.path.length / 2)], ends = [plan.path[0], plan.path.at(-1)!];
+  const { spots } = stones, level = spots.reduce((sum, s) => sum + s.y + s.height / 2, 0) / spots.length, weight = W.place;
+  return [
+    { page: 'at-bridge', at: { x: middle[0], y: middle[1], z: middle[2] }, r: Math.hypot(ends[0][0] - ends[1][0], ends[0][2] - ends[1][2]) * 0.3, least: L.bridge, weight },
+    { page: 'at-garden', at: { x: plan.x, y: plan.level - 3, z: plan.z }, r: plan.radius, least: L.garden, weight },
+    { page: 'at-foot', at: { x: foot.x, y: foot.y + 3, z: foot.z }, r: 4, least: L.foot, weight },
+    { page: 'at-stones', at: { x: circle.x, y: level, z: circle.z }, r: circle.radius, least: L.stones, weight },
+    { page: 'at-tarn', at: { x: tarn.x, y: tarn.level, z: tarn.z }, r: Math.min(tarn.rx, tarn.rz), least: L.tarn, weight },
+  ];
+};
+
+export class Subjects {
+  private readonly world: World;
+  private readonly places: Subject[];
+  /** Where each moth is: x, y, z and something else. They fly on the graphics chip, and it takes a moment to ask there. */
+  moths: Float32Array | null = null;
+
+  constructor(world: World) {
+    this.world = world;
+    this.places = placesIn(world);
+  }
+
+  /** `eye`: where the camera is. */
+  now(eye: Vector3): Scenery {
+    const { world } = this, { wildlife, wonders, cave, weather, atmosphere, falling, garden } = world, { herd, young, shoal, newcomers, great } = wildlife;
+    if (cave.inside) return { subjects: [], aloft: [], around: [{ page: 'at-cave', weight: 1 }] };
+    const subjects: Subject[] = [...this.places], aloft: Aloft[] = [], around: Around[] = [], weight = W.animal;
+    const add = (page: string, at: { x: number; y: number; z: number }, up: number, r: number, least: number, w = weight) => { subjects.push({ page, at: { x: at.x, y: at.y + up, z: at.z }, r, least, weight: w }); };
+    for (const g of herd.all) add('grazer', g.pose.at[0], 0, 1.5 * g.size, L.grazer);
+    add('young', young.pose.at[0], 0, 1.4 * young.size, L.young, weight * 1.15);
+    for (const f of shoal.all) add('fish', f, 0, f.length * 0.5, L.fish);
+    for (const s of newcomers.striders.all) add('strider', s.pose.at[0], 0, 1.1 * s.size, L.strider);
+    for (const s of newcomers.snails.all) add('snail', s, 0.3 * s.size, 0.55 * s.size, L.snail);
+    for (const t of newcomers.tumblers.all) add('tumbler', t, 0.6 * t.size, 0.75 * t.size, L.tumbler);
+    for (const r of newcomers.rays.all) add('ray', r, 0, 0.5 * r.span, L.ray);
+    add('great', great, 0, 0.5 * great.span, L.great);
+    const { moths } = this, all = moths ? Math.min(quality.moths, moths.length / 4) : 0;
+    for (let i = 0; i < all; i++) add('moth', { x: moths![i * 4], y: moths![i * 4 + 1], z: moths![i * 4 + 2] }, 0, CONFIG.wildlife.moths.span * 0.5, L.moth);
+    // Plants that are far away can't fill enough of a picture, also when it is zoomed in.
+    for (const list of [world.trees, world.plants]) for (const p of list) {
+      const page = PLANT_PAGES[p.species];
+      if (!page || Math.hypot(p.x - eye.x, p.z - eye.z) > (p.kind === 'tree' ? 130 : 22)) continue;
+      const place = page.startsWith('at-'), r = Math.max(p.height / 2, p.radius * 0.8);
+      add(page, p, p.height * (p.kind === 'tree' ? 0.6 : 0.5), r, place ? L[p.species as 'hero' | 'elder' | 'raft'] : L[page as 'fern'], place ? W.place : p.kind === 'tree' ? W.tree : W.plant);
+      if (p.kind !== 'tree' && wonders.bloom > 0.5) add('bloom', p, p.height * 0.5, r, 0.05, W.rare);
+    }
+    if (garden.within({ x: eye.x, y: eye.y - 1, z: eye.z })) around.push({ page: 'at-garden', weight: 0.4 });
+    if (weather.rain > 0.4) around.push({ page: 'rain', weight: 0.45 });
+    const hidden = wonders.dark > 0.6;
+    // The planet covers the sun then, and whoever turns the other way still sees what it does to the canyon.
+    if (hidden) around.push({ page: 'eclipse', weight: 0.6 });
+    if (atmosphere.overcast.value < 0.5) aloft.push({ page: hidden ? 'eclipse' : 'planet', towards: atmosphere.planetDirection.value, r: CONFIG.sky.planet.radiusDeg * RAD, least: L.planet, weight: hidden ? W.rare : W.planet });
+    if (world.night > 0.5) for (const towards of falling.visible) aloft.push({ page: 'stars', towards, r: 0.25, least: 0, weight: W.rare });
+    return { subjects, aloft, around };
+  }
+}

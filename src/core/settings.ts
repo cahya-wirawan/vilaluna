@@ -43,7 +43,9 @@ const merge = (saved: Partial<Settings>): Settings => {
   s.headBob = flag(saved.headBob, s.headBob);
   s.dynamicResolution = flag(saved.dynamicResolution, s.dynamicResolution);
   if (saved.weather === 'dry' || saved.weather === 'rain') s.weather = saved.weather;
-  for (const a of Object.keys(s.keys) as Action[]) { const k = saved.keys?.[a]; if (Array.isArray(k)) s.keys[a] = k.filter((c) => typeof c === 'string').slice(0, 2); }
+  // A key that the game has only got lately must not take one that the player has given to something else.
+  const taken = new Set(Object.values(saved.keys ?? {}).flat());
+  for (const a of Object.keys(s.keys) as Action[]) { const k = saved.keys?.[a]; s.keys[a] = Array.isArray(k) ? k.filter((c) => typeof c === 'string').slice(0, 2) : s.keys[a].filter((c) => !taken.has(c)); }
   return s;
 };
 

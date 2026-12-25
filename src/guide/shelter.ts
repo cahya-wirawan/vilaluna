@@ -3,6 +3,7 @@
 import { CONFIG } from '../config.ts';
 import { settings } from '../core/settings.ts';
 import type { Keepsake } from '../core/keepsake.ts';
+import type { Journal } from '../journal/journal.ts';
 import { recall, type Sown } from '../world/growth.ts';
 import type { Tune } from '../world/stoneCircle.ts';
 import type { Wonders } from '../world/wonders.ts';
@@ -17,11 +18,13 @@ interface Aside {
 export class Shelter {
   private readonly game: Game;
   private readonly keepsake: Keepsake;
+  private readonly journal: Journal;
   private aside: Aside | null = null;
 
-  constructor(game: Game, keepsake: Keepsake) {
+  constructor(game: Game, keepsake: Keepsake, journal: Journal) {
     this.game = game;
     this.keepsake = keepsake;
+    this.journal = journal;
   }
 
   /** Begins with a forest that knows nobody. */
@@ -30,6 +33,7 @@ export class Shelter {
     const { world, touching, ui, player, riding } = this.game, { planting, places, cave, clock, weather, garden, wonders } = world, { young, herd } = world.wildlife;
     this.keepsake.write();
     this.keepsake.paused = true;
+    this.journal.lend();
     this.aside = {
       at: performance.now(), sown: planting.sown, seed: touching.carried, trust: young.trust, found: [...places.found], tune: cave.song.tune,
       hour: clock.hour, day: clock.day, only: wonders.only, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
@@ -74,6 +78,7 @@ export class Shelter {
       player.place(a.feet.x, a.feet.z, (a.look.yaw * 180) / Math.PI, (a.look.pitch * 180) / Math.PI, a.aloft, a.feet.y + 1.6);
     }
     weather.mode = settings.values.weather;
+    this.journal.giveBack();
     this.keepsake.paused = false;
     this.keepsake.write();
   }

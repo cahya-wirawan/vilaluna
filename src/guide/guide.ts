@@ -4,6 +4,8 @@
 import type { PerspectiveCamera } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
 import { settings, type Action } from '../core/settings.ts';
+import type { Book } from '../journal/book.ts';
+import type { Journal } from '../journal/journal.ts';
 import type { PhotoMode } from '../photo/photoMode.ts';
 import type { Input, Pilot } from '../player/input.ts';
 import type { Player } from '../player/player.ts';
@@ -65,7 +67,7 @@ export interface Walk {
 }
 
 export interface Game {
-  world: World; camera: PerspectiveCamera; player: Player; input: Input; touching: Touching; riding: Riding; photo: PhotoMode; ui: Interface;
+  world: World; camera: PerspectiveCamera; player: Player; input: Input; touching: Touching; riding: Riding; photo: PhotoMode; book: Book; journal: Journal; ui: Interface;
 }
 
 /** One line of what happened, for tests. */
@@ -185,8 +187,9 @@ export class Guide implements Pilot {
 
   /** Puts away whatever a chapter has opened. */
   private quit(): void {
-    const { photo, ui } = this.game;
+    const { photo, book, ui } = this.game;
     this.act = null;
+    if (book.isOpen) book.onClose();
     this.gaze = null;
     this.spin.yaw = this.spin.pitch = 0;
     photo.close();

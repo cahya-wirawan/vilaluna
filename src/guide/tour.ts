@@ -241,7 +241,7 @@ function* nightfall(g: Guide): Act {
 }
 
 function* stillness(g: Guide): Act {
-  const { player, photo, camera, ui } = g.game, [pool] = CONFIG.world.pools, middle = { x: pool.x - 2, y: pool.level + 0.6, z: pool.z + 4 };
+  const { player, photo, book, journal, camera, ui } = g.game, [pool] = CONFIG.world.pools, middle = { x: pool.x - 2, y: pool.level + 0.6, z: pool.z + 4 };
   yield* g.scene({ ...LAND.shore, yaw: 200, hour: 15.6 });
   yield* g.say('Three falls feed the warm pool. The thinnest one comes from a garden high above.');
   yield* g.to(LAND.pool, { look: { x: PLACES.foot.x, y: pool.level + 7, z: PLACES.foot.z } });
@@ -269,13 +269,28 @@ function* stillness(g: Guide): Act {
   yield* g.slide('Zoom', 38, 2.2);
   yield* g.slide('Tilt', 7, 1.2);
   yield* g.slide('Blur', 2.4, 1.2);
+  g.look({ x: PLACES.foot.x + 0.6, y: pool.level + 3, z: PLACES.foot.z });
   yield* g.slide('Tilt', 0, 1);
   g.check('zoom', camera.fov < 45);
-  yield* g.say('Save PNG would put the picture into your downloads. The guide leaves that to you.');
+  yield* g.say('It knows what it sees. This key keeps the picture in your field journal, on a page of its own.', 'journal');
+  yield* g.wait(1.4);
+  yield* g.tap('journal');
+  g.check('a picture in the journal', yield* g.until(() => journal.has('at-foot'), 4));
+  yield* g.wait(1);
+  yield* g.say('Save PNG would put it into your downloads. The guide leaves that to you.');
   yield* g.silence();
   yield* g.tap('photo');
   g.check('leave photo mode', !photo.active);
   ui.guide.press(new Set(), 0);
+  yield* g.say('While you walk, the same key opens the journal. Animals, plants, places and rare days have a page each, and the empty ones give you a hint.', 'journal');
+  yield* g.wait(1);
+  yield* g.tap('journal');
+  g.check('open the journal', book.isOpen);
+  yield* g.wait(3);
+  for (let i = 0; i < 3 && book.isOpen; i++) { book.step(i < 2 ? 1 : 3); yield* g.wait(1.3); }
+  yield* g.silence();
+  yield* g.tap('journal');
+  g.check('close the journal', !book.isOpen);
   yield* g.say('Any step stands you up again.', 'forward');
   yield* g.wait(1.2);
   yield* g.to(LAND.foot, { pace: 0.8 });
@@ -634,7 +649,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'tree', title: 'The great fan tree', seconds: 34, run: greatTree },
   { name: 'seed', title: 'A seed', seconds: 49, run: aSeed },
   { name: 'night', title: 'Nightfall', seconds: 41, run: nightfall },
-  { name: 'still', title: 'Stillness, and a picture', seconds: 48, run: stillness },
+  { name: 'still', title: 'Stillness, and a picture', seconds: 63, run: stillness },
   { name: 'young', title: 'The young grazer', seconds: 60, run: youngGrazer },
   { name: 'rain', title: 'Rain', seconds: 25, run: rain },
   { name: 'bridge', title: 'The bridge of roots', seconds: 33, run: bridge },

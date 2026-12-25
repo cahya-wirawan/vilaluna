@@ -20,6 +20,8 @@ export class PhotoMode {
   blur = 1;
   onClose: () => void = () => {};
   onSaved: (file: string) => void = () => {};
+  /** Someone wants this picture in the journal. */
+  onKeep: () => void = () => {};
   private readonly camera: PerspectiveCamera;
   private readonly world: World;
   private readonly canvas: HTMLCanvasElement;
@@ -35,12 +37,14 @@ export class PhotoMode {
   /** Frames to draw at full size before the picture is taken. */
   private countdown = 0;
   private large = true;
+  /** Waits for a small copy of the next frame. */
+  private wanted: ((canvas: HTMLCanvasElement) => void) | null = null;
 
   constructor(o: { camera: PerspectiveCamera; world: World; canvas: HTMLCanvasElement; root: HTMLElement; body: { collider: Collider } }) {
     this.camera = o.camera; this.world = o.world; this.canvas = o.canvas; this.body = o.body;
     this.panel = new PhotoPanel(o.root, {
       zoom: (v) => { this.fov = v; }, tilt: (v) => { this.roll = v * RAD; }, light: (v) => { this.world.exposure = 2 ** v; }, blur: (v) => { this.blur = v; },
-      focus: (v) => { this.focus = v; }, time: (v) => { this.world.clock.set(v); }, large: (v) => { this.large = v; }, save: () => this.save(), close: () => this.close(),
+      focus: (v) => { this.focus = v; }, time: (v) => { this.world.clock.set(v); }, large: (v) => { this.large = v; }, save: () => this.save(), keep: () => this.onKeep(), close: () => this.close(),
     });
     addEventListener('keydown', (e) => {
       if (!this.active || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -89,6 +93,23 @@ export class PhotoMode {
     this.panel.busy(true);
   }
 
+  /** A small copy of the picture as it is, as a JPEG. Null if the browser can't make one. */
+  async snap(longEdge: number, quality: number): Promise<{ picture: Blob; width: number; height: number } | null> {
+    const copy = await new Promise<HTMLCanvasElement>((done) => {
+      this.wanted = (from) => {
+        const k = Math.min(1, longEdge / Math.max(from.width, from.height)), to = document.createElement('canvas');
+        to.width = Math.round(from.width * k);
+        to.height = Math.round(from.height * k);
+        const g = to.getContext('2d')!;
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(from, 0, 0, to.width, to.height);
+        done(to);
+      };
+    });
+    const picture = await new Promise<Blob | null>((done) => copy.toBlob(done, 'image/jpeg', quality));
+    return picture && { picture, width: copy.width, height: copy.height };
+  }
+
   /** Where the camera looks, in radians, and the share of a turn that is left when it is zoomed in. */
   get look(): { yaw: number; pitch: number } { return { yaw: this.yaw, pitch: this.pitch }; }
   get gentle(): number { return Math.min(1, this.fov / 60); }
@@ -124,6 +145,7 @@ export class PhotoMode {
 
   /** Call right after drawing: the canvas can only be read in the same task. Returns true when the normal size should come back. */
   drawn(): boolean {
+    if (this.wanted && !this.countdown) { this.wanted(this.canvas); this.wanted = null; }
     if (!this.countdown || --this.countdown > 0) return false;
     const { width, height } = this.canvas, now = new Date(), two = (n: number) => String(n).padStart(2, '0');
     const name = `vilaluna-${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.png`;

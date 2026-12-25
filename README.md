@@ -33,7 +33,8 @@ The sound starts when you enter. Headphones are worth it.
 | `C` or `Space` | Sit down and be still; any step stands you up again |
 | `H` | Hum; hold it for a longer note |
 | `E` | Touch what is close, catch, plant or throw a seed, climb on, get off |
-| `P` | Photo mode, which saves PNG pictures |
+| `P` | Photo mode |
+| `J` | Open the field journal; in photo mode, keep the picture in it |
 | `K` `L` | Turn the time of day back or ahead |
 | `T` | Hold the time of day, or let it run again |
 | `R` | Start or stop the rain |
@@ -41,7 +42,7 @@ The sound starts when you enter. Headphones are worth it.
 | `F3` or `` ` `` | Statistics |
 | `Esc` | Free the mouse and open the menu |
 
-With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, `Y` opens photo mode, and left and right on the direction pad change the time.
+With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, `Y` opens photo mode, `View` opens the journal or keeps a picture in it, and left and right on the direction pad change the time.
 
 You can change all keys in the settings, along with the volumes, walking speed, mouse and gamepad sensitivity, field of view, reduced motion and weather.
 
@@ -54,7 +55,19 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **A hidden cave:** it's behind one of the waterfalls.
 - **Rare days and nights:** every few days, the sky or the forest does something it usually doesn't. Nothing announces it, so look up now and then.
 
-Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants, the places you've found and the young grazer's trust are saved in your browser only.
+### The field journal
+
+In photo mode (`P`), the game recognises what your picture is about: an animal, a plant, a place, or something in the sky. Press `J` to keep the picture on its page of the journal. If the subject is too small or too far from the middle, the panel tells you.
+
+![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
+
+There are 32 pages. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+
+Enter saves the view in photo mode as a PNG file, with or without the journal.
+
+### Seeds and time
+
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants, the places you've found, the young grazer's trust and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
 
 ## Browsers and speed
 
@@ -74,7 +87,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 74 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 16 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 17 test suites; the others are listed in [package.json](package.json) |
 
 `dist/` contains only static files, so any web host can serve it.
 
@@ -89,6 +102,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | [src/audio](src/audio) | Music and sounds, all made while you play |
 | [src/player](src/player) | Walking, sitting, humming, touching and riding |
 | [src/guide](src/guide) | The guided walk |
+| [src/journal](src/journal) | The field journal: its pages, sketches and how it recognises things |
 | [src/photo](src/photo), [src/ui](src/ui) | Photo mode, menus and settings |
 | [src/core](src/core) | Quality levels, saved data and statistics |
 | [tools](tools) | Scripts that build the 3D models, and the tests |
@@ -120,7 +134,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `rain` | Starts with rain |
 | `wonder=eclipse`, `stars` or `bloom` | Makes every day or night that rare one. The eclipse comes around noon, the other two late in the evening |
 | `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
-| `fresh` | Ignores your saved forest and doesn't change it |
+| `fresh` | Ignores your saved forest and journal, and doesn't change them |
 | `webgl` | Uses WebGL 2 instead of WebGPU |
 | `stats` | Shows the statistics |
 

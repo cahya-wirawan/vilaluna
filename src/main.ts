@@ -11,6 +11,11 @@ import { thrift } from './core/thrift.ts';
 import { Guide } from './guide/guide.ts';
 import { Shelter } from './guide/shelter.ts';
 import { TOUR } from './guide/tour.ts';
+import { Book } from './journal/book.ts';
+import { Fieldwork } from './journal/fieldwork.ts';
+import { Journal } from './journal/journal.ts';
+import { pageOf } from './journal/pages.ts';
+import { Store } from './journal/store.ts';
 import { PhotoMode } from './photo/photoMode.ts';
 import { Humming } from './player/humming.ts';
 import { Input } from './player/input.ts';
@@ -101,9 +106,14 @@ const start = async (): Promise<void> => {
   const samples: StatsSample[] = []; // for development tools only
   const { clock } = world, still = player.stillness, sound = new Soundscape(world, settings.values.volume), humming = new Humming();
   const photo = new PhotoMode({ camera, world, canvas, root, body: player.body });
+  // The field journal: pictures from photo mode, each on a page of its own. What the player has found already has a title there.
+  const journal = new Journal(new Store(flags.bench || flags.fresh)), fieldwork = new Fieldwork({ world, renderer, camera, photo, journal, body: player.body });
+  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page))));
+  root.append(book.element);
+  void journal.load();
   let sinceStats = 0, hurry = 0, rescues = 0, fov = camera.fov, exporting = false;
-  /** menu: the welcome screen is open. photo: time stands still and the camera is free. */
-  let mode: 'menu' | 'play' | 'photo' = 'menu', entered = false;
+  /** menu: the welcome screen is open. photo: time stands still and the camera is free. book: the journal is open. */
+  let mode: 'menu' | 'play' | 'photo' | 'book' = 'menu', entered = false;
 
   const enter = async () => {
     mode = 'play';
@@ -141,6 +151,7 @@ const start = async (): Promise<void> => {
     mode = 'photo';
     ui.photo(true);
     photo.open();
+    fieldwork.open();
     document.exitPointerLock();
   });
   photo.onClose = () => {
@@ -150,6 +161,34 @@ const start = async (): Promise<void> => {
     if (!guide.active) void input.lock();
   };
   photo.onSaved = (file) => ui.note(file ? `Saved ${file}` : 'The picture could not be saved. Try the smaller size', 4);
+
+  photo.onKeep = () => void fieldwork.keep();
+  fieldwork.onKept = (kept, lasting) => {
+    last = kept.page;
+    ui.kept(pageOf(kept.page)!.title, kept.url);
+    if (!lasting) ui.note('This browser has no room for it. It stays until you close the page', 6);
+  };
+  // The journal lies over the canyon, which goes on meanwhile. It can be read from the welcome screen too.
+  let last: string | undefined;
+  const read = () => { ui.clearKept(); book.open(world.night > 0.5, last, guide.active); last = undefined; };
+  input.on('journal', () => {
+    if (book.isOpen) return book.onClose();
+    if (mode === 'photo') return void fieldwork.keep();
+    if (mode !== 'play') return;
+    mode = 'book';
+    input.active = false;
+    read();
+    document.exitPointerLock();
+  });
+  ui.onJournal = () => { ui.covered(true); read(); };
+  book.onClose = () => {
+    book.close();
+    if (mode !== 'book') return ui.covered(false);
+    mode = 'play';
+    input.active = true;
+    (document.activeElement as HTMLElement | null)?.blur();
+    if (!guide.active) void input.lock();
+  };
 
   // A hum opens the flowers around, each with a note of its own. At night the trees join in.
   humming.onBegin = () => {
@@ -263,7 +302,8 @@ const start = async (): Promise<void> => {
   places.onFound = (place) => { if (mode === 'play') ui.note(place.title, 4); };
   ui.settings.remembers = () => {
     const n = planting.count, trust = young.friend ? 'the young grazer is your friend' : young.trust > 0.12 ? 'the young grazer has begun to trust you' : '', plants = n ? `${n === 1 ? 'one plant grows' : `${n} plants grow`} here that you have planted` : '', all = [plants, trust].filter(Boolean).join(', and ');
-    return all ? `${all[0].toUpperCase()}${all.slice(1)}.` : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : null;
+    const pictures = journal.count ? ` Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.` : '';
+    return all ? `${all[0].toUpperCase()}${all.slice(1)}.${pictures}` : pictures ? pictures.trim() : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : null;
   };
   ui.settings.onForget = () => {
     planting.clear();
@@ -273,10 +313,11 @@ const start = async (): Promise<void> => {
     cave.song.tune = null;
     wonders.seen.clear();
     keepsake.write();
+    void journal.clear();
   };
 
   // The guided walk. It borrows the canyon, and gives it back as it was.
-  const game = { world, camera, player, input, touching, riding, photo, ui }, guide = new Guide(game, TOUR), shelter = new Shelter(game, keepsake);
+  const game = { world, camera, player, input, touching, riding, photo, book, journal, ui }, guide = new Guide(game, TOUR), shelter = new Shelter(game, keepsake, journal);
   let told = { waited, offered, up };
   const showAround = (from = 0) => {
     told = { waited, offered, up };
@@ -332,7 +373,8 @@ const start = async (): Promise<void> => {
     stats.begin(now);
     guide.update(real);
     input.poll(real);
-    if (photo.active) photo.update(input, real);
+    if (book.isOpen) { book.update(); book.light(world.night > 0.5); }
+    if (photo.active) { photo.update(input, real); fieldwork.update(real); }
     else {
       great.update(dt, world.wildlife.visitor);
       riding.update(dt);
@@ -397,7 +439,7 @@ const start = async (): Promise<void> => {
     }
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { vilaluna: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, planting, keepsake, thrift, guide } });
+  if (import.meta.env.DEV) Object.assign(window, { vilaluna: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, planting, keepsake, thrift, guide, journal, fieldwork, book } });
 };
 
 start().catch((error: unknown) => {

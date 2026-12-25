@@ -1,0 +1,67 @@
+// What the field journal has pages for, and what it says there. Each has a sketch of the same name in sketches.ts, and
+// something that can be photographed in subjects.ts.
+
+export type Chapter = 'animals' | 'plants' | 'places' | 'sky';
+export interface Page {
+  readonly name: string;
+  readonly chapter: Chapter;
+  readonly title: string;
+  /** Once there is a picture. */
+  readonly text: string;
+  /** Before that: where to look, without saying what it is called. */
+  readonly hint: string;
+}
+
+export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
+  { name: 'animals', title: 'Animals' }, { name: 'plants', title: 'Plants' }, { name: 'places', title: 'Places' }, { name: 'sky', title: 'Sky' },
+];
+
+const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
+const animal = page('animals'), plant = page('plants'), place = page('places'), sky = page('sky');
+
+export const PAGES: readonly Page[] = [
+  animal('moth', 'Six-winged moth', 'By day the flocks drift over water and flowers. After dark they gather around the trees. Every one of them steers by its neighbours, so a flock turns as if it were a single thought.', 'Small wings in a loose cloud, over water by day and around the trees at night. Keep still and they come closer than you can go to them.'),
+  animal('grazer', 'Moss-backed grazer', 'Two of them wander the terraces. So much moss grows on their backs that small mushrooms have settled in it. They step aside for anyone in a hurry, and hardly look up for someone who isn\'t.', 'Something large and slow walks the terraces, with a meadow on its back. It doesn\'t like haste.'),
+  animal('young', 'The young grazer', 'Never far from its mother, and far more curious than she is. It comes to look at people who sit still, and it remembers those who hum.', 'Where the large ones graze, a small one is never far. Sit down, and let it make up its mind.'),
+  animal('fish', 'Ribbon fish', 'Long as an arm and thin as a leaf. They rise to every ring on the water, to see who has touched it, and now and then one leaps from pool to pool.', 'A ripple moves through the warm pool against the stream. Touch the water, and wait.'),
+  animal('strider', 'Mist-strider', 'It wades through the ponds of the Lowfen on four legs like reeds, as carefully as if the water were asleep. Hum, and one of them calls back.', 'In the wetland below the falls, some of the reeds have orange knees. They walk.'),
+  animal('snail', 'Lamp snail', 'It grazes on whatever is damp, and climbs trunks at a speed all its own. After dark its shell is a lamp.', 'A small light climbs a trunk in the Lowfen, so slowly that it could be a star.'),
+  animal('ray', 'Sky ray', 'They circle on the wind above the Windmoor, one behind the other, and seldom need to beat their wings.', 'Look up on the high heath. Those are not clouds.'),
+  animal('tumbler', 'Tumbler', 'All ears, feet and fluff. When something startles it, it curls up and lets the wind roll it away.', 'Something round rolls over the heath of the Windmoor, and then stands up.'),
+  animal('great', 'The great sky ray', 'It circles far out around the floating garden, and knows the way around the whole canyon. It comes to the edge for those who are still, or who hum, and lets them ride.', 'From the garden in the sky, a wide shadow can be seen far out over the canyon. It is not a cloud, and it has noticed you.'),
+
+  plant('fantree', 'Fan tree', 'The tree of the terraces. Its pleated leaves let half of the light through, and turn a little with every wind. Touch one at night, and light climbs from the roots to the crown.', 'Most of the shade on the terraces comes from the same kind of tree. Its leaves are folded like paper.'),
+  plant('lantern', 'Lantern tree', 'It stands in the ponds of the Lowfen on roots like stilts, under a cap that drips light. All of them seem to be one family: wake one, and the others wake too.', 'In the wetland below the falls, umbrellas grow out of the water.'),
+  plant('sail', 'Sail tree', 'All its leaves are on the side away from the wind, stretched like canvas, and they hum when it blows. Touch the trunk, and a gust comes to see what it was.', 'On the high heath the trees have put up sails. They seem ready to leave.'),
+  plant('globe', 'Drift-globe', 'A ball of tiny blossoms on a stalk taller than you are. The wind takes its seeds, and so can a quick hand.', 'Pale balls sway on tall stalks over the heath. Touch one in a good wind.'),
+  plant('bell', 'Bell flower', 'It opens when someone hums to it, and each has a note of its own. A whole slope of them makes a chord.', 'Blossoms that hang their heads, low above the ground of the terraces. They like to be sung to.'),
+  plant('fern', 'Fan fern', 'It folds when a foot comes close and opens again once the visitor has gone. Where a row of them is folded, someone has just passed.', 'It grows almost everywhere on the terraces, and it pulls in its leaves when you walk by.'),
+  plant('reed', 'Reed', 'It stands with its feet in the water along streams and pools. At night the blades glow from within, and the water glows with them.', 'Look where the water is shallow. Tall blades, close together.'),
+  plant('cushion', 'Cushion moss', 'The heath keeps low and round, so that the wind has nothing to hold on to. In the shelter of each cushion are flowers no larger than a fingertip.', 'Green stones lie all over the high heath. Look closer: stones don\'t flower.'),
+  plant('rush', 'Bead rush', 'Every stalk carries a single bead. It is hollow, and shines at night like a drop that never falls.', 'Thin stalks at the edge of the Lowfen, each with something small and pale at its tip.'),
+
+  place('at-tree', 'The great fan tree', 'The oldest thing in the canyon. Its roots go down through the rock into a hall that few have seen, and at night light runs through it from the ground to the last leaf.', 'You can see it from almost everywhere on the terraces, and it can see you.'),
+  place('at-bridge', 'The bridge of roots', 'Living roots have grown across a deep drop, for many years, until they found the other side. It is steadier than it looks.', 'The rocks in the sky are not all out of reach. One of them has put down a root.'),
+  place('at-garden', 'The garden in the sky', 'A meadow, a grove and a spring on a rock that floats. Nobody knows what holds it up. The spring falls over the edge and all the way down into the warm pool.', 'Follow the root until there is grass under your feet again.'),
+  place('at-foot', 'Where the spring comes down', 'The thinnest of the falls has the longest way. It begins in a garden in the sky, and lands here as little more than a breath.', 'Three falls feed the warm pool. Stand by the thinnest one, and look up.'),
+  place('at-elder', 'The elder of the Lowfen', 'The mother of all lantern trees. Its roots stand in the largest pond of the Lowfen, and its light reaches every other tree there.', 'One of the umbrellas in the wetland is more than twice as tall as the others.'),
+  place('at-pads', 'The great pads', 'A row of leaves strong enough to walk on, from shore to shore. Each has its own note. The scale goes up, if you walk the right way.', 'There is a dry way over the largest pond. Somebody has laid out leaves.'),
+  place('at-stones', 'The singing stones', 'A ring of standing stones on the Windmoor. Each has a note, and together they have a song. Touch them one after the other, or hum, and they remember it.', 'On the heath, tall stones stand together in a ring, as if they had just stopped talking.'),
+  place('at-cave', 'The cave of echoes', 'Below the roots of the great tree, behind falling water, crystals keep every sound a little longer than it lasts. They are fond of songs.', 'One of the waterfalls is hiding something. Go and get wet.'),
+  place('at-tarn', 'The tarn on the Windmoor', 'A round, dark water on the highest ground. When the wind rests, the planet lies in it.', 'The highest water of the canyon is not a waterfall. It lies quite still on the heath.'),
+
+  sky('planet', 'The ringed planet', 'It never rises and never sets. It hangs over the same end of the canyon, day and night, and the light on its face is the only clock it needs.', 'You can hardly miss it. It is the largest thing in the sky.'),
+  sky('rain', 'Soft rain', 'It comes without wind and leaves without noise. The ground turns dark, mist stands up from the water, and everything smells of green.', 'It comes by itself, and it can be called.'),
+  sky('eclipse', 'Night at noon', 'For a minute the planet hides the sun. The forest takes it for night: the plants light up, and the moths go to their trees. Then the light returns, and nobody talks about it.', 'There are days when noon is the darkest hour. Watch the sun come close to the planet.'),
+  sky('stars', 'Falling stars', 'They all come from the same place in the sky, slowly, a few at a time, and each one can be heard. The pools show them too.', 'On some nights the sky lets go of a few things. Look up, late in the evening.'),
+  sky('bloom', 'The night of open flowers', 'Once in a while, late in the evening, everything that can flower does, all at once. Seeds of light rise from the grass until morning.', 'Some nights, the flowers don\'t wait to be sung to.'),
+];
+
+const byName = new Map(PAGES.map((p) => [p.name, p]));
+export const pageOf = (name: string): Page | undefined => byName.get(name);
+
+/** The page of a kind of plant. Small pads, great pads and hanging vines have none of their own. */
+export const PLANT_PAGES: Readonly<Record<string, string | null>> = {
+  tree: 'fantree', lantern: 'lantern', sail: 'sail', globe: 'globe', bell: 'bell', fern: 'fern', reed: 'reed', cushion: 'cushion', rush: 'rush',
+  hero: 'at-tree', elder: 'at-elder', raft: 'at-pads', pads: null, vine: null,
+};

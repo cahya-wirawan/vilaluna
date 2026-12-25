@@ -298,5 +298,118 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
   user-select: text;
 }
 
+/* Photo mode: what the journal says, and the picture once it is on its page. */
+.photo .found { min-height: 2.9em; margin: 12px 0 0; font-size: 15px; color: var(--haze); }
+.photo .found.fresh { color: var(--amber); }
+.photo .actions { gap: 8px; }
+.photo .actions button { padding: 9px 17px; font-size: 14.5px; }
+.kept-card {
+  position: fixed;
+  left: clamp(16px, 3vw, 44px);
+  bottom: clamp(16px, 5vh, 44px);
+  width: min(250px, 44vw);
+  margin: 0;
+  padding: 9px 9px 12px;
+  border-radius: 16px 4px 18px 5px;
+  background: #cfdcc2;
+  color: #17333a;
+  rotate: -2.5deg;
+  pointer-events: none;
+  animation: put-down 0.5s cubic-bezier(0.2, 0.8, 0.3, 1);
+  transition: opacity 0.9s ease;
+}
+.kept-card img { display: block; width: 100%; border-radius: 10px 2px 11px 3px; }
+.kept-card figcaption { margin: 9px 5px 0; font: 400 20px / 1.2 var(--serif); }
+.kept-card small { display: block; margin-top: 2px; font: 13px var(--sans); opacity: 0.8; }
+.kept-card.gone { opacity: 0; }
+.guided .kept-card { bottom: auto; top: clamp(60px, 9vh, 90px); }
+.calm .kept-card { animation: none; }
+@keyframes put-down { from { opacity: 0; rotate: 3deg; scale: 1.14; } }
+
+/* The field journal is a leaf that opens along its midrib. By day it is green, after dark its drawings make their own light. */
+.journal {
+  --leaf: #cfdcc2;
+  --edge: #93ab88;
+  --pen: #17333a;
+  --soft: rgba(23, 51, 58, 0.78);
+  --vein: rgba(74, 108, 82, 0.62);
+  --mark: var(--pen);
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 22px clamp(12px, 3vw, 48px) 40px;
+  background: rgba(14, 32, 38, 0.46);
+  color: var(--pen);
+}
+.journal[hidden] { display: none; }
+.journal.night { --leaf: #10292d; --edge: #2c5550; --pen: #d8efe4; --soft: rgba(216, 239, 228, 0.76); --vein: rgba(122, 196, 170, 0.42); --mark: #7ff5da; }
+.journal.night[data-chapter='plants'] { --mark: #a8f07a; }
+.journal.night[data-chapter='places'] { --mark: #8fb4ff; }
+.journal.night[data-chapter='sky'] { --mark: #e79bff; }
+
+.leaf {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(1480px, 100%, 172vh);
+  height: min(850px, 100vh - 62px);
+}
+.leaf .blade { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: unfold 0.62s cubic-bezier(0.2, 0.75, 0.25, 1); }
+.leaf .edge { fill: var(--leaf); stroke: var(--edge); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.leaf .veins { fill: none; stroke: var(--vein); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.leaf .rib { fill: var(--edge); stroke: var(--edge); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.leaf .stem { position: absolute; left: calc(50% - 30px); top: calc(100% - 7px); width: 60px; height: 80px; }
+.leaf .stem path { fill: none; stroke: var(--edge); stroke-width: 6; stroke-linecap: round; }
+.contents, .page { position: relative; min-width: 0; min-height: 0; animation: said 0.5s ease 0.18s backwards; }
+@keyframes unfold { from { transform: scaleX(0.03); } }
+
+.contents { overflow: auto; display: flex; flex-direction: column; padding: clamp(30px, 6vh, 56px) clamp(28px, 3.4vw, 50px) clamp(24px, 5vh, 46px) clamp(36px, 4.8vw, 76px); }
+.contents h2 { margin: 0; font: 400 clamp(26px, 4.4vh, 38px) / 1.1 var(--serif); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: clamp(8px, 1.6vh, 16px) 0 clamp(10px, 2vh, 20px); }
+button.tab { padding: 5px 1px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--soft); font: 16px var(--sans); }
+button.tab:hover { border-color: var(--edge); background: none; color: var(--pen); }
+button.tab[aria-selected='true'] { border-color: var(--mark); color: var(--pen); }
+.plates { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(4px, 1.1vh, 12px) clamp(12px, 1.4vw, 22px); }
+
+.plate { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 0; border: 0; border-radius: 13px 4px 15px 5px; background: none; color: var(--pen); }
+.plate .name { min-height: 1.35em; font: clamp(14px, 1.7vh, 17px) / 1.35 var(--serif); }
+.sheet { display: block; aspect-ratio: 8 / 5; overflow: hidden; border-radius: 13px 4px 15px 5px; }
+button.plate:hover { background: none; }
+button.plate:hover .sketch { opacity: 0.8; }
+button.plate.now, button.plate.now:focus-visible { outline: none; }
+.plate.now .sheet { outline: 2px solid var(--mark); outline-offset: 3px; }
+.journal button:focus-visible { outline: 2px solid var(--mark); outline-offset: 3px; }
+.sheet img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sketch { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
+.sketch .fine { stroke-width: 0.7; }
+.night .sketch { stroke: var(--mark); filter: drop-shadow(0 0 2.5px var(--mark)); }
+
+.page { display: flex; flex-direction: column; padding: clamp(32px, 6.4vh, 60px) clamp(36px, 4.8vw, 76px) clamp(26px, 5vh, 46px) clamp(28px, 3.4vw, 50px); overflow: auto; }
+.sheet.large { flex: 0 1 auto; width: 100%; min-height: 120px; max-height: 54%; border-radius: 26px 6px 30px 8px; }
+.sheet.large .sketch { opacity: 0.62; stroke-width: 0.9; }
+.sheet.large .sketch .fine { stroke-width: 0.5; }
+.page h3 { margin: clamp(12px, 2.4vh, 24px) 0 0; font: 400 clamp(24px, 4vh, 34px) / 1.15 var(--serif); }
+.page p { margin: clamp(8px, 1.4vh, 14px) 0 0; max-width: 34em; font: 400 clamp(16px, 2.1vh, 21px) / 1.5 var(--serif); }
+.page p.when { font: 14.5px / 1.5 var(--sans); color: var(--soft); }
+.page .foot { display: flex; flex-wrap: wrap; gap: 10px; margin: auto 3.5% 0 0; padding-top: 14px; }
+.page .foot button { padding: 8px 20px; border-color: var(--edge); color: var(--pen); font-size: 15px; }
+.page .foot button:hover { border-color: var(--pen); background: color-mix(in srgb, var(--pen) 10%, transparent); }
+.page .foot .close { margin-left: auto; }
+
+.guided .guide { z-index: 2; }
+.calm .leaf .blade, .calm .contents, .calm .page { animation: none; }
+
+/* On a narrow screen there is one column, and it scrolls. */
+@media (max-width: 860px) {
+  .journal { place-items: start center; overflow: auto; padding: 14px; }
+  .leaf { display: block; width: 100%; height: auto; padding: 4px 0 10px; border-radius: 40px 12px 46px 14px; background: var(--leaf); }
+  .leaf .blade, .leaf .stem { display: none; }
+  .contents, .page { padding: 20px 22px; overflow: visible; }
+  .sheet.large { max-height: none; }
+  .page .foot { margin-top: 8px; }
+}
+
 /* `calm` follows the reduced motion setting, which starts out as the system has it. */
 .calm .welcome, .calm .welcome.open, .calm .veil, .calm .photo { transition-duration: 0.01s; }

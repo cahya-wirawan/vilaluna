@@ -1,9 +1,10 @@
 import { CONFIG } from '../config.ts';
 import { quality } from '../core/quality.ts';
+import { keyName, settings } from '../core/settings.ts';
 import { el, slider, toggle } from '../ui/dom.ts';
 
 const P = CONFIG.photo;
-interface Hooks { zoom(v: number): void; tilt(v: number): void; light(v: number): void; blur(v: number): void; focus(v: number | null): void; time(v: number): void; large(v: boolean): void; save(): void; close(): void }
+interface Hooks { zoom(v: number): void; tilt(v: number): void; light(v: number): void; blur(v: number): void; focus(v: number | null): void; time(v: number): void; large(v: boolean): void; save(): void; keep(): void; close(): void }
 
 const clock = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const metres = (v: number) => (v < 10 ? `${v.toFixed(1)} m` : `${Math.round(v)} m`);
@@ -14,11 +15,17 @@ export class PhotoPanel {
   private readonly hooks: Hooks;
   private zoom: { set(v: number): void } | null = null;
   private button: HTMLButtonElement | null = null;
+  /** What the journal says about the picture. */
+  private readonly found = el('p', 'found');
+  private readonly keep = el('button');
 
   constructor(root: HTMLElement, hooks: Hooks) {
     this.hooks = hooks;
     this.element.hidden = true;
     this.element.setAttribute('aria-label', 'Photo mode');
+    this.found.setAttribute('role', 'status');
+    this.keep.type = 'button';
+    this.keep.addEventListener('click', () => hooks.keep());
     root.append(this.element);
   }
 
@@ -35,16 +42,18 @@ export class PhotoPanel {
       rows.push(focus.row, box, slider({ label: 'Blur', min: 0, max: 4, step: 0.05, value: 1, show: (v) => v.toFixed(1), onInput: h.blur }).row);
     }
     rows.push(slider({ label: 'Time of day', min: 0, max: 23.95, step: 0.05, value: o.hour, show: clock, onInput: h.time }).row, toggle(`Large picture (${P.longEdge} pixels wide)`, o.large, h.large));
-    const save = el('button'), back = el('button', 'quiet'), actions = el('div', 'actions'), help = el('p');
+    const save = el('button', 'quiet'), back = el('button', 'quiet back'), actions = el('div', 'actions'), help = el('p');
     save.type = back.type = 'button';
     save.textContent = 'Save PNG';
     back.textContent = 'Back';
     save.addEventListener('click', h.save);
     back.addEventListener('click', h.close);
-    actions.append(save, back);
-    help.textContent = 'Drag to look, scroll to zoom. Walking keys move the camera, Q and E lower and raise it. Enter saves, H hides this panel.';
+    actions.append(this.keep, save, back);
+    this.about('', 'Keep in journal', false);
+    const [key] = settings.values.keys.journal;
+    help.textContent = `Drag to look, scroll to zoom. Walking keys move the camera, Q and E lower and raise it. ${key ? `${keyName(key)} keeps the picture in the journal, ` : ''}Enter saves it as a file, H hides this panel.`;
     this.button = save;
-    this.element.replaceChildren(title, ...rows, actions, help);
+    this.element.replaceChildren(title, ...rows, this.found, actions, help);
     this.element.classList.remove('folded');
     this.element.hidden = false;
   }
@@ -54,12 +63,21 @@ export class PhotoPanel {
     this.element.replaceChildren();
   }
 
+  /** `what`: what the picture shows. `fresh`: there is no picture of it yet. */
+  about(what: string, label: string, can: boolean, fresh = false): void {
+    if (this.found.textContent !== what) this.found.textContent = what;
+    if (this.keep.textContent !== label) this.keep.textContent = label;
+    this.found.classList.toggle('fresh', fresh);
+    this.keep.disabled = !can;
+  }
+
   setZoom(v: number): void {
     this.zoom?.set(v);
   }
 
-  fold(): void {
-    this.element.classList.toggle('folded');
+  /** Hides it, or shows it again. */
+  fold(on = !this.element.classList.contains('folded')): void {
+    this.element.classList.toggle('folded', on);
   }
 
   busy(on: boolean): void {

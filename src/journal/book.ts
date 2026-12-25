@@ -1,0 +1,201 @@
+// The field journal to look at: a large leaf that opens along its midrib. On its left half are the pages of a chapter, on the
+// right one of them. By day it is a green leaf, after dark the drawings on it make their own light.
+import { keyName, settings, type Action } from '../core/settings.ts';
+import { el } from '../ui/dom.ts';
+import type { Journal, Kept } from './journal.ts';
+import { CHAPTERS, PAGES, pageOf, type Chapter, type Page } from './pages.ts';
+import { sketch } from './sketches.ts';
+
+const COLUMNS = 3;
+
+/** The leaf, on 1000 by 640: its scalloped edge, and a vein to every notch in it. Between the midrib and the edge the veins fade, so that nothing runs through the words. */
+const LEAF = (() => {
+  const LOBES = 11, n = (v: number) => v.toFixed(1), soft = (v: number) => Math.sign(v) * Math.abs(v) ** 0.31;
+  // The right half from the tip at the top to the stem, a little narrower toward the stem.
+  const plain = Array.from({ length: 721 }, (_, i): [number, number] => { const a = (0.5 - i / 720) * Math.PI, y = 320 - 312 * soft(Math.sin(a)); return [488 * soft(Math.cos(a)) * (1 - 0.035 * (y / 640) ** 2), y]; });
+  const way = [0];
+  for (let i = 1; i < plain.length; i++) way.push(way[i - 1] + Math.hypot(plain[i][0] - plain[i - 1][0], plain[i][1] - plain[i - 1][1]));
+  /** Even scallops all along it, with a notch between two of them. */
+  const edge = plain.map(([x, y], i): [number, number] => {
+    const [p, q] = [plain[Math.max(0, i - 1)], plain[Math.min(720, i + 1)]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, out = 8 * Math.abs(Math.sin((way[i] / way[720]) * LOBES * Math.PI)) ** 0.7 - 2;
+    return [Math.max(0, x + ((q[1] - p[1]) / l) * out), y - ((q[0] - p[0]) / l) * out];
+  });
+  const side = (s: number) => edge.map(([x, y]) => `${n(500 + s * x)} ${n(y)}`), notch = Array.from({ length: LOBES - 1 }, (_, i) => edge[way.findIndex((w) => w >= (way[720] * (i + 1)) / LOBES)]);
+  const veins = notch.map(([x, y], i) => { const from = 70 + (i / (LOBES - 2)) * 530; return [-1, 1].map((s) => `M500 ${n(from)}Q${n(500 + s * x * 0.45)} ${n(from - 20 + (y - from) * 0.3)} ${n(500 + s * x)} ${n(y)}`).join(''); }).join('');
+  return `<svg class="blade" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="vein-fade" gradientUnits="userSpaceOnUse" x1="0" x2="1000">${([[0, 1], [0.02, 0.9], [0.065, 0], [0.44, 0], [0.485, 0.9], [0.515, 0.9], [0.56, 0], [0.935, 0], [0.98, 0.9], [1, 1]]).map(([o, v]) => `<stop offset="${o}" stop-color="#fff" stop-opacity="${v}"/>`).join('')}</linearGradient>
+    <mask id="vein-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="640"><rect width="1000" height="640" fill="url(#vein-fade)"/></mask></defs>
+    <path class="edge" d="M${side(1).join('L')}L${side(-1).reverse().join('L')}Z"/>
+    <g mask="url(#vein-mask)"><path class="veins" d="${veins}"/></g><path class="rib" d="M500 2C498.6 200 498 420 498 640L502 640C502 420 501.4 200 500 2Z"/></svg>
+    <svg class="stem" viewBox="0 0 60 80" aria-hidden="true"><path d="M30 0C30 28 24 46 40 74"/></svg>`;
+})();
+
+export class Book {
+  readonly element = el('section', 'journal');
+  /** The reader has had enough. */
+  onClose: () => void = () => {};
+  private readonly journal: Journal;
+  /** The title of an empty page is there already if the reader knows what it is about. */
+  private readonly known: (page: string) => boolean;
+  private readonly tabs = el('div', 'tabs');
+  private readonly plates = el('div', 'plates');
+  private readonly page = el('article', 'page');
+  private at: Page = PAGES[0];
+  /** Someone else turns the pages: the guide. Then it takes no keys. */
+  private quiet = false;
+  /** Buttons of the gamepad that are down. */
+  private down = new Set<number>();
+
+  constructor(journal: Journal, known: (page: string) => boolean) {
+    this.journal = journal;
+    this.known = known;
+    this.element.hidden = true;
+    this.element.setAttribute('role', 'dialog');
+    this.element.setAttribute('aria-modal', 'true');
+    this.element.setAttribute('aria-label', 'Field journal');
+    const leaf = el('div', 'leaf', LEAF), contents = el('div', 'contents'), title = el('h2');
+    title.textContent = 'Field journal';
+    this.tabs.setAttribute('role', 'tablist');
+    contents.append(title, this.tabs, this.plates);
+    leaf.append(contents, this.page);
+    this.element.append(leaf);
+    for (const c of CHAPTERS) {
+      const tab = el('button', 'tab');
+      tab.type = 'button';
+      tab.textContent = c.title;
+      tab.dataset.chapter = c.name;
+      tab.setAttribute('role', 'tab');
+      tab.addEventListener('click', () => this.turn(PAGES.find((p) => p.chapter === c.name)!));
+      this.tabs.append(tab);
+    }
+    this.element.addEventListener('pointerdown', (e) => { if (e.target === this.element) this.onClose(); });
+    addEventListener('keydown', (e) => {
+      if (!this.isOpen || this.quiet || e.metaKey || e.ctrlKey || e.altKey) return;
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLUMNS, ArrowDown: COLUMNS }[e.code];
+      if (e.code === 'Escape') this.onClose();
+      else if (step) this.step(step);
+      else return;
+      e.preventDefault();
+    });
+    journal.onChange = () => { if (this.isOpen) this.draw(); };
+  }
+
+  get isOpen(): boolean { return !this.element.hidden; }
+
+  /** `night`: by the light that it is read in. `at`: the page to begin with. */
+  open(night: boolean, at?: string, quiet = false): void {
+    this.quiet = quiet;
+    this.at = (at && pageOf(at)) || this.at;
+    this.element.classList.toggle('night', night);
+    this.element.hidden = false;
+    this.down = new Set(Array.from({ length: 17 }, (_, i) => i)); // what is pressed now has opened it
+    this.draw();
+    this.focus();
+  }
+
+  close(): void {
+    this.element.hidden = true;
+    this.page.replaceChildren();
+    this.plates.replaceChildren();
+  }
+
+  /** The light may change while it lies open. */
+  light(night: boolean): void {
+    this.element.classList.toggle('night', night);
+  }
+
+  /** Listens to a gamepad: the direction pad turns the pages, B and View close it. Runs every frame. */
+  update(): void {
+    if (!this.isOpen) return;
+    const pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard');
+    if (!pad) return;
+    const press = (n: number): boolean => { const on = pad.buttons[n]?.pressed ?? false, fresh = on && !this.down.has(n); if (on) this.down.add(n); else this.down.delete(n); return fresh; };
+    for (const [n, step] of [[14, -1], [15, 1], [12, -COLUMNS], [13, COLUMNS]]) if (press(n)) this.step(step);
+    const [b, view] = [press(1), press(8)];
+    if (b || view) this.onClose();
+  }
+
+  /** On by some pages, also into the next chapter. */
+  step(by: number): void {
+    const chapter = PAGES.filter((p) => p.chapter === this.at.chapter), row = chapter.indexOf(this.at) + by;
+    // Up and down stay on the sheet. Left and right leaf through all of it.
+    const to = Math.abs(by) > 1 ? chapter[row] : PAGES[PAGES.indexOf(this.at) + by];
+    if (to) this.turn(to);
+  }
+
+  private turn(to: Page): void {
+    const same = to.chapter === this.at.chapter;
+    this.at = to;
+    if (same) this.show(); else this.draw();
+    this.focus();
+  }
+
+  private focus(): void {
+    if (!this.quiet) this.plates.querySelector<HTMLElement>('.now')?.focus({ preventScroll: true });
+  }
+
+  private titled(p: Page): boolean { return this.journal.has(p.name) || this.known(p.name); }
+
+  /** The sheet with all pages of a chapter. */
+  private draw(): void {
+    const { chapter } = this.at;
+    this.element.dataset.chapter = chapter satisfies Chapter;
+    for (const tab of this.tabs.children as HTMLCollectionOf<HTMLElement>) tab.setAttribute('aria-selected', String(tab.dataset.chapter === chapter));
+    this.plates.replaceChildren(...PAGES.filter((p) => p.chapter === chapter).map((p) => {
+      const plate = el('button', 'plate'), kept = this.journal.get(p.name);
+      plate.type = 'button';
+      plate.dataset.page = p.name;
+      plate.setAttribute('aria-label', kept ? p.title : this.titled(p) ? `${p.title}. Still empty` : 'An empty page');
+      const sheet = el('span', 'sheet', kept ? '' : sketch(p.name)), name = el('span', 'name');
+      if (kept) sheet.append(this.picture(kept));
+      name.textContent = this.titled(p) ? p.title : '';
+      plate.append(sheet, name);
+      plate.addEventListener('click', () => { this.turn(p); this.page.scrollIntoView({ block: 'nearest' }); });
+      return plate;
+    }));
+    this.show();
+  }
+
+  private picture(kept: Kept): HTMLImageElement {
+    const img = el('img');
+    img.src = kept.url;
+    img.alt = '';
+    img.draggable = false;
+    return img;
+  }
+
+  /** The page on the right. */
+  private show(): void {
+    const { at } = this, kept = this.journal.get(at.name), words = (tag: 'h3' | 'p', text: string, name = '') => { const e = el(tag, name); e.textContent = text; return e; };
+    for (const plate of this.plates.children as HTMLCollectionOf<HTMLElement>) {
+      const now = plate.dataset.page === at.name;
+      plate.classList.toggle('now', now);
+      plate.tabIndex = now ? 0 : -1;
+      if (now) plate.setAttribute('aria-current', 'page'); else plate.removeAttribute('aria-current');
+    }
+    const plate = el('div', 'sheet large', kept ? '' : sketch(at.name)), rows: HTMLElement[] = [plate], close = el('button', 'quiet close');
+    if (kept) plate.append(this.picture(kept));
+    if (this.titled(at)) rows.push(words('h3', at.title));
+    if (kept) rows.push(words('p', at.text), words('p', `${kept.time.charAt(0).toUpperCase()}${kept.time.slice(1)} ${kept.where}, ${new Date(kept.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`, 'when'));
+    else rows.push(words('p', at.hint), words('p', this.advice(), 'when'));
+    close.type = 'button';
+    close.textContent = 'Close';
+    close.addEventListener('click', () => this.onClose());
+    const foot = el('div', 'foot');
+    if (kept) {
+      const save = el('button', 'quiet');
+      save.type = 'button';
+      save.textContent = 'Save picture';
+      save.addEventListener('click', () => { const a = document.createElement('a'); a.href = kept.url; a.download = `vilaluna-${at.name.replace(/^at-/, '')}.jpg`; a.click(); });
+      foot.append(save);
+    }
+    foot.append(close);
+    this.page.replaceChildren(...rows, foot);
+  }
+
+  /** How an empty page gets its picture, with the keys that the player has chosen. */
+  private advice(): string {
+    const key = (a: Action) => { const [code] = settings.values.keys[a]; return code ? keyName(code) : null; }, photo = key('photo'), keep = key('journal');
+    return `${photo ? `${photo} opens photo mode.` : 'Open photo mode.'} Once you have it in the picture, ${keep ? `${keep} keeps it here` : 'choose Keep in journal'}.`;
+  }
+}
