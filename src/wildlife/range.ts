@@ -14,6 +14,8 @@ export interface Needs {
 }
 
 const CELL = 0.7;
+/** Metres between two places that are looked at along a straight way. */
+const PROBE = CELL * 0.6;
 /** Ground this far above or below most of a home belongs to another place, in metres. */
 const STOREY = 4.5;
 
@@ -24,7 +26,7 @@ export class Range {
   private readonly n: number;
   private readonly open: Uint8Array;
   private readonly wet: Float32Array;
-  /** How many planted trees stand in the way at each place. */
+  /** How many trunks and stones stand in the way at each place. */
   private readonly taken: Uint8Array;
   private readonly trunks: { x: number; z: number; r: number }[] = [];
   private readonly girth: number;
@@ -50,7 +52,7 @@ export class Range {
     for (let k = 0; k < n * n; k++) if (Math.abs(heights[k] - middle) > STOREY) this.open[k] = 0;
     // The next step must not be too deep either.
     for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; if (Math.max(this.wet[k], this.wet[k - 1], this.wet[k + 1], this.wet[k - n], this.wet[k + n]) > needs.depth) this.open[k] = 0; }
-    for (const o of near) this.around(o, (k) => { this.open[k] = 0; });
+    for (const o of near) this.block(o);
   }
 
   private around(o: { x: number; z: number; r: number }, each: (k: number) => void): void {
@@ -58,7 +60,7 @@ export class Range {
     for (let j = Math.max(0, cj - reach); j <= Math.min(n - 1, cj + reach); j++) for (let i = Math.max(0, ci - reach); i <= Math.min(n - 1, ci + reach); i++) if (Math.hypot(this.x(i) - o.x, this.z(j) - o.z) < r) each(j * n + i);
   }
 
-  /** A tree has been planted here, or `gone` again. */
+  /** A trunk or a stone stands here, or is `gone` again. */
   block(o: { x: number; z: number; r: number }, gone = false): void {
     if (gone) { const i = this.trunks.indexOf(o); if (i < 0) return; this.trunks.splice(i, 1); } else this.trunks.push(o);
     this.around(o, (k) => { this.taken[k] += gone ? -1 : 1; });
@@ -77,13 +79,20 @@ export class Range {
     return k >= 0 && this.open[k] === 1 && this.taken[k] === 0;
   }
 
+  /** Metres to the nearest trunk or stone. */
+  room(x: number, z: number): number {
+    let least = Infinity;
+    for (const o of this.trunks) least = Math.min(least, Math.hypot(x - o.x, z - o.z) - o.r);
+    return least;
+  }
+
   /** Depth of the water, roughly. */
   depth(x: number, z: number): number {
     const k = this.cell(x, z);
     return k < 0 ? 0 : this.wet[k];
   }
 
-  /** Where a tree has been planted right beside somebody, they may still leave, only not through the trunk. */
+  /** Somebody who stands too close to a trunk or a stone may still leave, only not through it. */
   leaves(from: Spot, x: number, z: number): boolean {
     const here = this.cell(from.x, from.z), there = this.cell(x, z);
     if (here < 0 || there < 0 || !this.taken[here] || !this.open[there]) return false;
@@ -92,7 +101,7 @@ export class Range {
 
   /** Can it walk straight from one place to the other? */
   clear(from: Spot, to: Spot): boolean {
-    const d = Math.hypot(to.x - from.x, to.z - from.z), steps = Math.ceil(d / (CELL * 0.6));
+    const d = Math.hypot(to.x - from.x, to.z - from.z), steps = Math.ceil(d / PROBE);
     let out = this.free(from.x, from.z);
     for (let i = 1; i <= steps; i++) {
       const x = from.x + ((to.x - from.x) * i) / steps, z = from.z + ((to.z - from.z) * i) / steps;
@@ -100,6 +109,12 @@ export class Range {
       else if (out || !this.leaves(from, x, z)) return false;
     }
     return true;
+  }
+
+  /** The same for one place on the way, seen by someone who faces `yaw`: a straight way that is clear stays open all along, also where it cuts a corner. */
+  passes(at: Spot, yaw: number): boolean {
+    const x = Math.sin(yaw) * PROBE / 2, z = Math.cos(yaw) * PROBE / 2;
+    return this.free(at.x, at.z) || this.free(at.x - x, at.z - z) || this.free(at.x + x, at.z + z);
   }
 
   /** The free place closest to a point. */

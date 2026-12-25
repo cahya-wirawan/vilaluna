@@ -7,10 +7,12 @@ import { facing, type Foot } from './grazerPose.ts';
 import type { Spot } from './paths.ts';
 import type { Range } from './range.ts';
 import { clamp, lerp, smooth } from './sculpt.ts';
-import { Stilts } from './stilts.ts';
+import { Stilts, type Motion } from './stilts.ts';
 import { BILL_TIP, StriderPose, type Stance } from './striderPose.ts';
 
 const S = CONFIG.wildlife.striders;
+/** Room they leave between each other's middles, in metres. */
+const BERTH = 1.7;
 
 /**
  * stand: looking about. wade: on the way somewhere. sip: bill in the water. preen: bill in its plumes. watch: looking at
@@ -132,11 +134,10 @@ export class Strider {
       else if (this.mood !== 'watch' && this.lookAgain < 0 && away < S.lookWithin && visitor.speed > 0.4) this.begin('watch', 3 + this.rnd() * 2);
     }
 
-    // Wait for anyone in the way.
+    // Wait for a visitor in the way.
     if (speed > 0) {
       const fx = w.x - Math.sin(w.yaw) * 1.1, fz = w.z - Math.cos(w.yaw) * 1.1;
       if (this.mood !== 'leave' && Math.hypot(visitor.x - fx, visitor.z - fz) < 1.2) speed = 0;
-      for (const o of others) if (o !== this && Math.hypot(o.x - fx, o.z - fz) < 1.5 && (o.walker.speed < 0.05 || o.index < this.index)) { speed = 0; this.stuck += dt; if (this.stuck > 2.5) this.goal = null; }
     }
     w.update(dt, speed, this.face ?? w.yaw);
     this.move(dt);
@@ -164,7 +165,7 @@ export class Strider {
     if (chance > 0.84) { this.begin('preen', 5 + this.rnd() * 3); return; }
     const { range } = this, goal = range.pick(this.rnd, w, 3, 13, (p) => {
       const d = range.depth(p.x, p.z), near = Math.min(...others.map((o) => (o === this ? 99 : apart(p, o))));
-      return smooth(0, 0.08, d) * 0.8 + smooth(0.6, 0.3, d) * 0.4 - Math.max(0, apart(p, centre) - 6) * 0.16 - Math.max(0, 4 - near) * 0.7 - Math.max(0, 5 - apart(p, visitor)) * 0.5 - Math.abs(wrapAngle(headingTo(w, p) - w.yaw)) * 0.14 + this.rnd() * 0.5;
+      return smooth(0, 0.08, d) * 0.8 + smooth(0.6, 0.3, d) * 0.4 - Math.max(0, apart(p, centre) - 6) * 0.16 - Math.max(0, 4 - near) * 0.7 - Math.max(0, 5 - apart(p, visitor)) * 0.5 - Math.abs(wrapAngle(headingTo(w, p) - w.yaw)) * 0.14 - (this.crossed(p) ? 1 : 0) + this.rnd() * 0.5;
     });
     if (!goal) { this.begin('stand', 4); return; }
     this.goal = goal;
@@ -231,12 +232,12 @@ export class Strider {
     if (apart(w, visitor) < near + 0.6) { this.goal = null; return true; }
     for (let i = 0; i < 20; i++) {
       const a = front + side + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.24, r = near + Math.floor(i / 7) * 0.8, p = { x: visitor.x + Math.sin(a) * r, z: visitor.z + Math.cos(a) * r };
-      if (!this.range.free(p.x, p.z) || others.some((o) => o !== this && apart(o, p) < 1.9) || !this.range.clear(w, p)) continue;
+      if (!this.range.free(p.x, p.z) || others.some((o) => o !== this && apart(o, p) < 1.9) || this.crossed(p) || !this.range.clear(w, p)) continue;
       this.goal = p;
       return true;
     }
     // No straight way. Come a little closer and try again from there.
-    const step = this.range.pick(this.rnd, w, 3, 9, (p) => -apart(p, visitor) - Math.max(0, near - apart(p, visitor)) * 3);
+    const step = this.range.pick(this.rnd, w, 3, 9, (p) => -apart(p, visitor) - Math.max(0, near - apart(p, visitor)) * 3 - (this.crossed(p) ? 5 : 0));
     if (!step || apart(step, visitor) > apart(w, visitor) - 1) return false;
     this.goal = step;
     return true;
@@ -257,7 +258,7 @@ export class Strider {
   }
 
   private leave(visitor: Visitor): void {
-    const w = this.walker, from = apart(w, visitor), goal = this.range.pick(this.rnd, w, 7, 17, (p) => Math.min(20, apart(p, visitor)) - from - Math.abs(wrapAngle(headingTo(w, p) - headingTo(visitor, w))) * 1.5 - Math.abs(wrapAngle(headingTo(w, p) - w.yaw)) * 1.6 - (this.others.some((o) => o !== this && apart(o, w) < 5 && Math.abs(wrapAngle(headingTo(w, o) - headingTo(w, p))) < 0.6) ? 5 : 0), 26);
+    const w = this.walker, from = apart(w, visitor), goal = this.range.pick(this.rnd, w, 7, 17, (p) => Math.min(20, apart(p, visitor)) - from - Math.abs(wrapAngle(headingTo(w, p) - headingTo(visitor, w))) * 1.5 - Math.abs(wrapAngle(headingTo(w, p) - w.yaw)) * 1.6 - (this.crossed(p) ? 5 : 0), 26);
     if (this.mood !== 'leave' || !this.goal) this.goal = goal ?? this.goal;
     this.begin(this.goal ? 'leave' : 'watch', 3);
   }
@@ -267,7 +268,7 @@ export class Strider {
   private follow(dt: number, speed: number, looking = false): number {
     const w = this.walker, g = this.goal;
     if (!g) return 0;
-    const left = apart(g, w), ahead = 0.85;
+    const left = apart(g, w);
     if (left < 0.4 || this.moodFor > 60) { this.goal = null; return 0; }
     this.face = headingTo(w, g);
     const side = clamp(wrapAngle(this.face - w.yaw), -0.8, 0.8), nod = Math.sin(w.beat * Math.PI * 4);
@@ -276,14 +277,38 @@ export class Strider {
       this.wantGaze.set(-Math.sin(side), -0.16, -Math.cos(side));
       this.headSeconds = 0.9 + 1.2 * smooth(1.5, 0, this.moodFor);
     }
-    const free = !this.range.free(w.x, w.z) || this.range.free(w.x - Math.sin(w.yaw) * ahead, w.z - Math.cos(w.yaw) * ahead);
-    const wait = this.others.some((o) => {
-      const d = o === this ? 9 : apart(o, w), off = d < 2.3 ? Math.abs(wrapAngle(headingTo(w, o) - w.yaw)) : 9;
-      return (d < 1.8 && off < 1.5) || (off < 1.15 && (!o.goal || o.index < this.index));
-    }), way = free && !wait;
-    this.stuck = way ? Math.max(0, this.stuck - dt) : this.stuck + dt;
+    // As fast as the way ahead allows. Where even a slow step would lead too close to something, it turns on the spot first.
+    const pace = Math.max(0.2, Math.min(speed, left * 0.6)), most = [pace, pace * 0.6, 0.2].find((v) => w.foresees(v, this.face!, this.ways())) ?? 0;
+    // Turning may have led it off the way it had looked at.
+    if ((most < pace || !this.range.free(w.x, w.z)) && !this.range.clear(w, g)) { this.goal = null; return 0; }
+    this.stuck = most ? Math.max(0, this.stuck - dt) : Math.abs(wrapAngle(this.face - w.yaw)) > 0.3 ? this.stuck : this.stuck + dt;
     if (this.stuck > (this.mood === 'leave' ? 0.8 : 3.5)) { this.goal = null; this.stuck = 0; return 0; } // another way, then
-    return way ? Math.max(0.2, Math.min(speed, left * 0.6)) : 0;
+    return most;
+  }
+
+  /** Tells for one place after the other along a way whether it may go there. */
+  private ways(): (at: Readonly<Motion>) => boolean {
+    const { walker: w, range } = this;
+    let out = range.free(w.x, w.z);
+    const room = out ? 0 : Math.min(0.6, range.room(w.x, w.z) - 0.01);
+    // Where the others are, and where they come to stand when they stop now.
+    const all = this.others.filter((o) => o !== this).flatMap(({ walker: o }) => [o, { x: o.x - Math.sin(o.yaw) * o.halt, z: o.z - Math.cos(o.yaw) * o.halt }]).map((p) => ({ x: p.x, z: p.z, least: Math.min(BERTH, apart(p, w) - 0.02) }));
+    return (at) => {
+      // Somewhere too close to a trunk it may leave, but never toward the trunk.
+      if (range.passes(at, at.yaw)) out = true;
+      else if (out || range.room(at.x, at.z) < room) return false;
+      return all.every((o) => apart(at, o) > o.least);
+    };
+  }
+
+  /** Whether the straight way to a place leads past another one of them too closely. */
+  private crossed(p: Spot): boolean {
+    const w = this.walker, dx = p.x - w.x, dz = p.z - w.z, long = dx * dx + dz * dz;
+    return this.others.some((o) => {
+      if (o === this) return false;
+      const t = clamp(((o.x - w.x) * dx + (o.z - w.z) * dz) / long);
+      return t > 0 && Math.hypot(w.x + dx * t - o.x, w.z + dz * t - o.z) < BERTH;
+    });
   }
 
   /** Turns to the player. `trust` 1 brings the head down to the height of their eyes. */

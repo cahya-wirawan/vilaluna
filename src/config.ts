@@ -83,8 +83,8 @@ export const CONFIG = {
       ramps: [24, -52],
       farRim: -204,
       water: -12.15,
-      /** The island of the elder, the largest lantern-cap. */
-      elder: { x: -8, z: -114, radius: 8 },
+      /** The island of the elder, the largest lantern-cap. `roots`: how far they reach out at the height of a tall animal, in metres. */
+      elder: { x: -8, z: -114, radius: 8, roots: 4 },
       bay: { x: 92, z: -108, radius: 40 },
       causeways: [
         [[24, -84], [19, -98], [8, -110], [3, -124], [2, -140], [-10, -152], [-22, -168], [-30, -184], [-34, -200]],

@@ -5,6 +5,7 @@ import { CONFIG } from '../src/config.ts';
 import { obstaclesOf } from '../src/world/colliders.ts';
 import type { ForestPlan } from '../src/world/forestPlan.ts';
 import { Land } from '../src/world/land.ts';
+import { random } from '../src/world/noise.ts';
 import { unpackMap } from '../src/world/packed.ts';
 import { stoneBodies, stoneSpots } from '../src/world/stoneCircle.ts';
 import type { RockRow } from '../src/world/rocks.ts';
@@ -21,7 +22,9 @@ const ASSETS = new URL('../public/assets/', import.meta.url).pathname, W = CONFI
 const [part, parts] = (process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '1/1').split('/').map(Number);
 let failed = 0, section = 0;
 const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fail'}  ${text}`); if (!ok) failed++; };
-const mine = () => section++ % parts === part - 1;
+/** Chance, but the same in every run. */
+let rnd = random(5);
+const mine = () => { rnd = random(section * 97 + 5); return section++ % parts === part - 1; };
 
 const land = new Land(await unpackMap(new Uint8Array(await readFile(ASSETS + 'field.bin')).buffer, CONFIG.forest.fieldSize)), plan = JSON.parse(await readFile(ASSETS + 'forest.json', 'utf8')) as ForestPlan, { rocks } = JSON.parse(await readFile(ASSETS + 'rocks.json', 'utf8')) as { rocks: RockRow[] };
 /** Without the one giant tree: there is none on the heath. */
@@ -48,8 +51,10 @@ const run = (seconds: number, step: () => void, each?: (t: number) => void | fal
 /** Someone arrives and sits down. */
 const sit = (x: number, z: number) => { go(x, z); visitor.speed = 0; visitor.sitting = true; calm.value = 0; calm.alarm = 0; };
 const far = () => { go(60, 60); visitor.speed = 0; visitor.sitting = false; calm.value = 0; calm.alarm = 0; };
+/** For someone tall, arching roots are in the way too. */
+const tall = obstacles.map((o: { x: number; z: number; r: number; roots?: number }) => ({ x: o.x, z: o.z, r: o.roots ?? o.r }));
 /** How far inside a trunk or stone, in metres. Negative is free. */
-const inside = (p: { x: number; z: number }) => Math.max(...obstacles.map((o) => o.r - Math.hypot(o.x - p.x, o.z - p.z)));
+const inside = (p: { x: number; z: number }, all: readonly { x: number; z: number; r: number }[] = obstacles) => Math.max(...all.map((o) => o.r - Math.hypot(o.x - p.x, o.z - p.z)));
 const beyond = (p: { x: number; z: number }, home: { x: number; z: number; radius: number }) => Math.hypot(p.x - home.x, p.z - home.z) - home.radius;
 const moodsOf = (all: readonly { mood: string }[], seen: Set<string>) => { for (const a of all) seen.add(a.mood); };
 
@@ -68,7 +73,7 @@ if (mine()) {
       w.feet.forEach((f, i) => {
         const stands = w.stands(i);
         if (stands && l.stands[i]) worst.slide = Math.max(worst.slide, Math.hypot(f.x - l.feet[i].x, f.z - l.feet[i].z));
-        if (stands && !l.stands[i]) { steps++; worst.deep = Math.max(worst.deep, level(f.x, f.z) - land.height(f.x, f.z)); worst.wall = Math.max(worst.wall, inside(f)); }
+        if (stands && !l.stands[i]) { steps++; worst.deep = Math.max(worst.deep, level(f.x, f.z) - land.height(f.x, f.z)); worst.wall = Math.max(worst.wall, inside(f, tall)); }
         worst.buried = Math.min(worst.buried, f.y - land.height(f.x, f.z));
         l.stands[i] = stands; Object.assign(l.feet[i], f);
       });
@@ -83,7 +88,7 @@ if (mine()) {
   run(300, step);
   check(moods.has('wade') && moods.has('sip') && moods.has('call') && steps > 60 && far0 > 4, `striders: five minutes on their own: ${[...moods].join(', ')}; ${steps} steps, ${songs} calls, ${drips} ripples, up to ${far0.toFixed(0)} m apart from the start`);
   // Somebody sits down nearby.
-  const s0 = S.all[0], seat = S.range.pick(Math.random, s0, 7, 10, () => Math.random(), 60) ?? { x: s0.x + 8, z: s0.z };
+  const s0 = S.all[0], seat = S.range.pick(rnd, s0, 7, 10, rnd, 60) ?? { x: s0.x + 8, z: s0.z };
   sit(seat.x, seat.z);
   let closest = 99;
   const came = run(150, step, () => { closest = Math.min(closest, ...S.all.map(away)); return !S.all.some((s) => s.mood === 'visit' && away(s) < W.striders.visitDistance[1] + 1.5) && undefined; });
@@ -111,6 +116,32 @@ if (mine()) {
 }
 
 if (mine()) {
+  // ---------------------------------------------------------- reedstriders with someone at their heels, who drives them past trunks, stones and each other
+  // Each number is another chase. In the first two they used to step into a trunk, in the other two into each other.
+  const seconds = 180;
+  for (const seed of [376, 347, 371, 185]) {
+    const S = new Striders(land, level, obstacles, homes.striders), dice = random(seed), worst = { foot: -9, body: -9, near: 9, deep: 0 }, stood = S.all.map(() => [true, true, true, true]);
+    let hunted = S.all[0], next = 0, way = 0;
+    go(hunted.x + 12, hunted.z);
+    visitor.speed = 4; visitor.sitting = false; visitor.calm = 0; visitor.alarm = 1;
+    for (let t = 0; t < seconds; t += DT) {
+      if ((next -= DT) < 0) { next = 8 + dice() * 14; hunted = S.all[Math.floor(dice() * 3)]; }
+      const a = Math.atan2(hunted.x - visitor.x, hunted.z - visitor.z);
+      if (away(hunted) > 3) go(visitor.x + Math.sin(a) * 2.2 * DT, visitor.z + Math.cos(a) * 2.2 * DT);
+      S.update(DT, visitor);
+      S.all.forEach((s, n) => {
+        const w = s.walker;
+        way += w.speed * DT;
+        worst.body = Math.max(worst.body, inside(w, tall));
+        w.feet.forEach((f, i) => { const down = w.stands(i); if (down && !stood[n][i]) { worst.foot = Math.max(worst.foot, inside(f, tall)); worst.deep = Math.max(worst.deep, level(f.x, f.z) - land.height(f.x, f.z)); } stood[n][i] = down; });
+        for (const o of S.all) if (o !== s) worst.near = Math.min(worst.near, Math.hypot(o.x - s.x, o.z - s.z));
+      });
+    }
+    check(way > seconds * 0.4 && worst.foot < 0 && worst.body < -0.3 && worst.near > 1.4 && worst.deep < 0.95, `striders: driven about for ${seconds} s (chase ${seed}): ${(way / 3).toFixed(0)} m each, feet ${(-worst.foot).toFixed(2)} m and bodies ${(-worst.body).toFixed(2)} m clear of trunks and stones, ${worst.near.toFixed(1)} m between them`);
+  }
+}
+
+if (mine()) {
   // ---------------------------------------------------------- tumblers
   const T = new Tumblers(land, level, obstacles, breeze, homes.tumblers), home = T.range.home, moods = new Set<string>(), worst = { slide: 0, buried: 9, wet: 0, wall: -9, out: -9, near: 9, jump: 0 }, last = T.all.map((t) => ({ x: t.x, y: t.y, z: t.z, down: true, mood: t.mood }));
   let hops = 0, rolled = 0, most = 0, sounds = 0;
@@ -134,7 +165,7 @@ if (mine()) {
   check(moods.has('hop') && moods.has('roll') && moods.has('shake') && moods.has('sit'), `tumblers: on their own: ${[...moods].join(', ')}; ${hops} landings, rolled ${rolled.toFixed(0)} m, at most ${most.toFixed(1)} m/s, ${sounds} sounds`);
   // Among them, sitting still, on a day with little wind.
   gusts = 0.4;
-  const t0 = T.all.find((t) => t.atEase) ?? T.all[0], seat = T.range.pick(Math.random, t0, 4, 7, () => Math.random(), 60) ?? { x: t0.x + 5, z: t0.z };
+  const t0 = T.all.find((t) => t.atEase) ?? T.all[0], seat = T.range.pick(rnd, t0, 4, 7, rnd, 60) ?? { x: t0.x + 5, z: t0.z };
   sit(seat.x, seat.z);
   run(75, step);
   const around = T.all.filter((t) => away(t) < 3.2).length;
@@ -196,7 +227,7 @@ if (mine()) {
   const heath = land, few = crowns;
   const R = new Rays(heath, few, breeze), worst = { low: 99, out: -99, near: 99, high: -99, turn: 0, slow: 99, fast: 0 }, last = R.all.map((r) => ({ yaw: r.yaw }));
   let roof = R.air.base + W.rays.height[1];
-  for (let i = 0; i < 4000; i++) { const x = R.air.home.x + (Math.random() - 0.5) * 60, z = R.air.home.z + (Math.random() - 0.5) * 60; if (R.air.outside(x, z) < 0) roof = Math.max(roof, R.air.top(x, z) + W.rays.clearance); }
+  for (let i = 0; i < 4000; i++) { const x = R.air.home.x + (rnd() - 0.5) * 60, z = R.air.home.z + (rnd() - 0.5) * 60; if (R.air.outside(x, z) < 0) roof = Math.max(roof, R.air.top(x, z) + W.rays.clearance); }
   let calls = 0, passes = 0, nearest = 99, banked = 0, close = 0;
   for (const r of R.all) { r.onCall = () => { calls++; }; r.onPass = () => { passes++; }; }
   const step = () => {
@@ -216,7 +247,7 @@ if (mine()) {
   // Someone sits down where the sky is open.
   const home = R.air.home, open = (x: number, z: number) => { let high = 0; for (let a = 0; a < 12; a++) for (const d of [3, 6, 9]) high += Math.max(0, R.air.top(x + Math.sin(a * 0.524) * d, z + Math.cos(a * 0.524) * d) - heath.height(x, z) - 1); return high; };
   let seat = { x: home.x, z: home.z };
-  for (let i = 0; i < 300; i++) { const p = { x: home.x + (Math.random() - 0.5) * home.radius * 1.3, z: home.z + (Math.random() - 0.5) * home.radius * 1.3 }; if (open(p.x, p.z) < open(seat.x, seat.z)) seat = p; }
+  for (let i = 0; i < 300; i++) { const p = { x: home.x + (rnd() - 0.5) * home.radius * 1.3, z: home.z + (rnd() - 0.5) * home.radius * 1.3 }; if (open(p.x, p.z) < open(seat.x, seat.z)) seat = p; }
   sit(seat.x, seat.z);
   visitor.y = heath.height(seat.x, seat.z);
   nearest = 99;

@@ -21,7 +21,7 @@
     "test:animals": "node tools/run-parallel.ts tools/test-animals.ts 3",
     "test:fish": "node tools/test-fish.ts",
     "test:touch": "node tools/test-touch.ts",
-    "test:newcomers": "node tools/run-parallel.ts tools/test-newcomers.ts 5",
+    "test:newcomers": "node tools/run-parallel.ts tools/test-newcomers.ts 6",
     "test:mood": "node tools/test-mood.ts",
     "test:islands": "node tools/test-islands.ts",
     "test:answers": "node tools/test-answers.ts",

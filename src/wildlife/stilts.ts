@@ -7,7 +7,12 @@ import { LEGS } from './striderBody.ts';
 
 /** Hind left, fore left, hind right, fore right. */
 const ORDER = [0.25, 0.75, 0, 0.5], SWING = 0.3;
+/** Braking is quicker than getting going. */
+const BRAKE = 1.3;
+/** How long it would go on before it starts to stop, and the time between two places it checks on the way, in seconds. */
+const AHEAD = 0.45, BEAT = 0.15;
 interface Step { from: Foot; t: number; seconds: number }
+export interface Motion { x: number; z: number; yaw: number; speed: number; turning: number }
 export interface Gait { turnRate: number; /** Length of a full stride: standing, and more for each m/s. */ stride: readonly number[]; /** Change of speed in m/s per second. */ change: number }
 
 export class Stilts {
@@ -25,6 +30,7 @@ export class Stilts {
   private readonly size: number;
   private readonly gait: Gait;
   private readonly aim: Foot = { x: 0, y: 0, z: 0, yaw: 0, tip: 0, ahead: 0, aside: 0 };
+  private readonly soon: Motion = { x: 0, z: 0, yaw: 0, speed: 0, turning: 0 };
   private phase: number;
 
   constructor(range: Range, x: number, z: number, yaw: number, size: number, gait: Gait, phase: number) {
@@ -48,15 +54,35 @@ export class Stilts {
     return out;
   }
 
-  update(dt: number, speed: number, yaw: number): void {
-    const { gait: g } = this, off = wrapAngle(yaw - this.yaw), want = clamp(off * 0.9, -g.turnRate, g.turnRate);
-    this.turning += (want - this.turning) * soon(dt, 0.6);
-    if (Math.abs(off) < 0.015 && Math.abs(this.turning) < 0.02) this.turning = 0;
+  /** The body turns and moves on. Walking and looking ahead share this, so that they always agree. */
+  private go(m: Motion, dt: number, speed: number, yaw: number): void {
+    const { gait: g } = this, off = wrapAngle(yaw - m.yaw), want = clamp(off * 0.9, -g.turnRate, g.turnRate);
+    m.turning += (want - m.turning) * soon(dt, 0.6);
+    if (Math.abs(off) < 0.015 && Math.abs(m.turning) < 0.02) m.turning = 0;
     const goal = speed * Math.max(0.1, Math.cos(Math.min(1.45, Math.abs(off)))) * (1 - Math.min(0.4, Math.abs(this.pitch))), change = g.change * dt;
-    this.speed += clamp(goal - this.speed, -change * 1.3, change);
-    this.yaw = wrapAngle(this.yaw + this.turning * dt);
-    this.x -= Math.sin(this.yaw) * this.speed * dt;
-    this.z -= Math.cos(this.yaw) * this.speed * dt;
+    m.speed += clamp(goal - m.speed, -change * BRAKE, change);
+    m.yaw = wrapAngle(m.yaw + m.turning * dt);
+    m.x -= Math.sin(m.yaw) * m.speed * dt;
+    m.z -= Math.cos(m.yaw) * m.speed * dt;
+  }
+
+  /** Whether it can go on like this for a moment and then come to a stop, with every place along its curve being `open`. */
+  foresees(speed: number, yaw: number, open: (m: Readonly<Motion>) => boolean): boolean {
+    const m = this.soon;
+    m.x = this.x; m.z = this.z; m.yaw = this.yaw; m.speed = this.speed; m.turning = this.turning;
+    for (let t = 0; t < AHEAD || m.speed > 0.05; t += BEAT) {
+      this.go(m, BEAT, t < AHEAD ? speed : 0, yaw);
+      if (!open(m)) return false;
+    }
+    return true;
+  }
+
+  /** How far it still gets when it stops now, in metres. */
+  get halt(): number { return this.speed * this.speed / (2 * BRAKE * this.gait.change); }
+
+  update(dt: number, speed: number, yaw: number): void {
+    const { gait: g } = this;
+    this.go(this, dt, speed, yaw);
 
     const stride = (g.stride[0] + g.stride[1] * this.speed) * this.size, rate = Math.max(this.speed / stride + Math.abs(this.turning) * 0.45, Math.abs(this.turning) * 0.95);
     if (rate > 0.03) this.phase += rate * dt;

@@ -23,8 +23,8 @@ export class Striders {
   private next = S.callEvery[0] * 0.4;
   private answers: { from: Strider; after: number }[] = [];
 
-  constructor(land: Land, level: WaterLevel, obstacles: readonly { x: number; z: number; r: number }[], home: Home = S.home) {
-    const range = this.range = new Range(land, level, home, obstacles, S.needs);
+  constructor(land: Land, level: WaterLevel, obstacles: readonly { x: number; z: number; r: number; roots?: number }[], home: Home = S.home) {
+    const range = this.range = new Range(land, level, home, obstacles.map((o) => ({ x: o.x, z: o.z, r: o.roots ?? o.r })), S.needs);
     this.centre = this.choose(home);
     const taken: Spot[] = [];
     this.all = S.size.map((size, i) => {

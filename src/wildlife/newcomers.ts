@@ -18,7 +18,7 @@ import { Tumblers } from './tumblers.ts';
 
 /** An animal within reach of a hand. False if it would rather not. */
 export interface Touchable { touched(visitor: Visitor): boolean }
-export interface Surroundings { land: Land; level: WaterLevel; obstacles: readonly { x: number; z: number; r: number }[]; /** Trunks that can be climbed around a home. */ trunks(home: Home, most: number): Trunk[]; /** Everything tall, for those who fly. */ crowns: readonly Crown[]; breeze: Breeze }
+export interface Surroundings { land: Land; level: WaterLevel; obstacles: readonly { x: number; z: number; r: number; roots?: number }[]; /** Trunks that can be climbed around a home. */ trunks(home: Home, most: number): Trunk[]; /** Everything tall, for those who fly. */ crowns: readonly Crown[]; breeze: Breeze }
 export type Homes = Partial<Record<'striders' | 'snails' | 'rays' | 'tumblers', Home>>;
 type Place = { x: number; y: number; z: number };
 

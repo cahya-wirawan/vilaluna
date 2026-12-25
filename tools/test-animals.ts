@@ -22,7 +22,9 @@ let failed = 0;
 const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fail'}  ${text}`); if (!ok) failed++; };
 
 const land = new Land(await unpackMap(new Uint8Array(await readFile(ASSETS + 'field.bin')).buffer, CONFIG.forest.fieldSize)), plan = JSON.parse(await readFile(ASSETS + 'forest.json', 'utf8')) as ForestPlan, { rocks } = JSON.parse(await readFile(ASSETS + 'rocks.json', 'utf8')) as { rocks: RockRow[] };
-const obstacles: Obstacle[] = [...obstaclesOf(plan, rocks), ...stoneBodies(stoneSpots((x, z) => land.height(x, z)))], before = performance.now(), paths = new Paths(land, obstacles), built = performance.now() - before;
+/** Milliseconds that this thread has worked. Other programs, and other parts of the test beside it, don't count. */
+const worked = () => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000; };
+const obstacles: Obstacle[] = [...obstaclesOf(plan, rocks), ...stoneBodies(stoneSpots((x, z) => land.height(x, z)))], before = worked(), paths = new Paths(land, obstacles), built = worked() - before;
 
 const DT = 1 / 60, calm = new Calm();
 const visitor: Visitor = { x: 1, y: land.height(1, 39.5), z: 39.5, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' };
@@ -100,12 +102,12 @@ const scenes: (() => void)[] = [
     let calls = 0, answers = 0, bites = 0, steps = 0, apart = 0, walked = 0;
     const was = herd.all.map((g) => ({ x: g.x, z: g.z }));
     for (const g of herd.all) { g.onHum = (_, answer) => { if (answer) answers++; else calls++; }; g.onBite = () => bites++; g.walker.onStep = () => steps++; }
-    const t0 = performance.now(), minutes = 8;
+    const t0 = worked(), minutes = 8;
     live(herd, minutes * 60, () => {
       herd.all.forEach((g, i) => { moods.set(g.mood, (moods.get(g.mood) ?? 0) + DT / 2); seen.add(`${Math.round(g.x / 4)},${Math.round(g.z / 4)}`); walked += Math.hypot(g.x - was[i].x, g.z - was[i].z); was[i] = { x: g.x, z: g.z }; });
       apart = Math.max(apart, Math.hypot(herd.all[0].x - herd.all[1].x, herd.all[0].z - herd.all[1].z));
     });
-    console.log(`      ${minutes} minutes: ${[...moods].map(([m, s]) => `${m} ${s.toFixed(0)} s`).join(', ')}; ${walked.toFixed(0)} m walked, ${steps} steps, ${bites} bites, ${((performance.now() - t0) / (minutes * 60 * 60)).toFixed(3)} ms per frame`);
+    console.log(`      ${minutes} minutes: ${[...moods].map(([m, s]) => `${m} ${s.toFixed(0)} s`).join(', ')}; ${walked.toFixed(0)} m walked, ${steps} steps, ${bites} bites, ${((worked() - t0) / (minutes * 60 * 60)).toFixed(3)} ms per frame`);
     check(calls >= 6 && answers >= calls - 2, `${calls} calls and ${answers} answers`);
     check(seen.size > 14, `they get around (${seen.size} different places)`);
     check(apart < 34, `they stay together (${apart.toFixed(0)} m apart at most)`);

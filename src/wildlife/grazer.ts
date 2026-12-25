@@ -75,7 +75,7 @@ export class Grazer {
 
   constructor(land: Land, paths: Paths, at: Spot & { yaw: number }, size: number, bold: boolean, rnd: () => number, gait: Gait = G.gait, skull?: number) {
     this.land = land; this.paths = paths; this.size = size; this.bold = bold; this.rnd = rnd;
-    this.walker = new Walker(land, at.x, at.z, at.yaw, size, gait);
+    this.walker = new Walker(land, at.x, at.z, at.yaw, size, gait, rnd());
     this.pose = new GrazerPose(size, gait.sink, skull);
     this.headroom = new Headroom(land, paths, size, this.pose.lip);
     this.head = new Swing(new Vector3(0, 2.3, -2.4), ROOT);

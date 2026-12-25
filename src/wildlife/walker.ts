@@ -46,7 +46,8 @@ export class Walker {
   private trot = 0;
   private run = 0;
 
-  constructor(land: Land, x: number, z: number, yaw: number, size: number, gait: Gait, phase = Math.random()) {
+  /** `phase`: where in its stride it begins, 0 to 1. */
+  constructor(land: Land, x: number, z: number, yaw: number, size: number, gait: Gait, phase: number) {
     this.phase = phase;
     this.gait = gait;
     this.land = land; this.x = x; this.z = z; this.yaw = yaw; this.size = size;

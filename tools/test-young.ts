@@ -184,8 +184,10 @@ const stories: (() => void)[] = [
     s.at(118, -40);
     s.run(150);
     check(s.young.doing === 'home' && Math.hypot(s.young.x - s.mother.x, s.young.z - s.mother.z) < 12, 'the friend is gone: it goes back to its mother');
-    // They hum from sixty metres away.
-    const hill = way(s.mother, { x: 1, z: -30 }).find((p) => Math.hypot(p.x - s.mother.x, p.z - s.mother.z) > 49) ?? { x: 1, z: -30 };
+    // They hum from sixty metres away. It hears its friend from a little farther than that, and wanders about at home until they do.
+    const { comes } = CONFIG.wildlife.grazers.young, off = (p: Spot) => Math.hypot(p.x - s.young.x, p.z - s.young.z);
+    let last: Spot = s.young;
+    const hill = way(s.young, { x: 1, z: -30 }).flatMap((p) => { const a = last, n = Math.ceil(Math.hypot(p.x - a.x, p.z - a.z)); last = p; return Array.from({ length: n }, (_, i) => ({ x: a.x + ((p.x - a.x) * (i + 1)) / n, z: a.z + ((p.z - a.z) * (i + 1)) / n })); }).find((p) => off(p) > comes - 10)!;
     s.at(hill.x, hill.z);
     const from = s.away();
     let left = 1e9;
