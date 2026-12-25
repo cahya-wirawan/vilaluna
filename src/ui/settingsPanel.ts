@@ -5,7 +5,7 @@ import type { WeatherMode } from '../world/weather.ts';
 import { choice, el, slider, toggle } from './dom.ts';
 
 const ACTIONS: [Action, string][] = [
-  ['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Step left'], ['right', 'Step right'], ['brisk', 'Walk faster'], ['sit', 'Sit and be still'], ['hum', 'Hum'], ['touch', 'Touch'],
+  ['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Step left'], ['right', 'Step right'], ['brisk', 'Walk faster'], ['sit', 'Sit and be still'], ['hum', 'Hum'], ['touch', 'Touch, like a left click'],
   ['photo', 'Photo mode'], ['journal', 'Field journal'], ['hold', 'Hold this time'], ['timeBack', 'Turn time back'], ['timeAhead', 'Turn time ahead'], ['rain', 'Start or stop rain'], ['stats', 'Statistics'],
 ];
 

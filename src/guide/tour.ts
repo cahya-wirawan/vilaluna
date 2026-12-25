@@ -129,7 +129,7 @@ function* greatTree(g: Guide): Act {
   yield* g.wait(3);
   yield* g.aim(bark(g, tree), 0.1);
   yield* upTo(g, tree, 'tree');
-  yield* g.say('A ring appears when something is close enough to touch. This key touches it.', 'touch');
+  yield* g.say('A ring appears when something is close enough to touch. This key touches it, and so does a left click.', 'touch');
   yield* g.touch('tree', bark(g, tree));
   yield* g.wait(0.7);
   yield* g.say('Light climbs from your hand up into the crown.');

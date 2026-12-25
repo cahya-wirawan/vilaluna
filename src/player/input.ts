@@ -4,6 +4,9 @@ import { settings, type Action } from '../core/settings.ts';
 /** Standard gamepad buttons for actions that happen once per press. */
 const PAD_BUTTONS: [Action, number][] = [['hold', 12], ['sit', 1], ['photo', 3], ['touch', 2], ['journal', 8]];
 
+/** The left mouse button, among the keys that are down. */
+const CLICK = 'click';
+
 /** Someone else holds the controls: the guided walk. Its wishes, in the same terms as those of keys, mouse and sticks. */
 export interface Pilot {
   /** Radians to turn in this frame. */
@@ -77,6 +80,13 @@ export class Input {
       this.dragging = true;
     });
     addEventListener('pointerup', () => { this.dragging = false; });
+    // While the game has the mouse, a left click touches, as the key does. The click that gives it the mouse does not.
+    addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || !this.active || this.pilot || !this.locked) return;
+      this.listeners.get('touch')?.();
+      this.down.add(CLICK);
+    });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.down.delete(CLICK); });
     addEventListener('pointermove', (e) => {
       if (!this.active || !(this.locked || this.dragging)) return;
       if (this.skipMove > 0) { this.skipMove--; return; }
@@ -120,7 +130,7 @@ export class Input {
     this.y = Number(this.held('forward')) - Number(this.held('back'));
     this.brisk = this.held('brisk');
     this.hum = this.held('hum');
-    this.touch = this.held('touch');
+    this.touch = this.held('touch') || this.down.has(CLICK);
     this.lift = 0;
     this.time = Number(this.held('timeAhead')) - Number(this.held('timeBack'));
 

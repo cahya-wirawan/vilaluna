@@ -239,12 +239,15 @@ const start = async (): Promise<void> => {
 
   // The great sky ray. It never asks for anything, so the notes only say what it does.
   let offered = 0, asked = -1e9, up = 0;
-  const touchKey = () => { const [key] = settings.values.keys.touch; return key ? keyName(key) : 'the touch key'; };
+  const touchKey = () => { const [key] = settings.values.keys.touch; return key ? `Press ${keyName(key)} or click` : 'Click'; };
   const stepOff = () => {
     if (riding.state !== 'air') return;
-    if (performance.now() - asked < 4000) return riding.leave();
+    // A double click is one wish, not two.
+    const since = performance.now() - asked;
+    if (since < CONFIG.touch.rest * 1000) return;
+    if (since < 4000) return riding.leave();
     asked = performance.now();
-    ui.note(`Press ${touchKey()} once more to get off here`, 4);
+    ui.note(`${touchKey()} once more to get off here`, 4);
   };
   touching.offers = (eye, look) => riding.offers(eye, look);
   touching.onRide = () => { if (riding.board()) great.call('touch', 3); };

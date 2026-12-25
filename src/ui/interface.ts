@@ -94,7 +94,7 @@ export class Interface {
   private drawKeys(): void {
     const keys = (a: Action) => settings.values.keys[a].map(keyName).join(' or ') || 'no key', first = (a: Action) => (settings.values.keys[a][0] ? keyName(settings.values.keys[a][0]) : '?');
     const rows: [string, string][] = [
-      [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still'], [keys('hum'), 'hum'], [keys('touch'), 'touch what is close, catch, plant or throw a seed, climb on, get off'], [keys('photo'), 'photo mode'], [keys('journal'), 'field journal, and in photo mode: keep the picture there'],
+      [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still'], [keys('hum'), 'hum'], [settings.values.keys.touch.length ? `${keys('touch')} or left click` : 'Left click', 'touch what is close, catch, plant or throw a seed, climb on, get off'], [keys('photo'), 'photo mode'], [keys('journal'), 'field journal, and in photo mode: keep the picture there'],
       [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],
       ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, View for the journal, direction pad for time'],
     ];
@@ -174,8 +174,8 @@ export class Interface {
 
   /** The key, and for special things also what they do, until they have been touched once. */
   private lesson(kind: string): string {
-    const what = this.known.has(kind) && kind !== 'ride' ? undefined : PROMISES[kind], key = settings.values.keys.touch[0];
-    return [key && (what || this.lessons > 0) ? keyName(key) : '', what ?? ''].filter(Boolean).join('  ');
+    const what = this.known.has(kind) && kind !== 'ride' ? undefined : PROMISES[kind], [key] = settings.values.keys.touch;
+    return [what || this.lessons > 0 ? (key ? `${keyName(key)} or click` : 'Click') : '', what ?? ''].filter(Boolean).join('  ');
   }
 
   /** Something was touched. */

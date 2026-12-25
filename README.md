@@ -34,7 +34,7 @@ The sound starts when you enter. Headphones are worth it.
 | `Shift` | Walk faster |
 | `C` or `Space` | Sit down and be still; any step stands you up again |
 | `H` | Hum; hold it for a longer note |
-| `E` | Touch what is close, catch, plant or throw a seed, climb on, get off |
+| `E` or left click | Touch what is close, catch, plant or throw a seed, climb on, get off |
 | `P` | Photo mode |
 | `J` | Open the field journal; in photo mode, keep the picture in it |
 | `K` `L` | Turn the time of day back or ahead |
