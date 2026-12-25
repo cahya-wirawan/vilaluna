@@ -26,9 +26,18 @@ type Vec4 = Node<'vec4'>;
 type Float = Node<'float'>;
 
 const F = CONFIG.forest;
+/** The rim of a leaf, as the shader counts it from the stalk. The outlines in plantField.ts end here. */
+const LEAF_RIM = 1.09;
 const PI_INVERSE = 1 / Math.PI;
 export const colour = (hex: string) => uniform(new Color(hex)) as unknown as Vec3;
 export const attr = <T extends 'vec2' | 'vec3' | 'vec4'>(name: string, type: T) => attribute(name, type) as unknown as Node<T>;
+/**
+ * Smooth edges are sampled at the middle of a pixel, even where that lies outside a leaf seen nearly edge-on. Whatever is handed
+ * from the corners to the pixels then runs far past its range, and `rim³` turns into a white spark that lasts one frame. So
+ * everything that light depends on is held within what the corners can really say.
+ */
+export const within = <T extends Float | Vec3>(v: T, most = 1): T => (v as unknown as Float).clamp(0, most) as unknown as T;
+
 export const passed = <T extends 'float' | 'vec2' | 'vec3' | 'vec4'>(type: T, name: string) => varyingProperty(type, name) as unknown as Node<T> & { assign(v: unknown): void };
 
 export interface PlantShading {
@@ -151,7 +160,7 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     const hue0 = vLook.x, random = vLook.y, fan = vFan;
     const toEye = cameraPosition.sub(positionWorld).toVar(), range = toEye.length().toVar();
     const fine = smoothstep(4, 15, range).oneMinus();
-    const q = fan.sub(vec2(0, 0.16)), spread = q.length().div(0.82).toVar();
+    const q = fan.sub(vec2(0, 0.16)), spread = within(q.length().div(0.82) as Float, LEAF_RIM).toVar();
     // Pleats run from the stalk to the rim, like the ribs of a folding fan.
     const angle = q.x.div(q.y.abs().add(q.length()).max(0.02)); // half-angle tangent, cheaper than atan
     const pleat = sin(angle.mul(46)).toVar();
@@ -334,25 +343,26 @@ export const createGrassMaterial = ({ atmosphere, wind, noise, field, waves, gar
     vNight.assign(waves.around(xz, 0).add(lightRings.at(vec3(xz.x, ground.r, xz.y)).mul(CONFIG.rings.ground)).add(colour(CONFIG.hum.colour).mul(humField.passing(xz)).mul(atmosphere.stars.mul(0.7).add(0.3)).mul(CONFIG.hum.ring)).add(colour(CONFIG.floor.print.colour).mul(touch.w.mul(waves.amount))));
     const light = smoothstep(0.46, 0.68, wide.g.mul(0.6).add(mid.r.mul(0.4))).toVar();
     vTint.assign(regional(mix(colour(G.mossDeep), colour(G.mossFresh), light), light, fen.max(lawn.mul(0.45)), moor));
-    // At night some tufts carry a light in their tips. On the moor every gust wakes more of them.
-    const awake = step(mix(0.8, 0.62, fen.max(lawn)).sub(moor.mul(gust).mul(0.55)), r1.mul(7.13).fract()).mul(sin(time.mul(r2.mul(0.8).add(0.5)).add(r3.mul(6.283))).mul(0.35).add(0.65));
+    // At night some tufts carry a light in their tips. On the moor a gust wakes more of them. They come and go softly: a light that
+    // is simply switched on and off looks like flicker once a whole meadow does it.
+    const own = r1.mul(7.13).fract().sub(mix(0.8, 0.62, fen.max(lawn))).toVar(), awake = step(0, own).max(smoothstep(0, 0.4, own.add(gust.mul(0.55))).mul(moor)).mul(breathe(time, r3));
     vTip.assign(nightHue(xz.x, ground.r, shadeOf(xz, r4)).mul(awake).mul(atmosphere.stars).mul(CONFIG.night.grass));
     normalLocal.assign(n);
     return vec3(xz.x.add(flat.x), ground.r.sub(0.02).add(up.mul(tall).mul(up.mul(0.22).oneMinus()).mul(bent.mul(0.76).oneMinus())).sub(push.mul(bent.oneMinus()).mul(0.35)), xz.y.add(flat.y));
   })();
 
-  const leafy = mix(vTint, vec3(0.2, 0.4, 0.13), 0.22);
-  const blade = leafy.mul(vLook.x.mul(0.92).add(0.42)).mul(vLook.z.mul(0.5).add(0.8)).add(vec3(0.06, 0.1, 0.03).mul(vLook.x.pow(3)));
+  const leafy = mix(vTint, vec3(0.2, 0.4, 0.13), 0.22), height = within(vLook.x as Float);
+  const blade = leafy.mul(height.mul(0.92).add(0.42)).mul(vLook.z.mul(0.5).add(0.8)).add(vec3(0.06, 0.1, 0.03).mul(height.pow(3)));
   m.colorNode = vec4(mix(blade, colour(F.grass.plume), smoothstep(0.45, 1, vLook.x).mul(vLook.w).mul(0.8)), 1);
   m.normalNode = cameraViewMatrix.mul(vec4(vNormal.normalize(), 0)).xyz.normalize();
   m.roughnessNode = mix(float(0.75), float(0.35), wetness);
-  m.aoNode = vLook.x.mul(0.5).add(0.5).mul(vLook.y.mul(0.36).oneMinus());
-  m.emissiveNode = vTint.mul(colour(G.leafLightColour)).mul(vLook.y.mul(vLook.x.mul(0.7).add(0.3)).mul(G.leafLight * 0.7).mul(atmosphere.daylight))
-    .add(mix(vTint, vec3(dot(vTint, vec3(0.3, 0.6, 0.1))), 0.35).mul(vNight).mul(vLook.x.mul(1.1).add(0.3)).mul(CONFIG.waves.ground)).add(vTip.mul(smoothstep(0.35, 1, vLook.x)));
+  m.aoNode = height.mul(0.5).add(0.5).mul(vLook.y.mul(0.36).oneMinus());
+  m.emissiveNode = vTint.mul(colour(G.leafLightColour)).mul(vLook.y.mul(height.mul(0.7).add(0.3)).mul(G.leafLight * 0.7).mul(atmosphere.daylight))
+    .add(mix(vTint, vec3(dot(vTint, vec3(0.3, 0.6, 0.1))), 0.35).mul(vNight).mul(height.mul(1.1).add(0.3)).mul(CONFIG.waves.ground)).add(vTip.mul(smoothstep(0.35, 1, vLook.x)));
   m.receivedShadowPositionNode = positionWorld.add(atmosphere.lampDirection.mul(0.05));
   m.transmission = ({ lightDirection, lightColor }) => {
     const glare = dot(positionViewDirection, lightDirection).negate().max(0).pow(4);
-    return lightColor.mul(vTint).mul(vec3(1.1, 1.45, 0.6)).mul(vLook.x).mul(glare.mul(0.9).add(0.16)).mul(PI_INVERSE);
+    return lightColor.mul(vTint).mul(vec3(1.1, 1.45, 0.6)).mul(height).mul(glare.mul(0.9).add(0.16)).mul(PI_INVERSE);
   };
   return m;
 };

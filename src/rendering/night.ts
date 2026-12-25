@@ -10,6 +10,8 @@ type Vec3 = Node<'vec3'>;
 type Float = Node<'float'>;
 type Family = [Vec3, Vec3, Vec3];
 const N = CONFIG.night, C = N.colours;
+/** In radians per second. */
+const BREATH = { quick: (Math.PI * 2) / N.breathSeconds[0], slow: (Math.PI * 2) / N.breathSeconds[1] };
 const family = (list: string[]) => list.map((hex) => uniform(new Color(hex))) as unknown as Family;
 const terraces = family(C.terraces), fen = family(C.fen), moor = family(C.moor), aloft = family(C.aloft);
 
@@ -49,4 +51,5 @@ export const nightColour = (x: number, y: number, t: number): Color => {
 };
 
 /** Slow breathing of a light, 0.35..1. Every plant has its own rhythm. */
-export const breathe = (time: Float, individual: Float): Float => sin(time.mul(fract(individual.mul(7.7)).mul(0.35).add(0.35)).add(individual.mul(40))).mul(0.32).add(0.68) as unknown as Float;
+export const breathe = (time: Float, individual: Float): Float =>
+  sin(time.mul(fract(individual.mul(7.7)).mul(BREATH.quick - BREATH.slow).add(BREATH.slow)).add(individual.mul(40))).mul(0.32).add(0.68) as unknown as Float;

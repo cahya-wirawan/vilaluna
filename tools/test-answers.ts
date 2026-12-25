@@ -89,6 +89,24 @@ for (const [way, speed] of [[rafts, CONFIG.player.walkSpeed], [[...rafts].revers
   worldTime.value = 160;
   wind.update();
   check(most <= 1.15 * wind.strength.value + 1e-6 && places.every((d) => wind.gustAt(110 + d, 0) === plain.gustAt(110 + d, 0)), `never stronger than ${most.toFixed(2)}, and afterwards everything is as before`);
+  // A gust that turns every half second makes all leaves shake, and at night the lights in them flicker.
+  const from = worldTime.value, spots = Array.from({ length: 30 }, (_, i) => ({ x: (i * 37) % 110 - 50, z: (i * 53) % 120 - 70, last: NaN, way: 0 }));
+  let turns = 0, day = 0, dark = 0;
+  for (let t = 0; t < 120; t += 0.1) {
+    worldTime.value = from + t;
+    for (const s of spots) {
+      const now = plain.gustAt(s.x, s.z), step = now - s.last;
+      if (Math.abs(step) > 0.01 && Math.sign(step) !== s.way) { turns++; s.way = Math.sign(step); }
+      s.last = now;
+      day += now;
+      plain.night.value = 1;
+      dark += plain.gustAt(s.x, s.z);
+      plain.night.value = 0;
+    }
+  }
+  const pace = turns / spots.length / 2;
+  check(pace > 5 && pace < 35, `the wind turns ${pace.toFixed(0)} times a minute, softly enough for the lights in the leaves`);
+  check(Math.abs(dark / day - CONFIG.forest.wind.atNight) < 0.01, `after dark ${((100 * dark) / day).toFixed(0)}% of the breeze is left`);
 }
 
 // 4. Who answers.

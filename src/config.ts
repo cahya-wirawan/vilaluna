@@ -286,9 +286,18 @@ export const CONFIG = {
       towardsDeg: -62,
       gustMetres: 48,
       gustSpeed: 2.6,
+      /**
+       * How much of its fine grain a gust leaves out: the mip levels of the noise for the wide and for the fine part of it. At 0
+       * the wind turns twice a second, every leaf shakes, and the lights in them flicker at night. At these it turns three seconds apart.
+       */
+      gustSoftness: [4, 5],
+      /** What is left of the breeze after dark, when every leaf that shakes also makes its light flicker. Gusts that someone calls keep their strength. */
+      atNight: 0.45,
       trunkSway: 0.011,
       branchSway: 0.055,
       flutter: 0.34,
+      /** Radians per second: the slowest leaf, and what the quickest adds. */
+      flutterPace: [2.1, 1.5],
     },
     /** Leaves turn toward the sun: the quickest and slowest ones take this many seconds. */
     leafTurnSeconds: [5, 16],
@@ -694,6 +703,8 @@ export const CONFIG = {
    * them. All strengths are those of deep night, and fade with the stars.
    */
   night: {
+    /** Seconds that the light in a plant takes to swell and fade again: the quickest and the slowest of them. */
+    breathSeconds: [14, 30],
     colours: {
       terraces: ['#17d9a8', '#2f7bff', '#ff4aa6'],
       fen: ['#12e6c4', '#2a78ff', '#a03cff'],

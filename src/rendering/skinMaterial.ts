@@ -6,13 +6,14 @@ import { CONFIG } from '../config.ts';
 import { wetness } from './groundMaterial.ts';
 import { humField } from './humField.ts';
 import { breathe, nightHue, shadeOf } from './night.ts';
-import { attr, colour, instance, lit, passed, standsClear, thin, type PlantShading } from './plantMaterials.ts';
+import { attr, colour, instance, lit, passed, standsClear, thin, within, type PlantShading } from './plantMaterials.ts';
 import { touchField } from './touchField.ts';
 import { touchLight } from './touchLight.ts';
 import { TranslucentMaterial } from './translucent.ts';
 import { worldTime as time } from './worldTime.ts';
 
 type Float = Node<'float'>;
+type Vec3 = Node<'vec3'>;
 const K = CONFIG.forest.skin;
 
 /**
@@ -60,7 +61,7 @@ export const createSkinMaterial = ({ atmosphere, wind, waves }: PlantShading): T
 
   const outNormal = property('vec3', 'skinNormalOut'), outThrough = property('vec3', 'skinThrough'), outNight = property('vec3', 'skinNight'), outRough = property('float', 'skinRough'), outMask = property('vec3', 'skinMask');
   m.colorNode = Fn(() => {
-    const base = vTint.xyz.toVar(), glow = vTint.w, edge = vVein.x, skin = vVein.z.clamp(0, 1).toVar(), toEye = cameraPosition.sub(positionWorld).toVar(), range = toEye.length().toVar();
+    const base = within(vTint.xyz as Vec3, 1.4).toVar(), glow = within(vTint.w as Float).toVar(), edge = within(vVein.x as Float).toVar(), skin = vVein.z.clamp(0, 1).toVar(), toEye = cameraPosition.sub(positionWorld).toVar(), range = toEye.length().toVar();
     // Veins fork halfway to the rim. They fade out where they would be thinner than a pixel.
     const fade = (w: Float) => smoothstep(0.5, 0.16, w);
     const r = vVein.y.toVar(), w = fwidth(r).toVar(), line = (p: Float, wide: number) => smoothstep(float(wide).add(w), float(wide * 0.35), p.fract().sub(0.5).abs().sub(0.5).abs());

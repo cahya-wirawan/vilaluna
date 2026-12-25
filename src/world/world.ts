@@ -334,6 +334,7 @@ export class World {
     humField.update();
     touchLight.update();
     lightRings.update();
+    this.wind.night.value = this.night;
     this.wind.update();
     this.stones.update(dt);
     this.cave.update(camera.position, dt);
