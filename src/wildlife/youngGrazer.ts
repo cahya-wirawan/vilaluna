@@ -30,7 +30,7 @@ export class YoungGrazer extends Grazer {
   private mother!: Grazer;
   private grown: readonly Grazer[] = [];
   /** Seconds until each of these may happen again. */
-  private readonly rests = { hum: 0, hand: 0, scare: 0, sing: 0, plan: 0, play: 12, look: 4, note: 0 };
+  private readonly rests = { hum: 0, hand: 0, scare: 0, sing: 0, plan: 0, dodge: 0, play: 12, look: 4, note: 0 };
   /** A hum of its own: seconds until it begins, and how long it lasts. */
   private tune: { wait: number; since: number; seconds: number } | null = null;
   private search: { steps: Generator<void, Spot[] | null>; then: (path: Spot[] | null) => void } | null = null;
@@ -92,7 +92,7 @@ export class YoungGrazer extends Grazer {
     this.think();
     this.decide(visitor, away);
 
-    if (this.path.length === 0) this.dodge();
+    if (this.path.length === 0) this.dodge(visitor, away);
     let speed = 0;
     switch (this.doing) {
       case 'home': speed = this.atHome(dt, visitor, away); break;
@@ -130,7 +130,7 @@ export class YoungGrazer extends Grazer {
     this.show = Y.showEvery[0];
     this.trail.length = 0;
     this.joined = false;
-    Object.assign(this.rests, { hum: 0, hand: 0, scare: 0, sing: 0, plan: 0, play: 12, look: 4, note: 0 });
+    Object.assign(this.rests, { hum: 0, hand: 0, scare: 0, sing: 0, plan: 0, dodge: 0, play: 12, look: 4, note: 0 });
     if (spot) this.walker.place(spot.x, spot.z, mother.walker.yaw);
   }
 
@@ -306,13 +306,24 @@ export class YoungGrazer extends Grazer {
   }
 
   private hide(visitor: Visitor): number {
-    const m = this.mother, w = this.walker;
+    const w = this.walker;
     if (this.path.length) return this.travel(Y.play + 0.4);
-    const spot = { x: m.x + ((m.x - visitor.x) / (apart(m, visitor) || 1)) * 2.4, z: m.z + ((m.z - visitor.z) / (apart(m, visitor) || 1)) * 2.4 };
+    const spot = this.shelter(visitor);
     if (apart(w, spot) > 2 && this.rests.plan < 0) { this.rests.plan = 1; this.plan(this.paths.nearest(spot, w, 4)); }
     this.lookAt(visitor, 1);
     if (this.moodFor > 4.5 && (visitor.alarm < 0.15 || apart(w, visitor) > 16) && !this.search) this.go(this.friend ? 'follow' : 'home');
     return 0;
+  }
+
+  /** The place at its mother's side that is best hidden from the player. Never where she is about to walk. */
+  private shelter(visitor: Visitor): Spot {
+    const m = this.mother, away = Math.atan2(m.x - visitor.x, m.z - visitor.z);
+    let best: Spot = this.walker, least = Infinity;
+    for (let i = -4; i <= 4; i++) {
+      const a = away + i * 0.42, p = { x: m.x + Math.sin(a) * 2.4, z: m.z + Math.cos(a) * 2.4 }, cost = Math.abs(i) * 0.3 + apart(this.walker, p) * 0.2;
+      if (cost < least && this.paths.free(p.x, p.z) && !this.crowded(p) && !this.ahead(p)) { best = p; least = cost; }
+    }
+    return best;
   }
 
   private come(visitor: Visitor, away: number): number {
@@ -601,16 +612,20 @@ export class YoungGrazer extends Grazer {
     return out;
   }
 
-  /** Steps out of the way of a grown one that comes too close: away from it, and rather ahead than back. */
-  private dodge(): boolean {
+  /** Whether a grown one is about to walk over this place. */
+  private ahead(p: Spot, room = 0): boolean { return this.grown.some((g) => g.bound && g.aside(p, 3.5) < CONFIG.wildlife.grazers.child.clear + room); }
+
+  /** Steps out of the way of a grown one that comes too close: away from it, rather ahead than back, and never into the face of the player. */
+  private dodge(visitor: Visitor, away: number): boolean {
     const w = this.walker;
-    if (this.rests.plan > 0 || !this.crowded(w, this.grown.some((g) => g.walker.speed > 0.1) ? 0.3 : 0.12)) return false;
-    this.rests.plan = 0.6;
+    if (this.rests.dodge > 0 || !(this.ahead(w) || this.crowded(w, this.grown.some((g) => g.walker.speed > 0.1 || Math.abs(g.walker.turning) > 0.1) ? 0.3 : 0.12))) return false;
+    this.rests.dodge = 0.6;
     let near = Infinity, out = 0, best: Spot | null = null, least = Infinity;
     for (const b of this.bodies()) { const d = Math.hypot(w.x - b.x, w.z - b.z) - b.r; if (d < near) { near = d; out = Math.atan2(b.x - w.x, b.z - w.z); } }
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2, p = { x: w.x - Math.sin(a) * 1.9, z: w.z - Math.cos(a) * 1.9 }, cost = Math.abs(wrapAngle(a - out)) * 1.5 + Math.abs(wrapAngle(a - w.yaw));
-      if (cost < least && !this.crowded(p, 0.35) && this.paths.clear(w, p)) { best = p; least = cost; }
+      if (away < 6 && apart(p, visitor) < Math.min(away + 0.1, Y.distance[1])) continue;
+      if (cost < least && !this.crowded(p, 0.35) && !this.ahead(p, 0.1) && this.paths.clear(w, p)) { best = p; least = cost; }
     }
     if (best) this.set([best]);
     return best !== null;

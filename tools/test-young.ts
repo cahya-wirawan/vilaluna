@@ -268,6 +268,48 @@ const stories: (() => void)[] = [
     check(under * DT < 4, `someone walks to and fro near it: it keeps out of their way (${(under * DT).toFixed(1)} s too close)`);
     s.report('near someone who walks about');
   },
+  () => {
+    // Someone rushes at the grown ones, again and again. The young one hides behind its mother, and she walks off, away from the haste.
+    let over = 0, least = 9, hid = 0;
+    for (let k = 0; k < 6; k++) {
+      const s = story(), { all } = s.herd, v = s.visitor;
+      const watch = () => {
+        let gap = 9;
+        for (const g of all) for (const along of [-0.95, 0, 0.95]) gap = Math.min(gap, Math.hypot(g.x + Math.sin(g.walker.yaw) * along * g.size - s.young.x, g.z + Math.cos(g.walker.yaw) * along * g.size - s.young.z) - 0.62 * g.size);
+        if (gap < -0.05) over += DT;
+        least = Math.min(least, gap);
+      };
+      for (let n = 0; n < 6; n++) {
+        const g = all[n % 2], a = k * 1.1 + n * 2.3;
+        s.at(-40, -50); s.run(26 + k * 3, watch);
+        s.at(g.x + Math.sin(a) * 8, g.z + Math.cos(a) * 8);
+        for (let t = 0; t < 12; t += DT) {
+          const dx = g.x - v.x, dz = g.z - v.z, d = Math.hypot(dx, dz), on = d > 3 ? 3.5 * DT : 0;
+          v.speed = 3.5; s.at(v.x + (dx / d) * on, v.z + (dz / d) * on);
+          s.run(DT / 2, watch);
+        }
+        v.speed = 0;
+      }
+      hid += s.did.get('hide') ?? 0;
+    }
+    check(hid > 60 && over < 0.3, `someone rushes at them: no grown one walks through the young one that hides (${over.toFixed(1)} s in ${hid.toFixed(0)} s, ${least.toFixed(2)} m at least)`);
+  },
+  () => {
+    // Someone sits near the grown ones, with the young one beside them, right where its mother wants to go.
+    let longest = 0, visits = 0;
+    for (let k = 0; k < 8; k++) {
+      const s = story(0.8), since = s.herd.all.map((g) => ({ x: g.x, z: g.z, t: 0 }));
+      for (let n = 0; n < 3; n++) {
+        const m = s.herd.all[n % 2], a = k * 0.8 + n * 2.1, seat = wide.nearest({ x: m.x + Math.sin(a) * 11, z: m.z + Math.cos(a) * 11 }, m, 5);
+        if (!seat) continue;
+        s.at(seat.x, seat.z); s.visitor.sitting = true;
+        s.run(75, () => s.herd.all.forEach((g, i) => { const o = since[i]; if (g.bound && Math.hypot(g.x - o.x, g.z - o.z) < 0.4) longest = Math.max(longest, (o.t += DT)); else since[i] = { x: g.x, z: g.z, t: 0 }; }));
+        if (s.herd.all.some((g) => Math.hypot(g.x - seat.x, g.z - seat.z) < 7.5)) visits++;
+        s.visitor.sitting = false;
+      }
+    }
+    check(visits > 12 && longest < 24, `someone sits with the young one: the grown ones come too, and never get stuck behind it or each other (${visits} visits, ${longest.toFixed(1)} s at most)`);
+  },
 ];
 stories.forEach((run, i) => { if (i % parts === part - 1) run(); });
 console.log(failed ? `${failed} failed` : 'all passed');

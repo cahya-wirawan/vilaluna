@@ -883,6 +883,10 @@ export const CONFIG = {
       nearestTouch: 0.75,
       /** Distances in metres at which simpler bodies take over. */
       lod: [11, 40],
+      /** With another one in its way it stays where it is after the first number of seconds, and tries again after the second. */
+      patience: [3, 9],
+      /** Metres between the flanks of a grown one on its way and the young one: here the grown one stops, here it begins to slow down, and within this the young one steps aside. */
+      child: { stop: 0.15, slow: 0.5, clear: 0.55 },
       /** The young one. It is shy at first, and gets to know someone who sits still and hums. */
       young: {
         size: 0.5,

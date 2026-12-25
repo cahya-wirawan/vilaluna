@@ -43,8 +43,8 @@ export class Herd {
     const drift = 1 - Math.exp(-dt / G.home.driftSeconds);
     this.home.x += (visitor.x - this.home.x) * drift;
     this.home.z += (visitor.z - this.home.z) * drift;
-    a.update(dt, visitor, b, this.home);
-    b.update(dt, visitor, a, this.home);
+    a.update(dt, visitor, b, this.home, this.young);
+    b.update(dt, visitor, a, this.home, this.young);
     this.young?.live(dt, friend, a, this.all);
     this.next -= dt;
     if (this.answer) {

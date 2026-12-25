@@ -63,6 +63,10 @@ export class Grazer {
   private arch = 0;
   private drag = 0;
   protected replan = 0;
+  /** Seconds that it has been on its way. */
+  private going = 0;
+  /** Seconds that another one has stood in its way. */
+  private held = 0;
   /** No way to the visitor was found. It looks for one again at this time, not in every frame. */
   private askAgain = 0;
   protected home: Spot = G.home;
@@ -94,6 +98,13 @@ export class Grazer {
     return { calls, loud: calls ? smooth(this.humAt - 0.3, this.humAt + 1.2, this.moodFor) * smooth(this.humAt + this.humFor + 0.4, this.humAt + this.humFor - 1.4, this.moodFor) : 0 };
   }
 
+  /** On its way somewhere. Not when it finds at once that it is there already. */
+  get bound(): boolean { return this.path.length > 0 && this.going > 0.15; }
+  /** Metres between a place and the strip of ground that it is about to walk over, up to `far` body units ahead. */
+  aside(p: Spot, far: number): number {
+    const w = this.walker, c = Math.cos(w.yaw), s = Math.sin(w.yaw), x = p.x - w.x, z = p.z - w.z, on = clamp(-(x * s + z * c), 1.2 * this.size, far * this.size);
+    return Math.hypot(x + s * on, z + c * on) - 0.62 * this.size;
+  }
   /** Free to answer a call. */
   get atEase(): boolean { return this.mood === 'graze' || this.mood === 'wander' || this.mood === 'watch' || (this.mood === 'visit' && this.path.length === 0); }
 
@@ -122,7 +133,8 @@ export class Grazer {
     return true;
   }
 
-  update(dt: number, visitor: Visitor, other: Grazer, home: Spot): void {
+  /** `child`: someone small whom it takes care not to step on. */
+  update(dt: number, visitor: Visitor, other: Grazer, home: Spot, child: Spot | null = null): void {
     this.home = home;
     this.clock += dt;
     this.moodFor += dt;
@@ -164,12 +176,15 @@ export class Grazer {
       else if (this.mood !== 'watch' && this.lookAgain < 0 && away < G.lookWithin && visitor.speed > 0.4) this.begin('watch', 2.6 + this.rnd() * 2.2);
     }
 
-    // Wait for anyone standing in the way.
+    this.going = this.path.length ? this.going + dt : 0;
+    // Wait for anyone standing in the way. If they stay there, this is far enough.
     if (speed > 0) {
-      const nose = 2.1 * this.size, fx = w.x - Math.sin(w.yaw) * nose, fz = w.z - Math.cos(w.yaw) * nose;
-      if (Math.hypot(visitor.x - fx, visitor.z - fz) < 1.7) speed = 0;
-      const d = Math.hypot(other.x - fx, other.z - fz);
-      if (d < 2.3 && this.bold !== (other.mood === 'visit')) speed *= smooth(1.4, 2.3, d);
+      const nose = 2.1 * this.size, fx = w.x - Math.sin(w.yaw) * nose, fz = w.z - Math.cos(w.yaw) * nose, d = Math.hypot(other.x - fx, other.z - fz);
+      let gives = child ? smooth(G.child.stop, G.child.slow, this.aside(child, 2.6)) : 1;
+      if (d < 2.3 && this.bold !== (other.mood === 'visit')) gives *= smooth(1.4, 2.3, d);
+      this.held = gives < 0.3 ? this.held + dt : 0;
+      speed *= Math.hypot(visitor.x - fx, visitor.z - fz) < 1.7 ? 0 : gives;
+      if (this.held > G.patience[0]) { this.held = 0; this.path = []; this.replan = G.patience[1]; speed = 0; }
     }
     // Turn first, then go on, where a wide curve would lead into a trunk.
     if (speed > 0 && this.face !== null && Math.abs(wrapAngle(this.face - w.yaw)) > 0.25) {
