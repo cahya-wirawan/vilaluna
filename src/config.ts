@@ -410,6 +410,20 @@ export const CONFIG = {
     back: 1.1,
     /** Light around someone who carries a seed. */
     lantern: { radius: 4.2, strength: 0.6 },
+    /** Seconds that a caught seed takes to float into the hand, and how high it swings on the way, as a share of the distance. */
+    catch: { seconds: 0.9, swing: 0.16 },
+    /** A seed that is thrown: how far it goes, in metres; the seconds it takes, plus some for each metre, plus some when thrown upwards; and how it falls. */
+    flight: {
+      reach: 8, seconds: [0.6, 0.12, 0.6], gravity: 3.6, fastest: 6,
+      /** Half its thickness; how level ground has to be for it to stay there; the share of its speed that is left after it met a trunk or a wall, and after how many steps against one it stays there. */
+      radius: 0.05, level: 0.6, keeps: 0.3, touches: 150,
+      /** It is given up after this many seconds in the air. */
+      longest: 14,
+      /** Seconds that it lies where it can't grow, and its size there. */
+      lies: 120, size: 0.045,
+      /** On ground that is taken it looks for a free spot, this many metres around. */
+      around: [0.35, 0.7],
+    },
   },
   stillness: {
     eyeHeight: 0.95,

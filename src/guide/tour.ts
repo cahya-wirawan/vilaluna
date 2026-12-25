@@ -43,6 +43,16 @@ const ground = (g: Guide): Place | null => {
   }
   return spots.sort((a, b) => a.turn - b.turn)[0]?.at ?? null;
 };
+/** Green ground a few steps away, in plain sight, for a seed that is thrown. */
+const clearing = (g: Guide): Place | null => {
+  const { world, camera, touching } = g.game, c = camera.position, f = feet(g), { yaw } = g.game.player.look, kind = touching.carried;
+  for (const i of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) for (const d of [4.6, 5.4, 3.9]) {
+    const a = yaw + i * 0.3, x = f.x - Math.sin(a) * d, z = f.z - Math.cos(a) * d, at = { x, y: world.garden.ground({ x, y: f.y + 0.4, z }), z };
+    const l = g.away(at), ahead = { x: (at.x - c.x) / l, y: (at.y - c.y) / l, z: (at.z - c.z) / l }, solid = world.physics.distance(c, ahead, l + 1, g.game.player.body.collider) ?? l;
+    if (kind && Math.abs(solid - l) < 0.4 && !touching.find(c, ahead, solid) && !world.planting.refuse(kind, at) && !world.plantsNear(at, 0.9).length) return at;
+  }
+  return null;
+};
 /** A place beside a trunk, between its roots, from where a hand reaches it. The one closest to the visitor. */
 const beside = (g: Guide, tree: Plant): Spot | null => {
   const { world, touching, player } = g.game, f = feet(g), own = player.body.collider, spots: Spot[] = [];
@@ -176,12 +186,14 @@ function* aSeed(g: Guide): Act {
     g.check('take the plant back', g.count('back') > back && planting.count === 0);
   }
   yield* g.wait(1.2);
-  yield* g.say('Press it with nothing in front of you, and the seed drifts away.', 'touch');
-  yield* g.aim({ yaw: player.look.yaw, pitch: 0.62 }, 0.05);
+  yield* g.say('You can also throw it. Look at green ground further away, and press the key.', 'touch');
+  const there = clearing(g);
+  yield* g.aim(there ?? { yaw: player.look.yaw, pitch: -0.2 }, 0.05);
   yield* g.until(() => touching.reach === null, 3);
   yield* g.tap('touch');
-  g.check('let the seed go', touching.carried === null);
-  yield* g.wait(2.4);
+  g.check('throw the seed', touching.carried === null);
+  if (there) g.check('it takes root where it lands', yield* g.until(() => planting.count > 0, 5));
+  yield* g.wait(2.6);
 }
 
 function* nightfall(g: Guide): Act {

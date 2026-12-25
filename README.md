@@ -32,7 +32,7 @@ The sound starts when you enter. Headphones are worth it.
 | `Shift` | Walk faster |
 | `C` or `Space` | Sit down and be still; any step stands you up again |
 | `H` | Hum; hold it for a longer note |
-| `E` | Touch what is close, catch or plant a seed, climb on, get off |
+| `E` | Touch what is close, catch, plant or throw a seed, climb on, get off |
 | `P` | Photo mode, which saves PNG pictures |
 | `K` `L` | Turn the time of day back or ahead |
 | `T` | Hold the time of day, or let it run again |
@@ -53,7 +53,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **The Windmoor:** a windy heath with sail trees, tumblers and a circle of singing stones.
 - **A hidden cave:** it's behind one of the waterfalls.
 
-Plants, stones and animals react when you touch them or hum. Seeds that you plant keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants, the places you've found and the young grazer's trust are saved in your browser only.
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants, the places you've found and the young grazer's trust are saved in your browser only.
 
 ## Browsers and speed
 
@@ -73,7 +73,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 74 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 14 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 15 test suites; the others are listed in [package.json](package.json) |
 
 `dist/` contains only static files, so any web host can serve it.
 

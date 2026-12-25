@@ -9,8 +9,10 @@ import { railAt, relay, singingRoots, stirred } from '../world/answers.ts';
 import type { Plant } from '../world/forestPlan.ts';
 import { heir, type Refusal } from '../world/growth.ts';
 import type { World } from '../world/world.ts';
+import { Flight, type Below } from './flight.ts';
 
 type Place = { x: number; y: number; z: number };
+type Physical = Parameters<World['physics']['hit']>[3];
 export type Reach =
   | { kind: 'animal'; at: Place; who: Touchable }
   | { kind: 'tree' | 'lantern' | 'sail' | 'flower' | 'globe' | 'fern' | 'raft' | 'sapling'; at: Place; plant: Plant }
@@ -36,27 +38,35 @@ export class Touching {
   onAnswer: AnswerSound = () => {};
   /** An animal turned away: the player has been too quick. */
   onShy: () => void = () => {};
-  /** A seed has come into the hand, or has left it: into the ground, or back into the air. */
-  onSeed: (kind: string, what: 'caught' | 'planted' | 'back' | 'free') => void = () => {};
+  /** A seed has come into the hand, or has left it: into the ground, or through the air. One that was thrown may stay where it can't grow. */
+  onSeed: (kind: string, what: 'caught' | 'planted' | 'back' | 'thrown' | 'lies', why?: Refusal | 'water') => void = () => {};
   /** Whether something to ride on waits within reach, and what happens when they take the offer. */
   offers: (eye: Place, ahead: Place) => boolean = () => false;
   onRide: () => void = () => {};
   /** The kind of plant in the seed that the player carries. */
   carried: string | null = null;
   private readonly world: World;
+  private readonly self: Physical;
   private readonly later: { after: number; run: () => void }[] = [];
+  /** Seeds that are in the air because they were thrown. */
+  private readonly thrown: { kind: string; seed: Seed; flight: Flight }[] = [];
+  /** Where the player looks, for a throw. */
+  private view: { eye: Place; ahead: Place; solid: number } | null = null;
   /** The hand rests on something that the player has planted. */
   private holding: { plant: Plant; since: number } | null = null;
   private rest = 0;
   private wait = 0;
 
-  constructor(world: World) {
+  /** `self`: the body of the player, which is never in the way. */
+  constructor(world: World, self: Physical) {
     this.world = world;
+    this.self = self;
   }
 
   /** `solid`: distance to the first solid thing straight ahead. `held`: the key is still down. */
   update(dt: number, eye: Place, ahead: Place, solid: number, held: boolean): void {
     this.rest -= dt;
+    this.view = { eye, ahead, solid };
     this.hold(dt, eye, held);
     if (this.carried) touchField.light(eye.x, eye.z, P.lantern.radius, P.lantern.strength);
     for (let i = this.later.length - 1; i >= 0; i--) if ((this.later[i].after -= dt) <= 0) this.later.splice(i, 1)[0].run();
@@ -123,7 +133,7 @@ export class Touching {
   press(): void {
     const { reach, world } = this;
     if (this.rest > 0) return;
-    if (!reach) return this.letGo();
+    if (!reach) return this.toss();
     this.rest = T.rest;
     const { at } = reach;
     let size = 0;
@@ -155,9 +165,9 @@ export class Touching {
         touchLight.begin(reach.plant, at, 0.8);
         break;
       case 'seed':
-        this.letGo();
+        this.toss();
         world.seeds.take(reach.seed);
-        this.carry(reach.seed.kind!, at);
+        this.carry(reach.seed.kind!, reach.seed);
         this.onSeed(reach.seed.kind!, 'caught');
         break;
       case 'soil':
@@ -217,7 +227,7 @@ export class Touching {
   private isTree(kind: string): boolean { return /^(tree|lantern|sail)/.test(kind); }
 
   /** Puts a seed into the hand. `from`: where it was. */
-  carry(kind: string, from?: Place): void {
+  carry(kind: string, from?: Place | Seed): void {
     this.carried = kind;
     this.world.seeds.carry(kind, this.isTree(kind), from);
     this.wait = 0;
@@ -227,17 +237,56 @@ export class Touching {
   empty(): void {
     this.carried = null;
     this.world.seeds.carry(null);
+    for (const { seed } of this.thrown.splice(0)) this.world.seeds.take(seed);
   }
 
-  /** Opens the hand. The seed drifts away, and can be caught again. */
-  private letGo(): void {
-    const { carried, world } = this;
-    if (!carried) return;
+  /** Throws the seed to where the player looks. */
+  private toss(): void {
+    const { carried, view, world } = this;
+    if (!carried || !view) return;
     this.rest = T.rest;
     this.carried = null;
-    world.seeds.carry(null);
-    world.seeds.release({ ...world.seeds.held }, 1, { kind: carried, large: this.isTree(carried) });
-    this.onSeed(carried, 'free');
+    const seed = world.seeds.toss();
+    this.thrown.push({ kind: carried, seed, flight: new Flight(seed, view.eye, view.ahead, view.solid, this.below) });
+    this.onSeed(carried, 'thrown');
+  }
+
+  private readonly below: Below = {
+    hit: (from, towards, reach) => this.world.physics.hit(from, towards, reach, this.self),
+    water: (at) => this.world.water.levelAt(at.x, at.z, at.y),
+  };
+
+  /** Moves what has been thrown. Where one comes down on good ground, it takes root. Anywhere else it stays for a while, and can be picked up. */
+  fly(dt: number): void {
+    const { thrown, world } = this;
+    for (let i = thrown.length - 1; i >= 0 && dt > 0; i--) {
+      const { kind, seed, flight } = thrown[i], landing = flight.step(dt, this.below);
+      Object.assign(seed, flight.at);
+      seed.size += (P.flight.size - seed.size) * (1 - Math.exp(-dt / 0.4));
+      if (!landing) continue;
+      thrown.splice(i, 1);
+      if (landing === 'lost') { world.seeds.take(seed); continue; }
+      const why = landing === 'water' ? 'water' : this.settle(kind, seed);
+      if (!why) { seed.life = seed.age + 0.8; continue; }
+      Object.assign(seed, { kind, life: seed.age + P.flight.lies });
+      if (why === 'water') world.water.splash(seed.x, seed.z, 0.9);
+      else lightRings.begin(seed, seed.colour, 1.1, 0.35);
+      this.onSeed(kind, 'lies', why);
+    }
+  }
+
+  /** Puts a thrown seed into the ground where it has come down, or just beside. If nothing works there, says why. */
+  private settle(kind: string, { x, y, z }: Place): Refusal | null {
+    const { world } = this, grows = (at: Place): Refusal | null => (Math.abs(at.y - world.garden.ground(at)) < 0.2 ? world.planting.refuse(kind, at) : 'bare'), first = grows({ x, y, z });
+    if (first !== 'taken' && first !== null) return first;
+    if (!first) { this.root(kind, { x, y, z }); return null; }
+    for (const r of P.flight.around) for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + r, at = { x: x + Math.sin(a) * r, y, z: z + Math.cos(a) * r }, ground = world.garden.ground(at);
+      if (Math.abs(ground - y) > 0.4 || grows({ ...at, y: ground })) continue;
+      this.root(kind, { ...at, y: ground });
+      return null;
+    }
+    return first;
   }
 
   /** A tree lets go of one large seed, close to the hand that lay on it. */
@@ -249,15 +298,20 @@ export class Touching {
   }
 
   private plant(at: Place): void {
-    const { carried, world } = this;
+    const { carried } = this;
     if (!carried) return;
-    const own = Math.random(), sown = { kind: carried, x: at.x, y: world.garden.ground(at) - 0.01, z: at.z, yaw: Math.random() * 6.283, hue: Math.random() * 0.55, own, age: 0 };
     this.carried = null;
-    world.seeds.carry(null);
+    this.world.seeds.carry(null);
+    this.root(carried, at);
+  }
+
+  /** The ground closes over a seed, and a moment later it sprouts. */
+  private root(kind: string, at: Place): void {
+    const { world } = this, own = Math.random(), sown = { kind, x: at.x, y: world.garden.ground(at) - 0.01, z: at.z, yaw: Math.random() * 6.283, hue: Math.random() * 0.55, own, age: 0 };
     world.floor.touch(at, world.night);
     lightRings.begin(at, world.hueAt(at, own), 2.6, 0.7);
     this.later.push({ after: 0.7, run: () => { world.planting.plant(sown); this.onSound('sprout', at, 0); } });
-    this.onSeed(carried, 'planted');
+    this.onSeed(kind, 'planted');
   }
 
   /** A hand that stays on a planted one takes it back. */

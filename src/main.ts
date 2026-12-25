@@ -37,7 +37,7 @@ const start = async (): Promise<void> => {
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
-  const player = new Player(world.physics, camera), input = new Input(canvas), touching = new Touching(world), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, places, cave, stones } = world, { young } = world.wildlife;
+  const player = new Player(world.physics, camera), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, places, cave, stones } = world, { young } = world.wildlife;
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
   const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: planting.sown, seed: touching.carried, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune }));
   for (const sown of recall(keepsake.first.sown, planting.kinds, keepsake.away)) planting.plant(sown);
@@ -165,8 +165,9 @@ const start = async (): Promise<void> => {
   humming.onEnd = () => sound.hum(false);
   still.onChange = (sitting) => ui.still(sitting);
   touching.onSound = (kind, at, size) => { sound.touch(kind, at, size); ui.touched(kind); guide.touched(kind); };
-  touching.onSeed = (kind, what) => {
-    if (what === 'caught') ui.note(`The seed of ${nameOf(kind)}. Look at green ground to plant it`, 4);
+  touching.onSeed = (kind, what, why) => {
+    if (what === 'caught') ui.note(`The seed of ${nameOf(kind)}. Plant it in green ground, or throw it there`, 4.5);
+    else if (what === 'lies' && why) ui.note(why === 'water' ? 'The seed floats on the water' : `${REFUSALS[why][0].toUpperCase()}${REFUSALS[why].slice(1)}. You can pick the seed up again`, 4);
     else if (what === 'planted' && planting.count === 0) ui.note('It will grow, also while you are away', 4.5);
     keepsake.write();
   };
@@ -346,6 +347,7 @@ const start = async (): Promise<void> => {
     camera.getWorldDirection(ahead);
     const solid = world.physics.distance(camera.position, ahead, 80, player.body.collider) ?? 80;
     if (!photo.active && !riding.active) touching.update(dt, camera.position, ahead, solid, input.touch);
+    touching.fly(dt);
     const reach = riding.active ? null : touching.reach;
     if (mode !== 'play' || !reach || reach.kind === 'ground') ui.reach(null);
     else if (reach.kind === 'soil') ui.reach('soil', reach.why ? REFUSALS[reach.why] : '');

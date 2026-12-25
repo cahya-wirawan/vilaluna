@@ -10,7 +10,7 @@ type Vec4 = Node<'vec4'>;
 const S = CONFIG.touch.seeds, P = CONFIG.planting, MOST = S.most;
 
 type Place = { x: number; y: number; z: number };
-export interface Seed extends Place { /** The plant that it would grow into. */ readonly kind: string | null; colour: Color; lift: number; vx: number; vy: number; vz: number; age: number; life: number; phase: number; size: number; bright: boolean }
+export interface Seed extends Place { /** The plant that it would grow into. */ kind: string | null; colour: Color; lift: number; vx: number; vy: number; vz: number; age: number; life: number; phase: number; size: number; bright: boolean; /** Thrown, or lying on the ground. The wind doesn't take it. */ heavy: boolean }
 /** `kind`: what would grow from them. `colour`: their light at night. `rising`: they climb slowly into the sky instead of sinking. `large`: the seed of a tree. */
 export interface Release { kind?: string | null; colour?: Color; rising?: boolean; large?: boolean }
 /** What seeds need to know about the place they drift through. */
@@ -21,7 +21,7 @@ export class Seeds {
   readonly mesh: Mesh;
   private readonly all: Seed[] = [];
   /** The seed in the player's hand. It fades in, and out again once it is gone. */
-  private readonly hand = { kind: null as string | null, share: 0, size: 0, colour: new Color(), x: 0, y: 0, z: 0 };
+  private readonly hand = { kind: null as string | null, share: 0, size: 0, colour: new Color(), x: 0, y: 0, z: 0, /** Where it floats once it is there. */ rest: { x: 0, y: 0, z: 0 }, /** Where it was caught, and how much of the way from there lies behind it. */ from: { x: 0, y: 0, z: 0 }, way: 1, bright: 1 };
   private readonly at = new InstancedBufferAttribute(new Float32Array((MOST + 1) * 4), 4).setUsage(DynamicDrawUsage);
   private readonly look = new InstancedBufferAttribute(new Float32Array((MOST + 1) * 4), 4).setUsage(DynamicDrawUsage);
   private readonly tint = new InstancedBufferAttribute(new Float32Array((MOST + 1) * 3), 3).setUsage(DynamicDrawUsage);
@@ -70,14 +70,29 @@ export class Seeds {
   release(at: Place, count: number, { kind = null, colour, rising = false, large = false }: Release = {}): void {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * 6.283, out = large ? 0.12 : (rising ? 0.4 : 0.15) + 0.5 * Math.random();
-      if (this.all.length >= MOST) this.all.shift();
+      this.room();
       this.all.push({
-        kind, bright: rising || large,
+        kind, heavy: false, bright: rising || large,
         colour: colour ?? (Math.random() > 0.7 ? this.warm : this.plain), lift: rising ? S.lift * (0.6 + 0.8 * Math.random()) : large ? 0.035 : 0,
         x: at.x + Math.cos(a) * 0.07, y: at.y + 0.04 * Math.random(), z: at.z + Math.sin(a) * 0.07, vx: Math.cos(a) * out, vy: large ? 0.25 : 0.5 + 0.9 * Math.random(), vz: Math.sin(a) * out,
         age: large ? 0 : -0.5 * Math.random(), life: (S.seconds[0] + (S.seconds[1] - S.seconds[0]) * Math.random()) * (large ? 1.6 : 1), phase: Math.random() * 6.283, size: large ? S.treeSize : S.size * (rising ? 1.9 : 1) * (0.7 + 0.6 * Math.random()),
       });
     }
+  }
+
+  /** The oldest seed in the air makes room if there are too many. */
+  private room(): void {
+    if (this.all.length >= MOST) this.all.splice(Math.max(0, this.all.findIndex((s) => !s.heavy)), 1);
+  }
+
+  /** The seed leaves the hand, but not to the wind: whoever throws it moves it from now on. It can't be caught before it lies somewhere. */
+  toss(): Seed {
+    const { hand } = this, { x, y, z } = hand, seed: Seed = { kind: null, heavy: true, bright: true, colour: hand.colour.clone(), lift: 0, x, y, z, vx: 0, vy: 0, vz: 0, age: 1, life: Infinity, phase: 1.3, size: hand.size * 0.8 };
+    this.room();
+    this.all.push(seed);
+    hand.kind = null;
+    hand.share = 0;
+    return seed;
   }
 
   /** The seed closest to the middle of the view that a hand could catch. */
@@ -111,25 +126,31 @@ export class Seeds {
   }
 
   /** Shows a seed in the hand, or none. `from`: where it comes from, so that it floats over instead of appearing there. */
-  carry(kind: string | null, tree = false, from?: Place): void {
+  carry(kind: string | null, tree = false, from?: Place & { colour?: Color; bright?: boolean }): void {
     const h = this.hand;
     h.kind = kind;
     if (!kind) return;
     h.size = tree ? S.treeSize : S.size * 1.5;
     h.share = from ? 1 : 0;
-    if (from) Object.assign(h, { x: from.x, y: from.y, z: from.z });
-    else h.x = 1e6;
+    h.way = from ? 0 : 1;
+    h.bright = !from || from.bright ? 1 : 0;
+    if (from) { Object.assign(h, { x: from.x, y: from.y, z: from.z }); Object.assign(h.from, { x: from.x, y: from.y, z: from.z }); if (from.colour) h.colour.copy(from.colour); }
+    h.rest.x = 1e6;
   }
 
   /** Where the seed in the hand floats now. */
   get held(): Place { return this.hand; }
 
-  /** The hand is at the lower right of the view. The seed follows it a little late. */
+  /** The hand is at the lower right of the view. A caught seed floats over in a curve. Then it follows a little late. */
   private follow(dt: number, eye: PerspectiveCamera): void {
     const h = this.hand, e = eye.matrixWorld.elements, t = worldTime.value, wide = Math.min(0.3, 0.17 * eye.aspect), right = wide + 0.012 * Math.sin(t * 0.9), up = -0.2 + 0.014 * Math.sin(t * 1.3), back = -0.66, goal = (i: number) => e[12 + i] + e[i] * right + e[4 + i] * up + e[8 + i] * back;
-    const x = goal(0), y = goal(1), z = goal(2), k = 1 - Math.exp(-dt / 0.09), far = Math.hypot(x - h.x, y - h.y, z - h.z);
-    if (far > 6) Object.assign(h, { x, y, z });
-    else { h.x += (x - h.x) * k; h.y += (y - h.y) * k; h.z += (z - h.z) * k; }
+    const x = goal(0), y = goal(1), z = goal(2), k = 1 - Math.exp(-dt / 0.09), { rest, from } = h, far = Math.hypot(x - rest.x, y - rest.y, z - rest.z);
+    if (far > 6) Object.assign(rest, { x, y, z });
+    else { rest.x += (x - rest.x) * k; rest.y += (y - rest.y) * k; rest.z += (z - rest.z) * k; }
+    const dx = rest.x - from.x, dy = rest.y - from.y, dz = rest.z - from.z, d = Math.hypot(dx, dy, dz);
+    h.way = d > 6 ? 1 : Math.min(1, h.way + dt / P.catch.seconds);
+    const on = h.way * h.way * (3 - 2 * h.way), swing = Math.sin(Math.PI * on) * P.catch.swing * d;
+    h.x = rest.x - dx * (1 - on); h.y = rest.y - dy * (1 - on) + swing; h.z = rest.z - dz * (1 - on);
     h.share += ((h.kind ? 1 : 0) - h.share) * (1 - Math.exp(-dt / 0.2));
     // It shows the colours that it would grow in here.
     if (h.kind) h.colour.lerp(nightColour(x, y - 1.4, shadeAt(x, z, 0.5)), far > 6 ? 1 : 1 - Math.exp(-dt / 0.8));
@@ -144,7 +165,7 @@ export class Seeds {
     if (!all.length && !holds) { this.mesh.visible = false; return; }
     if (dt > 0) for (const s of all) {
       s.age += dt;
-      if (s.age < 0) continue;
+      if (s.age < 0 || s.heavy) continue;
       const g = air.gust(s.x, s.z), t = s.age, ground = air.height(s.x, s.z), low = Math.max(0, 1 - (s.y - ground) / 0.6);
       // They follow the wind, each with little turns of its own; thrown up at first, then sinking slowly.
       const wx = air.direction.x * (0.22 + 1.1 * g) * air.strength + Math.sin(t * 1.1 + s.phase) * 0.16, wz = air.direction.y * (0.22 + 1.1 * g) * air.strength + Math.cos(t * 0.9 + s.phase * 1.7) * 0.16;
@@ -154,15 +175,15 @@ export class Seeds {
     }
     for (let i = all.length - 1; i >= 0; i--) if (all[i].age > all[i].life) all.splice(i, 1);
     all.forEach((s, i) => {
-      const seen = Math.min(1, Math.max(0, s.age / 0.4)) * Math.min(1, (s.life - s.age) / 3);
+      const seen = Math.min(1, Math.max(0, s.age / 0.4)) * Math.min(1, (s.life - s.age) / (s.heavy ? 0.8 : 3));
       this.at.setXYZW(i, s.x, s.y, s.z, seen);
-      this.look.setXYZW(i, s.phase, s.size, s.bright ? 1 : 0, 0);
+      this.look.setXYZW(i, s.phase, s.size, s.bright ? 1 : 0, s.heavy ? 1 : 0);
       this.tint.setXYZ(i, s.colour.r, s.colour.g, s.colour.b);
     });
     if (holds) {
       const i = all.length, c = hand.colour;
       this.at.setXYZW(i, hand.x, hand.y, hand.z, hand.share);
-      this.look.setXYZW(i, 1.3, hand.size * 0.8, 1, 1);
+      this.look.setXYZW(i, 1.3, hand.size * 0.8, Math.max(hand.bright, hand.way), hand.way);
       this.tint.setXYZ(i, c.r, c.g, c.b);
     }
     this.at.needsUpdate = this.look.needsUpdate = this.tint.needsUpdate = true;

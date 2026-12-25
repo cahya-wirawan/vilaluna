@@ -83,6 +83,12 @@ export class Physics {
     return this.world.castRay(new RAPIER.Ray(from, towards), reach, true, undefined, asks(ALL & ~UNSEEN & ~EDGE), ignore)?.timeOfImpact ?? null;
   }
 
+  /** The first solid thing along a ray and which way its surface faces, or null. Goes through the same walls as `distance`. */
+  hit(from: { x: number; y: number; z: number }, towards: { x: number; y: number; z: number }, reach: number, ignore?: RAPIER.Collider): { distance: number; normal: { x: number; y: number; z: number } } | null {
+    const hit = this.world.castRayAndGetNormal(new RAPIER.Ray(from, towards), reach, true, undefined, asks(ALL & ~UNSEEN & ~EDGE), ignore);
+    return hit && { distance: hit.timeOfImpact, normal: hit.normal };
+  }
+
   /** Highest surface below `from`, or null. `aloft`: gardens and bridges above the land count too. */
   groundHeight(x: number, z: number, from = 80, aloft = false): number | null {
     const hit = this.world.castRay(new RAPIER.Ray({ x, y: from, z }, { x: 0, y: -1, z: 0 }), 200, true, undefined, asks(ALL & ~UNSEEN & ~(aloft ? 0 : ALOFT)));
