@@ -13,8 +13,8 @@ A quiet walk through an alien forest, in your web browser. You explore a canyon 
 You need [Node.js](https://nodejs.org) 24 or newer (tested with 24.12) and a current version of Chrome, Edge or Safari.
 
 ```sh
-git clone https://github.com/cahya-wirawan/viluna.git
-cd viluna
+git clone https://github.com/cahya-wirawan/vilaluna.git
+cd vilaluna
 npm install
 npm run dev
 ```
