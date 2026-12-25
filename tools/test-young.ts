@@ -12,6 +12,8 @@ import type { RockRow } from '../src/world/rocks.ts';
 import { Calm, type Visitor } from '../src/wildlife/calm.ts';
 import { Herd } from '../src/wildlife/grazers.ts';
 import { EVERYWHERE, Paths, type Spot } from '../src/wildlife/paths.ts';
+import { joint } from '../src/wildlife/grazerBody.ts';
+import { Walker, type Gait } from '../src/wildlife/walker.ts';
 import type { Doing } from '../src/wildlife/youngGrazer.ts';
 
 const ASSETS = new URL('../public/assets/', import.meta.url).pathname, DT = 1 / 60;
@@ -30,7 +32,7 @@ const story = (trust = 0) => {
   const herd = new Herd(land, terraces, wide), young = herd.young!, mother = herd.all[0], calm = new Calm();
   young.trust = trust;
   const visitor: Visitor = { x: 1, y: land.height(1, 39.5), z: 39.5, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' };
-  const worst = { slide: 0, strain: 0, jump: 0, buried: 0, inside: 9, adults: 9, near: 9, slow: 0 }, last = { feet: young.walker.feet.map((f) => ({ ...f })), stands: [true, true, true, true], head: new Vector3(), set: false }, lips = new Vector3(), eye = new Vector3(), did = new Map<Doing, number>();
+  const worst = { slide: 0, strain: 0, jump: 0, buried: 0, inside: 9, adults: 9, near: 9, slow: 0, spins: 0 }, jolts: number[] = [], hips = [0, 0], past: { x: number; z: number; turned: number }[] = [], last = { feet: young.walker.feet.map((f) => ({ ...f })), stands: [true, true, true, true], head: new Vector3(), set: false }, lips = new Vector3(), eye = new Vector3(), did = new Map<Doing, number>();
   const step = () => {
     calm.update(DT, visitor.speed, visitor.sitting);
     visitor.calm = calm.value; visitor.alarm = calm.alarm;
@@ -42,7 +44,13 @@ const story = (trust = 0) => {
     last.stands = w.feet.map((_, i) => w.stands(i));
     w.feet.forEach((f, i) => { if (carried[i] && last.stands[i] && !away) worst.slide = Math.max(worst.slide, Math.hypot(f.x - last.feet[i].x, f.z - last.feet[i].z)); worst.buried = Math.min(worst.buried, f.y - land.height(f.x, f.z)); Object.assign(last.feet[i], f); });
     if (process.env.STRAIN && young.pose.strain > 0.05 && young.pose.strain > worst.strain) console.log('strain', young.pose.strain.toFixed(3), young.doing, 'speed', w.speed.toFixed(2), 'turning', w.turning.toFixed(2), 'pitch', w.pitch.toFixed(2), 'lift', w.lift.toFixed(3), 'low', (young.y - young.stance.y).toFixed(2), 'stands', w.feet.map((_, i) => Number(w.stands(i))).join(''), 'feet', w.feet.map((f) => Math.hypot(f.x - w.x, f.z - w.z).toFixed(2)).join(' '));
-    worst.strain = Math.max(worst.strain, young.pose.strain * young.size);
+    worst.strain = Math.max(worst.strain, young.pose.strain);
+    // How hard its hips are thrown up and down while it walks, and whether it turns round and round on the spot.
+    const hip = young.pose.at[joint('hips')].y;
+    if (w.speed > 0.15 && last.set && !away) jolts.push(Math.abs(hip - 2 * hips[0] + hips[1]) / DT / DT);
+    hips[1] = away ? hip : hips[0]; hips[0] = hip;
+    past.push({ x: young.x, z: young.z, turned: (past.at(-1)?.turned ?? 0) + Math.abs(w.turning) * DT });
+    if (past.length > 480) { const then = past.shift()!; if (past.at(-1)!.turned - then.turned > 7.5 && Math.hypot(then.x - young.x, then.z - young.z) < 3) worst.spins += DT; }
     const head = young.pose.at[7];
     if (!Number.isFinite(head.x + head.y + head.z)) throw new Error('not a number');
     if (last.set && !away) worst.jump = Math.max(worst.jump, head.distanceTo(last.head) / DT - w.speed);
@@ -70,7 +78,11 @@ const story = (trust = 0) => {
   const away = () => Math.hypot(young.x - visitor.x, young.z - visitor.z);
   const report = (what: string) => {
     check(worst.slide < 1e-6 && worst.buried > -0.03, `${what}: feet never slide (${(worst.slide * 1000).toFixed(2)} mm) or sink in (${(worst.buried * 100).toFixed(1)} cm)`);
-    check(worst.strain < 0.04, `${what}: legs hardly ever stretch (${(worst.strain * 100).toFixed(1)} cm)`);
+    check(worst.strain < 0.05, `${what}: legs hardly ever stretch (${(worst.strain * 100).toFixed(1)} cm)`);
+    jolts.sort((a, b) => a - b);
+    const jolt = jolts[Math.floor(jolts.length * 0.99)] ?? 0;
+    check(jolt < 60, `${what}: its back moves smoothly over the steps (${jolt.toFixed(0)} m/s2 in the worst hundredth)`);
+    check(worst.spins < 4.5, `${what}: it doesn't turn round and round on the spot (${worst.spins.toFixed(1)} s)`);
     check(worst.jump < 5, `${what}: the head moves smoothly (${worst.jump.toFixed(2)} m/s at most)`);
     check(worst.inside > 0.25 && worst.adults > -0.05, `${what}: keeps clear of trunks and boulders (${worst.inside.toFixed(2)} m) and of the grown ones (${worst.adults.toFixed(2)} m)`);
     check(worst.slow < 14, `${what}: never holds up a frame (${worst.slow.toFixed(1)} ms at most)`);
@@ -210,6 +222,35 @@ const stories: (() => void)[] = [
     }
     check(starts > 15 && most < 14 && last < 6.5, `${starts} times it finds its way around its mother to follow (${most.toFixed(1)} m behind at most, ${last.toFixed(1)} m a moment later)`);
     check(slow < 14, `and never holds up a frame meanwhile (${slow.toFixed(1)} ms at most)`);
+  },
+  () => {
+    // On level ground: which foot follows which, and how hurried its steps are.
+    const level = { height: () => 0 } as unknown as Land, names = ['fore left', 'fore right', 'hind left', 'hind right'];
+    for (const [speed, most] of [[0.8, 1.45], [2.1, 2.1], [4, 2.7]] as const) {
+      const w = new Walker(level, 0, 0, 0, CONFIG.wildlife.grazers.young.size, 0.3, CONFIG.wildlife.grazers.young.gait as unknown as Gait), lands: { foot: number; t: number }[] = [];
+      let t = 0;
+      w.onStep = (foot) => { if (t > 6) lands.push({ foot: w.feet.indexOf(foot), t }); };
+      for (; t < 16; t += DT) w.update(DT, speed, 0);
+      const own = lands.filter((l) => l.foot === 2), stride = (own.at(-1)!.t - own[0].t) / (own.length - 1), after = [0, 1, 2, 3].map((foot) => ((lands.find((l) => l.foot === foot && l.t >= own[0].t)!.t - own[0].t) / stride) % 1);
+      check(1 / stride < most, `at ${speed} m/s it takes ${(1 / stride).toFixed(2)} strides a second, no more than ${most}`);
+      if (speed < 1) check(after[0] < after[3] && after[3] < after[1], `it walks like an animal of its kind: ${[2, 0, 3, 1].map((i) => names[i]).join(', ')} (${after.map((v) => v.toFixed(2)).join(' ')})`);
+      else if (speed < 3) { const apart = (a: number, b: number) => Math.abs(((after[a] - after[b] + 1.5) % 1) - 0.5); check(apart(0, 3) < 0.12 && apart(1, 2) < 0.12, `it trots: legs that stand across from each other come down together (${after.map((v) => v.toFixed(2)).join(' ')})`); }
+    }
+  },
+  () => {
+    // A friend who walks to and fro close to it and its mother, and stops now and then, looking about all the time.
+    const s = story(0.9), m = s.mother, corners = [0, 1, 2, 3].map((i) => wide.nearest({ x: m.x + Math.sin(0.8 + 2.4 * i) * 5, z: m.z + Math.cos(0.8 + 2.4 * i) * 5 }, m, 8)!);
+    s.young.sights = () => [];
+    s.at(corners[3].x, corners[3].z);
+    s.run(8);
+    let under = 0;
+    for (let k = 0; k < 12; k++) {
+      const goal = corners[k % 4];
+      s.walk(wide.clear(s.visitor, goal) ? [goal] : way(s.visitor, goal), 1.6, (t) => { s.visitor.yaw += Math.sin(t * 2) * 1.2; if (s.away() < 0.6) under++; });
+      s.run(k % 3 === 2 ? 7 : 1);
+    }
+    check(under * DT < 4, `someone walks to and fro near it: it keeps out of their way (${(under * DT).toFixed(1)} s too close)`);
+    s.report('near someone who walks about');
   },
 ];
 stories.forEach((run, i) => { if (i % parts === part - 1) run(); });

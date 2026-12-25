@@ -69,6 +69,9 @@ export class Grazer {
   protected headSeconds = 1.6;
   protected blink = 3;
   protected open = 0;
+  /** Slow bends of spine and tail. The steps add to them. */
+  private arch = 0;
+  private drag = 0;
   protected replan = 0;
   protected home: Spot = G.home;
   /** Grows while a hand rests on it. */
@@ -83,7 +86,7 @@ export class Grazer {
     this.clock = rnd() * 100;
     this.until = 14 + rnd() * 20;
     const w = this.walker;
-    this.stance = { x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: 0, roll: 0, sway: 0, bend: 0, feet: w.feet, head: this.head.value, gaze: this.gaze.value, tilt: 0, jaw: 0, fans: 0, breath: 0, tail: 0, lids: 0, glow: 0 };
+    this.stance = { x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: 0, roll: 0, sway: 0, bend: 0, feet: w.feet, toes: gait?.nimble ? 0.16 : 0, head: this.head.value.clone(), gaze: this.gaze.value, tilt: 0, jaw: 0, fans: 0, breath: 0, tail: 0, lids: 0, glow: 0 };
   }
 
   get x(): number { return this.walker.x; }
@@ -343,11 +346,13 @@ export class Grazer {
 
   protected move(dt: number): void {
     const s = this.stance, w = this.walker, t = this.clock, ease = (tau: number) => 1 - Math.exp(-dt / tau);
-    s.x = w.x; s.y = w.y + w.lift - this.low * this.size; s.z = w.z; s.yaw = w.yaw; s.pitch = w.pitch; s.roll = w.roll; s.sway = w.sway;
-    s.bend += (clamp(w.turning * 0.5, -0.3, 0.3) - s.bend) * ease(0.5);
-    s.tail += (clamp(-w.turning * 0.6, -0.4, 0.4) + 0.2 * Math.sin(t * 0.9) * smooth(-0.4, 0.8, Math.sin(t * 0.23)) - s.tail) * ease(0.4);
+    s.x = w.x; s.y = w.y + w.lift - this.low * this.size; s.z = w.z; s.yaw = w.yaw; s.pitch = w.pitch + w.rock; s.roll = w.roll + w.lean; s.sway = w.sway;
+    this.arch += (clamp(w.turning * 0.5, -0.3, 0.3) - this.arch) * ease(0.5);
+    this.drag += (clamp(-w.turning * 0.6, -0.4, 0.4) + 0.2 * Math.sin(t * 0.9) * smooth(-0.4, 0.8, Math.sin(t * 0.23)) - this.drag) * ease(0.4);
+    s.bend = this.arch + w.twist; s.tail = this.drag + w.wag;
     this.head.follow(this.wantHead, this.headSeconds, dt);
     this.gaze.follow(this.wantGaze, this.headSeconds * 0.72, dt);
+    s.head.copy(this.head.value).setY(this.head.value.y + w.nod / this.size);
 
     const { calls, loud: singing } = this.song;
     this.voice = singing;
@@ -365,6 +370,6 @@ export class Grazer {
     if (this.blink < -0.34) this.blink = 2.5 + this.rnd() * 5;
     const shut = this.blink < 0 ? Math.sin((-this.blink / 0.34) * Math.PI) : 0;
     s.lids = Math.max(shut, singing * 0.62, watching ? 0 : 0.12);
-    this.pose.bend(s);
+    this.pose.bend(s, dt);
   }
 }

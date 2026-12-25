@@ -6,7 +6,7 @@ import { FEET, JOINT_COUNT, JOINTS, joint, LIPS } from './grazerBody.ts';
 /** Rows per animal: three per joint, and one with the state of its face. */
 export const ROWS = JOINT_COUNT * 3 + 1;
 
-export interface Foot { x: number; y: number; z: number; yaw: number; /** Toes down (negative) or up while the foot swings. */ tip: number; /** Slope of the ground. */ ahead: number; aside: number }
+export interface Foot { x: number; y: number; z: number; yaw: number; /** Toes down (negative) or up while the foot swings. */ tip: number; /** Slope of the ground. */ ahead: number; aside: number; /** While it swings: 0 as it leaves the ground, 1 as it lands. */ air?: number }
 
 /** Everything that shapes a body in one instant. Head and gaze are in the frame of the body: x right, y up, z back. */
 export interface Stance {
@@ -16,6 +16,8 @@ export interface Stance {
   /** Sideways bend of the spine while turning. */
   bend: number;
   feet: Foot[];
+  /** How far ahead of the ankle a foot rolls over its toes, in body units. 0: it tips where it stands. */
+  toes: number;
   head: Vector3; gaze: Vector3; tilt: number;
   jaw: number; fans: number; breath: number; tail: number; lids: number; glow: number;
 }
@@ -46,6 +48,9 @@ export class GrazerPose {
   readonly turn = JOINTS.map(() => new Quaternion());
   /** How far any leg had to be stretched in the last frame, for tests. */
   strain = 0;
+  /** How far the trunk of a light animal rides lower so that its legs can reach, and how far it soon should. In metres. */
+  private sag = 0;
+  private need = 0;
   private readonly size = JOINTS.map(() => new Vector3(1, 1, 1));
   private readonly points = chain.map(() => new Vector3());
   private readonly body = new Quaternion();
@@ -69,14 +74,18 @@ export class GrazerPose {
     return out.copy(this.lip).multiplyScalar(this.scale).applyQuaternion(this.turn[J.head]).add(this.at[J.head]);
   }
 
-  bend(s: Stance): void {
+  /** `dt`: seconds since the last time. */
+  bend(s: Stance, dt = 1): void {
     const { at, turn, size, scale: k } = this, body = this.body.setFromAxisAngle(Y, s.yaw).multiply(q.setFromAxisAngle(X, s.pitch)).multiply(r.setFromAxisAngle(Z, s.roll));
     // Lower the trunk when a leg would have to stretch.
     let drop = 0;
     const ankles = s.feet.map((f, i) => {
       const n = q.setFromAxisAngle(Y, f.yaw).multiply(r.setFromAxisAngle(X, Math.atan(f.ahead) + f.tip)).multiply(new Quaternion().setFromAxisAngle(Z, Math.atan(f.aside) * 0.7));
       turn[J.legs[i][2]].copy(n);
-      return new Vector3(f.x, f.y, f.z).add(d.copy(ankleRest[i]).multiplyScalar(k).applyQuaternion(n));
+      const ankle = new Vector3(f.x, f.y, f.z).add(d.copy(ankleRest[i]).multiplyScalar(k).applyQuaternion(n));
+      // Toes stay on the ground while the heel comes up, and the heel while the toes do.
+      if (s.toes && f.tip) { const p = (f.tip < 0 ? -1 : 0.8) * s.toes * k; ankle.sub(d.set(0, 0, p).applyQuaternion(n)).add(d.set(0, 0, p).applyAxisAngle(X, Math.atan(f.ahead)).applyAxisAngle(Y, f.yaw)); }
+      return ankle;
     });
     const place = () => {
       const mid = c.copy(PIVOT).multiplyScalar(k), put = (j: number) => at[j].copy(rest[j]).sub(PIVOT).multiplyScalar(k).applyQuaternion(body);
@@ -89,7 +98,23 @@ export class GrazerPose {
     };
     place();
     this.strain = 0;
-    for (let pass = 0; pass < 5 && drop < 0.5 * k; pass++) {
+    if (s.toes) {
+      // A light animal sinks before a leg has to reach far, and rises again slowly. A foot in the air is not worth a jolt: it is only drawn in.
+      let need = 0;
+      const longest = (i: number) => (upperRest[i].length() + lowerRest[i].length()) * k * 0.985;
+      J.legs.forEach(([hip], i) => {
+        const h = at[hip], g = ankles[i], flat = Math.hypot(h.x - g.x, h.z - g.z), l = longest(i), t = s.feet[i].air ?? 1, near = Math.min(1, Math.max(0, (t - 0.45) / 0.45));
+        need = Math.max(need, (h.y - g.y - Math.sqrt(Math.max(l * l * 0.12, l * l - flat * flat))) * near * near * (3 - 2 * near));
+      });
+      this.need = Math.max(need, this.need * Math.exp(-dt / 0.6));
+      this.sag += (Math.min(this.need, 0.5 * k) - this.sag) * (1 - Math.exp(-dt / 0.045));
+      drop = this.sag;
+      place();
+      J.legs.forEach(([hip], i) => {
+        const t = s.feet[i].air, g = ankles[i], far = g.distanceTo(at[hip]), l = longest(i);
+        if (t !== undefined && far > l) g.lerp(d.copy(g).sub(at[hip]).multiplyScalar(l / far).add(at[hip]), 1 - Math.max(0, t - 0.8) / 0.2);
+      });
+    } else for (let pass = 0; pass < 5 && drop < 0.5 * k; pass++) {
       let over = 0;
       J.legs.forEach(([hip], i) => { over = Math.max(over, at[hip].distanceTo(ankles[i]) - (upperRest[i].length() + lowerRest[i].length()) * k * 0.985); });
       if (over <= 0) break;

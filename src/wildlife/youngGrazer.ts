@@ -37,16 +37,33 @@ export class YoungGrazer extends Grazer {
   /** Seconds in which it will come to a friend from further away. */
   private called = 0;
   private together = 0;
+  /** How far away the player is. */
+  private near = Infinity;
+  /** The direction it walks in, and when there was last nobody in its way. */
+  private heading = 0;
+  private blocked = 0;
+  /** The last place where it could not get on, and how often it has tried there. */
+  private readonly jam = { x: 1e9, z: 1e9, times: 0 };
+  /** Its path leads around something, all the way. */
+  private planned = false;
   private show = Y.showEvery[0];
   private stuck = 0;
   private playing = false;
   private idle = 0;
   private waited = 0;
   private side: -1 | 1 = 1;
+  /** Seconds since when there is room to walk beside its friend. */
+  private room = 0;
+  /** The speed it means to go. It changes softly, however often it thinks again about the way. */
+  private tempo = 0;
   private route: Spot[] = [];
   /** Where its friend has walked lately, the newest last. */
   private readonly trail: Spot[] = [];
   private readonly push: Spot = { x: 0, z: 0 };
+  /** Where its friend was, how they move, and the way they last went, wherever they look meanwhile. */
+  private readonly course = { x: 0, z: 0, vx: 0, vz: 0, yaw: 0, set: false };
+  /** It walks along with its friend. Otherwise it stands and watches them. */
+  private joined = false;
 
   constructor(land: Land, paths: Paths, at: Spot & { yaw: number }, rnd: () => number) {
     super(land, paths, at, Y.size, false, rnd, Y.gait as unknown as Gait, Y.head);
@@ -68,6 +85,8 @@ export class YoungGrazer extends Grazer {
     for (const k of Object.keys(this.rests) as (keyof typeof this.rests)[]) this.rests[k] -= dt;
     this.called -= dt;
     const w = this.walker, away = visitor.level !== 'land' ? Infinity : apart(w, visitor);
+    this.near = away;
+    this.heed(dt, visitor);
     this.learn(dt, visitor, away);
     this.sing(dt);
     this.think();
@@ -91,6 +110,8 @@ export class YoungGrazer extends Grazer {
     this.low += ((lies ? 0.66 : 0) - this.low) * (1 - Math.exp(-dt / (lies ? 1.1 : 0.4)));
     if (this.low > 0.14 && !lies) speed = 0;
     this.fond += ((this.mood === 'lean' ? 1 : 0) - this.fond) * (1 - Math.exp(-dt / 0.6));
+    this.tempo += (speed - this.tempo) * (1 - Math.exp(-dt / (speed > this.tempo ? 0.3 : 0.4)));
+    if ((this.doing === 'follow' || this.doing === 'lead') && this.low < 0.14 && this.mood !== 'lean') speed = this.tempo > 0.12 ? this.tempo : speed;
     w.update(dt, this.careful(dt, speed, visitor), this.face ?? w.yaw);
     // The feet stay where they are, only the body gives way to a trunk.
     if (this.paths.aside(w, 0.4, this.push)) { const k = 1 - Math.exp(-dt * 7); w.x += this.push.x * k; w.z += this.push.z * k; }
@@ -108,12 +129,22 @@ export class YoungGrazer extends Grazer {
     this.called = this.together = 0;
     this.show = Y.showEvery[0];
     this.trail.length = 0;
+    this.joined = false;
     Object.assign(this.rests, { hum: 0, hand: 0, scare: 0, sing: 0, plan: 0, play: 12, look: 4, note: 0 });
     if (spot) this.walker.place(spot.x, spot.z, mother.walker.yaw);
   }
 
   /** It has something to show at the next opportunity. */
   hurry(): void { this.show = 0; }
+
+  /** Notices which way the player walks. */
+  private heed(dt: number, { x, z, yaw }: Visitor): void {
+    const c = this.course, k = 1 - Math.exp(-dt / 0.25), jump = !c.set || Math.hypot(x - c.x, z - c.z) > 1;
+    if (jump) Object.assign(c, { vx: 0, vz: 0, yaw, set: true });
+    else if (dt > 0) { c.vx += ((x - c.x) / dt - c.vx) * k; c.vz += ((z - c.z) / dt - c.vz) * k; }
+    c.x = x; c.z = z;
+    if (Math.hypot(c.vx, c.vz) > 0.3) c.yaw = Math.atan2(-c.vx, -c.vz);
+  }
 
   // ------------------------------------------------------------ trust
 
@@ -306,27 +337,52 @@ export class YoungGrazer extends Grazer {
 
   /** Walks with a friend: a little behind and to one side, never underfoot. */
   private along(dt: number, visitor: Visitor, away: number): number {
-    const [close, far] = Y.beside, w = this.walker, moves = visitor.speed > 0.35;
+    const [close, far] = Y.beside, w = this.walker, moves = visitor.speed > 0.35, c = Math.cos(this.course.yaw), s = Math.sin(this.course.yaw);
+    // Where it is, seen from a friend who looks where they go: to the right, and behind.
+    const right = (w.x - visitor.x) * c - (w.z - visitor.z) * s, behind = (w.x - visitor.x) * s + (w.z - visitor.z) * c, comes = moves && behind < -0.7 * away;
     this.together += moves && away < 12 ? dt : 0;
     this.remember(visitor);
     if (this.together > this.show && moves && !this.search && this.offer()) return this.travel(Y.walk);
-    if (moves && away < close * 0.75 && this.rests.plan < 0) { this.rests.plan = 0.8; this.stepAside(visitor); }
-    if (moves || away > far + 0.8) {
+    // It doesn't run after every step. Somebody who walks about near it, or comes its way, is something to look at.
+    if (!moves) this.joined = false;
+    else if (this.joined) { if (comes && behind < -1.6) { this.joined = false; this.path = []; } }
+    else if (!comes && away > close + 1.2) this.joined = true;
+    if (comes && Math.abs(right) < 1.2 && away < close && !this.path.length) { this.rests.plan = 0.8; this.stepAside(right > 0 ? 1 : -1, c, s); }
+    if (this.joined || (away > far + 0.8 && !(comes && away < 12))) {
       this.idle = 0;
       this.playing = false;
       if (this.rests.plan < 0 && !this.search) {
         this.rests.plan = 0.3;
-        const c = Math.cos(visitor.yaw), s = Math.sin(visitor.yaw), at = (side: number, back: number) => ({ x: visitor.x + c * side + s * back, z: visitor.z - s * side + c * back }), lx = (w.x - visitor.x) * c - (w.z - visitor.z) * s;
+        const at = (side: number, back: number) => ({ x: visitor.x + c * side + s * back, z: visitor.z - s * side + c * back });
         // It stays on the side where it is.
-        if (Math.abs(lx) > 0.8) this.side = lx > 0 ? 1 : -1;
+        if (Math.abs(right) > 0.8) this.side = right > 0 ? 1 : -1;
         // Beside the friend where there is a lane that goes on for a while, else right behind them, where they have just walked.
-        const lane = (side: number) => { const p = at(side, 0.7); return this.paths.clear(visitor, p) && this.paths.clear(p, at(side, -3.2)); }, goal = lane(this.side * 2.1) ? at(this.side * 2.1, 0.7) : lane(-this.side * 2.1) ? at(-this.side * 2.1, 0.7) : [at(0, 2.4), at(0, 1.6)].find((p) => this.paths.clear(visitor, p));
-        const step = away < 14 && goal && this.walkable(w, goal) ? goal : this.footstep(visitor);
-        if (step) this.path = apart(w, step) > 0.5 ? [step] : [];
-        else if (away > far) { this.rests.plan = 0.9; this.plan(goal ?? this.paths.nearest(visitor, w, 5), true); }
+        const lane = (side: number) => { const p = at(side, 0.7); return this.paths.clear(visitor, p) && this.paths.clear(p, at(side, -3.2)); }, open = [this.side, -this.side].find((s) => lane(s * 2.1));
+        this.room = open ? this.room + 0.3 : 0;
+        // Not into every gap between two trunks, or it would weave from side to side.
+        // It looks some way ahead, or it would sway to and fro. Its pace keeps it from getting there.
+        const goals = open && this.room > (Math.abs(right) > 1.2 && right * open > 0 ? 0 : 1.3) ? [at(open * 2.1, -1.2), at(open * 2.1, 0.7)] : [at(0, 0.4), at(0, 1.6), at(0, 2.4)].filter((p) => this.paths.clear(visitor, p)), goal = goals.at(-1);
+        const direct = (away < 14 && goals.find((p) => this.walkable(w, p))) || null, detour = !direct && this.planned && this.path.length > 0;
+        // A way around something is walked to its end, unless its friend has gone somewhere else meanwhile.
+        const keeps = detour && apart(this.path.at(-1)!, visitor) < 4.5, step = direct ?? (detour ? null : this.footstep(visitor, away));
+        if (keeps) this.rests.plan = 0.3;
+        else if (step && away < close + 0.9 && Math.abs(wrapAngle(headingTo(w, step) - w.yaw)) > 1.8) { this.joined = false; this.path = []; } // they have turned round: let them pass
+        else if (step) { this.path = apart(w, step) > 0.5 ? [step] : []; this.planned = false; }
+        else if (away > close + 0.9) { this.rests.plan = 0.9; this.plan(goal ?? this.paths.nearest(visitor, w, 5), true); }
       }
-      const gap = away - close, pace = clamp(gap * 0.6 + visitor.speed * 0.85, 0.35, Y.run);
-      if (this.path.length) return this.travel(pace);
+      const pace = clamp((away - close - 0.6) * 0.6 + visitor.speed, 0.35, Y.run);
+      if (this.path.length) return this.travel(pace, moves);
+      this.lookAt(visitor, 1);
+      return 0;
+    }
+    if (moves) {
+      if (this.path.length && this.mood === 'wander' && !this.playing) return this.travel(Y.walk);
+      this.path = [];
+      this.playing = false;
+      this.idle = 0;
+      if (this.mood !== 'watch') this.begin('watch', 1e9);
+      const to = headingTo(w, visitor);
+      if (Math.abs(wrapAngle(to - w.yaw)) > 1.1) this.face = to;
       this.lookAt(visitor, 1);
       return 0;
     }
@@ -344,17 +400,18 @@ export class YoungGrazer extends Grazer {
     if (trail.length > 40) trail.shift();
   }
 
-  /** The latest footstep of its friend that it can walk to in a straight line. Null when it stands there already, and something is in the way of the next. */
-  private footstep(visitor: Visitor): Spot | null {
-    for (let i = this.trail.length - 1; i >= 0; i--) { const s = this.trail[i]; if (apart(s, visitor) > 1.5 && this.walkable(this.walker, s)) return apart(s, this.walker) > 0.9 ? s : null; }
+  /** The latest footstep of its friend that it can walk to in a straight line. Null when that brings it hardly nearer to them. */
+  private footstep(visitor: Visitor, away: number): Spot | null {
+    for (let i = this.trail.length - 1; i >= 0; i--) { const s = this.trail[i], left = apart(s, visitor); if (left > away * 0.75) return null; if (left > 1.5 && this.walkable(this.walker, s)) return apart(s, this.walker) > 0.9 ? s : null; }
     return null;
   }
 
-  private stepAside(visitor: Visitor): void {
-    const w = this.walker, out = Math.atan2(w.x - visitor.x, w.z - visitor.z);
-    for (const turn of [0, 0.5, -0.5, 1, -1]) {
-      const p = { x: visitor.x + Math.sin(out + turn) * 2.8, z: visitor.z + Math.cos(out + turn) * 2.8 };
-      if (this.paths.clear(w, p)) { this.path = [p]; return; }
+  /** Out of the way of a friend who comes straight on. `side`: to their right or left, `c` and `s`: the direction they go in. */
+  private stepAside(side: number, c: number, s: number): void {
+    const w = this.walker;
+    for (const on of [side, -side]) for (const back of [0, 0.8, -0.8]) {
+      const p = { x: w.x + c * on * 1.5 + s * back, z: w.z - s * on * 1.5 + c * back };
+      if (this.walkable(w, p)) { this.path = [p]; this.begin('wander', 1e9); return; }
     }
   }
 
@@ -440,14 +497,23 @@ export class YoungGrazer extends Grazer {
     if (!keep) this.path = [];
     if (this.walkable(w, goal)) { this.set([goal]); return; }
     // Around the grown ones, if that is no great detour. They may have moved on by the time it gets there.
-    const others = (p: Spot) => apart(p, w) < 12 && this.crowded(p, 0.1), then = (path: Spot[] | null) => { if (path) this.set(path); };
+    const others = (p: Spot) => apart(p, w) < 12 && this.crowded(p, 0.1), then = (path: Spot[] | null) => { if (path && !(keep && this.prefers(path, goal))) this.set(path); };
     this.search = { steps: this.paths.search(w, goal, Math.min(130, apart(w, goal) * 1.6 + 8), 100, others), then: (path) => { if (path) then(path); else this.search = { steps: this.paths.search(w, goal, 130), then }; } };
+  }
+
+  /** Rather goes on the way it is on than turn round for one that is hardly shorter. */
+  private prefers(other: Spot[], goal: Spot): boolean {
+    const w = this.walker, old = this.path;
+    if (!this.planned || !old.length || !this.walkable(w, old[0])) return false; // somebody stands there now
+    const turn = (path: Spot[]) => Math.abs(wrapAngle(headingTo(w, path[0]) - w.yaw)), length = (path: Spot[]) => path.reduce((sum, p, i) => sum + apart(i ? path[i - 1] : w, p), 0);
+    return turn(other) > 1.6 && turn(old) < 1 && length(old) + 1.4 * apart(old.at(-1)!, goal) < length(other) + 2.5;
   }
 
   private set(path: Spot[]): void {
     // It has walked on while it was thinking. Don't turn back for corners that no longer matter.
     while (path.length > 1 && this.walkable(this.walker, path[1])) path.shift();
     this.path = path;
+    this.planned = true;
     this.stuck = 0;
     if (this.mood !== 'wander') this.begin('wander', 1e9);
   }
@@ -461,19 +527,33 @@ export class YoungGrazer extends Grazer {
     s.then(step.value); // which may begin another one
   }
 
-  /** Follows its path. */
-  private travel(speed: number): number {
+  /** Follows its path. `on`: the end of it moves on as well, so there is no need to slow down for it. */
+  private travel(speed: number, on = false): number {
     const w = this.walker, path = this.path;
     if (this.mood !== 'wander' && this.mood !== 'lean') this.begin('wander', 1e9);
     while (path.length && apart(path[0], w) < (path.length > 1 ? 0.75 : 0.35)) path.shift();
     if (!path.length) { this.begin(this.doing === 'visit' || this.doing === 'rest' ? 'visit' : this.doing === 'home' ? 'graze' : 'watch', 2); return 0; }
     const goal = path[0], left = apart(goal, w);
-    this.face = this.around(headingTo(w, goal));
-    const nod = Math.sin(this.clock * (3 + w.speed * 2)) * 0.045, side = clamp(wrapAngle(this.face - w.yaw), -0.7, 0.7);
-    this.wantHead.set(-Math.sin(side) * 1.1, 2.2 + nod, -2.35);
-    this.wantGaze.set(-Math.sin(side), -0.12 + nod, -Math.cos(side));
+    if (path.length === 1 && this.crowded(goal)) { this.path = []; return 0; } // somebody stands there now
+    const straight = headingTo(w, goal);
+    this.face = this.heading = this.around(straight, left);
+    // Somebody stands in the way: soon it looks for a way around them. If there is none, it waits a little instead of turning in circles.
+    const detour = Math.abs(wrapAngle(this.face - straight));
+    if (detour < 0.2) this.blocked = this.clock;
+    else if (this.clock - this.blocked > (detour > 0.9 ? 0.7 : 1.6) && !this.search) {
+      const jam = this.jam;
+      this.blocked = this.clock + 1;
+      if (apart(jam, w) > 2) Object.assign(jam, { x: w.x, z: w.z, times: 0 });
+      if (++jam.times > 1) { jam.times = 0; this.path = []; this.rests.plan = 2 + this.rnd() * 2; this.begin('watch', 2); return 0; }
+      this.plan(path.at(-1)!, true);
+    }
+    const side = clamp(wrapAngle(this.face - w.yaw), -0.7, 0.7);
+    // Close to someone it draws its head back before it stops, not after.
+    const reach = clamp((this.near - CONFIG.wildlife.grazers.nearestTouch) / this.size - 0.45, 1.45, 2.35);
+    this.wantHead.set(-Math.sin(side) * 1.1, 2.2 + (2.35 - reach) * 0.25, -reach); // the walker lets it nod with its steps
+    this.wantGaze.set(-Math.sin(side), -0.12, -Math.cos(side));
     this.headSeconds = 0.9;
-    return path.length > 1 ? speed : Math.max(0.2, Math.min(speed, left * 1.5));
+    return path.length > 1 || on ? speed : Math.max(0.2, Math.min(speed, left * 1.5));
   }
 
   /** Circles that the grown ones stand in. */
@@ -494,30 +574,37 @@ export class YoungGrazer extends Grazer {
     return true;
   }
 
-  /** Bends its way around the grown ones, who never look out for it. */
-  private around(face: number): number {
+  /** Bends its way around the grown ones, who never look out for it. `left`: metres to go. */
+  private around(face: number, left: number): number {
     const w = this.walker;
     if (!this.crowded(w, 2.6)) return face;
-    const open = (a: number) => [0.35, 0.7, 1.1, 1.6].every((d) => { const p = { x: w.x - Math.sin(a) * d, z: w.z - Math.cos(a) * d }; return !this.crowded(p) && this.paths.free(p.x, p.z); });
-    for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7]) if (open(face + turn)) return face + turn;
+    const open = (a: number) => [0.35, 0.7, 1.1, 1.6].every((d) => { if (d > left + 0.1) return true; const p = { x: w.x - Math.sin(a) * d, z: w.z - Math.cos(a) * d }; return !this.crowded(p) && this.paths.free(p.x, p.z); });
+    // The least detour, but not left now and right in the next moment: it keeps to the way it has begun to turn.
+    let best = Infinity, way = 0;
+    for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7]) {
+      const cost = Math.abs(turn) + 0.6 * Math.abs(wrapAngle(face + turn - this.heading));
+      if (cost < best && open(face + turn)) { best = cost; way = turn; }
+    }
+    if (best < Infinity) return face + way;
     // Hemmed in: straight away from the nearest of them.
     let near = 1e9, out = face;
     for (const b of this.bodies()) { const d = Math.hypot(w.x - b.x, w.z - b.z) - b.r; if (d < near) { near = d; out = Math.atan2(b.x - w.x, b.z - w.z); } }
     return out;
   }
 
-  /** Steps out of the way of a grown one that comes too close. */
+  /** Steps out of the way of a grown one that comes too close: away from it, and rather ahead than back. */
   private dodge(): boolean {
     const w = this.walker;
-    if (this.rests.plan > 0 || !this.crowded(w, 0.12)) return false;
+    if (this.rests.plan > 0 || !this.crowded(w, this.grown.some((g) => g.walker.speed > 0.1) ? 0.3 : 0.12)) return false;
     this.rests.plan = 0.6;
+    let near = Infinity, out = 0, best: Spot | null = null, least = Infinity;
+    for (const b of this.bodies()) { const d = Math.hypot(w.x - b.x, w.z - b.z) - b.r; if (d < near) { near = d; out = Math.atan2(b.x - w.x, b.z - w.z); } }
     for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + this.clock, p = { x: w.x + Math.sin(a) * 1.9, z: w.z + Math.cos(a) * 1.9 };
-      if (this.crowded(p, 0.3) || !this.paths.clear(w, p)) continue;
-      this.set([p]);
-      return true;
+      const a = (i / 12) * Math.PI * 2, p = { x: w.x - Math.sin(a) * 1.9, z: w.z - Math.cos(a) * 1.9 }, cost = Math.abs(wrapAngle(a - out)) * 1.5 + Math.abs(wrapAngle(a - w.yaw));
+      if (cost < least && !this.crowded(p, 0.35) && this.paths.clear(w, p)) { best = p; least = cost; }
     }
-    return false;
+    if (best) this.set([best]);
+    return best !== null;
   }
 
   /** Never runs into anyone, and notices when it gets nowhere. */

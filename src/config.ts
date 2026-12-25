@@ -841,7 +841,28 @@ export const CONFIG = {
         /** How much larger its head is for its size. */
         head: 1.2,
         girth: 0.6,
-        gait: { turnRate: 1.7, turnSoft: 0.2, change: 2.2, step: [0.16, 0.8], tidy: 0.5, trot: [1.05, 1.7], bounce: 0.028, climb: 0.4 },
+        gait: {
+          turnRate: 2.1, turnSoft: 0.2, change: 2.2, step: [0.18, 0.7], tidy: 0.5, climb: 0.4,
+          /** What makes its walk light. Lengths are for an animal of size 1. */
+          nimble: {
+            /** Speeds between which the walk becomes a trot, and the speed of a full run. */
+            trot: [1.05, 1.7], run: 4,
+            /** Metres from one step of a foot to the next: at a crawl, more per m/s, and how that grows less again. */
+            stride: [0.62, 0.8, -0.03],
+            /** Share of the time that a foot is in the air: at a walk, a trot and a run. */
+            air: [0.34, 0.5, 0.64],
+            /** How high it lifts its feet, at a crawl and at a run. */
+            lift: [0.15, 0.3],
+            /** How far a foot rolls over its toes before it leaves the ground, and how far it folds in the air. Radians. */
+            heel: 0.72, fold: 0.7,
+            /** How much closer together the feet come when it walks. */
+            narrow: 0.2,
+            /** How far a leg may reach back before it steps in any case, and how much further up the slope the feet stand on a hillside. */
+            latest: 1.2, uphill: 0.5,
+            /** The body rises and falls at a trot. At a walk, hips and shoulders rock in turn, the trunk rolls and the spine bends. Metres and radians. */
+            bounce: 0.034, rock: 0.02, roll: 0.03, bend: 0.05,
+          },
+        },
         /** Metres per second: at a walk, at play, and to catch up with someone. */
         walk: 0.8,
         play: 2.1,

@@ -25,7 +25,7 @@
     "test:islands": "node tools/test-islands.ts",
     "test:answers": "node tools/test-answers.ts",
     "test:planting": "node tools/run-parallel.ts tools/test-planting.ts 4",
-    "test:young": "node tools/run-parallel.ts tools/test-young.ts 6",
+    "test:young": "node tools/run-parallel.ts tools/test-young.ts 8",
     "test:cave": "node tools/run-parallel.ts tools/test-cave.ts 4",
     "test:ride": "node tools/run-parallel.ts tools/test-ride.ts 8",
     "test:walk": "node tools/run-parallel.ts tools/test-walk.ts 5",
