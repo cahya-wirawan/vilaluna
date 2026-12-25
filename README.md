@@ -8,7 +8,9 @@ A quiet walk through an alien forest, in your web browser. You explore a canyon 
 |---|---|---|
 | ![The same clearing at night, with glowing plants](docs/images/night.jpg) | ![Three moss-backed grazers, one of them young](docs/images/grazers.jpg) | ![A bridge of living roots that leads to a floating garden](docs/images/bridge.jpg) |
 
-## Start the game
+**[Play Vilaluna in your browser](https://cahya-wirawan.github.io/vilaluna/)**. You need a computer with keyboard and mouse, or a gamepad, and a current version of Chrome, Edge or Safari. The first visit loads about 70 MB.
+
+## Run it on your own computer
 
 You need [Node.js](https://nodejs.org) 24 or newer (tested with 24.12) and a current version of Chrome, Edge or Safari.
 
@@ -89,7 +91,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run check` | Checks the types only |
 | `npm run test:walk` | Runs one of the 17 test suites; the others are listed in [package.json](package.json) |
 
-`dist/` contains only static files, so any web host can serve it.
+`dist/` contains only static files, so any web host can serve it, also from a subfolder. Whenever `main` changes, [page.yml](.github/workflows/page.yml) builds the game and puts it online as a GitHub page.
 
 ### Where to find what
 
