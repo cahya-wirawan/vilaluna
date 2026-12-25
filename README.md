@@ -1,1 +1,131 @@
-# viluna
+# Viluna
+
+A quiet walk through an alien forest, in your web browser. You explore a canyon on a distant moon: glasslike trees, warm pools, floating rocks and gentle animals that come closer when you sit still. There are no enemies, points or time limits, and you can't lose.
+
+In the game and in the code it's called *Virelune*.
+
+![The great fan tree by day, with waterfalls, floating rocks and a ringed planet in the sky](docs/images/day.jpg)
+
+| At night the plants make their own light | Two grazers and their young one | The bridge to the floating garden |
+|---|---|---|
+| ![The same clearing at night, with glowing plants](docs/images/night.jpg) | ![Three moss-backed grazers, one of them young](docs/images/grazers.jpg) | ![A bridge of living roots that leads to a floating garden](docs/images/bridge.jpg) |
+
+## Start the game
+
+You need [Node.js](https://nodejs.org) 24 or newer (tested with 24.12) and a current version of Chrome, Edge or Safari.
+
+```sh
+git clone https://github.com/cahya-wirawan/viluna.git
+cd viluna
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 12 minutes that visits every place and shows what you can do there.
+
+The sound starts when you enter. Headphones are worth it.
+
+## Controls
+
+| Key | What it does |
+|---|---|
+| `W` `A` `S` `D` or arrow keys | Walk |
+| Mouse | Look around |
+| `Shift` | Walk faster |
+| `C` or `Space` | Sit down and be still; any step stands you up again |
+| `H` | Hum; hold it for a longer note |
+| `E` | Touch what is close, catch or plant a seed, climb on, get off |
+| `P` | Photo mode, which saves PNG pictures |
+| `K` `L` | Turn the time of day back or ahead |
+| `T` | Hold the time of day, or let it run again |
+| `R` | Start or stop the rain |
+| `1` `2` `3` | Low, Medium or High picture quality (reloads the game) |
+| `F3` or `` ` `` | Statistics |
+| `Esc` | Free the mouse and open the menu |
+
+With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, `Y` opens photo mode, and left and right on the direction pad change the time.
+
+You can change all keys in the settings, along with the volumes, walking speed, mouse and gamepad sensitivity, field of view, reduced motion and weather.
+
+## Things to discover
+
+- **The terraces:** the great fan tree, pools and waterfalls, and the grazers. They walk away from people in a hurry. Sit still, and the young one may come to see who you are.
+- **The floating garden:** follow the bridge of roots. A great sky ray circles out there. Sit still or hum, and it comes to the edge and lets you ride around the whole canyon.
+- **The Lowfen:** a wetland with lantern trees, floating pads that ring under your feet, and long-legged mist-striders.
+- **The Windmoor:** a windy heath with sail trees, tumblers and a circle of singing stones.
+- **A hidden cave:** it's behind one of the waterfalls.
+
+Plants, stones and animals react when you touch them or hum. Seeds that you plant keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants, the places you've found and the young grazer's trust are saved in your browser only.
+
+## Browsers and speed
+
+The game uses WebGPU, and WebGL 2 where WebGPU isn't available.
+
+On a Mac with an M2 Pro, in Chrome at 1920 × 1080 and Medium quality, it runs at 60 frames per second in all 17 test views. If it's slow on your computer, press `1` for Low quality. High quality is meant for strong graphics chips.
+
+It was developed in Chrome on macOS and has also been tried in Safari. It has not been tested on Windows or with a physical gamepad yet.
+
+## For developers
+
+The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU renderer and TSL shaders), [Rapier](https://rapier.rs) for collisions, and [Vite](https://vite.dev).
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the development server |
+| `npm run build` | Checks the types and writes the finished game to `dist/` (about 74 MB) |
+| `npm run preview` | Serves `dist/` at http://localhost:4173 |
+| `npm run check` | Checks the types only |
+| `npm run test:walk` | Runs one of the 14 test suites; the others are listed in [package.json](package.json) |
+
+`dist/` contains only static files, so any web host can serve it.
+
+### Where to find what
+
+| Folder | Contents |
+|---|---|
+| [src/config.ts](src/config.ts) | Every value you can tune, in one file |
+| [src/world](src/world) | Land, plants, water, weather, day and night, places |
+| [src/wildlife](src/wildlife) | Animals: how they look, move and behave |
+| [src/rendering](src/rendering) | Materials, light, sky, mist and picture effects |
+| [src/audio](src/audio) | Music and sounds, all made while you play |
+| [src/player](src/player) | Walking, sitting, humming, touching and riding |
+| [src/guide](src/guide) | The guided walk |
+| [src/photo](src/photo), [src/ui](src/ui) | Photo mode, menus and settings |
+| [src/core](src/core) | Quality levels, saved data and statistics |
+| [tools](tools) | Scripts that build the 3D models, and the tests |
+
+### Rebuild the models
+
+The finished models and textures are in `public/assets`, so you only need this after changing a shape.
+
+| Command | Builds | Run it after |
+|---|---|---|
+| `npm run bake` | Land, cliffs, boulders and the rock of the cave | |
+| `npm run bake:islands` | Floating rocks, garden and root bridges | `bake` |
+| `npm run bake:water` | Pools, streams, waterfalls and mist | `bake`, `bake:islands` |
+| `npm run bake:forest` | Trees and plants | `bake` |
+| `npm run bake:animals` | Grazers | |
+| `npm run bake:cave` | What grows in the cave, such as crystals and roots | |
+
+`npm run assets:fetch` downloads the original surface textures from Poly Haven, and `npm run assets:encode` packs them for the game.
+
+### Address options
+
+Add these to the address, for example `http://localhost:5173/?quality=low&time=22&hold`.
+
+| Option | Effect |
+|---|---|
+| `quality=low`, `medium` or `high` | Picture quality |
+| `time=22` | Starts at this hour, from 0 to 24 |
+| `hold` | Keeps the time of day where it is |
+| `rain` | Starts with rain |
+| `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
+| `fresh` | Ignores your saved forest and doesn't change it |
+| `webgl` | Uses WebGL 2 instead of WebGPU |
+| `stats` | Shows the statistics |
+
+## Assets and licences
+
+Six surface textures (soil, moss, gravel, rock, cliff and bark) are photo scans from [Poly Haven](https://polyhaven.com) (CC0). All other models, pictures, music and sounds were made for this project. [ASSETS.md](ASSETS.md) lists every source, and the licences of the libraries.
+
+The project's own code has no licence yet.
