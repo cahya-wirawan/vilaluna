@@ -4,6 +4,7 @@ import { CONFIG } from '../config.ts';
 import type { Land } from '../world/land.ts';
 import type { Visitor } from './calm.ts';
 import { facing, GrazerPose, type Stance } from './grazerPose.ts';
+import { Headroom } from './headroom.ts';
 import type { Paths, Spot } from './paths.ts';
 import { Walker, wrapAngle, type Gait } from './walker.ts';
 
@@ -54,6 +55,7 @@ export class Grazer {
   protected readonly gaze: Eased;
   protected readonly wantHead = new Vector3();
   protected readonly wantGaze = new Vector3(0, -0.1, -1);
+  protected readonly headroom: Headroom;
   protected readonly turn = new Quaternion();
   protected readonly spot = new Vector3();
   protected path: Spot[] = [];
@@ -67,12 +69,16 @@ export class Grazer {
   protected humAt = 0;
   protected humFor = 0;
   protected headSeconds = 1.6;
+  /** Turns the long way round, 1 to the left or -1 to the right. */
+  private round = 0;
   protected blink = 3;
   protected open = 0;
   /** Slow bends of spine and tail. The steps add to them. */
   private arch = 0;
   private drag = 0;
   protected replan = 0;
+  /** No way to the visitor was found. It looks for one again at this time, not in every frame. */
+  private askAgain = 0;
   protected home: Spot = G.home;
   /** Grows while a hand rests on it. */
   protected fond = 0;
@@ -81,6 +87,7 @@ export class Grazer {
     this.land = land; this.paths = paths; this.size = size; this.bold = bold; this.rnd = rnd;
     this.walker = new Walker(land, at.x, at.z, at.yaw, size, gait);
     this.pose = new GrazerPose(size, gait.sink, skull);
+    this.headroom = new Headroom(land, paths, size, this.pose.lip);
     this.head = new Eased(new Vector3(0, 2.3, -2.4));
     this.gaze = new Eased(new Vector3(0, -0.1, -1));
     this.clock = rnd() * 100;
@@ -166,7 +173,8 @@ export class Grazer {
     }
     this.fond += ((this.mood === 'lean' ? 1 : 0) - this.fond) * (1 - Math.exp(-dt / 0.9));
     if (this.atEase && this.mood !== 'visit') {
-      if (visitor.calm > calmNeed && away < G.visitWithin && this.goVisit(visitor, other)) this.begin('visit', 1e9);
+      const calls = visitor.calm > calmNeed && away < G.visitWithin && this.clock > this.askAgain;
+      if (calls && this.goVisit(visitor, other)) this.begin('visit', 1e9);
       else if (this.mood !== 'watch' && this.lookAgain < 0 && away < G.lookWithin && visitor.speed > 0.4) this.begin('watch', 2.6 + this.rnd() * 2.2);
     }
 
@@ -177,7 +185,15 @@ export class Grazer {
       const d = Math.hypot(other.x - fx, other.z - fz);
       if (d < 2.3 && this.bold !== (other.mood === 'visit')) speed *= smooth(1.4, 2.3, d);
     }
-    w.update(dt, speed, this.face ?? w.yaw);
+    // The head has to be out of the way first. Then the body follows.
+    const waits = this.headroom.bumps && this.head.value.distanceTo(this.headroom.head) > 0.2;
+    let face = this.face ?? w.yaw;
+    // A wall in front, and a long way to turn: round by the side where the head has room, and no second thoughts on the way.
+    const { side } = this.headroom, off = wrapAngle(face - w.yaw);
+    if (Math.abs(off) < 0.9 || off * this.round > 0) this.round = 0;
+    else if (side && off * side < 0) this.round = side;
+    if (this.round) face = w.yaw + this.round * 1.2;
+    w.update(dt, waits ? 0 : speed, waits ? w.yaw : face);
     this.move(dt);
   }
 
@@ -198,14 +214,20 @@ export class Grazer {
   // ------------------------------------------------------------ moods
 
   protected graze(dt: number, other: Grazer): number {
-    const p = this.patch;
+    const p = this.patch, w = this.walker;
     if (this.clock > p.next) {
       p.next = this.clock + 3.2 + this.rnd() * 3.6;
-      p.x = (this.rnd() - 0.5) * 1.15;
-      p.z = -2.32 - this.rnd() * 0.3;
-      p.bite = true;
-      if (this.rnd() < 0.34) this.creep = 1.1 + this.rnd() * 1.5; // a step or two further on
-      p.chew = this.rnd() < 0.3 ? 3.4 : 0; // now and then the head comes up to chew
+      // A tuft that it can reach. Not one on top of a wall, or behind a boulder.
+      let found = false;
+      for (let i = 0; i < 6 && !found; i++) {
+        p.x = (this.rnd() - 0.5) * 1.15;
+        p.z = -2.32 - this.rnd() * 0.3;
+        found = this.reaches(w.x, w.z, w.yaw, p.x, p.z);
+      }
+      p.bite = found;
+      if (!found) this.face = this.openSide();
+      else if (this.rnd() < 0.34) this.creep = 1.1 + this.rnd() * 1.5; // a step or two further on
+      p.chew = !found || this.rnd() < 0.3 ? 3.4 : 0; // now and then the head comes up to chew
       if (p.chew) p.next = this.clock + p.chew;
     }
     if (p.chew) {
@@ -223,17 +245,35 @@ export class Grazer {
     if (this.moodFor > this.until && !this.creep && this.goSomewhere(other)) this.begin('wander', 0);
     if (!this.creep) return 0;
     this.face = null;
-    const w = this.walker, on = 1.6 * this.size;
-    return this.paths.free(w.x - Math.sin(w.yaw) * on, w.z - Math.cos(w.yaw) * on) ? 0.3 : 0;
+    const on = 1.6 * this.size, step = 0.4 * this.size;
+    return this.paths.free(w.x - Math.sin(w.yaw) * on, w.z - Math.cos(w.yaw) * on) && this.reaches(w.x - Math.sin(w.yaw) * step, w.z - Math.cos(w.yaw) * step, w.yaw) ? 0.3 : 0;
   }
 
-  /** Lowers the lips to the ground in front of the body. x and z in body units. */
-  protected reachFor(x: number, z: number): void {
-    const w = this.walker, k = this.size, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
+  /** Whether it could graze there. x and z of the tuft in body units. */
+  private reaches(x: number, z: number, yaw: number, tuftX = 0, tuftZ = -2.45): boolean {
+    this.wantGaze.set(-tuftX * 0.18, -1.6, -1);
+    const y = this.land.height(x, z), up = this.reachFor(tuftX, tuftZ, { x, y, z, yaw });
+    return Math.abs(up) < 0.7 && this.headroom.fits({ x, z, yaw }, y, this.wantHead, this.wantGaze);
+  }
+
+  /** The nearest direction in which there is something to graze. */
+  private openSide(): number | null {
+    const w = this.walker;
+    for (let i = 1; i <= 12; i++) {
+      const yaw = w.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5;
+      if (this.reaches(w.x, w.z, yaw)) return wrapAngle(yaw);
+    }
+    return null;
+  }
+
+  /** Lowers the lips to the ground in front of the body. x and z in body units, and so is the height that it returns: how far up that ground is. */
+  protected reachFor(x: number, z: number, w: { x: number; y: number; z: number; yaw: number } = this.walker): number {
+    const k = this.size, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
     const gx = w.x + (x * c + z * s) * k, gz = w.z + (z * c - x * s) * k, ground = (this.land.height(gx, gz) - w.y) / k + 0.05;
     facing(this.spot.copy(this.wantGaze), 0, this.turn);
     this.wantHead.copy(this.pose.lip).applyQuaternion(this.turn).negate();
     this.wantHead.x += x; this.wantHead.y += ground; this.wantHead.z += z;
+    return ground;
   }
 
   protected call(other: Grazer): void {
@@ -290,7 +330,7 @@ export class Grazer {
       const a = this.rnd() * Math.PI * 2, r = 7 + this.rnd() * 15, p = { x: w.x + Math.sin(a) * r, z: w.z + Math.cos(a) * r };
       if (!this.paths.free(p.x, p.z)) continue;
       const apart = Math.hypot(p.x - other.x, p.z - other.z), home = Math.hypot(p.x - this.home.x, p.z - this.home.z);
-      const score = this.land.fertility(p.x, p.z) * 1.4 - Math.max(0, 5 - apart) * 0.8 - Math.max(0, apart - G.stayWithin) * 0.09 - Math.max(0, home - G.home.radius) * 0.16 - Math.abs(wrapAngle(headingTo(w, p) - w.yaw)) * 0.12 + this.rnd() * 0.4;
+      const score = this.land.fertility(p.x, p.z) * 1.4 - Math.max(0, 5 - apart) * 0.8 - Math.max(0, apart - G.stayWithin) * 0.09 - Math.max(0, home - G.home.radius) * 0.16 - Math.abs(wrapAngle(headingTo(w, p) - w.yaw)) * 0.12 + this.rnd() * 0.4 - (this.reaches(p.x, p.z, headingTo(w, p)) ? 0 : 0.9);
       if (score > most) { most = score; best = p; }
     }
     if (!best) return false;
@@ -301,14 +341,18 @@ export class Grazer {
   /** Picks a place in front of the visitor's eyes, as near to the straight way there as it can. */
   protected goVisit(visitor: Visitor, other: Grazer): boolean {
     const w = this.walker, near = this.distanceFor(visitor), here = Math.atan2(w.x - visitor.x, w.z - visitor.z), front = visitor.yaw + Math.PI, side = clamp(wrapAngle(here - front), -0.75, 0.75);
+    const far: Spot[] = [];
     for (let i = 0; i < 18; i++) {
       const a = front + side + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.3, r = near + Math.floor(i / 6) * 0.6, p = { x: visitor.x + Math.sin(a) * r, z: visitor.z + Math.cos(a) * r };
       if (!this.paths.free(p.x, p.z) || Math.hypot(p.x - other.x, p.z - other.z) < 3.4) continue;
+      // Too far to walk, and this place is on the same open ground: no need to search again.
+      if (far.some((q) => this.paths.clear(q, p))) continue;
       const path = this.paths.route(w, p, 60);
-      if (!path) continue;
+      if (!path) { far.push(p); continue; }
       this.path = path;
       return true;
     }
+    this.askAgain = this.clock + G.askEvery;
     return false;
   }
 
@@ -352,8 +396,10 @@ export class Grazer {
     this.arch += (clamp(w.turning * 0.5, -0.3, 0.3) - this.arch) * ease(0.5);
     this.drag += (clamp(-w.turning * 0.6, -0.4, 0.4) + 0.2 * Math.sin(t * 0.9) * smooth(-0.4, 0.8, Math.sin(t * 0.23)) - this.drag) * ease(0.4);
     s.bend = this.arch + w.twist; s.tail = this.drag + w.wag;
-    this.head.follow(this.wantHead, this.headSeconds, dt);
-    this.gaze.follow(this.wantGaze, this.headSeconds * 0.72, dt);
+    // Something is close to the head already: get it out of there sooner.
+    const hurry = this.headroom.seek(dt, w, s.y, this.wantHead, this.wantGaze, this.head.value, this.gaze.value) ? 0.55 : 1;
+    this.head.follow(this.headroom.head, this.headSeconds * hurry, dt);
+    this.gaze.follow(this.headroom.gaze, this.headSeconds * 0.72 * hurry, dt);
     s.head.copy(this.head.value).setY(this.head.value.y + w.nod / this.size);
 
     const { calls, loud: singing } = this.song;

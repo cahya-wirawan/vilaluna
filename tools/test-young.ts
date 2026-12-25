@@ -11,7 +11,7 @@ import { stoneBodies, stoneSpots } from '../src/world/stoneCircle.ts';
 import type { RockRow } from '../src/world/rocks.ts';
 import { Calm, type Visitor } from '../src/wildlife/calm.ts';
 import { Herd } from '../src/wildlife/grazers.ts';
-import { EVERYWHERE, Paths, type Spot } from '../src/wildlife/paths.ts';
+import { EVERYWHERE, Paths, type Spot, type Obstacle } from '../src/wildlife/paths.ts';
 import { joint } from '../src/wildlife/grazerBody.ts';
 import { Walker } from '../src/wildlife/walker.ts';
 import type { Doing } from '../src/wildlife/youngGrazer.ts';
@@ -23,8 +23,10 @@ const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fai
 const json = async <T>(file: string) => JSON.parse(await readFile(ASSETS + file, 'utf8')) as T;
 
 const land = new Land(await unpackMap(new Uint8Array(await readFile(ASSETS + 'field.bin')).buffer, CONFIG.forest.fieldSize)), plan = await json<ForestPlan>('forest.json'), { rocks } = await json<{ rocks: RockRow[] }>('rocks.json'), { garden } = await json<{ garden: GardenPlan }>('islands.json');
-const obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, (x, z) => land.height(x, z)), ...stoneBodies(stoneSpots((x, z) => land.height(x, z)))], terraces = new Paths(land, obstacles), wide = new Paths(land, obstacles, EVERYWHERE);
+const obstacles: Obstacle[] = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, (x, z) => land.height(x, z)), ...stoneBodies(stoneSpots((x, z) => land.height(x, z)))], terraces = new Paths(land, obstacles), wide = new Paths(land, obstacles, EVERYWHERE);
 
+/** Whether something sticks in the ground, a boulder or a trunk. Obstacles are listed a little wider than they are. */
+const stuck = (p: Vector3) => land.height(p.x, p.z) - p.y > 0.05 || obstacles.some((o: Obstacle) => p.y < (o.top ?? Infinity) - 0.1 && Math.abs(p.x - o.x) < o.r && Math.hypot(p.x - o.x, p.z - o.z) < o.r - 0.15);
 /** Milliseconds that this thread has worked. Other programs, and other parts of the test beside it, don't count. */
 const worked = () => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000; };
 /** A player and a herd of their own for each story. */
@@ -32,7 +34,8 @@ const story = (trust = 0) => {
   const herd = new Herd(land, terraces, wide), young = herd.young!, mother = herd.all[0], calm = new Calm();
   young.trust = trust;
   const visitor: Visitor = { x: 1, y: land.height(1, 39.5), z: 39.5, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' };
-  const worst = { slide: 0, strain: 0, jump: 0, buried: 0, inside: 9, adults: 9, near: 9, slow: 0, spins: 0 }, jolts: number[] = [], hips = [0, 0], past: { x: number; z: number; turned: number }[] = [], last = { feet: young.walker.feet.map((f) => ({ ...f })), stands: [true, true, true, true], head: new Vector3(), set: false }, lips = new Vector3(), eye = new Vector3(), did = new Map<Doing, number>();
+  const worst = { slide: 0, strain: 0, jump: 0, buried: 0, inside: 9, adults: 9, near: 9, slow: 0, spins: 0, stuck: 0 }, jolts: number[] = [], hips = [0, 0], past: { x: number; z: number; turned: number }[] = [], last = { feet: young.walker.feet.map((f) => ({ ...f })), stands: [true, true, true, true], head: new Vector3(), set: false }, lips = new Vector3(), eye = new Vector3(), did = new Map<Doing, number>();
+  let inside = 0;
   const step = () => {
     calm.update(DT, visitor.speed, visitor.sitting);
     visitor.calm = calm.value; visitor.alarm = calm.alarm;
@@ -57,6 +60,8 @@ const story = (trust = 0) => {
     last.head.copy(head); last.set = !away;
     for (const o of obstacles) worst.inside = Math.min(worst.inside, Math.hypot(o.x - young.x, o.z - young.z) - o.r);
     for (const g of herd.all) for (const along of [-0.95, 0, 0.95]) worst.adults = Math.min(worst.adults, Math.hypot(g.x + Math.sin(g.walker.yaw) * along * g.size - young.x, g.z + Math.cos(g.walker.yaw) * along * g.size - young.z) - 0.62 * g.size);
+    inside = stuck(head) || stuck(young.pose.lips(lips)) ? inside + DT : 0;
+    worst.stuck = Math.max(worst.stuck, inside);
     worst.near = Math.min(worst.near, young.pose.lips(lips).distanceTo(eye.set(visitor.x, visitor.y + visitor.eye, visitor.z)));
   };
   const run = (seconds: number, each?: (t: number) => void | false): number => { for (let t = 0; t < seconds; t += DT) { step(); if (each?.(t) === false) return t; } return seconds; };
@@ -84,6 +89,7 @@ const story = (trust = 0) => {
     check(jolt < 60, `${what}: its back moves smoothly over the steps (${jolt.toFixed(0)} m/s2 in the worst hundredth)`);
     check(worst.spins < 4.5, `${what}: it doesn't turn round and round on the spot (${worst.spins.toFixed(1)} s)`);
     check(worst.jump < 5, `${what}: the head moves smoothly (${worst.jump.toFixed(2)} m/s at most)`);
+    check(worst.stuck < 1.5, `${what}: the head keeps out of walls, boulders and trunks (${worst.stuck.toFixed(1)} s inside at most)`);
     check(worst.inside > 0.25 && worst.adults > -0.05, `${what}: keeps clear of trunks and boulders (${worst.inside.toFixed(2)} m) and of the grown ones (${worst.adults.toFixed(2)} m)`);
     check(worst.slow < 14, `${what}: never holds up a frame (${worst.slow.toFixed(1)} ms at most)`);
   };
@@ -182,6 +188,12 @@ const stories: (() => void)[] = [
     s.run(80, (t) => { if (t % 20 < DT) s.herd.hear(s.visitor); left = Math.min(left, s.away()); });
     check(left < 5, `they hum ${from.toFixed(0)} m away: it comes (${left.toFixed(1)} m)`);
     s.report('waiting and coming');
+    // Nobody looks, and it is put back at its mother's side. The other grown one stands just there.
+    const other = s.herd.all[1];
+    other.walker.place(s.mother.x + 2.6, s.mother.z + 1, 0);
+    s.young.renew(0.5, s.mother);
+    const room = Math.hypot(s.young.x - other.x, s.young.z - other.z);
+    check(room > 1 && Math.hypot(s.young.x - s.mother.x, s.young.z - s.mother.z) < 9, `back at its mother's side, and not on top of the other one (${room.toFixed(1)} m apart)`);
   },
   () => {
     const s = story(0.9), sight = { name: 'elder', x: CONFIG.world.fen.elder?.x ?? -20, z: CONFIG.world.fen.elder?.z ?? -112 }, start = wide.nearest({ x: 10, z: 12 }, { x: 10, z: 12 }, 8)!;

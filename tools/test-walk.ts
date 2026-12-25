@@ -7,7 +7,8 @@
 import { CONFIG } from '../src/config.ts';
 import { CharacterBody } from '../src/world/physics.ts';
 import { boundaryOutline, CLIFFS, inFen, rampHalfLength, rampMask, roaming, terraceEdge } from '../src/world/terrainShape.ts';
-import { garden, physics, rocks, stones, trees } from './testWorld.ts';
+import { ROCK_TOPS } from '../src/world/colliders.ts';
+import { garden, physics, rocks, rockTops, stones, trees } from './testWorld.ts';
 
 // Grid path search over slopes, only to plan routes. The controller then has to walk them.
 const M = CONFIG.world.map, C = 1, N = M.half * 2, OX = M.x - M.half, OZ = M.z - M.half, at = (i: number, k: number) => k * N + i;
@@ -62,6 +63,9 @@ let failures = 0, turn = 0;
 const [part, parts] = (process.argv[process.argv.indexOf('--part') + 1]?.match(/^\d+\/\d+$/)?.[0] ?? '1/1').split('/').map(Number);
 const mine = () => turn++ % parts === part - 1;
 const report = (ok: boolean, text: string) => { if (!ok) failures++; console.log(`${ok ? 'pass' : 'FAIL'}  ${text}`); };
+
+// The animals hold their heads above the boulders by this list.
+if (mine()) report(rockTops.length === ROCK_TOPS.length && rockTops.every((top, i) => Math.abs(top - ROCK_TOPS[i]) < 0.02), `boulders are as high as the list says: ${rockTops.map((top) => top.toFixed(2)).join(', ')}`);
 
 const targets: [string, number, number][] = [
   ['hero clearing', CONFIG.world.heroTree.x - 4, CONFIG.world.heroTree.z + 5],

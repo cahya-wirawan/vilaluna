@@ -12,7 +12,7 @@ import { Calm, type Visitor } from '../src/wildlife/calm.ts';
 import type { Grazer } from '../src/wildlife/grazer.ts';
 import { joint } from '../src/wildlife/grazerBody.ts';
 import { Herd } from '../src/wildlife/grazers.ts';
-import { Paths } from '../src/wildlife/paths.ts';
+import { Paths, type Obstacle } from '../src/wildlife/paths.ts';
 import { Walker } from '../src/wildlife/walker.ts';
 
 const ASSETS = new URL('../public/assets/', import.meta.url).pathname, G = CONFIG.wildlife.grazers;
@@ -21,15 +21,17 @@ let failed = 0;
 const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fail'}  ${text}`); if (!ok) failed++; };
 
 const land = new Land(await unpackMap(new Uint8Array(await readFile(ASSETS + 'field.bin')).buffer, CONFIG.forest.fieldSize)), plan = JSON.parse(await readFile(ASSETS + 'forest.json', 'utf8')) as ForestPlan, { rocks } = JSON.parse(await readFile(ASSETS + 'rocks.json', 'utf8')) as { rocks: RockRow[] };
-const obstacles = [...obstaclesOf(plan, rocks), ...stoneBodies(stoneSpots((x, z) => land.height(x, z)))], before = performance.now(), paths = new Paths(land, obstacles), built = performance.now() - before;
+const obstacles: Obstacle[] = [...obstaclesOf(plan, rocks), ...stoneBodies(stoneSpots((x, z) => land.height(x, z)))], before = performance.now(), paths = new Paths(land, obstacles), built = performance.now() - before;
 
 const DT = 1 / 60, calm = new Calm();
 const visitor: Visitor = { x: 1, y: land.height(1, 39.5), z: 39.5, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' };
 const go = (x: number, z: number) => { visitor.x = x; visitor.z = z; visitor.y = land.height(x, z); };
 /** Runs the herd, and measures everything that must never happen. */
-const worst = { slide: 0, strain: 0, jump: 0, turn: 0, inside: 9, buried: 0, near: 9, stretch: 0 }, jolts: number[] = [], air = { all: 0, pairs: 0 };
+const worst = { slide: 0, strain: 0, jump: 0, turn: 0, inside: 9, buried: 0, near: 9, stretch: 0 }, jolts: number[] = [], air = { all: 0, pairs: 0 }, heads = { all: 0, inside: 0, longest: 0 };
+/** Whether something sticks in the ground, a boulder or a trunk. Obstacles are listed a little wider than they are. */
+const stuck = (p: Vector3) => land.height(p.x, p.z) - p.y > 0.05 || obstacles.some((o: Obstacle) => p.y < (o.top ?? Infinity) - 0.1 && Math.abs(p.x - o.x) < o.r && Math.hypot(p.x - o.x, p.z - o.z) < o.r - 0.15);
 const live = (herd: Herd, seconds: number, each?: (t: number) => void | false): number => {
-  const last = herd.all.map((g) => ({ feet: g.walker.feet.map((f) => ({ ...f })), stands: [true, true, true, true], head: new Vector3(), hips: [0, 0], set: 0 })), p = new Vector3();
+  const last = herd.all.map((g) => ({ feet: g.walker.feet.map((f) => ({ ...f })), stands: [true, true, true, true], head: new Vector3(), hips: [0, 0], set: 0, stuck: 0 })), p = new Vector3();
   for (let t = 0; t < seconds; t += DT) {
     calm.update(DT, visitor.speed, visitor.sitting);
     visitor.calm = calm.value; visitor.alarm = calm.alarm;
@@ -57,6 +59,10 @@ const live = (herd: Herd, seconds: number, each?: (t: number) => void | false): 
       if (l.set) worst.jump = Math.max(worst.jump, head.distanceTo(l.head) / DT);
       l.head.copy(head); l.set++;
       for (const o of obstacles) worst.inside = Math.min(worst.inside, Math.hypot(o.x - g.x, o.z - g.z) - o.r);
+      heads.all++;
+      l.stuck = stuck(head) || stuck(g.pose.lips(p)) || stuck(p.add(head).multiplyScalar(0.5)) ? l.stuck + DT : 0;
+      if (l.stuck) heads.inside++;
+      heads.longest = Math.max(heads.longest, l.stuck);
       worst.near = Math.min(worst.near, g.pose.lips(p).distanceTo(p.clone().set(visitor.x, visitor.y + visitor.eye, visitor.z)));
       if (!Number.isFinite(head.x + head.y + head.z)) throw new Error('not a number');
     });
@@ -73,6 +79,7 @@ const report = (what: string) => {
   const jolt = jolts[Math.floor(jolts.length * 0.99)] ?? 0;
   check(jolt < 15, `${what}: backs move smoothly over the steps (${jolt.toFixed(1)} m/s2 in the worst hundredth)`);
   check(air.pairs < air.all * 0.02, `${what}: one foot of each pair stays on the ground (both up for ${((100 * air.pairs) / air.all).toFixed(1)}% of the way)`);
+  check(heads.inside < heads.all * 0.006 && heads.longest < 2, `${what}: heads keep out of walls, boulders and trunks (inside for ${((100 * heads.inside) / heads.all).toFixed(2)}% of the time, ${heads.longest.toFixed(1)} s at most)`);
   check(worst.jump < 2.6, `${what}: heads move smoothly (${worst.jump.toFixed(2)} m/s at most)`);
   check(worst.inside > 0.4, `${what}: bodies keep clear of trunks and boulders (${worst.inside.toFixed(2)} m)`);
 };
@@ -121,6 +128,17 @@ const scenes: (() => void)[] = [
     check(fastest < G.leaveSpeed + 0.05, `and never run (${fastest.toFixed(2)} m/s)`);
     visitor.speed = 0;
     report('with a visitor');
+  },
+  () => {
+    // Someone calm sits where no way leads to. Looking for one again and again would hold up every frame.
+    const herd = new Herd(land, paths), spot = paths.nearest({ x: 14, z: 27 }, G.home, 8)!, { route } = paths, asked = new Set<number>();
+    let now = 0;
+    paths.route = (from, to, limit) => { if (Math.hypot(to.x - visitor.x, to.z - visitor.z) > 8) return route.call(paths, from, to, limit); asked.add(now); return null; };
+    go(spot.x, spot.z);
+    visitor.sitting = true; visitor.eye = 0.92; visitor.speed = 0;
+    live(herd, 80, (t) => { now = t; });
+    paths.route = route;
+    check(asked.size > 1 && asked.size < 80, `someone out of reach: they look for a way ${asked.size} times in 80 s, not in every frame`);
   },
   () => {
     // The walk itself, on level ground.

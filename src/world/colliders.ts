@@ -13,6 +13,9 @@ import type { RockRow } from './rocks.ts';
 export const rockMatrix = ([x, y, z, size, squash, yaw, pitch, roll]: RockRow): Matrix4 =>
   new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(pitch, yaw, roll, 'YXZ')), new Vector3(size, size * squash, size));
 
+/** How high each of the four shapes of boulders reaches above its middle, for a size of 1. tools/test-walk.ts compares it with the shapes. */
+export const ROCK_TOPS = [0.93, 0.53, 0.6, 0.33];
+
 /** `hull`: points of the boulder's simplest mesh. Pebbles are small enough to step over. */
 export const addRock = (physics: Physics, row: RockRow, hull: Float32Array): void => {
   if (row[3] <= 0.42) return;
@@ -80,10 +83,10 @@ export const gardenPlants = (plan: ForestPlan, { plants }: GardenPlan): number[]
 export const bridgeFoot = ({ path }: GardenPlan, ground: (x: number, z: number) => number): { x: number; z: number; r: number }[] => path.filter(([x, y, z], i) => i % 2 === 0 && y < ground(x, z) + 3).map(([x, , z]) => ({ x, z, r: 1.35 }));
 
 /** Everything large animals have to walk around. */
-export const obstaclesOf = (plan: ForestPlan, rocks: RockRow[]): { x: number; z: number; r: number }[] => [
+export const obstaclesOf = (plan: ForestPlan, rocks: RockRow[]): { x: number; z: number; r: number; top?: number }[] => [
   ...plan.plants.flatMap((p) => {
     const { name, trunk } = plan.kinds[p[9]];
     return name === 'hero' ? [{ x: p[0], z: p[2], r: 3 }] : trunk > 0 ? [{ x: p[0], z: p[2], r: trunk * p[4] + 0.15 }] : [];
   }),
-  ...rocks.filter((r) => r[3] > 0.32).map((r) => ({ x: r[0], z: r[2], r: r[3] * 0.95 })),
+  ...rocks.filter((r) => r[3] > 0.32).map((r) => ({ x: r[0], z: r[2], r: r[3] * 0.95, top: r[1] + r[3] * r[4] * ROCK_TOPS[r[8]] })),
 ];

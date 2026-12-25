@@ -3,7 +3,7 @@ import { CONFIG } from '../config.ts';
 import type { Land } from '../world/land.ts';
 import { rimDistance, roaming, wallDistance, watercourse } from '../world/terrainShape.ts';
 
-export interface Obstacle { x: number; z: number; r: number }
+export interface Obstacle { x: number; z: number; r: number; /** Height of its top. Without it nobody reaches over it. */ top?: number }
 export interface Spot { x: number; z: number }
 
 const G = CONFIG.wildlife.grazers;
@@ -139,6 +139,11 @@ export class Paths {
 
   free(x: number, z: number): boolean {
     return this.cost(this.cell({ x, z })) > 0;
+  }
+
+  /** Every trunk and boulder that is this close to a place. */
+  around(p: Spot, reach: number): Obstacle[] {
+    return [this.obstacles, this.planted].flatMap((list) => list.filter((o) => Math.abs(o.x - p.x) < reach + o.r && Math.abs(o.z - p.z) < reach + o.r));
   }
 
   /** How far a place has to move, along x and z, to be `room` metres away from every trunk and boulder. */

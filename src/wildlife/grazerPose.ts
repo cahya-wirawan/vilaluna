@@ -25,7 +25,9 @@ const rest = JOINTS.map((p) => new Vector3(...p)), J = {
   legs: ['foreL', 'foreR', 'hindL', 'hindR'].map((n) => [0, 1, 2].map((i) => joint(n + i))),
 };
 const chain = [...J.neck, J.head], neckLengths = chain.slice(1).map((j, i) => rest[j].distanceTo(rest[chain[i]]));
-const NECK = neckLengths.reduce((a, b) => a + b, 0), PIVOT = new Vector3(0, 1.25, 0), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
+/** Length of the neck, in body units. */
+export const NECK = neckLengths.reduce((a, b) => a + b, 0);
+const PIVOT = new Vector3(0, 1.25, 0), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 /** How far ahead of the ankle a foot rolls over its toes, in body units. */
 const TOES = 0.16;
 /** From the head joint to the lips, in the head's own frame. */

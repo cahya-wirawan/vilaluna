@@ -844,6 +844,19 @@ export const CONFIG = {
         /** Hips and shoulders rock in turn, the trunk rolls and the spine bends, the head nods and the tail swings. Radians, the nod in metres. */
         rock: 0.016, roll: 0.035, bend: 0.045, nod: 0.03, wag: 0.12,
       },
+      /** Heads keep out of terrace walls, trunks and boulders. Lengths are for an animal of size 1. */
+      headroom: {
+        /** Seconds between two looks around, how many seconds it looks ahead on its way, and how long there has to be room before the head goes back. */
+        every: 0.12, ahead: [0.7, 1.5], patience: 0.7,
+        /** How far to one side the head aims at once, in radians. */
+        swing: 0.9,
+        /** What it tries: turning the head this far to each side (radians) in so many steps, lifting it, and drawing it in. */
+        widest: 1.5, turns: 6, lifts: [0, 0.35, 0.7], lengths: [1, 0.8, 0.62],
+        /** How much it dislikes each of these, and doing something else than a moment ago. */
+        cost: { turn: 0.8, eyes: 0.2, lift: 0.7, shorten: 1.2, change: 0.35, through: 0.8, across: 3 },
+        /** Ground that is higher than this is a wall. */
+        climbs: 0.6,
+      },
       /** Seconds from one call to the next. The other one always answers. */
       humEvery: [32, 58],
       /** They look up when the player passes this close, at most every so many seconds. */
@@ -855,6 +868,8 @@ export const CONFIG = {
       visitCalm: 0.5,
       visitWithin: 42,
       visitDistance: [6.4, 3.7],
+      /** Finds no way to someone who sits out of reach: it looks for one again after this many seconds. */
+      askEvery: 4,
       /** Lips never come closer to the eyes than this. */
       nearestTouch: 0.75,
       /** Distances in metres at which simpler bodies take over. */

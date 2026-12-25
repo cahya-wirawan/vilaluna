@@ -121,7 +121,7 @@ export class YoungGrazer extends Grazer {
 
   /** Begins anew beside its mother, with as much trust as given. Only while nobody looks. */
   renew(trust: number, mother: Grazer): void {
-    const spot = this.paths.nearest({ x: mother.x + 2.6, z: mother.z + 1 }, mother, 6);
+    const spot = this.beside(mother);
     this.trust = trust;
     this.go('home');
     this.path = [];
@@ -253,12 +253,21 @@ export class YoungGrazer extends Grazer {
     const m = this.mother, off = apart(this.walker, m);
     // Left behind far from home, and nobody is there to see it: it has found its own way back.
     if (off > 34 && apart(this.walker, visitor) > Y.lost - 2 && apart(m, visitor) > 30) {
-      const spot = this.paths.nearest({ x: m.x + 2.6, z: m.z + 1 }, m, 6);
+      const spot = this.beside(m);
       if (spot) { this.walker.place(spot.x, spot.z, m.walker.yaw); this.path = []; }
     }
     if (this.path.length) return this.travel(this.playing ? Y.play : off > 11 ? Y.play : Y.walk);
     if (off > Y.stray && this.rests.plan < 0) { this.rests.plan = 1.2; this.plan(this.besides(m, 2.8 + this.rnd() * 1.6, visitor)); }
     return this.potter(dt, visitor, away, m);
+  }
+
+  /** A free place at its mother's side where nobody else stands. */
+  private beside(mother: Grazer): Spot | null {
+    for (let i = 0; i < 8; i++) {
+      const a = 1.2 + i * 0.785, spot = this.paths.nearest({ x: mother.x + Math.sin(a) * 2.8, z: mother.z + Math.cos(a) * 2.8 }, mother, 6);
+      if (spot && !this.crowded(spot, 0.3)) return spot;
+    }
+    return null;
   }
 
   /** Grazes, looks up, and plays around someone. */

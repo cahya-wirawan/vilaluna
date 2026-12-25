@@ -38,12 +38,15 @@ export const cave = JSON.parse(await readFile(ASSETS + 'cave.json', 'utf8')) as 
 }
 export const { rocks } = JSON.parse(await readFile(ASSETS + 'rocks.json', 'utf8')) as { rocks: RockRow[] };
 export const plan = JSON.parse(await readFile(ASSETS + 'forest.json', 'utf8')) as ForestPlan;
+/** How high each shape of boulder reaches. */
+export const rockTops: number[] = [];
 {
   const shapes = await io.read(ASSETS + 'rocks.glb');
   const hulls = [0, 1, 2, 3].map((kind) => {
     const node = shapes.getRoot().listNodes().find((n) => n.getName() === `rock_${kind}_lod2`)!, pos = node.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!, m = node.getWorldMatrix(), e = [0, 0, 0];
     return Float32Array.from({ length: pos.getCount() * 3 }, (_, i) => { pos.getElement(Math.floor(i / 3), e); const r = i % 3; return m[r] * e[0] + m[4 + r] * e[1] + m[8 + r] * e[2] + m[12 + r]; });
   });
+  for (const h of hulls) rockTops.push(h.reduce((most, v, i) => (i % 3 === 1 ? Math.max(most, v) : most), 0));
   for (const r of rocks) addRock(physics, r, hulls[r[8]]);
   addTrunks(physics, plan);
 }
