@@ -126,4 +126,4 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 
 Six surface textures (soil, moss, gravel, rock, cliff and bark) are photo scans from [Poly Haven](https://polyhaven.com) (CC0). All other models, pictures, music and sounds were made for this project. [ASSETS.md](ASSETS.md) lists every source, and the licences of the libraries.
 
-The project's own code has no licence yet.
+Vilaluna itself, the code and everything made for it, is under the [MIT licence](LICENSE): you may use, change and share it, as long as you keep the copyright notice. The Poly Haven textures and the libraries keep their own licences.

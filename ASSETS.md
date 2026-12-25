@@ -18,6 +18,8 @@ Source maps used per texture: diffuse, OpenGL normal, AO/roughness/metal, displa
 
 ## Made by this project
 
+Licence: MIT, see [LICENSE](LICENSE).
+
 | Asset | Made by |
 |---|---|
 | Terrain, cliffs, boulders in all three regions | `src/world/terrainShape.ts`, `tools/bake-terrain.ts` |
