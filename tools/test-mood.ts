@@ -54,15 +54,17 @@ const DT = 1 / 30;
   run(1, false); run(1, true);
   check(log.length === 5, 'after letting go, the next one can begin');
 }
-{ // Damaged settings never break the start
-  const store = new Map<string, string>([['virelune.settings', JSON.stringify({ volume: { master: 7, music: 'loud' }, speed: null, fov: 200, headBob: 'yes', weather: 'snow', keys: { hum: ['KeyG', 5], sit: 'KeyX' } })]]);
-  Object.assign(globalThis, { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }, matchMedia: () => ({ matches: false }) });
+{ // Damaged settings never break the start. These were kept under the first name of the game.
+  const store = new Map<string, string>([['virelune.forest', 'old'], ['vilaluna.forest', 'new'], ['virelune.settings', JSON.stringify({ volume: { master: 7, music: 'loud' }, speed: null, fov: 200, headBob: 'yes', weather: 'snow', keys: { hum: ['KeyG', 5], sit: 'KeyX' } })]]);
+  Object.assign(globalThis, { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) }, matchMedia: () => ({ matches: false }) });
   const { settings } = await import('../src/core/settings.ts'), v = settings.values;
   check(v.volume.master === 1 && v.volume.music === CONFIG.audio.volume.music && v.speed === 1 && v.fov === 85 && !v.headBob && v.weather === 'natural' && v.keys.hum.join() === 'KeyG' && v.keys.sit.join() === CONFIG.input.keys.sit.join(), 'damaged settings are repaired');
+  const { storageKey } = await import('../src/core/storage.ts');
+  check(store.has('vilaluna.settings') && !store.has('virelune.settings') && storageKey('forest') === 'vilaluna.forest' && store.get('vilaluna.forest') === 'new' && !store.has('virelune.forest'), 'what was kept under the old name moves to the new one, and never over something newer');
   settings.bind('sit', 'KeyW');
   check(settings.values.keys.sit[0] === 'KeyW' && !settings.values.keys.forward.includes('KeyW') && settings.values.keys.forward.length === 1, 'a key belongs to one action only');
   settings.reset();
-  check(settings.values.keys.forward.join() === CONFIG.input.keys.forward.join() && JSON.parse(store.get('virelune.settings')!).speed === 1, 'reset brings everything back');
+  check(settings.values.keys.forward.join() === CONFIG.input.keys.forward.join() && JSON.parse(store.get('vilaluna.settings')!).speed === 1, 'reset brings everything back');
 }
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);

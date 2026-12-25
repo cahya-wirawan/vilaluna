@@ -1,8 +1,6 @@
-# Viluna
+# Vilaluna
 
 A quiet walk through an alien forest, in your web browser. You explore a canyon on a distant moon: glasslike trees, warm pools, floating rocks and gentle animals that come closer when you sit still. There are no enemies, points or time limits, and you can't lose.
-
-In the game and in the code it's called *Virelune*.
 
 ![The great fan tree by day, with waterfalls, floating rocks and a ringed planet in the sky](docs/images/day.jpg)
 

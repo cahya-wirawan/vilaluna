@@ -1,6 +1,7 @@
 import { CONFIG, type QualityName, type QualityPreset } from '../config.ts';
+import { storageKey } from './storage.ts';
 
-const KEY = 'virelune.quality';
+const KEY = storageKey('quality');
 const isName = (v: string | null): v is QualityName => v === 'low' || v === 'medium' || v === 'high';
 
 const params = new URLSearchParams(globalThis.location?.search ?? '');

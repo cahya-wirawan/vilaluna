@@ -48,7 +48,7 @@ export class Interface {
 
   constructor(root: HTMLElement) {
     this.root = root;
-    this.welcome.innerHTML = '<h1>Virelune</h1><p>' + LOADING + '</p><div class="progress"><i></i></div>';
+    this.welcome.innerHTML = '<h1>Vilaluna</h1><p>' + LOADING + '</p><div class="progress"><i></i></div>';
     this.stats.hidden = true;
     this.notice.setAttribute('role', 'status');
     root.append(this.veil, this.ring, this.stats, this.notice, this.guide.element, this.welcome, this.settings.element);
@@ -64,7 +64,7 @@ export class Interface {
   /** Shown before the first entry, and again whenever the player frees the mouse. */
   showWelcome(returning: boolean): void {
     this.welcome.innerHTML = `
-      <h1>Virelune</h1>
+      <h1>Vilaluna</h1>
       <p>${returning ? 'The canyon will wait for you.' : 'A quiet canyon on a moon far from here. There is nothing to win and nowhere you need to be.'}</p>
       <div class="actions"><button type="button" class="enter">${returning ? 'Return' : 'Enter'}</button><button type="button" class="quiet tour">Show me around</button><button type="button" class="quiet options">Settings</button></div>
       <p class="about">Show me around: a guided walk of about ${this.minutes} minutes to every place, with everything one can do there. Your own forest stays as it is.</p>
@@ -172,15 +172,15 @@ export class Interface {
 
   /** The browser's graphics are slow to answer. If they are stuck, Safari cannot draw any text either, so the tab's title says it too. */
   waiting(on = true): void {
-    document.title = on ? 'Graphics not answering: restart the browser?' : 'Virelune';
+    document.title = on ? 'Graphics not answering: restart the browser?' : 'Vilaluna';
     const line = this.welcome.querySelector('p');
     if (on && line) line.textContent = 'The graphics of this browser are slow to answer. If nothing happens for a minute, quit the browser completely and open it again.';
     else if (line) line.textContent = LOADING;
   }
 
   problem(message: string): void {
-    document.title = 'Virelune could not start';
-    this.welcome.innerHTML = '<h1>Virelune</h1><p class="problem"></p>';
+    document.title = 'Vilaluna could not start';
+    this.welcome.innerHTML = '<h1>Vilaluna</h1><p class="problem"></p>';
     this.welcome.querySelector('p')!.textContent = message;
     this.welcome.classList.add('open', 'loading');
   }

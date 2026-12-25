@@ -1,4 +1,4 @@
-// Every tunable value in Virelune lives here.
+// Every tunable value in Vilaluna lives here.
 // This file is pure data: the browser game and the offline tools in /tools both import it.
 // Values marked [bake] shape the terrain mesh. After changing one, run `npm run bake`.
 //

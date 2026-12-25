@@ -80,7 +80,7 @@ const sink = (m: Mesh, depth: (x: number, y: number, z: number) => number, from:
 
 const doc = new Document();
 const buffer = doc.createBuffer();
-const scene = doc.createScene('virelune');
+const scene = doc.createScene('vilaluna');
 const material = doc.createMaterial('ground');
 let totals: Record<string, number> = {};
 const addMesh = (target: Document, root: typeof scene, buf: typeof buffer, mat: typeof material, name: string, m: Mesh, shapeOnly = false) => {

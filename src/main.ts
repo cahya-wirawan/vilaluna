@@ -372,12 +372,12 @@ const start = async (): Promise<void> => {
     }
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { virelune: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, planting, keepsake, thrift, guide } });
+  if (import.meta.env.DEV) Object.assign(window, { vilaluna: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, planting, keepsake, thrift, guide } });
 };
 
 start().catch((error: unknown) => {
   console.error(error);
   ui.problem(error instanceof NoGraphics
     ? 'The graphics of this browser did not start.\n\nPlease quit the browser completely and open it again; closing the tab is not enough. If that does not help, check that hardware acceleration is on and that the browser is up to date.'
-    : `Virelune could not start.\n${error instanceof Error ? error.message : String(error)}`);
+    : `Vilaluna could not start.\n${error instanceof Error ? error.message : String(error)}`);
 });

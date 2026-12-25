@@ -1,7 +1,8 @@
+import { storageKey } from './storage.ts';
 import { CONFIG } from '../config.ts';
 import type { WeatherMode } from '../world/weather.ts';
 
-const KEY = 'virelune.settings';
+const KEY = storageKey('settings');
 export type Action = keyof typeof CONFIG.input.keys;
 
 export interface Settings {

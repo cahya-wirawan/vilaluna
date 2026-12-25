@@ -1,5 +1,7 @@
 // What the forest remembers from one visit to the next. Kept in this browser only.
-const KEY = 'virelune.forest', VERSION = 1;
+import { storageKey } from './storage.ts';
+
+const KEY = storageKey('forest'), VERSION = 1;
 
 export interface Kept {
   /** When this was written, in milliseconds. */

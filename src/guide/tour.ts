@@ -82,7 +82,7 @@ const openWay = (g: Guide, metres: number): Spot | null => {
 function* arrival(g: Guide): Act {
   const { spawn, heroTree } = CONFIG.world;
   yield* g.scene({ x: spawn.x, z: spawn.z, yaw: spawn.yawDeg, pitch: spawn.pitchDeg, hour: 8.2 });
-  yield* g.say('Welcome to Virelune, a quiet canyon on a moon far from here. This walk goes to every place in it. You can take over whenever you like.');
+  yield* g.say('Welcome to Vilaluna, a quiet canyon on a moon far from here. This walk goes to every place in it. You can take over whenever you like.');
   yield* g.wait(1.5);
   g.look(planet(g));
   yield* g.say('The mouse looks around.', 'mouse');

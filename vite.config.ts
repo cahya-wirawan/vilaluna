@@ -14,7 +14,7 @@ const reports = (): Plugin => {
     res.writeHead(204).end();
   };
   const use = (m: Connect.Server) => void m.use('/__report', (req, res) => void handler(req, res));
-  return { name: 'virelune-reports', configureServer: (s) => use(s.middlewares), configurePreviewServer: (s) => use(s.middlewares) };
+  return { name: 'vilaluna-reports', configureServer: (s) => use(s.middlewares), configurePreviewServer: (s) => use(s.middlewares) };
 };
 
 export default defineConfig({

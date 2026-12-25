@@ -126,7 +126,7 @@ export class PhotoMode {
   drawn(): boolean {
     if (!this.countdown || --this.countdown > 0) return false;
     const { width, height } = this.canvas, now = new Date(), two = (n: number) => String(n).padStart(2, '0');
-    const name = `virelune-${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.png`;
+    const name = `vilaluna-${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.png`;
     this.canvas.toBlob((blob) => {
       this.panel.busy(false);
       if (!blob) return this.onSaved('');

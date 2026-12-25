@@ -1,4 +1,4 @@
-// Grows every plant in Virelune: skeletons, wood meshes and leaf lists. Used by bake-forest.ts.
+// Grows every plant in Vilaluna: skeletons, wood meshes and leaf lists. Used by bake-forest.ts.
 //
 // Trees are braids. Each strand is one continuous tube that starts as a root, twists up the trunk
 // and ends as a limb, so sap can flow along its whole length. Leaves gather in flat, cloud-like

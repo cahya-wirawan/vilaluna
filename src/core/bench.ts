@@ -35,7 +35,7 @@ export const createBench = (o: {
       ...table,
     ].join('\n');
     o.root.append(pre);
-    void post(`bench-${o.tag || 'run'}.json`, JSON.stringify(report, null, 2)).then(() => { document.title = 'Virelune: bench done'; });
+    void post(`bench-${o.tag || 'run'}.json`, JSON.stringify(report, null, 2)).then(() => { document.title = 'Vilaluna: bench done'; });
   };
 
   return {
