@@ -1,7 +1,8 @@
 // What the field journal has pages for, and what it says there. Each has a sketch of the same name in sketches.ts, and
 // something that can be photographed in subjects.ts.
 
-export type Chapter = 'animals' | 'plants' | 'places' | 'sky';
+/** The song has a chapter of its own, which fills by singing instead of taking pictures: songbook.ts. */
+export type Chapter = 'animals' | 'plants' | 'places' | 'sky' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -13,7 +14,7 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'plants', title: 'Plants' }, { name: 'places', title: 'Places' }, { name: 'sky', title: 'Sky' },
+  { name: 'animals', title: 'Animals' }, { name: 'plants', title: 'Plants' }, { name: 'places', title: 'Places' }, { name: 'sky', title: 'Sky' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });

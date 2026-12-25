@@ -5,12 +5,13 @@ import { settings } from '../core/settings.ts';
 import type { Keepsake } from '../core/keepsake.ts';
 import type { Journal } from '../journal/journal.ts';
 import { recall, type Sown } from '../world/growth.ts';
+import type { ForestSong } from '../world/forestSong.ts';
 import type { Tune } from '../world/stoneCircle.ts';
 import type { Wonders } from '../world/wonders.ts';
 import type { Game } from './guide.ts';
 
 interface Aside {
-  at: number; sown: Sown[]; seed: string | null; trust: number; found: string[]; tune: Tune | null;
+  at: number; sown: Sown[]; seed: string | null; trust: number; found: string[]; tune: Tune | null; song: ForestSong['kept'];
   hour: number; day: number; only: Wonders['only']; held: boolean; rain: number; wet: number; stats: boolean; lessons: () => void;
   feet: { x: number; y: number; z: number }; look: { yaw: number; pitch: number }; aloft: boolean;
 }
@@ -30,12 +31,12 @@ export class Shelter {
   /** Begins with a forest that knows nobody. */
   open(): void {
     if (this.aside) return;
-    const { world, touching, ui, player, riding } = this.game, { planting, places, cave, clock, weather, garden, wonders } = world, { young, herd } = world.wildlife;
+    const { world, touching, ui, player, riding, singing } = this.game, { planting, places, cave, clock, weather, garden, wonders } = world, { young, herd } = world.wildlife;
     this.keepsake.write();
     this.keepsake.paused = true;
     this.journal.lend();
     this.aside = {
-      at: performance.now(), sown: planting.sown, seed: touching.carried, trust: young.trust, found: [...places.found], tune: cave.song.tune,
+      at: performance.now(), sown: planting.sown, seed: touching.carried, trust: young.trust, found: [...places.found], tune: cave.song.tune, song: singing.song.kept,
       hour: clock.hour, day: clock.day, only: wonders.only, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
       feet: { ...player.body.position }, look: player.look, aloft: garden.aloft(player.body.position),
     };
@@ -45,6 +46,7 @@ export class Shelter {
     touching.empty();
     places.found.clear();
     cave.song.tune = null;
+    singing.restore(null);
     young.renew(0, herd.all[0]);
     // The guide shows rare days in a chapter of their own, and at no other time.
     wonders.only = 'none';
@@ -55,7 +57,7 @@ export class Shelter {
     const { aside: a } = this;
     if (!a) return;
     this.aside = null;
-    const { world, touching, riding, player, ui } = this.game, { planting, places, cave, clock, weather, wonders } = world, { young, herd } = world.wildlife;
+    const { world, touching, riding, singing, player, ui } = this.game, { planting, places, cave, clock, weather, wonders } = world, { young, herd } = world.wildlife;
     planting.clear();
     for (const sown of recall(a.sown, planting.kinds, (performance.now() - a.at) / 1000)) planting.plant(sown);
     if (a.seed) touching.carry(a.seed);
@@ -63,6 +65,8 @@ export class Shelter {
     places.found.clear();
     for (const name of a.found) places.found.add(name);
     cave.song.tune = a.tune;
+    singing.restore(a.song);
+    singing.song.asleep = false;
     young.renew(a.trust, herd.all[0]);
     clock.held = a.held;
     clock.day = a.day;

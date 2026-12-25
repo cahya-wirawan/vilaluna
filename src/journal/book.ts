@@ -1,12 +1,14 @@
 // The field journal to look at: a large leaf that opens along its midrib. On its left half are the pages of a chapter, on the
-// right one of them. By day it is a green leaf, after dark the drawings on it make their own light.
-import { keyName, settings, type Action } from '../core/settings.ts';
+// right one of them. By day it is a green leaf, after dark the drawings on it make their own light. Most chapters are filled with
+// pictures, and the last one with the song of the forest.
+import { keyOf } from '../core/settings.ts';
 import { el } from '../ui/dom.ts';
 import type { Journal, Kept } from './journal.ts';
 import { CHAPTERS, PAGES, pageOf, type Chapter, type Page } from './pages.ts';
 import { sketch } from './sketches.ts';
+import { SONG_PAGES, type Songbook } from './songbook.ts';
 
-const COLUMNS = 3;
+const COLUMNS = 3, ALL: readonly Page[] = [...PAGES, ...SONG_PAGES];
 
 /** The leaf, on 1000 by 640: its scalloped edge, and a vein to every notch in it. Between the midrib and the edge the veins fade, so that nothing runs through the words. */
 const LEAF = (() => {
@@ -37,18 +39,23 @@ export class Book {
   private readonly journal: Journal;
   /** The title of an empty page is there already if the reader knows what it is about. */
   private readonly known: (page: string) => boolean;
+  private readonly songs: Songbook;
   private readonly tabs = el('div', 'tabs');
   private readonly plates = el('div', 'plates');
   private readonly page = el('article', 'page');
+  /** Plays the piece of the page, or lets it end. */
+  private listen: HTMLButtonElement | null = null;
+  private playing = false;
   private at: Page = PAGES[0];
   /** Someone else turns the pages: the guide. Then it takes no keys. */
   private quiet = false;
   /** Buttons of the gamepad that are down. */
   private down = new Set<number>();
 
-  constructor(journal: Journal, known: (page: string) => boolean) {
+  constructor(journal: Journal, known: (page: string) => boolean, songs: Songbook) {
     this.journal = journal;
     this.known = known;
+    this.songs = songs;
     this.element.hidden = true;
     this.element.setAttribute('role', 'dialog');
     this.element.setAttribute('aria-modal', 'true');
@@ -65,7 +72,7 @@ export class Book {
       tab.textContent = c.title;
       tab.dataset.chapter = c.name;
       tab.setAttribute('role', 'tab');
-      tab.addEventListener('click', () => this.turn(PAGES.find((p) => p.chapter === c.name)!));
+      tab.addEventListener('click', () => this.turn(ALL.find((p) => p.chapter === c.name)!));
       this.tabs.append(tab);
     }
     this.element.addEventListener('pointerdown', (e) => { if (e.target === this.element) this.onClose(); });
@@ -85,7 +92,7 @@ export class Book {
   /** `night`: by the light that it is read in. `at`: the page to begin with. */
   open(night: boolean, at?: string, quiet = false): void {
     this.quiet = quiet;
-    this.at = (at && pageOf(at)) || this.at;
+    this.at = (at && (pageOf(at) ?? SONG_PAGES.find((p) => p.name === at))) || this.at;
     this.element.classList.toggle('night', night);
     this.element.hidden = false;
     this.down = new Set(Array.from({ length: 17 }, (_, i) => i)); // what is pressed now has opened it
@@ -94,6 +101,7 @@ export class Book {
   }
 
   close(): void {
+    this.sing(false);
     this.element.hidden = true;
     this.page.replaceChildren();
     this.plates.replaceChildren();
@@ -104,27 +112,30 @@ export class Book {
     this.element.classList.toggle('night', night);
   }
 
-  /** Listens to a gamepad: the direction pad turns the pages, B and View close it. Runs every frame. */
-  update(): void {
+  /** Listens to a gamepad: the direction pad turns the pages, A plays a piece of the song, B and View close it. Runs every frame. */
+  update(dt: number): void {
     if (!this.isOpen) return;
+    if (this.songs.update(dt)) this.sing(false);
     const pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard');
     if (!pad) return;
     const press = (n: number): boolean => { const on = pad.buttons[n]?.pressed ?? false, fresh = on && !this.down.has(n); if (on) this.down.add(n); else this.down.delete(n); return fresh; };
     for (const [n, step] of [[14, -1], [15, 1], [12, -COLUMNS], [13, COLUMNS]]) if (press(n)) this.step(step);
+    if (press(0)) this.listen?.click();
     const [b, view] = [press(1), press(8)];
     if (b || view) this.onClose();
   }
 
   /** On by some pages, also into the next chapter. */
   step(by: number): void {
-    const chapter = PAGES.filter((p) => p.chapter === this.at.chapter), row = chapter.indexOf(this.at) + by;
+    const chapter = ALL.filter((p) => p.chapter === this.at.chapter), row = chapter.indexOf(this.at) + by;
     // Up and down stay on the sheet. Left and right leaf through all of it.
-    const to = Math.abs(by) > 1 ? chapter[row] : PAGES[PAGES.indexOf(this.at) + by];
+    const to = Math.abs(by) > 1 ? chapter[row] : ALL[ALL.indexOf(this.at) + by];
     if (to) this.turn(to);
   }
 
   private turn(to: Page): void {
     const same = to.chapter === this.at.chapter;
+    this.sing(false);
     this.at = to;
     if (same) this.show(); else this.draw();
     this.focus();
@@ -134,19 +145,31 @@ export class Book {
     if (!this.quiet) this.plates.querySelector<HTMLElement>('.now')?.focus({ preventScroll: true });
   }
 
-  private titled(p: Page): boolean { return this.journal.has(p.name) || this.known(p.name); }
+  private titled(p: Page): boolean { return this.songs.holds(p.name) ? this.songs.titled(p.name) : this.journal.has(p.name) || this.known(p.name); }
+
+  private sketch(p: Page): string { return this.songs.holds(p.name) ? this.songs.sketch(p.name) : sketch(p.name); }
+
+  /** Plays the piece on this page while its notes light up, or stops. */
+  sing(on: boolean): void {
+    this.songs.stop();
+    if (on) this.songs.play(this.at.name);
+    else if (!this.playing) return;
+    this.playing = on;
+    this.page.querySelector('.sheet')?.classList.toggle('sounding', on);
+    if (this.listen) this.listen.textContent = on ? 'Stop' : 'Listen';
+  }
 
   /** The sheet with all pages of a chapter. */
   private draw(): void {
     const { chapter } = this.at;
     this.element.dataset.chapter = chapter satisfies Chapter;
     for (const tab of this.tabs.children as HTMLCollectionOf<HTMLElement>) tab.setAttribute('aria-selected', String(tab.dataset.chapter === chapter));
-    this.plates.replaceChildren(...PAGES.filter((p) => p.chapter === chapter).map((p) => {
+    this.plates.replaceChildren(...ALL.filter((p) => p.chapter === chapter).map((p) => {
       const plate = el('button', 'plate'), kept = this.journal.get(p.name);
       plate.type = 'button';
       plate.dataset.page = p.name;
-      plate.setAttribute('aria-label', kept ? p.title : this.titled(p) ? `${p.title}. Still empty` : 'An empty page');
-      const sheet = el('span', 'sheet', kept ? '' : sketch(p.name)), name = el('span', 'name');
+      plate.setAttribute('aria-label', kept || (this.songs.holds(p.name) && this.songs.done(p.name)) ? p.title : this.titled(p) ? `${p.title}. Still ${this.songs.holds(p.name) ? 'to be sung' : 'empty'}` : 'An empty page');
+      const sheet = el('span', 'sheet', kept ? '' : this.sketch(p)), name = el('span', 'name');
       if (kept) sheet.append(this.picture(kept));
       name.textContent = this.titled(p) ? p.title : '';
       plate.append(sheet, name);
@@ -166,18 +189,18 @@ export class Book {
 
   /** The page on the right. */
   private show(): void {
-    const { at } = this, kept = this.journal.get(at.name), words = (tag: 'h3' | 'p', text: string, name = '') => { const e = el(tag, name); e.textContent = text; return e; };
+    const { at, songs } = this, song = songs.holds(at.name), kept = this.journal.get(at.name), words = (tag: 'h3' | 'p', text: string, name = '') => { const e = el(tag, name); e.textContent = text; return e; };
     for (const plate of this.plates.children as HTMLCollectionOf<HTMLElement>) {
       const now = plate.dataset.page === at.name;
       plate.classList.toggle('now', now);
       plate.tabIndex = now ? 0 : -1;
       if (now) plate.setAttribute('aria-current', 'page'); else plate.removeAttribute('aria-current');
     }
-    const plate = el('div', 'sheet large', kept ? '' : sketch(at.name)), rows: HTMLElement[] = [plate], close = el('button', 'quiet close');
+    const plate = el('div', 'sheet large', kept ? '' : this.sketch(at)), rows: HTMLElement[] = [plate], close = el('button', 'quiet close');
     if (kept) plate.append(this.picture(kept));
     if (this.titled(at)) rows.push(words('h3', at.title));
     if (kept) rows.push(words('p', at.text), words('p', `${kept.time.charAt(0).toUpperCase()}${kept.time.slice(1)} ${kept.where}, ${new Date(kept.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`, 'when'));
-    else rows.push(words('p', at.hint), words('p', this.advice(), 'when'));
+    else rows.push(words('p', song ? songs.words(at) : at.hint), words('p', song ? songs.advice(at.name) : this.advice(), 'when'));
     close.type = 'button';
     close.textContent = 'Close';
     close.addEventListener('click', () => this.onClose());
@@ -189,13 +212,23 @@ export class Book {
       save.addEventListener('click', () => { const a = document.createElement('a'); a.href = kept.url; a.download = `vilaluna-${at.name.replace(/^at-/, '')}.jpg`; a.click(); });
       foot.append(save);
     }
+    this.listen = null;
+    if (song && songs.sounds(at.name)) {
+      if (songs.audible) {
+        const listen = this.listen = el('button', 'quiet');
+        listen.type = 'button';
+        listen.textContent = 'Listen';
+        listen.addEventListener('click', () => this.sing(!this.playing));
+        foot.append(listen);
+      } else rows.push(words('p', 'Once you are in the canyon, you can listen to it here.', 'when'));
+    }
     foot.append(close);
     this.page.replaceChildren(...rows, foot);
   }
 
   /** How an empty page gets its picture, with the keys that the player has chosen. */
   private advice(): string {
-    const key = (a: Action) => { const [code] = settings.values.keys[a]; return code ? keyName(code) : null; }, photo = key('photo'), keep = key('journal');
+    const photo = keyOf('photo'), keep = keyOf('journal');
     return `${photo ? `${photo} opens photo mode.` : 'Open photo mode.'} Once you have it in the picture, ${keep ? `${keep} keeps it here` : 'choose Keep in journal'}.`;
   }
 }

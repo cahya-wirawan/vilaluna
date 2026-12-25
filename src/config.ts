@@ -620,6 +620,8 @@ export const CONFIG = {
     nature: { fall: 0.4, stream: 0.45, pool: 0.5, wind: 0.46, leaves: 0.08, /** The sail trees of the Windmoor, humming in the wind. */ sails: 0.5, rain: 0.26, drop: 0.09, bubble: 0.16, splash: 0.34, step: 0.18 },
     animals: { hum: 0.17, young: 0.12, bite: 0.08, step: 0.3, wings: 0.11, chime: 0.03 },
     voice: { hum: 0.085, flower: 0.1, touch: 0.12, stone: 0.1 },
+    /** The song of the forest: how loud each singer is, the soft glass that answers a found note, the strings of the great tree, and the chord below them when everybody sings. `hush`: the share of the other music that is left meanwhile. */
+    song: { grazers: 0.27, young: 0.1, striders: 0.17, ray: 0.2, found: 0.05, tree: 0.12, chord: 0.05, hush: 0.22 },
     /** Rare days and nights: one note of a falling star, the chords, and the strings when the sun comes back. */
     wonders: { star: 0.028, swell: 0.045, light: 0.085 },
     /** The hidden cave: how long and how loud its echo is, how much of the outside is left deep inside, drops and crystals. */
@@ -670,7 +672,10 @@ export const CONFIG = {
     closeSeconds: 7,
     /** Seconds before the next hum can begin, and the longest breath. */
     rest: 0.7,
-    longest: 4.5,
+    longest: 8,
+    /** Degrees to look further up for the next note of the scale, and how much further before the voice lets go of a note, in notes. */
+    noteDeg: 7,
+    hold: 0.7,
     /** Light in opened plants, and in the ring that runs through the moss. */
     glow: 0.5,
     ring: 0.5,
@@ -872,6 +877,53 @@ export const CONFIG = {
      * stone to the next, and whoever is awake sings as it passes. They fall asleep by themselves after `rounds`.
      */
     stones: { beat: 0.62, rounds: 45, hears: 70, ring: { reach: 6.5, strength: 0.36 }, glow: 1.7 },
+  },
+  /**
+   * The song of the forest. Five singers know one piece of it each. They sing it to someone who sits still, then its notes hang
+   * in the air as small lights, each as high as one has to look to hum it. The great fan tree would like to hear all of it, at night.
+   */
+  song: {
+    /**
+     * The pieces in the order of the song. Notes as on the singing stones and the crystals: 0 is the lowest, 7 the highest.
+     * `beats` says how long each one lasts, `beat` how many seconds a beat takes when this singer sings.
+     */
+    pieces: [
+      { singer: 'grazers', notes: [3, 4, 3, 5], beats: [2, 1, 1, 3], beat: 0.95, colour: '#ffb45e' },
+      { singer: 'stones', notes: [3, 5, 4, 6], beats: [2, 1, 2, 2], beat: 0.8, colour: '#8cf0a2' },
+      { singer: 'striders', notes: [5, 6, 5, 7], beats: [1, 1, 2, 3], beat: 0.88, colour: '#62dcff' },
+      { singer: 'ray', notes: [6, 7, 5, 4], beats: [2, 2, 1, 2], beat: 1.05, colour: '#b9a0ff' },
+      { singer: 'cave', notes: [5, 3, 2, 3], beats: [1, 1, 2, 3], beat: 0.88, colour: '#ff9cc4' },
+    ],
+    /** How still someone has to be, 0..1, and from how many metres away they can hear each singer. For the ray: while it waits at the edge. */
+    still: 0.28,
+    within: { grazers: 24, stones: 8, striders: 34, ray: 22, cave: 14, tree: 15 },
+    /** Seconds from the moment a singer lifts its head until its first note. */
+    lead: 1.15,
+    /** Degrees to look up or down for the middle of the eight notes, and from one to the next. */
+    middleDeg: 1,
+    noteDeg: 8,
+    /** Whoever looks further up or down than the first of these degrees when it begins has the notes around there, but no further than the second. */
+    levelDeg: [6, 18],
+    /** Seconds that a note has to be held to count. */
+    hold: 0.24,
+    /** The voice leans toward the note that comes next: from how far away at first, in notes, and how fast that grows while someone searches. After a few seconds nobody can miss it. */
+    lean: 0.68,
+    leanGrows: 0.2,
+    /** Seconds of silence until a singer repeats its piece, how often it does, seconds it waits for someone who walks away, and seconds before it sings again: to somebody who knows its piece, and to somebody who doesn't. */
+    patience: 15,
+    repeats: 2,
+    leaves: 5,
+    rest: { known: 150, new: 25 },
+    /** Seconds between the last note that somebody hums and the answer. */
+    breath: 0.8,
+    /** The whole song: seconds of a beat when the tree recalls a piece, when the canyon echoes it, and when everybody sings, and the pause after an echo. */
+    tree: { beat: 0.3, echo: 0.62, all: 0.6, pause: 1.5, /** Seconds before it can be sung again. */ rest: 90 },
+    /** After it all flowers open: seconds until they do, that they stay, and until they have closed. */
+    bloom: { opens: 22, stays: 70, closes: 45 },
+    /** The lights: metres from the eyes, degrees between two beats, and size in degrees. */
+    lights: { away: 1.9, beatDeg: 4.6, sizeDeg: 2.3, beads: 5, /** Seconds of the flight to the singer, or up into the tree. */ flight: 2.4 },
+    /** Where the notes hang in the great tree afterwards: metres above the ground for the lowest note and from one to the next, metres from the trunk, and turns around it. */
+    crown: { from: 5.4, note: 1.1, radius: [5.5, 9], turns: 1.6, size: 0.3 },
   },
   waves: {
     colours: ['#ff9d3c', '#ff6a55', '#ffe6cf'],

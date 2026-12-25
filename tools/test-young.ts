@@ -116,7 +116,7 @@ const stories: (() => void)[] = [
   },
   () => {
     const s = story(), spot = wide.nearest({ x: 14, z: 27 }, s.mother, 8)!, news: string[] = [];
-    s.young.onNews = (what) => news.push(what);
+    s.young.onNews = (what) => void news.push(what);
     // Someone comes running.
     s.at(s.young.x + 14, s.young.z + 6);
     s.young.trust = 0.2;

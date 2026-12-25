@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 13 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 14 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -33,7 +33,7 @@ The sound starts when you enter. Headphones are worth it.
 | Mouse | Look around |
 | `Shift` | Walk faster |
 | `C` or `Space` | Sit down and be still; any step stands you up again |
-| `H` | Hum; hold it for a longer note |
+| `H` | Hum; hold it, and look up or down for higher and lower notes |
 | `E` or left click | Touch what is close, catch, plant or throw a seed, climb on, get off |
 | `P` | Photo mode |
 | `J` | Open the field journal; in photo mode, keep the picture in it |
@@ -55,7 +55,16 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **The Lowfen:** a wetland with lantern trees, floating pads that ring under your feet, and long-legged mist-striders.
 - **The Windmoor:** a windy heath with sail trees, tumblers and a circle of singing stones.
 - **A hidden cave:** it's behind one of the waterfalls.
+- **An old song:** five who live in the canyon each know a piece of it. Sit down with them and listen.
 - **Rare days and nights:** every few days, the sky or the forest does something it usually doesn't. Nothing announces it, so look up now and then.
+
+### The song of the forest
+
+The grazers, the mist-striders, the great sky ray, the singing stones and the crystals in the cave each know a short piece of one old melody. Sit still near them, and they sing it to you. The notes then hang in the air as lights: hold `H`, follow them with your eyes, and your voice rises and falls with where you look. You can't sing a wrong note, because the forest helps you find the next one.
+
+![The great fan tree at night, with coloured lights between its branches, one for each note of the song](docs/images/song.jpg)
+
+Once you know all five pieces, sit down below the great fan tree at night and sing them to it. The whole canyon answers, and the tree wears your song every night from then on. The journal writes down each piece that you have heard, and plays it back to you.
 
 ### The field journal
 
@@ -63,13 +72,13 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 32 pages. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 32 pages for pictures, and a chapter for the song of the forest. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
 ### Seeds and time
 
-Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants, the places you've found, the young grazer's trust and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants, the places you've found, the young grazer's trust, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
 
 ## Browsers and speed
 
@@ -89,7 +98,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 74 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 17 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 18 test suites; the others are listed in [package.json](package.json) |
 
 `dist/` contains only static files, so any web host can serve it, also from a subfolder. Whenever `main` changes, [page.yml](.github/workflows/page.yml) builds the game and puts it online as a GitHub page.
 

@@ -33,6 +33,12 @@ export class CaveSong {
     if (this.played.length > S.echoMost) this.played.shift();
   }
 
+  /** A crystal sings its part of another song. */
+  part(voice: number): void {
+    this.played = [];
+    this.onSing(voice, 0.95, 'song');
+  }
+
   /** Someone hums. `after`: the seconds until each crystal hears it. */
   hum(after: readonly number[]): void {
     this.played = [];

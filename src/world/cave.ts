@@ -121,9 +121,10 @@ export class Cave {
     this.song.touch(voice);
   }
 
-  /** Someone hums in the cave. The crystals answer as the sound reaches them. */
-  hum(from: Place): void {
-    lightRings.begin(from, new Color(C.bend), 26, 0.75);
+  /** Someone hums in the cave. The crystals answer as the sound reaches them. `hushed`: they listen to another song, and don't. */
+  hum(from: Place, hushed = false): void {
+    lightRings.begin(from, new Color(C.bend), 26, hushed ? 0.4 : 0.75);
+    if (hushed) return;
     this.song.hum(this.plan.voices.map((v) => 0.25 + Math.hypot(v.x - from.x, v.z - from.z) / CONFIG.rings.speed));
   }
 

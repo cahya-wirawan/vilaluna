@@ -3,7 +3,12 @@ import type { Engine, Place } from './engine.ts';
 import type { Harmony } from './harmony.ts';
 import { bell, bowl, harp, reed } from './instruments.ts';
 
-const A = CONFIG.audio.voice;
+const A = CONFIG.audio.voice, H = CONFIG.hum;
+/** Where the nose resonates for a note. It follows the voice half of the way, so that low and high notes are about equally loud. */
+const noseOf = (f: number) => 290 * Math.sqrt(f / 262);
+
+/** What the player hums: one of the eight notes of a song, or as high as they look, in degrees. */
+export type Tone = { readonly note: number } | { readonly up: number };
 
 /** What a hand can lie on, apart from animals. */
 export type Touched = 'tree' | 'lantern' | 'sail' | 'flower' | 'globe' | 'fern' | 'raft' | 'stone' | 'crystal' | 'water' | 'spring' | 'root' | 'ground' | 'sapling' | 'seed' | 'soil' | 'sprout' | 'back';
@@ -15,22 +20,61 @@ export class Voice {
   private readonly e: Engine;
   private readonly harmony: Harmony;
   private step = 2;
-  private note: { amp: GainNode; oscillators: OscillatorNode[]; chain: AudioNode[] } | null = null;
+  private note: { amp: GainNode; oscillators: OscillatorNode[]; chain: AudioNode[]; depth: GainNode; nose: BiquadFilterNode; f: number } | null = null;
+  /** Where the look was when this hum began, and which note that was. */
+  private from = { up: 0, step: 2 };
 
   constructor(e: Engine, harmony: Harmony) {
     this.e = e; this.harmony = harmony;
   }
 
-  /** Starts to hum. Each hum moves on to a neighbouring note, so a few in a row make a small tune. */
-  begin(): void {
+  /**
+   * Starts to hum. Someone who looks up hums higher than someone who looks down. Whoever looks where they looked before moves on
+   * to a neighbouring note, so a few hums in a row make a small tune.
+   */
+  begin(tone: Tone = { up: this.from.up }): void {
     this.end();
-    const { e, harmony } = this, t = e.now + 0.01, leap = [2, -2, 1, 3, -1, -3][Math.floor(Math.random() * 6)];
-    let next = harmony.settle(this.step + leap);
-    if (next < -1 || next > 8 || next === this.step) next = harmony.settle(3);
-    this.step = next;
-    this.motif.push(next);
+    const { e } = this, t = e.now + 0.01, f = 'note' in tone ? this.harmony.note(tone.note) : this.choose(tone.up);
+    this.build(f, t);
+  }
+
+  private choose(up: number): number {
+    const { harmony, from } = this, goal = 3 + Math.min(5, Math.max(-5, up / H.noteDeg)), moved = Math.abs(up - from.up) > H.noteDeg, leap = [2, -2, 1, 3, -1, -3][Math.floor(Math.random() * 6)];
+    let next = harmony.settle(moved ? goal : this.step + leap);
+    if (Math.abs(next - goal) > 3.5 || (!moved && next === this.step)) next = harmony.settle(goal);
+    this.from = { up, step: next };
+    return this.remember(next);
+  }
+
+  /** The look goes up or down while the player hums, and the voice slides to another note. */
+  lean(tone: Tone): void {
+    const { note, e } = this;
+    if (!note) return;
+    let f: number;
+    if ('note' in tone) f = this.harmony.note(tone.note);
+    else {
+      const wish = Math.min(9, Math.max(-3, this.from.step + (tone.up - this.from.up) / H.noteDeg)), next = this.harmony.settle(wish);
+      // It holds on to a note until another one is clearly closer.
+      if (next === this.step || Math.abs(wish - this.step) - Math.abs(wish - next) < H.hold) return;
+      f = this.remember(next);
+    }
+    if (Math.abs(f / note.f - 1) < 1e-3) return;
+    note.f = f;
+    for (const o of note.oscillators.slice(0, 3)) { o.frequency.cancelScheduledValues(e.now); o.frequency.setTargetAtTime(f, e.now, 0.065); }
+    e.to(note.nose.frequency, noseOf(f), 0.08);
+    note.depth.gain.cancelScheduledValues(e.now);
+    note.depth.gain.setTargetAtTime(f * 0.007, e.now, 0.3);
+  }
+
+  private remember(step: number): number {
+    this.step = step;
+    this.motif.push(step);
     if (this.motif.length > 5) this.motif.shift();
-    const f = harmony.pitch(next), amp = e.gain(0), lips = e.filter('lowpass', 880, 0.6), nose = e.filter('bandpass', 290, 1.1), head = e.filter('bandpass', 1020, 5), body = e.gain(1.3), shine = e.gain(0.32), breath = e.gain(0.05);
+    return this.harmony.pitch(step);
+  }
+
+  private build(f: number, t: number): void {
+    const { e } = this, amp = e.gain(0), lips = e.filter('lowpass', 880, 0.6), nose = e.filter('bandpass', noseOf(f), 1.1), head = e.filter('bandpass', 1020, 5), body = e.gain(1.3), shine = e.gain(0.32), breath = e.gain(0.05);
     amp.gain.setValueAtTime(0, t);
     amp.gain.linearRampToValueAtTime(A.hum, t + 0.28);
     const oscillators = (['sawtooth', 'triangle', 'sine'] as const).map((type, i) => {
@@ -53,7 +97,7 @@ export class Voice {
     air.connect(breath).connect(nose);
     nose.connect(body).connect(lips); head.connect(shine).connect(lips);
     lips.connect(amp).connect(e.bus.voice);
-    this.note = { amp, oscillators: [...oscillators, wave, air as unknown as OscillatorNode], chain: [amp, lips, nose, head, body, shine, breath, depth] };
+    this.note = { amp, oscillators: [...oscillators, wave, air as unknown as OscillatorNode], chain: [amp, lips, nose, head, body, shine, breath, depth], depth, nose, f };
   }
 
   end(): void {
@@ -127,11 +171,11 @@ export class Voice {
     }
   }
 
-  /** A singing stone. `first`: a hand has just woken it, so it rings a little louder. `pitch`: in a song, its note is given. */
-  stone(at: Place, step: number, first: boolean, pitch?: number): void {
+  /** A singing stone. `first`: a hand has just woken it, so it rings a little louder. `note`: which one it is in a song. */
+  stone(at: Place, step: number, first: boolean, note: number | null = null): void {
     const { e, harmony } = this, out = e.place(at, 6, 1);
     out.connect(e.bus.voice);
-    bowl(e, out, pitch ?? harmony.pitch(harmony.settle(step - 3)), e.now + 0.02, A.stone * (first ? 1.5 : 1), 4.6);
+    bowl(e, out, note === null ? harmony.pitch(harmony.settle(step - 3)) : harmony.note(note) * 2, e.now + 0.02, A.stone * (first ? 1.5 : 1), 4.6);
   }
 
   /** A great pad gives way under a foot: a round, wet drum note that climbs along the row. */

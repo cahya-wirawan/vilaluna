@@ -1,6 +1,5 @@
 import { CONFIG } from '../config.ts';
 import type { Cave } from '../world/cave.ts';
-import { STEPS } from '../world/stoneCircle.ts';
 import type { Engine, Place } from './engine.ts';
 import type { Harmony } from './harmony.ts';
 import { crystal } from './instruments.ts';
@@ -25,11 +24,11 @@ export class Cavern {
     e.hiss('brown', 0.7).connect(e.filter('bandpass', 92, 0.8)).connect(this.air).connect(e.bus.cave);
   }
 
-  /** A note of the scale. Songs keep to the triad of the key, so that a melody is the same whenever it is heard. */
+  /** A crystal sings its note. */
   sing(at: Place, voice: number, strength: number): void {
     const { e, harmony } = this, out = e.place(at, 5, 0.8);
     out.connect(e.bus.voice);
-    crystal(e, out, songPitch(harmony, voice) * 2, e.now + 0.02, A.crystal * (0.35 + 0.65 * strength), 4.6 - voice * 0.22, strength);
+    crystal(e, out, harmony.note(voice) * 2, e.now + 0.02, A.crystal * (0.35 + 0.65 * strength), 4.6 - voice * 0.22, strength);
   }
 
   /** Everything wakes: a slow chord out of all crystals. */
@@ -38,7 +37,7 @@ export class Cavern {
     cave.plan.voices.forEach((v, i) => {
       const out = e.place({ x: v.x, y: v.y + 1, z: v.z }, 7, 0.7);
       out.connect(e.bus.voice);
-      crystal(e, out, songPitch(harmony, i) * (i > 4 ? 1 : 2), e.now + 0.1 + i * 0.13, A.crystal * 0.42, 7, 0.2);
+      crystal(e, out, harmony.note(i) * (i > 4 ? 1 : 2), e.now + 0.1 + i * 0.13, A.crystal * 0.42, 7, 0.2);
     });
   }
 
@@ -63,8 +62,3 @@ export class Cavern {
     if (pool) this.onDrip(at);
   }
 }
-
-/** The pitch of a stone or a crystal in a song. */
-export const songPitch = (harmony: Harmony, rank: number): number => harmony.pitch(TRIAD[rank % TRIAD.length]);
-/** For each note, from the lowest to the highest: a step of the scale, from the triad on its root. */
-const TRIAD = STEPS.map((_, i) => [0, 2, 4][i % 3] + 7 * Math.floor(i / 3) - 7);

@@ -10,6 +10,7 @@ import type { PhotoMode } from '../photo/photoMode.ts';
 import type { Input, Pilot } from '../player/input.ts';
 import type { Player } from '../player/player.ts';
 import type { Riding } from '../player/riding.ts';
+import type { Singing } from '../player/singing.ts';
 import type { Reach, Touching } from '../player/touching.ts';
 import type { Cap } from '../ui/guidePanel.ts';
 import type { Interface } from '../ui/interface.ts';
@@ -67,7 +68,7 @@ export interface Walk {
 }
 
 export interface Game {
-  world: World; camera: PerspectiveCamera; player: Player; input: Input; touching: Touching; riding: Riding; photo: PhotoMode; book: Book; journal: Journal; ui: Interface;
+  world: World; camera: PerspectiveCamera; player: Player; input: Input; touching: Touching; riding: Riding; singing: Singing; photo: PhotoMode; book: Book; journal: Journal; ui: Interface;
 }
 
 /** One line of what happened, for tests. */
@@ -187,8 +188,9 @@ export class Guide implements Pilot {
 
   /** Puts away whatever a chapter has opened. */
   private quit(): void {
-    const { photo, book, ui } = this.game;
+    const { photo, book, ui, singing } = this.game;
     this.act = null;
+    singing.song.asleep = true; // it has a chapter of its own
     if (book.isOpen) book.onClose();
     this.gaze = null;
     this.spin.yaw = this.spin.pitch = 0;

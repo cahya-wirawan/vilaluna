@@ -2,6 +2,7 @@
 // `check` notes whether what was shown has really happened; tests read these notes.
 import { Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
+import { SINGERS } from '../world/forestSong.ts';
 import { heir } from '../world/growth.ts';
 import type { Bearing } from '../wildlife/skyway.ts';
 import type { Plant } from '../world/forestPlan.ts';
@@ -576,6 +577,43 @@ function* hiddenCave(g: Guide): Act {
   yield* g.wait(4.5);
 }
 
+/** Hums, and follows the lights of a piece with the eyes until all of them are found. */
+function* singBack(g: Guide): Act<boolean> {
+  const { singing: { song }, world: { songLights } } = g.game;
+  if (!(yield* g.until(() => song.stage === 'listens', 12))) return false;
+  g.look(() => songLights.towards(song.found));
+  yield* g.wait(0.5);
+  for (let i = 0; i < 2 && song.stage === 'listens'; i++) { yield* g.hold('hum', 7.5, () => song.stage !== 'listens'); yield* g.wait(0.8); }
+  return song.stage !== 'listens';
+}
+
+function* oldSong(g: Guide): Act {
+  const { world, singing } = g.game, { song } = singing, S = CONFIG.world.stones, { round, spots } = world.stones, { heroTree } = CONFIG.world;
+  const middle = { x: S.x, y: spots[0].y + 1.6, z: S.z }, crown = { x: heroTree.x, y: world.heroTree.y + 9, z: heroTree.z };
+  yield* g.scene({ x: S.x, z: S.z + 2, yaw: 12, pitch: 1, hour: 19.7, ready: () => { round.awake.fill(0); singing.restore(null); song.asleep = false; } });
+  yield* g.say('An old song lives in the canyon, and five who live here know a piece of it. Sit down with them, and wait.', 'sit');
+  yield* g.tap('sit');
+  g.check('the stones begin to sing', yield* g.until(() => song.stage === 'sings', 12));
+  yield* g.say('Their notes hang in the air. Look up and down while you hum, and your voice follows your eyes from light to light.', 'hum', 'mouse');
+  g.check('sing it back', yield* singBack(g));
+  g.look({ x: spots[1].x, y: middle.y, z: spots[1].z });
+  yield* g.say('No note is wrong. Your voice finds the way, and then they sing it with you.');
+  g.check('know a piece of the song', yield* g.until(() => song.shared.has('stones'), 14));
+  yield* g.scene({ x: 1.2, z: 29.8, yaw: -31, pitch: 3, hour: 22.1, ready: () => singing.rehearse(3) });
+  yield* g.say('The great fan tree wants to hear all five pieces, one after the other, at night. These are the last two.', 'sit', 'hum');
+  yield* g.tap('sit');
+  yield* singBack(g);
+  yield* g.until(() => song.piece?.at === SINGERS.length - 1, 4);
+  g.check('sing to the tree', yield* singBack(g));
+  g.look(crown);
+  g.check('the whole canyon sings', yield* g.until(() => song.stage === 'all', 12));
+  yield* g.say('Then the whole canyon sings it with you, and all flowers open.');
+  yield* g.wait(10);
+  yield* g.say('From now on, the tree wears the song every night. Your journal writes it down, and can play it to you.', 'journal');
+  g.check('the song goes to its end', yield* g.until(() => song.stage === 'quiet', 20));
+  yield* g.wait(1.5);
+}
+
 // ---------------------------------------------------------------- the rest
 
 function* rareDays(g: Guide): Act {
@@ -659,6 +697,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'moor', title: 'The Windmoor', seconds: 45, run: windmoor },
   { name: 'stones', title: 'The singing stones', seconds: 38, run: stones },
   { name: 'cave', title: 'The cave of echoes', seconds: 71, run: hiddenCave },
+  { name: 'song', title: 'The song of the forest', seconds: 72, run: oldSong },
   { name: 'rare', title: 'Rare days', seconds: 51, run: rareDays },
   { name: 'yours', title: 'Make it yours', seconds: 38, run: yours },
 ];

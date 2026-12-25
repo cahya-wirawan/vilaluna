@@ -77,11 +77,12 @@ export class Strider {
   get z(): number { return this.walker.z; }
   get atEase(): boolean { return this.mood === 'stand' || this.mood === 'wade' || this.mood === 'preen' || this.mood === 'watch' || (this.mood === 'visit' && !this.goal); }
 
-  call(kind: StriderCall, seconds: number): void {
+  /** `song`: it sings the song of the forest, which has a voice of its own. */
+  call(kind: StriderCall, seconds: number, song = false): void {
     this.goal = null;
     this.begin(kind === 'greeting' ? 'greet' : 'call', 0);
     this.sing = { at: kind === 'greeting' ? 1.3 : 0.9, seconds };
-    this.onCall(seconds, kind);
+    if (!song) this.onCall(seconds, kind);
   }
 
   /** A hand reaches out. It bows its head to someone calm, and steps away from anyone else. */

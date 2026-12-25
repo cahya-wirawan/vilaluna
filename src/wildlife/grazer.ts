@@ -108,14 +108,14 @@ export class Grazer {
   /** Free to answer a call. */
   get atEase(): boolean { return this.mood === 'graze' || this.mood === 'wander' || this.mood === 'watch' || (this.mood === 'visit' && this.path.length === 0); }
 
-  /** Calls out. The head rises first, then the voice. */
-  hum(answer: boolean, seconds = 5 + this.rnd() * 2): void {
+  /** Calls out. The head rises first, then the voice. `song`: it sings the song of the forest, which has a voice of its own. */
+  hum(answer: boolean, seconds = 5 + this.rnd() * 2, song = false): void {
     this.mood = 'hum';
     this.moodFor = 0;
     this.humAt = 1.1;
     this.humFor = seconds;
     this.path = [];
-    this.onHum(seconds, answer);
+    if (!song) this.onHum(seconds, answer);
   }
 
   /** A hand reaches out. It leans in and hums for someone calm, and turns away from anyone else. */

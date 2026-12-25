@@ -15,11 +15,13 @@ export interface Kept {
   found: string[];
   /** The melody that the crystals of the cave remember, checked by `recallTune` before it is used. */
   tune: unknown;
+  /** Which pieces of the song of the forest the player has heard and sung, checked by `ForestSong.restore` before it is used. */
+  song: unknown;
   /** The day of the calendar with which the next visit begins, and the rare ones that the player has seen. */
   days: { next: number; seen: string[] };
 }
 
-const nothing = (): Kept => ({ at: Date.now(), sown: [], seed: null, young: { trust: 0 }, found: [], tune: null, days: { next: 0, seen: [] } });
+const nothing = (): Kept => ({ at: Date.now(), sown: [], seed: null, young: { trust: 0 }, found: [], tune: null, song: null, days: { next: 0, seen: [] } });
 
 /** `off`: neither reads nor writes anything, for tests and measurements. */
 export class Keepsake {
@@ -65,7 +67,7 @@ const read = (): Kept => {
     const trust = Number(s.young?.trust), next = Number(s.days?.next), strings = (v: unknown) => (Array.isArray(v) ? v.filter((f): f is string => typeof f === 'string').slice(0, 50) : []);
     return {
       at: Number.isFinite(s.at) ? Math.min(Number(s.at), empty.at) : empty.at, sown: s.sown, seed: typeof s.seed === 'string' ? s.seed : null,
-      young: { trust: Number.isFinite(trust) ? Math.min(1, Math.max(0, trust)) : 0 }, found: strings(s.found), tune: s.tune,
+      young: { trust: Number.isFinite(trust) ? Math.min(1, Math.max(0, trust)) : 0 }, found: strings(s.found), tune: s.tune, song: s.song,
       days: { next: Number.isInteger(next) && next >= 0 && next < 1e6 ? next : 0, seen: strings(s.days?.seen) },
     };
   } catch { return empty; }

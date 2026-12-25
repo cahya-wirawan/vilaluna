@@ -17,6 +17,7 @@ import { Rain } from '../rendering/rain.ts';
 import { Seeds, type Air } from '../rendering/seeds.ts';
 import { FallingStars } from '../rendering/fallingStars.ts';
 import { lightRings } from '../rendering/lightRings.ts';
+import { SongLights } from '../rendering/songLights.ts';
 import { nightColour, shadeAt } from '../rendering/night.ts';
 import { touchLight } from '../rendering/touchLight.ts';
 import { worldTime } from '../rendering/worldTime.ts';
@@ -90,6 +91,10 @@ export class World {
   readonly wonders: Wonders;
   readonly falling: FallingStars;
   readonly openNight: OpenNight;
+  /** All flowers open because somebody has sung the song of the forest, 0..1. */
+  serenade = 0;
+  /** The notes of that song. */
+  readonly songLights: SongLights;
   readonly rain: Rain;
   private readonly motes: Motes;
   /** A fish has broken the surface. */
@@ -174,6 +179,7 @@ export class World {
     this.pads = this.rafts.map((r) => this.plants.find((p) => p.species === 'raft' && Math.hypot(p.x - r.x, p.z - r.z) < 0.05)!);
     this.seeds = new Seeds(atmosphere);
     this.openNight = new OpenNight(this);
+    this.songLights = new SongLights(atmosphere, this.land.height(CONFIG.world.heroTree.x, CONFIG.world.heroTree.z));
     const { stones, spawn } = CONFIG.world, foot = garden.path.filter(([x, y, z]) => y < this.land.height(x, z) + 3.5).map(([x, , z]) => ({ x, z, r: 2.6 }));
     this.places = new Places(placesOf(garden, this.rafts, this.water.foot));
     this.wildlife.young.sights = () => this.places.left;
@@ -200,8 +206,8 @@ export class World {
     physics.commit();
     this.scene.fogNode = this.atmosphere.fogNode();
     this.outdoors.name = 'outdoors';
-    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.stones.mesh, this.rain.mesh);
-    this.scene.add(this.outdoors, this.cave.group, this.floor.prints.mesh, this.seeds.mesh);
+    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.stones.mesh, this.rain.mesh, this.songLights.far);
+    this.scene.add(this.outdoors, this.cave.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
     // The last one is the darkness of an eclipse.
     this.sky.bakeDay(renderer, this.scene, keyHours.length + 1, (i) => (i < keyHours.length ? this.lightFor(keyHours[i]) : this.lightFor(12.5, { low: 1, sunlight: 0, dark: 1 })));
     this.lightFor(this.clock.hour);
@@ -326,6 +332,11 @@ export class World {
     if (this.night > 0.5) this.waves.begin(tree, undefined, 1);
   }
 
+  /** The great fan tree of the terraces. */
+  get heroTree(): Plant {
+    return this.trees.find((t) => t.species === 'hero')!;
+  }
+
   /** How far along its row a great pad lies, 0..1. */
   shareOf(pad: Plant): number {
     return Math.max(0, this.pads.indexOf(pad)) / (this.pads.length - 1);
@@ -382,7 +393,7 @@ export class World {
     if (wonders.dark > 0) this.sky.light(from, keyHours.length, wonders.dark);
     else this.sky.light(from, to, share);
     if (dt > 0 && !this.cave.inside) this.falling.update(dt, wonders.shower, feet.yaw);
-    this.openNight.update(dt, wonders.bloom, feet, this.cave.inside);
+    this.openNight.update(dt, Math.max(wonders.bloom, this.serenade), feet, this.cave.inside);
     this.motes.update(this.atmosphere.stars.value);
     this.waves.update(dt, this.light.waves);
     this.sky.follow(camera.position);

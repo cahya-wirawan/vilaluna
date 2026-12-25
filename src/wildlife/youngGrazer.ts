@@ -24,7 +24,7 @@ export class YoungGrazer extends Grazer {
   /** Places that the player has not seen yet. */
   sights: () => readonly Sight[] = () => [];
   /** It comes to look for the first time, it has made a friend, or it wants to show something. */
-  onNews: (what: 'curious' | 'friend' | 'lead') => void = () => {};
+  onNews: (what: 'curious' | 'friend' | 'lead') => boolean | void = () => {};
   /** Where it is going to show the player around. */
   sight: Sight | null = null;
   private mother!: Grazer;
@@ -161,14 +161,20 @@ export class YoungGrazer extends Grazer {
     this.rests.play = 2.5;
   }
 
-  /** The player hums. */
-  hear(visitor: Visitor): void {
+  /** Sings along with the grown ones. */
+  join(seconds: number): void {
+    if (this.path.length === 0 && this.doing !== 'rest') this.begin('watch', seconds);
+    this.tune = { wait: 0, since: 0, seconds };
+  }
+
+  /** The player hums. `hushed`: they sing something that everybody listens to. */
+  hear(visitor: Visitor, hushed = false): void {
     const away = visitor.level !== 'land' ? Infinity : apart(this.walker, visitor);
     if (this.friend && away < Y.comes) this.called = 25;
     if (away > (this.friend ? Y.comes : Y.hears) || visitor.alarm > 0.4) return;
     if (this.rests.hum < 0 && this.doing !== 'hide') { this.rests.hum = Y.rest.hum; this.gain(T.hum); }
     if (this.path.length === 0 && this.doing !== 'rest') { this.begin('watch', 4); this.rests.look = 8; }
-    if (this.trust > 0.12 || visitor.calm > 0.3) this.sing1(1.5 + this.rnd() * 0.7, 1.4 + this.rnd() * 0.7);
+    if (!hushed && (this.trust > 0.12 || visitor.calm > 0.3)) this.sing1(1.5 + this.rnd() * 0.7, 1.4 + this.rnd() * 0.7);
   }
 
   /** Soon answers with a short hum. */
@@ -230,7 +236,7 @@ export class YoungGrazer extends Grazer {
       if (away < near * 0.5 && visitor.speed > 0.5) return this.startle(visitor, 0);
       if (this.doing === 'visit') { if (visitor.calm < 0.2 || away > Y.within + 8) this.go('home'); return; }
       if (this.doing !== 'home') return this.go('home');
-      if (visitor.calm > Y.calm && away < Y.within && visitor.alarm < 0.1) { this.go('visit'); if (this.rests.note < 0) { this.rests.note = 1e9; this.onNews('curious'); } }
+      if (visitor.calm > Y.calm && away < Y.within && visitor.alarm < 0.1) { this.go('visit'); if (this.rests.note < 0) { this.rests.note = this.onNews('curious') === false ? 1 : 1e9; } }
       return;
     }
     const far = apart(this.walker, visitor);

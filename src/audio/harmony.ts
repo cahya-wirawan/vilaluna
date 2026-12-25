@@ -12,17 +12,28 @@ const MODES: Mode[] = [
   { until: 24, name: 'night', steps: [0, 2, 3, 5, 7, 8, 10], chords: [[0, 4, 7, 9], [5, 9, 11, 14], [2, 6, 9, 11], [3, 7, 9, 12]] },
 ];
 
+/** For each of the eight notes of the stones, the crystals and the song of the forest: a step of the scale, from the triad on its root. */
+const TRIAD = Array.from({ length: 8 }, (_, i) => [0, 2, 4][i % 3] + 7 * Math.floor(i / 3) - 7);
+
 export class Harmony {
   /** D3. */
   readonly root = 146.83;
   mode = MODES[2];
   chord = MODES[2].chords[0];
   private at = 0;
+  private still = false;
+
+  /** Somebody sings a song of this place. As long as that lasts, everything stays on the chord of the key. */
+  get settled(): boolean { return this.still; }
+  set settled(on: boolean) {
+    this.still = on;
+    if (on) { this.at = 0; this.chord = this.mode.chords[0]; }
+  }
 
   /** Moves on to the next chord. A new time of day brings its own scale with it. */
   advance(hour: number): void {
     const mode = MODES.find((m) => hour < m.until)!;
-    if (mode.name !== this.mode.name) { this.mode = mode; this.at = 0; }
+    if (mode.name !== this.mode.name || this.settled) { this.mode = mode; this.at = 0; }
     else this.at = Math.random() < 0.3 ? 0 : (this.at + 1 + Math.floor(Math.random() * 2)) % mode.chords.length;
     this.chord = mode.chords[this.at];
   }
@@ -31,6 +42,16 @@ export class Harmony {
   pitch(step: number): number {
     const { steps } = this.mode, octave = Math.floor(step / 7);
     return this.root * 2 ** (octave + steps[step - octave * 7] / 12);
+  }
+
+  /** One of the eight notes of songs. They keep to the triad of the key, so that a melody is the same whenever it is heard. */
+  note(rank: number): number {
+    return this.pitch(TRIAD[rank % TRIAD.length]);
+  }
+
+  /** The chord of the key sounds at the moment, so songs fit in. */
+  get home(): boolean {
+    return this.at === 0;
   }
 
   /** The step of the current chord that lies nearest. */

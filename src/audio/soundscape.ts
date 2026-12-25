@@ -2,14 +2,15 @@ import { CONFIG } from '../config.ts';
 import { watercourse } from '../world/terrainShape.ts';
 import type { World } from '../world/world.ts';
 import { caveDepth } from '../world/caveShape.ts';
-import { RANKS } from '../world/stoneCircle.ts';
-import { Cavern, songPitch } from './cavern.ts';
+import type { Piece, Singer } from '../world/forestSong.ts';
+import { Cavern } from './cavern.ts';
 import { Creatures } from './creatures.ts';
 import { Engine, type Place } from './engine.ts';
 import { Harmony } from './harmony.ts';
 import { Music, type Setting } from './music.ts';
 import { Nature } from './nature.ts';
-import { Voice, type Touched } from './voice.ts';
+import { Singers } from './singers.ts';
+import { Voice, type Tone, type Touched } from './voice.ts';
 import { WonderSounds } from './wonders.ts';
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -28,6 +29,9 @@ export class Soundscape {
   private voice!: Voice;
   private cavern!: Cavern;
   private wonders!: WonderSounds;
+  private singers: Singers | null = null;
+  /** Pieces of the song of the forest that the player has sung. */
+  known: () => readonly Piece[] = () => [];
   private wait = 0;
   private stride = 0;
   private ears: Place = { x: 0, y: 0, z: 0 };
@@ -53,7 +57,8 @@ export class Soundscape {
     this.voice = new Voice(e, harmony);
     this.nature = new Nature(e, harmony, world.water.falls, watercourse(), world.land, world.garden);
     this.creatures = new Creatures(e, harmony, world.wildlife, this.voice.motif);
-    this.music = new Music(e, harmony, this.voice.motif);
+    this.music = new Music(e, harmony, this.voice.motif, () => this.known());
+    this.singers = new Singers(e, harmony);
     this.cavern = new Cavern(e, harmony, world.cave);
     this.cavern.onDrip = (at) => world.water.splash(at.x, at.z, 0.55);
     this.wonders = new WonderSounds(e, harmony);
@@ -61,7 +66,7 @@ export class Soundscape {
     world.cave.onSing = (at, voice, strength) => this.cavern.sing(at, voice, strength);
     world.onSplash = (at, strength) => this.nature.splash(at, strength);
     world.onPad = (at, share) => { this.voice.pad(at, share); this.nature.splash(at, 0.22); };
-    world.stones.onSing = (at, step, first) => { if (Math.hypot(at.x - this.ears.x, at.z - this.ears.z) < CONFIG.answers.stones.hears) this.voice.stone(at, step, first, world.stones.round.recital ? songPitch(harmony, RANKS[world.stones.spots.findIndex((s) => s.step === step)]) * 2 : undefined); };
+    world.stones.onSing = (at, step, first, note) => { if (Math.hypot(at.x - this.ears.x, at.z - this.ears.z) < CONFIG.answers.stones.hears) this.voice.stone(at, step, first, note); };
     world.waves.onBegin = () => { if (world.waves.amount.value > 0.4) this.music.swell(); };
     e.volume(this.volumes);
     return e;
@@ -81,10 +86,41 @@ export class Soundscape {
     this.engine?.duck(open);
   }
 
-  hum(on: boolean): void {
+  /** `tone`: which note, or how high the player looks. */
+  hum(on: boolean, tone?: Tone): void {
     if (!this.engine) return;
-    if (on) this.voice.begin();
+    if (on) this.voice.begin(tone);
     else this.voice.end();
+  }
+
+  /** The look goes up or down while the player hums. */
+  lean(tone: Tone): void {
+    if (this.engine) this.voice.lean(tone);
+  }
+
+  /** The song of the forest: the music steps back while somebody sings it. */
+  hush(on: boolean): void {
+    if (this.engine) this.music.hush(on);
+  }
+
+  /** Somebody sings a piece of the song of the forest, `lead` seconds from now. What it returns lets them fall silent. */
+  sing(who: Singer | 'young', piece: Piece, lead: number, at: () => Place, loud = 1): () => void {
+    return this.singers?.sing(who, piece, lead, at, loud) ?? (() => {});
+  }
+
+  /** The player has found a note of it. */
+  found(note: number, at: Place): void {
+    this.singers?.found(note, at);
+  }
+
+  /** The great tree plucks a string. */
+  string(note: number, at: Place, loud = 1): void {
+    this.singers?.string(note, at, loud);
+  }
+
+  /** Everybody sings, on one long chord. */
+  chord(seconds: number, share: number, last: boolean): void {
+    this.singers?.chord(seconds, share, last);
   }
 
   flower(at: Place, seconds: number, index: number): void {
@@ -149,6 +185,7 @@ export class Soundscape {
     this.cavern.tick(indoors);
     this.nature.tick({ ...h.eye, gust: world.wind.gustAt(x, z), rain, night, moor, fen, air: Math.min(1, h.flight / CONFIG.ride.gentle.speed) });
     this.creatures.tick(h.eye);
+    this.singers?.tick();
     this.music.tick(setting);
   }
 }

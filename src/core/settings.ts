@@ -99,3 +99,6 @@ export const keyName = (code: string): string => {
   if (printed && printed.trim() && !NAMES[code]?.includes(' ')) return printed.toUpperCase();
   return NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
 };
+
+/** What is written on the first key of an action, or null if the player has given it none. */
+export const keyOf = (action: Action): string | null => { const [code] = settings.values.keys[action]; return code ? keyName(code) : null; };

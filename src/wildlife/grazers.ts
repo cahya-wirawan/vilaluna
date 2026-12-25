@@ -59,9 +59,27 @@ export class Herd {
     this.call(this.rnd() < 0.5 ? a : b);
   }
 
-  /** The player hums. Whoever is near enough, and not busy, hums back. */
-  hear(visitor: Visitor, friend = visitor): void {
-    this.young?.hear(friend);
+  /** The grown one that is closest to the player, and free to sing. Or any, if nobody is. */
+  singer(visitor: Visitor): Grazer {
+    const far = (g: Grazer) => Math.hypot(g.x - visitor.x, g.z - visitor.z) + (g.atEase ? 0 : 100), [a, b] = this.all;
+    return far(a) <= far(b) ? a : b;
+  }
+
+  /** Someone sings the song of the forest for so many seconds. `together`: and the others with them. Nobody calls in between. */
+  recite(who: Grazer, seconds: number, together: boolean): void {
+    who.hum(false, seconds, true);
+    if (together) {
+      for (const g of this.all) if (g !== who && g.atEase) g.hum(false, seconds, true);
+      this.young?.join(seconds);
+    }
+    this.answer = null;
+    this.next = Math.max(this.next, seconds + 40);
+  }
+
+  /** The player hums. Whoever is near enough, and not busy, hums back. `hushed`: they sing something that everybody listens to. */
+  hear(visitor: Visitor, friend = visitor, hushed = false): void {
+    this.young?.hear(friend, hushed);
+    if (hushed) return;
     const near = this.all.filter((g) => g.atEase && Math.hypot(g.x - visitor.x, g.z - visitor.z) < G.hears).sort((a, b) => Math.hypot(a.x - visitor.x, a.z - visitor.z) - Math.hypot(b.x - visitor.x, b.z - visitor.z));
     if (!near.length || this.answer) return;
     this.answer = { from: near[0], after: 2.2 + this.rnd() * 1.4 };

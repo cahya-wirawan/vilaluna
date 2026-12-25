@@ -6,7 +6,7 @@ import { nightColour } from '../rendering/night.ts';
 import { createStoneMaterial } from '../rendering/stoneMaterial.ts';
 import { castIn } from '../rendering/sun.ts';
 import { worldTime } from '../rendering/worldTime.ts';
-import { STONE_ROWS, STONE_SIDES, StoneRound, stonePoint, type StoneSpot } from './stoneCircle.ts';
+import { RANKS, STONE_ROWS, STONE_SIDES, StoneRound, stonePoint, type StoneSpot } from './stoneCircle.ts';
 
 const A = CONFIG.answers.stones;
 
@@ -15,8 +15,8 @@ export class SingingStones {
   readonly mesh: Mesh;
   readonly round = new StoneRound();
   readonly spots: readonly StoneSpot[];
-  /** A stone sings: where, which step of the scale, and whether a hand has just woken it. */
-  onSing: (at: { x: number; y: number; z: number }, step: number, first: boolean) => void = () => {};
+  /** A stone sings: where, which step of the scale, whether a hand has just woken it, and which note it is if this is a song. */
+  onSing: (at: { x: number; y: number; z: number }, step: number, first: boolean, note: number | null) => void = () => {};
   /** How awake each stone is (0..1), when it last sang, when the light last came by, and its shade. */
   private readonly states: Vector4[];
   private readonly colours: Color[];
@@ -32,12 +32,22 @@ export class SingingStones {
     this.mesh.receiveShadow = true;
     castIn(this.mesh, [0, 1, 2], true);
     this.round.onPass = (i) => { this.states[i].z = worldTime.value; };
-    this.round.onSing = (i, first) => {
-      const s = this.spots[i], at = { x: s.x, y: s.y + s.height * 0.6, z: s.z };
-      this.states[i].y = worldTime.value;
-      lightRings.begin({ ...at, y: s.y + 0.2 }, this.colours[i], A.ring.reach, A.ring.strength * (first ? 1.5 : 1));
-      this.onSing(at, s.step, first);
-    };
+    this.round.onSing = (i, first) => this.ring(i, first, this.round.recital);
+  }
+
+  /** The stone with this note sings it, as part of a song. */
+  sing(note: number): void {
+    const i = RANKS.indexOf(note);
+    if (i < 0) return;
+    this.states[i].z = worldTime.value;
+    this.ring(i, false, true);
+  }
+
+  private ring(i: number, first: boolean, song: boolean): void {
+    const s = this.spots[i], at = { x: s.x, y: s.y + s.height * 0.6, z: s.z };
+    this.states[i].y = worldTime.value;
+    lightRings.begin({ ...at, y: s.y + 0.2 }, this.colours[i], A.ring.reach, A.ring.strength * (first ? 1.5 : 1));
+    this.onSing(at, s.step, first, song ? RANKS[i] : null);
   }
 
   /** The stone at a place on its surface, or -1. */

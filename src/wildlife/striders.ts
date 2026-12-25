@@ -66,6 +66,19 @@ export class Striders {
     this.next = S.callEvery[0] + this.rnd() * (S.callEvery[1] - S.callEvery[0]);
   }
 
+  /** The one that is closest to the player, and free to sing. Or any, if nobody is. */
+  singer(visitor: Visitor): Strider {
+    const far = (s: Strider) => apart(s, visitor) + (s.atEase ? 0 : 100);
+    return this.all.reduce((a, b) => (far(b) < far(a) ? b : a));
+  }
+
+  /** Someone sings the song of the forest for so many seconds. `together`: and the others with them. Nobody calls in between. */
+  recite(who: Strider, seconds: number, together: boolean): void {
+    for (const s of this.all) if (s === who || (together && s.atEase)) s.call('song', seconds, true);
+    this.answers = [];
+    this.next = Math.max(this.next, seconds + 40);
+  }
+
   /** The player hums: heads go up, and the nearest one sings back. */
   hear(visitor: Visitor): void {
     const near = this.all.filter((s) => s.atEase && apart(s, visitor) < S.hears).sort((a, b) => apart(a, visitor) - apart(b, visitor));

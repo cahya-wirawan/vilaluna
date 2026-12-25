@@ -77,11 +77,12 @@ export class Wildlife {
     this.newcomers.update(camera, frustum, mirror, passer, night, dt);
   }
 
-  /** The player hums: animals notice, and come a little closer to trusting them. */
-  listen(): void {
+  /** The player hums: animals notice, and come a little closer to trusting them. `hushed`: they sing something that everybody listens to, so nobody answers. */
+  listen(hushed = false): void {
     if (this.visitor.alarm < 0.2) this.calm.value = Math.min(1, this.calm.value + 0.08);
-    this.herd.hear(this.passer, this.visitor);
+    this.herd.hear(this.passer, this.visitor, hushed);
     this.shoal.stir();
+    if (hushed) return;
     this.newcomers.hear(this.passer);
     this.great.hear(this.visitor);
   }

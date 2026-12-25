@@ -5,13 +5,14 @@ import { createBench } from './core/bench.ts';
 import { changeQuality, flags, qualityName } from './core/quality.ts';
 import { Keepsake } from './core/keepsake.ts';
 import { DynamicResolution } from './core/resolution.ts';
-import { keyName, settings } from './core/settings.ts';
+import { keyName, keyOf, settings } from './core/settings.ts';
 import { Stats, type StatsSample } from './core/stats.ts';
 import { thrift } from './core/thrift.ts';
 import { Guide } from './guide/guide.ts';
 import { Shelter } from './guide/shelter.ts';
 import { TOUR } from './guide/tour.ts';
 import { Book } from './journal/book.ts';
+import { Songbook } from './journal/songbook.ts';
 import { Fieldwork } from './journal/fieldwork.ts';
 import { Journal } from './journal/journal.ts';
 import { pageOf } from './journal/pages.ts';
@@ -21,6 +22,7 @@ import { Humming } from './player/humming.ts';
 import { Input } from './player/input.ts';
 import { Player } from './player/player.ts';
 import { Riding } from './player/riding.ts';
+import { Singing } from './player/singing.ts';
 import { Touching } from './player/touching.ts';
 import { humField } from './rendering/humField.ts';
 import { lightRings } from './rendering/lightRings.ts';
@@ -45,11 +47,12 @@ const start = async (): Promise<void> => {
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
   const player = new Player(world.physics, camera), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, places, cave, stones, wonders } = world, { young } = world.wildlife;
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: planting.sown, seed: touching.carried, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune, days: { next: wonders.next, seen: [...wonders.seen] } }));
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: planting.sown, seed: touching.carried, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen] } })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound });
   for (const sown of recall(keepsake.first.sown, planting.kinds, keepsake.away)) planting.plant(sown);
   young.trust = keepsake.first.young.trust;
   for (const name of keepsake.first.found) places.found.add(name);
   cave.song.tune = recallTune(keepsake.first.tune);
+  singing.restore(keepsake.first.song);
   world.clock.day = keepsake.first.days.next;
   for (const kind of keepsake.first.days.seen) if (isWonder(kind)) wonders.seen.add(kind);
   wonders.only = isWonder(flags.wonder) ? flags.wonder : flags.bench ? 'none' : null;
@@ -104,11 +107,11 @@ const start = async (): Promise<void> => {
     : null;
 
   const samples: StatsSample[] = []; // for development tools only
-  const { clock } = world, still = player.stillness, sound = new Soundscape(world, settings.values.volume), humming = new Humming();
+  const { clock } = world, still = player.stillness, humming = new Humming();
   const photo = new PhotoMode({ camera, world, canvas, root, body: player.body });
   // The field journal: pictures from photo mode, each on a page of its own. What the player has found already has a title there.
   const journal = new Journal(new Store(flags.bench || flags.fresh)), fieldwork = new Fieldwork({ world, renderer, camera, photo, journal, body: player.body });
-  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page))));
+  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page))), new Songbook(singing, keyOf));
   root.append(book.element);
   void journal.load();
   let sinceStats = 0, hurry = 0, rescues = 0, fov = camera.fov, exporting = false;
@@ -190,22 +193,28 @@ const start = async (): Promise<void> => {
     if (!guide.active) void input.lock();
   };
 
-  // A hum opens the flowers around, each with a note of its own. At night the trees join in.
+  // A hum opens the flowers around, each with a note of its own. At night the trees join in. Someone who sings the song of the
+  // forest is not interrupted: everybody listens then.
+  let hums = 0;
   humming.onBegin = () => {
-    const at = { ...player.body.position }, H = CONFIG.hum, circle = CONFIG.world.stones;
-    sound.hum(true);
+    const at = { ...player.body.position }, H = CONFIG.hum, circle = CONFIG.world.stones, hushed = singing.begin();
+    sound.hum(true, singing.tone);
     guide.touched('hum');
-    if (world.garden.below(at)) return cave.hum(at);
+    if (!hushed && !guide.active && ++hums === 2) ui.note('Look up or down while you hum, and your voice follows', 5);
+    if (world.garden.below(at)) return cave.hum(at, hushed);
     humField.begin(at.x, at.z);
-    if (Math.hypot(at.x - circle.x, at.z - circle.z) < circle.radius + 5) stones.round.hum(CONFIG.cave.song.old);
-    world.flowersNear(at, H.reach * 0.85).slice(0, 7).forEach((f, i) => sound.flower(f, 0.35 + humField.delay(at, f) + i * 0.09, i));
+    if (!hushed && Math.hypot(at.x - circle.x, at.z - circle.z) < circle.radius + 5) stones.round.hum(CONFIG.cave.song.old);
+    if (!hushed) world.flowersNear(at, H.reach * 0.85).slice(0, 7).forEach((f, i) => sound.flower(f, 0.35 + humField.delay(at, f) + i * 0.09, i));
     if (world.night > 0.5) {
       world.waves.begin(at, undefined, 0.85);
       lightRings.begin(at, world.colourAt(at, 0.1), CONFIG.rings.hum.reach, CONFIG.rings.hum.strength);
     }
-    world.wildlife.listen();
+    world.wildlife.listen(hushed);
   };
   humming.onEnd = () => sound.hum(false);
+  // The guide has words of its own for it.
+  singing.onSay = (text, seconds) => { if (mode === 'play' && !guide.active) ui.note(text, seconds); };
+  singing.onKeep = () => keepsake.write();
   still.onChange = (sitting) => ui.still(sitting);
   touching.onSound = (kind, at, size) => { sound.touch(kind, at, size); ui.touched(kind); guide.touched(kind); };
   touching.onSeed = (kind, what, why) => {
@@ -298,6 +307,8 @@ const start = async (): Promise<void> => {
 
   // Friendship with the young grazer, and what it knows about the canyon.
   young.onNews = (what) => {
+    // Not in the middle of a song. It can say so another time.
+    if (what === 'curious' && singing.song.stage !== 'quiet') return false;
     if (what === 'curious' && young.trust < 0.3 && mode === 'play' && !guide.active) ui.note('The young grazer is curious. Stay still, and hum to it', 5);
     if (what === 'friend') { ui.note('The young grazer trusts you. It will walk with you, and come when you hum', 7); keepsake.write(); }
     if (what === 'lead' && mode === 'play') ui.note('It wants to show you something', 4.5);
@@ -305,8 +316,8 @@ const start = async (): Promise<void> => {
   places.onFound = (place) => { if (mode === 'play') ui.note(place.title, 4); };
   ui.settings.remembers = () => {
     const n = planting.count, trust = young.friend ? 'the young grazer is your friend' : young.trust > 0.12 ? 'the young grazer has begun to trust you' : '', plants = n ? `${n === 1 ? 'one plant grows' : `${n} plants grow`} here that you have planted` : '', all = [plants, trust].filter(Boolean).join(', and ');
-    const pictures = journal.count ? ` Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.` : '';
-    return all ? `${all[0].toUpperCase()}${all.slice(1)}.${pictures}` : pictures ? pictures.trim() : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : null;
+    const { shared, heard } = singing.song, song = shared.size === 5 ? ' You can sing the whole song of the forest.' : shared.size ? ` You can sing ${shared.size} of the 5 pieces of the old song.` : '', pictures = journal.count ? ` Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.` : '', more = `${song}${pictures}`;
+    return all ? `${all[0].toUpperCase()}${all.slice(1)}.${more}` : more ? more.trim() : heard.size ? 'The canyon knows what you have found and heard.' : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : null;
   };
   ui.settings.onForget = () => {
     planting.clear();
@@ -314,13 +325,14 @@ const start = async (): Promise<void> => {
     young.trust = 0;
     places.found.clear();
     cave.song.tune = null;
+    singing.restore(null);
     wonders.seen.clear();
     keepsake.write();
     void journal.clear();
   };
 
   // The guided walk. It borrows the canyon, and gives it back as it was.
-  const game = { world, camera, player, input, touching, riding, photo, book, journal, ui }, guide = new Guide(game, TOUR), shelter = new Shelter(game, keepsake, journal);
+  const game = { world, camera, player, input, touching, riding, singing, photo, book, journal, ui }, guide = new Guide(game, TOUR), shelter = new Shelter(game, keepsake, journal);
   let told = { waited, offered, up };
   const showAround = (from = 0) => {
     told = { waited, offered, up };
@@ -376,7 +388,7 @@ const start = async (): Promise<void> => {
     stats.begin(now);
     guide.update(real);
     input.poll(real);
-    if (book.isOpen) { book.update(); book.light(world.night > 0.5); }
+    if (book.isOpen) { book.update(real); book.light(world.night > 0.5); }
     if (photo.active) { photo.update(input, real); fieldwork.update(real); }
     else {
       great.update(dt, world.wildlife.visitor);
@@ -387,6 +399,7 @@ const start = async (): Promise<void> => {
       player.wade = world.water.depthAt(player.body.position);
       player.update(input, dt);
       humming.update(dt, input.hum);
+      singing.update(dt, humming.active, camera.position, mode === 'play');
       if (input.time) clock.shift(input.time * CONFIG.day.scrubSpeed * dt);
       // Whoever turns the time ahead sees their plants grow.
       hurry = Math.max(0, input.time) * (CONFIG.day.scrubSpeed / 24) * CONFIG.day.minutes * 60 * dt;
@@ -442,7 +455,7 @@ const start = async (): Promise<void> => {
     }
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { vilaluna: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, planting, keepsake, thrift, guide, journal, fieldwork, book } });
+  if (import.meta.env.DEV) Object.assign(window, { vilaluna: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, singing, planting, keepsake, thrift, guide, journal, fieldwork, book } });
 };
 
 start().catch((error: unknown) => {

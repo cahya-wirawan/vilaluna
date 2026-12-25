@@ -81,7 +81,13 @@ export class GreatRay implements Flyer {
     this.onMood(mood);
   }
 
-  call(kind: RayCall, seconds: number): void { this.sing = { at: 0, seconds }; this.nextCall = Math.max(this.nextCall, seconds + 14); this.onCall(seconds, kind); }
+  /** `song`: it sings the song of the forest, which has a voice of its own. */
+  call(kind: RayCall, seconds: number, song = false): void {
+    this.sing = { at: 0, seconds };
+    this.nextCall = Math.max(this.nextCall, seconds + (song ? 40 : 14));
+    if (song) this.answer = 1e9;
+    else this.onCall(seconds, kind);
+  }
 
   /** Asks it to come to the edge of the garden. */
   invite(): void {
