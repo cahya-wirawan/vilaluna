@@ -5,6 +5,7 @@ import type { Land } from '../world/land.ts';
 import type { Visitor } from './calm.ts';
 import { facing, GrazerPose, type Stance } from './grazerPose.ts';
 import { Headroom } from './headroom.ts';
+import { NECK, ROOT, Swing, within } from './neck.ts';
 import type { Paths, Spot } from './paths.ts';
 import { Walker, wrapAngle, type Gait } from './walker.ts';
 
@@ -18,21 +19,6 @@ const headingTo = (from: Spot, to: Spot) => Math.atan2(from.x - to.x, from.z - t
  */
 export type Mood = 'graze' | 'wander' | 'watch' | 'hum' | 'visit' | 'lean' | 'leave';
 export { clamp, headingTo, smooth };
-
-/** A value that eases toward its goal without jumping or swinging past it. */
-class Eased {
-  readonly value = new Vector3();
-  private readonly pace = new Vector3();
-  constructor(v: Vector3) { this.value.copy(v); }
-  follow(goal: Vector3, seconds: number, dt: number): void {
-    const w = 2 / seconds, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
-    for (const k of ['x', 'y', 'z'] as const) {
-      const change = this.value[k] - goal[k], t = (this.pace[k] + w * change) * dt;
-      this.pace[k] = (this.pace[k] - w * t) * e;
-      this.value[k] = goal[k] + (change + t) * e;
-    }
-  }
-}
 
 export class Grazer {
   readonly walker: Walker;
@@ -51,8 +37,8 @@ export class Grazer {
   protected readonly land: Land;
   protected readonly paths: Paths;
   protected readonly rnd: () => number;
-  protected readonly head: Eased;
-  protected readonly gaze: Eased;
+  protected readonly head: Swing;
+  protected readonly gaze: Swing;
   protected readonly wantHead = new Vector3();
   protected readonly wantGaze = new Vector3(0, -0.1, -1);
   protected readonly headroom: Headroom;
@@ -88,8 +74,8 @@ export class Grazer {
     this.walker = new Walker(land, at.x, at.z, at.yaw, size, gait);
     this.pose = new GrazerPose(size, gait.sink, skull);
     this.headroom = new Headroom(land, paths, size, this.pose.lip);
-    this.head = new Eased(new Vector3(0, 2.3, -2.4));
-    this.gaze = new Eased(new Vector3(0, -0.1, -1));
+    this.head = new Swing(new Vector3(0, 2.3, -2.4), ROOT);
+    this.gaze = new Swing(new Vector3(0, -0.1, -1));
     this.clock = rnd() * 100;
     this.until = 14 + rnd() * 20;
     const w = this.walker;
@@ -185,6 +171,11 @@ export class Grazer {
       const d = Math.hypot(other.x - fx, other.z - fz);
       if (d < 2.3 && this.bold !== (other.mood === 'visit')) speed *= smooth(1.4, 2.3, d);
     }
+    // Turn first, then go on, where a wide curve would lead into a trunk.
+    if (speed > 0 && this.face !== null && Math.abs(wrapAngle(this.face - w.yaw)) > 0.25) {
+      const soon = Math.max(0.5, w.speed * 2);
+      if (!this.paths.free(w.x - Math.sin(w.yaw) * soon, w.z - Math.cos(w.yaw) * soon)) speed = Math.min(speed, 0.05);
+    }
     // The head has to be out of the way first. Then the body follows.
     const waits = this.headroom.bumps && this.head.value.distanceTo(this.headroom.head) > 0.2;
     let face = this.face ?? w.yaw;
@@ -221,7 +212,7 @@ export class Grazer {
       let found = false;
       for (let i = 0; i < 6 && !found; i++) {
         p.x = (this.rnd() - 0.5) * 1.15;
-        p.z = -2.32 - this.rnd() * 0.3;
+        p.z = -2.42 - this.rnd() * 0.3;
         found = this.reaches(w.x, w.z, w.yaw, p.x, p.z);
       }
       p.bite = found;
@@ -253,7 +244,11 @@ export class Grazer {
   private reaches(x: number, z: number, yaw: number, tuftX = 0, tuftZ = -2.45): boolean {
     this.wantGaze.set(-tuftX * 0.18, -1.6, -1);
     const y = this.land.height(x, z), up = this.reachFor(tuftX, tuftZ, { x, y, z, yaw });
-    return Math.abs(up) < 0.7 && this.headroom.fits({ x, z, yaw }, y, this.wantHead, this.wantGaze);
+    if (Math.abs(up) > 0.7) return false;
+    // Too near, or too far: the neck would have to fold or to stretch.
+    this.spot.copy(this.wantHead);
+    within(this.wantHead, this.wantGaze);
+    return this.spot.distanceTo(this.wantHead) < 0.1 && this.headroom.fits({ x, z, yaw }, y, this.wantHead, this.wantGaze);
   }
 
   /** The nearest direction in which there is something to graze. */
@@ -377,8 +372,9 @@ export class Grazer {
     // Someone right behind it: it keeps looking over the same shoulder.
     const side = Math.abs(angle) > 2 ? -Math.sign(this.wantHead.x || -angle) * 1.5 : clamp(angle, -1.5, 1.5);
     const trust = Math.max(this.fond, v.calm > G.visitCalm ? smooth(0.7, 1, v.calm) * smooth(6, 3.6, away) : 0), sniff = trust * 0.045 * Math.sin(this.clock * 2.3) * smooth(0.2, 0.8, Math.sin(this.clock * 0.4));
-    const reach = clamp(Math.hypot(lx, lz) - (G.nearestTouch + 0.75 - this.fond * CONFIG.touch.lean) / k, 1.5, 2.35 + trust * 0.4), height = clamp(ly + 0.28 + (1 - trust) * 0.42, 0.8, 2.75);
-    const hx = -Math.sin(side) * (reach - 0.7), hz = -0.7 - Math.cos(side) * (reach - 0.7);
+    const reach = clamp(Math.hypot(lx, lz) - (G.nearestTouch + 0.75 - this.fond * CONFIG.touch.lean) / k, 1.5, 2.35 + trust * 0.4), hx = -Math.sin(side) * (reach - 0.7), hz = -0.7 - Math.cos(side) * (reach - 0.7);
+    // Someone close by: it raises or lowers its head rather than folding its neck.
+    const wanted = clamp(ly + 0.28 + (1 - trust) * 0.42, 0.8, 2.75) - ROOT.y, least = Math.sqrt(Math.max(0, (NECK * 0.78) ** 2 - hx * hx - (hz - ROOT.z) ** 2)), height = ROOT.y + (wanted < 0 ? Math.min(wanted, -least) : Math.max(wanted, least));
     if (share < 1) {
       this.wantGaze.lerp(this.spot.set(lx - this.wantHead.x, ly - this.wantHead.y, lz - this.wantHead.z).normalize(), share);
       return;
@@ -396,8 +392,9 @@ export class Grazer {
     this.arch += (clamp(w.turning * 0.5, -0.3, 0.3) - this.arch) * ease(0.5);
     this.drag += (clamp(-w.turning * 0.6, -0.4, 0.4) + 0.2 * Math.sin(t * 0.9) * smooth(-0.4, 0.8, Math.sin(t * 0.23)) - this.drag) * ease(0.4);
     s.bend = this.arch + w.twist; s.tail = this.drag + w.wag;
+    within(this.wantHead, this.wantGaze);
     // Something is close to the head already: get it out of there sooner.
-    const hurry = this.headroom.seek(dt, w, s.y, this.wantHead, this.wantGaze, this.head.value, this.gaze.value) ? 0.55 : 1;
+    const hurry = this.headroom.seek(dt, w, s.y - this.pose.dip(this.head.value.y), this.wantHead, this.wantGaze, this.head.value, this.gaze.value) ? 0.55 : 1;
     this.head.follow(this.headroom.head, this.headSeconds * hurry, dt);
     this.gaze.follow(this.headroom.gaze, this.headSeconds * 0.72 * hurry, dt);
     s.head.copy(this.head.value).setY(this.head.value.y + w.nod / this.size);

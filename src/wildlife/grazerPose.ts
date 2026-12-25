@@ -2,6 +2,7 @@
 // animal is interested in. Works in world space and writes plain matrix rows for the shader.
 import { Matrix4, Quaternion, Vector3, type Vector4 } from 'three/webgpu';
 import { FEET, JOINT_COUNT, JOINTS, joint, LIPS } from './grazerBody.ts';
+import { layNeck } from './neck.ts';
 
 /** Rows per animal: three per joint, and one with the state of its face. */
 export const ROWS = JOINT_COUNT * 3 + 1;
@@ -24,9 +25,6 @@ const rest = JOINTS.map((p) => new Vector3(...p)), J = {
   hips: joint('hips'), chest: joint('chest'), neck: [0, 1, 2, 3, 4].map((i) => joint(`neck${i}`)), head: joint('head'), jaw: joint('jaw'), fans: [joint('fanL'), joint('fanR')], tail: [0, 1, 2].map((i) => joint(`tail${i}`)),
   legs: ['foreL', 'foreR', 'hindL', 'hindR'].map((n) => [0, 1, 2].map((i) => joint(n + i))),
 };
-const chain = [...J.neck, J.head], neckLengths = chain.slice(1).map((j, i) => rest[j].distanceTo(rest[chain[i]]));
-/** Length of the neck, in body units. */
-export const NECK = neckLengths.reduce((a, b) => a + b, 0);
 const PIVOT = new Vector3(0, 1.25, 0), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 /** How far ahead of the ankle a foot rolls over its toes, in body units. */
 const TOES = 0.16;
@@ -54,9 +52,9 @@ export class GrazerPose {
   private sag = 0;
   private need = 0;
   private readonly size = JOINTS.map(() => new Vector3(1, 1, 1));
-  private readonly points = chain.map(() => new Vector3());
+  private readonly neckAt = [...J.neck, J.head].map((j) => this.at[j]);
+  private readonly neckTurn = J.neck.map((j) => this.turn[j]);
   private readonly body = new Quaternion();
-  private readonly target = new Vector3();
   private readonly gaze = new Vector3();
   private readonly scale: number;
   /** Seconds in which the trunk sinks, and rises again. */
@@ -72,6 +70,11 @@ export class GrazerPose {
     this.skull = skull;
     this.lip = LIP_OFFSET.clone().multiplyScalar(skull);
     for (const j of [J.head, J.jaw, ...J.fans]) this.size[j].setScalar(skull);
+  }
+
+  /** How far a head at this height sinks along with the shoulders, in metres. Down at the ground, or at a hand, it stays where it is. */
+  dip(height: number): number {
+    return this.sag * Math.min(1, Math.max(0, (height - 1.3) / 0.4));
   }
 
   /** The lips in world space. */
@@ -136,29 +139,9 @@ export class GrazerPose {
     this.gaze.copy(s.gaze).applyAxisAngle(Y, s.yaw);
     facing(this.gaze, s.tilt, turn[J.head]);
     this.hang(J.neck[0], J.chest);
-    const base = at[J.neck[0]], full = NECK * k, target = this.target.copy(s.head).multiplyScalar(k).applyAxisAngle(Y, s.yaw);
-    target.x += s.x; target.y += s.y; target.z += s.z;
-    const away = d.copy(target).sub(base), length = away.length();
-    if (length > full * 0.965) target.copy(base).addScaledVector(away, (full * 0.965) / length);
-    else if (length < full * 0.5) target.copy(base).addScaledVector(away, (full * 0.5) / Math.max(1e-3, length));
-    const P = this.points, out = a.set(0, 0.32, -0.95).applyQuaternion(turn[J.chest]), back = b.set(0, 0.05, 1).applyQuaternion(turn[J.head]), span = target.distanceTo(base);
-    const p1 = c.copy(base).addScaledVector(out, span * 0.42), p2 = d.copy(target).addScaledVector(back, span * 0.36);
-    for (let i = 0; i <= 5; i++) {
-      const t = i / 5, u = 1 - t;
-      P[i].copy(base).multiplyScalar(u * u * u).addScaledVector(p1, 3 * u * u * t).addScaledVector(p2, 3 * u * t * t).addScaledVector(target, t * t * t);
-    }
-    for (let n = 0; n < 16; n++) {
-      if (n && P[5].distanceToSquared(target) < 1e-6) break;
-      P[5].copy(target);
-      for (let i = 4; i >= 0; i--) P[i].sub(P[i + 1]).setLength(neckLengths[i] * k).add(P[i + 1]);
-      P[0].copy(base);
-      for (let i = 1; i <= 5; i++) P[i].sub(P[i - 1]).setLength(neckLengths[i - 1] * k).add(P[i - 1]);
-    }
-    chain.forEach((j, i) => at[j].copy(P[i]));
-    for (let i = 0; i < 5; i++) {
-      const from = new Quaternion().slerpQuaternions(turn[J.chest], turn[J.head], (i + 0.5) / 6.5);
-      this.aim(chain[i], from, d.copy(rest[chain[i + 1]]).sub(rest[chain[i]]), P[i + 1]);
-    }
+    const target = at[J.head].copy(s.head).multiplyScalar(k).applyAxisAngle(Y, s.yaw);
+    target.x += s.x; target.y += s.y - this.dip(s.head.y); target.z += s.z;
+    layNeck(this.neckAt, this.neckTurn, turn[J.chest], turn[J.head], k);
 
     this.hang(J.jaw, J.head, this.skull);
     turn[J.jaw].copy(turn[J.head]).multiply(q.setFromAxisAngle(X, -s.jaw));

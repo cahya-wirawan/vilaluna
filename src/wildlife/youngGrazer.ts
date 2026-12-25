@@ -622,7 +622,9 @@ export class YoungGrazer extends Grazer {
     const w = this.walker, nose = 0.85, fx = w.x - Math.sin(w.yaw) * nose, fz = w.z - Math.cos(w.yaw) * nose;
     if (visitor.level === 'land' && Math.hypot(visitor.x - fx, visitor.z - fz) < 0.85) speed = 0;
     // Turn first, then go on, where a trunk or a grown one stands in the way.
-    if (this.crowded({ x: fx, z: fz }, -0.05)) speed = Math.min(speed, 0.25);
+    // The faster it goes, the sooner it has to begin.
+    const soon = w.speed * 0.45;
+    if (this.crowded({ x: fx, z: fz }, -0.05) || (soon > 0.3 && this.crowded({ x: fx - Math.sin(w.yaw) * soon, z: fz - Math.cos(w.yaw) * soon }, -0.05))) speed = Math.min(speed, 0.25);
     else if (Math.abs(wrapAngle((this.face ?? w.yaw) - w.yaw)) > 0.3 && !this.paths.free(fx - Math.sin(w.yaw) * w.speed * 0.25, fz - Math.cos(w.yaw) * w.speed * 0.25)) speed = Math.min(speed, 0.55);
     this.stuck = w.speed < 0.08 && Math.abs(w.turning) < 0.1 ? this.stuck + dt : 0;
     if (this.stuck > 1.6) { this.stuck = 0; this.path = []; this.rests.plan = 0.2; }

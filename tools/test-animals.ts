@@ -14,6 +14,7 @@ import { joint } from '../src/wildlife/grazerBody.ts';
 import { Herd } from '../src/wildlife/grazers.ts';
 import { Paths, type Obstacle } from '../src/wildlife/paths.ts';
 import { Walker } from '../src/wildlife/walker.ts';
+import { NeckWatch } from './neckWatch.ts';
 
 const ASSETS = new URL('../public/assets/', import.meta.url).pathname, G = CONFIG.wildlife.grazers;
 const [part, parts] = (process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '1/1').split('/').map(Number);
@@ -30,6 +31,7 @@ const go = (x: number, z: number) => { visitor.x = x; visitor.z = z; visitor.y =
 const worst = { slide: 0, strain: 0, jump: 0, turn: 0, inside: 9, buried: 0, near: 9, stretch: 0 }, jolts: number[] = [], air = { all: 0, pairs: 0 }, heads = { all: 0, inside: 0, longest: 0 };
 /** Whether something sticks in the ground, a boulder or a trunk. Obstacles are listed a little wider than they are. */
 const stuck = (p: Vector3) => land.height(p.x, p.z) - p.y > 0.05 || obstacles.some((o: Obstacle) => p.y < (o.top ?? Infinity) - 0.1 && Math.abs(p.x - o.x) < o.r && Math.hypot(p.x - o.x, p.z - o.z) < o.r - 0.15);
+const necks = new Map<Grazer, NeckWatch>();
 const live = (herd: Herd, seconds: number, each?: (t: number) => void | false): number => {
   const last = herd.all.map((g) => ({ feet: g.walker.feet.map((f) => ({ ...f })), stands: [true, true, true, true], head: new Vector3(), hips: [0, 0], set: 0, stuck: 0 })), p = new Vector3();
   for (let t = 0; t < seconds; t += DT) {
@@ -48,6 +50,8 @@ const live = (herd: Herd, seconds: number, each?: (t: number) => void | false): 
         Object.assign(l.feet[i], f);
       });
       worst.strain = Math.max(worst.strain, g.pose.strain);
+      if (!necks.has(g)) necks.set(g, new NeckWatch());
+      necks.get(g)!.look(g.pose, g.walker.yaw, DT);
       const head = g.pose.at[7];
       const hips = g.pose.at[joint('hips')].y;
       if (l.set > 1 && g.walker.speed > 0.1) {
@@ -79,6 +83,8 @@ const report = (what: string) => {
   const jolt = jolts[Math.floor(jolts.length * 0.99)] ?? 0;
   check(jolt < 15, `${what}: backs move smoothly over the steps (${jolt.toFixed(1)} m/s2 in the worst hundredth)`);
   check(air.pairs < air.all * 0.02, `${what}: one foot of each pair stays on the ground (both up for ${((100 * air.pairs) / air.all).toFixed(1)}% of the way)`);
+  for (const [g, neck] of necks) check(neck.fine, `${what}: the neck of the ${g.bold ? 'bold' : 'other'} one is an even curve (${neck.text})`);
+  necks.clear();
   check(heads.inside < heads.all * 0.006 && heads.longest < 2, `${what}: heads keep out of walls, boulders and trunks (inside for ${((100 * heads.inside) / heads.all).toFixed(2)}% of the time, ${heads.longest.toFixed(1)} s at most)`);
   check(worst.jump < 2.6, `${what}: heads move smoothly (${worst.jump.toFixed(2)} m/s at most)`);
   check(worst.inside > 0.4, `${what}: bodies keep clear of trunks and boulders (${worst.inside.toFixed(2)} m)`);

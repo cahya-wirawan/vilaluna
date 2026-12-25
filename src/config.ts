@@ -844,6 +844,15 @@ export const CONFIG = {
         /** Hips and shoulders rock in turn, the trunk rolls and the spine bends, the head nods and the tail swings. Radians, the nod in metres. */
         rock: 0.016, roll: 0.035, bend: 0.045, nod: 0.03, wag: 0.12,
       },
+      /** How far a head can go. Angles in radians about the root of the neck, distances in lengths of the neck. */
+      neck: {
+        /** The neck bends this far to a side, down and up, and never draws in or stretches out more than this. */
+        aside: 1.2, pitch: [-1.15, 1.05], span: [0.74, 0.95],
+        /** The head turns this far to a side on the neck, and nods this far down and up. */
+        look: 0.75, nod: [1.15, 0.8],
+        /** How much the neck gives way to the directions of shoulders and skull, and how uneven that may make its bend. 0: always an even arc. */
+        ease: 0.6, uneven: 0.3,
+      },
       /** Heads keep out of terrace walls, trunks and boulders. Lengths are for an animal of size 1. */
       headroom: {
         /** Seconds between two looks around, how many seconds it looks ahead on its way, and how long there has to be room before the head goes back. */
@@ -851,7 +860,7 @@ export const CONFIG = {
         /** How far to one side the head aims at once, in radians. */
         swing: 0.9,
         /** What it tries: turning the head this far to each side (radians) in so many steps, lifting it, and drawing it in. */
-        widest: 1.5, turns: 6, lifts: [0, 0.35, 0.7], lengths: [1, 0.8, 0.62],
+        widest: 1.5, turns: 6, lifts: [0, 0.35, 0.7], lengths: [1, 0.88, 0.78],
         /** How much it dislikes each of these, and doing something else than a moment ago. */
         cost: { turn: 0.8, eyes: 0.2, lift: 0.7, shorten: 1.2, change: 0.35, through: 0.8, across: 3 },
         /** Ground that is higher than this is a wall. */

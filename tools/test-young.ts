@@ -15,6 +15,7 @@ import { EVERYWHERE, Paths, type Spot, type Obstacle } from '../src/wildlife/pat
 import { joint } from '../src/wildlife/grazerBody.ts';
 import { Walker } from '../src/wildlife/walker.ts';
 import type { Doing } from '../src/wildlife/youngGrazer.ts';
+import { NeckWatch } from './neckWatch.ts';
 
 const ASSETS = new URL('../public/assets/', import.meta.url).pathname, DT = 1 / 60;
 const [part, parts] = (process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '1/1').split('/').map(Number);
@@ -35,6 +36,7 @@ const story = (trust = 0) => {
   young.trust = trust;
   const visitor: Visitor = { x: 1, y: land.height(1, 39.5), z: 39.5, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' };
   const worst = { slide: 0, strain: 0, jump: 0, buried: 0, inside: 9, adults: 9, near: 9, slow: 0, spins: 0, stuck: 0 }, jolts: number[] = [], hips = [0, 0], past: { x: number; z: number; turned: number }[] = [], last = { feet: young.walker.feet.map((f) => ({ ...f })), stands: [true, true, true, true], head: new Vector3(), set: false }, lips = new Vector3(), eye = new Vector3(), did = new Map<Doing, number>();
+  const neck = new NeckWatch();
   let inside = 0;
   const step = () => {
     calm.update(DT, visitor.speed, visitor.sitting);
@@ -58,6 +60,7 @@ const story = (trust = 0) => {
     if (!Number.isFinite(head.x + head.y + head.z)) throw new Error('not a number');
     if (last.set && !away) worst.jump = Math.max(worst.jump, head.distanceTo(last.head) / DT - w.speed);
     last.head.copy(head); last.set = !away;
+    neck.look(young.pose, w.yaw, DT, away);
     for (const o of obstacles) worst.inside = Math.min(worst.inside, Math.hypot(o.x - young.x, o.z - young.z) - o.r);
     for (const g of herd.all) for (const along of [-0.95, 0, 0.95]) worst.adults = Math.min(worst.adults, Math.hypot(g.x + Math.sin(g.walker.yaw) * along * g.size - young.x, g.z + Math.cos(g.walker.yaw) * along * g.size - young.z) - 0.62 * g.size);
     inside = stuck(head) || stuck(young.pose.lips(lips)) ? inside + DT : 0;
@@ -89,6 +92,7 @@ const story = (trust = 0) => {
     check(jolt < 60, `${what}: its back moves smoothly over the steps (${jolt.toFixed(0)} m/s2 in the worst hundredth)`);
     check(worst.spins < 4.5, `${what}: it doesn't turn round and round on the spot (${worst.spins.toFixed(1)} s)`);
     check(worst.jump < 5, `${what}: the head moves smoothly (${worst.jump.toFixed(2)} m/s at most)`);
+    check(neck.fine, `${what}: the neck is an even curve (${neck.text})`);
     check(worst.stuck < 1.5, `${what}: the head keeps out of walls, boulders and trunks (${worst.stuck.toFixed(1)} s inside at most)`);
     check(worst.inside > 0.25 && worst.adults > -0.05, `${what}: keeps clear of trunks and boulders (${worst.inside.toFixed(2)} m) and of the grown ones (${worst.adults.toFixed(2)} m)`);
     check(worst.slow < 14, `${what}: never holds up a frame (${worst.slow.toFixed(1)} ms at most)`);

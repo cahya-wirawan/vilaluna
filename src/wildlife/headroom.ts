@@ -3,12 +3,12 @@
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
 import type { Land } from '../world/land.ts';
-import { JOINTS, joint } from './grazerBody.ts';
-import { facing, NECK } from './grazerPose.ts';
+import { facing } from './grazerPose.ts';
+import { NECK, ROOT as BASE, within } from './neck.ts';
 import type { Obstacle, Paths } from './paths.ts';
 import { wrapAngle, type Walker } from './walker.ts';
 
-const R = CONFIG.wildlife.grazers.headroom, Y = new Vector3(0, 1, 0), BASE = new Vector3(...JOINTS[joint('neck0')]), AHEAD = new Vector3(0, -0.16, -1);
+const R = CONFIG.wildlife.grazers.headroom, Y = new Vector3(0, 1, 0), AHEAD = new Vector3(0, -0.16, -1);
 
 /** What to do with the head: turn it to the left about the root of the neck, lift it, draw it in, and turn the eyes along with it. */
 interface Way { turn: number; lift: number; long: number; eyes: boolean; cost: number }
@@ -75,7 +75,7 @@ export class Headroom {
     if (Math.abs(over) > R.swing) to.applyAxisAngle(Y, Math.sign(over) * R.swing - over);
     this.head.copy(to).add(BASE);
     // Up first, where the ground is in the way. In front of a high wall it draws back instead.
-    if (this.rise > R.climbs * this.size) this.head.sub(BASE).setLength(NECK * 0.55).add(BASE);
+    if (this.rise > R.climbs * this.size) this.head.sub(BASE).setLength(NECK * 0.72).add(BASE);
     else if (this.rise) this.head.y = Math.max(this.head.y, now.y + this.rise / this.size + 0.15);
     return this.tight;
   }
@@ -134,11 +134,11 @@ export class Headroom {
   private bend(w: Way, head: Vector3, gaze: Vector3): void {
     const at = this.at.copy(head).sub(BASE);
     if (w !== AS_WANTED) { at.applyAxisAngle(Y, w.turn).multiplyScalar(w.long); at.y += w.lift; }
-    // A neck is only so long, and folds only so far.
-    at.setLength(Math.min(NECK * 0.96, Math.max(NECK * 0.5, at.length()))).add(BASE);
-    if (w === AS_WANTED) at.copy(head);
+    at.add(BASE);
     this.eyes.copy(gaze);
+    if (w === AS_WANTED) return;
     if (w.eyes) this.eyes.applyAxisAngle(Y, w.turn);
+    within(at, this.eyes);
   }
 
   /** Room around lips, head and neck for a body that stands there. `slack` metres in the ground don't count. */
