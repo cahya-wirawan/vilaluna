@@ -32,7 +32,7 @@ export const createRayMaterial = ({ atmosphere, waves, noise }: AnimalShading): 
     const angle = pose.z.mul(d).clamp(-1.6, 1.6).toVar(), wide = angle.div(2), straight = wide.mul(wide).div(-6).add(1).mul(d).toVar();
     const back = flatAhead.mul(cos(wide).negate()).add(right.mul(sin(wide).negate())).mul(straight), t = time.mul(1.9).add(id).add(more.z.mul(3)).toVar(), wavy = d.mul(2.9).div(place.w).toVar(); // as many waves on a long ribbon as on a short one
     const swing = right.mul(sin(wavy.mul(1.9).sub(t))).mul(0.075).add(vec3(0, 1, 0).mul(sin(wavy.mul(2.3).sub(t.mul(1.13)).add(1)).mul(0.09))).mul(s.mul(place.w).mul(0.62));
-    const twist = sin(wavy.mul(1.3).sub(t.mul(0.8))).mul(1.1).mul(s).toVar(), edge = right.mul(cos(twist)).add(vec3(0, sin(twist), 0)).mul(part.z.mul(more.y).mul(place.w).mul(s.oneMinus().pow(0.6)).mul(s.mul(5).add(0.2).min(1.1)));
+    const twist = sin(wavy.mul(1.3).sub(t.mul(0.8))).mul(1.1).mul(s).toVar(), edge = right.mul(cos(twist)).add(vec3(0, sin(twist), 0)).mul(part.z.mul(more.y).mul(place.w).mul(s.oneMinus().max(0).pow(0.6)).mul(s.mul(5).add(0.2).min(1.1)));
     const trail = at.add(back).add(swing).add(edge).sub(vec3(0, pose.w.mul(d).add(s.mul(s).mul(0.16).mul(place.w)), 0));
     const face = vec3(0, cos(twist), 0).sub(right.mul(sin(twist))).toVar(), normal = mix(n, face, isRibbon).normalize().toVar();
     vNormal.assign(normal); vPart.assign(part); vRest.assign(positionGeometry); vLook.assign(look);
@@ -63,7 +63,7 @@ export const createRayMaterial = ({ atmosphere, waves, noise }: AnimalShading): 
     // Body: the same green above, pearl below, a dark eye with a bright rim on each side of the head.
     const eye = vec3(p.x.abs().sub(RAY_EYE[0]), p.y.sub(RAY_EYE[1]).mul(0.4), p.z.sub(RAY_EYE[2])).length().add(above.oneMinus()).toVar(), skin = mix(belly, mix(top, leaf, wide.g.mul(0.5)), above).mul(fine.b.mul(0.4).add(0.8)).toVar();
     // The great one is seen from close by: soft down on its back, and freckles beside the spine that glow at night.
-    const huge = vLook.z.mul(trunk).toVar(), down = texture(noise, vec2(p.x.mul(13), p.z.mul(5.5))).toVar(), hair = texture(noise, vec2(p.x.mul(58).add(down.r.mul(0.6)), p.z.mul(17))).toVar(), velvet = dot(n, seen).abs().oneMinus().pow(2.5).toVar();
+    const huge = vLook.z.mul(trunk).toVar(), down = texture(noise, vec2(p.x.mul(13), p.z.mul(5.5))).toVar(), hair = texture(noise, vec2(p.x.mul(58).add(down.r.mul(0.6)), p.z.mul(17))).toVar(), velvet = dot(n, seen).abs().oneMinus().max(0).pow(2.5).toVar();
     skin.assign(mix(skin, mix(top.mul(0.75), leaf, down.g.mul(0.75).add(hair.b.mul(0.35)).clamp(0, 1)).mul(hair.r.mul(0.95).add(0.42)).add(leaf.mul(velvet).mul(0.35)), huge.mul(above).mul(0.92)));
     const along = p.z.mul(31).toVar(), row = p.x.abs().sub(smoothstep(-0.2, -0.05, p.z).mul(0.009).add(0.0165).sub(smoothstep(0, 0.2, p.z).mul(0.014))).toVar(), freckle = smoothstep(0.0062, 0.0038, vec2(row, along.fract().sub(0.5).div(31)).length()).mul(smoothstep(-0.19, -0.165, p.z)).mul(smoothstep(0.17, 0.12, p.z)).mul(huge).mul(above).toVar();
     skin.assign(mix(skin, mix(amber, belly, 0.45), freckle.mul(0.85)));

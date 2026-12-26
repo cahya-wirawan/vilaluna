@@ -3,9 +3,11 @@ import { uniform } from 'three/tsl';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.ts';
 import { Reflection, reflectIn } from '../rendering/reflection.ts';
-import { createBurstMaterial, createDropMaterial, createFallMaterial, createWaterMaterial, type WaterShading } from '../rendering/waterMaterials.ts';
+import { createBurstMaterial, createDropMaterial, createFallMaterial, createUndersideMaterial, createWaterMaterial, type WaterShading } from '../rendering/waterMaterials.ts';
 import { createWaterTexture } from '../rendering/waterTexture.ts';
 import { CAVE_POOL, caveFloor, inCave } from './caveShape.ts';
+import type { Underwater } from '../rendering/underwater.ts';
+import { mouthDepth } from './deepShape.ts';
 import { inFen, watercourse } from './terrainShape.ts';
 import type { Pool } from './watercourse.ts';
 import { sharedArray } from '../rendering/shared.ts';
@@ -24,6 +26,9 @@ export class Water {
   private readonly rings: Vector4[] = Array.from({ length: RINGS }, () => new Vector4(0, 0, -1e3, 0.0001));
   private readonly bursts: Vector4[] = Array.from({ length: BURSTS }, () => new Vector4(0, 0, 0, -1e3));
   readonly spray: Mesh;
+  private readonly surface: Mesh;
+  /** The surface as it looks from below. */
+  private underside: Mesh | null = null;
   private readonly poured = uniform(new Vector4(-1e3, 0, 0, 0));
   private nextBurst = 0;
   private lastBurst = -1e3;
@@ -64,6 +69,9 @@ export class Water {
     copy('position', 'position', 3); copy('_water', 'aWater', 4); copy('_flow', 'aFlow', 2);
     geometry.setAttribute('normal', new BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
     geometry.setIndex(source.getIndex()!.clone());
+    // The map of the pools knows nothing of the wells that go on below them.
+    const at = geometry.getAttribute('position'), water = geometry.getAttribute('aWater');
+    for (let i = 0; i < at.count; i++) if (Math.abs(at.getY(i) - CONFIG.world.fen.water) < 0.1) water.setX(i, Math.max(water.getX(i), mouthDepth(at.getX(i), at.getZ(i))));
     const add = (name: string, g: BufferGeometry, material: ReturnType<typeof createWaterMaterial>, order: number) => {
       const mesh = new Mesh(g, material);
       mesh.name = name;
@@ -74,12 +82,28 @@ export class Water {
       this.group.add(mesh);
       return mesh;
     };
-    add('surface', geometry, createWaterMaterial(all), 30);
+    this.surface = add('surface', geometry, createWaterMaterial(all), 30);
     reflectIn(add('falls', sheets(falls, this.spring), createFallMaterial(all), 31));
     add('drops', drops(falls.filter((f) => f.y - f.end < 12)), createDropMaterial(all), 32);
     this.spray = add('spray', spray(), createBurstMaterial(all, sharedArray(this.bursts, 'vec4') as never), 33);
     reflectIn(this.spray);
     this.spray.visible = false;
+  }
+
+  /** Lets people look at the surface from below. */
+  openBelow(underwater: Underwater): void {
+    const mesh = this.underside = new Mesh(this.surface.geometry, createUndersideMaterial(this.shading, underwater));
+    mesh.name = 'underside';
+    mesh.renderOrder = 30;
+    mesh.matrixAutoUpdate = mesh.frustumCulled = mesh.visible = false;
+    this.group.add(mesh);
+  }
+
+  /** Height of the pool that a camera is in, or null in the air. A part of the picture may still be above the surface. */
+  over({ x, y, z }: { x: number; y: number; z: number }, ground: number): number | null {
+    if (y < ground || inCave(x, y, z)) return null;
+    const s = watercourse().surface(x, z);
+    return s && s.steep < 0.2 && s.y - ground > 0.5 && y < s.y + 0.17 ? s.y : null;
   }
 
   /** A ring that spreads from one point. From feet, fish and rain. */
@@ -128,9 +152,12 @@ export class Water {
     return s && s.steep < 0.5 ? Math.max(0, Math.min(1.2, s.y - feet.y)) : 0;
   }
 
-  /** `deep`: the player is in the cave, out of sight of all other water. */
-  update(camera: PerspectiveCamera, frustum: Frustum, feet: { x: number; y: number; z: number }, dt: number, deep = false): void {
+  /** `deep`: the player is in the cave, out of sight of all other water. `level`: height of the surface above the camera, while that is in the water. */
+  update(camera: PerspectiveCamera, frustum: Frustum, feet: { x: number; y: number; z: number }, dt: number, deep = false, level: number | null = null): void {
     this.clock.value += dt;
+    const over = level === null ? 1 : camera.position.y - level;
+    this.surface.visible = over > -0.2;
+    if (this.underside) this.underside.visible = over < 0.2;
     this.spray.visible = this.clock.value - this.lastBurst < 1.3;
     this.stride += Math.hypot(feet.x - this.last.x, feet.z - this.last.z);
     if (this.stride > 3) this.stride = 0; // moved by a jump, not on foot
@@ -140,7 +167,10 @@ export class Water {
       const depth = this.depthAt(feet);
       if (depth > 0.03) this.splash(feet.x, feet.z, Math.min(1, 0.45 + depth));
     }
-    this.chooseMirror(camera, frustum, dt, deep);
+    if (over > 0.05) return this.chooseMirror(camera, frustum, dt, deep);
+    this.reflection.active = false;
+    this.reflection.weight.value = 0;
+    this.mirrored = null;
   }
 
   private chooseMirror(camera: PerspectiveCamera, frustum: Frustum, dt: number, deep: boolean): void {

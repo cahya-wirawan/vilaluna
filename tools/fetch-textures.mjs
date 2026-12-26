@@ -71,6 +71,8 @@ ${rows.join('\n')}
 | Great floating pads across the Lowfen's eye pond | \`src/world/rafts.ts\`, \`tools/bake-forest.ts\` |
 | Circle of eight singing stones on the Windmoor | \`src/world/stoneCircle.ts\`, \`src/world/singingStones.ts\`, \`src/rendering/stoneMaterial.ts\` |
 | Hidden cave behind a waterfall: its rock, crystals, dripstones, roots and glowing pool | \`src/world/caveShape.ts\`, \`src/world/cavePlan.ts\`, \`src/world/cave.ts\`, \`src/rendering/caveMaterials.ts\`, \`tools/bake-cave.ts\` |
+| World below the ponds of the Lowfen: its rock, weed, bells, anemones, shelves, bubbles and light | \`src/world/deepShape.ts\`, \`src/world/deepPlan.ts\`, \`src/world/deep.ts\`, \`src/rendering/underwater.ts\`, \`src/rendering/deepMaterials.ts\`, \`tools/bake-deep.ts\` |
+| Moonwhale, drifting lanterns and the shoal below the ponds | \`src/wildlife/\`, see \`deepMeshes.ts\` |
 | Moss sprouts, sedge, feather-grass | \`src/world/grass.ts\`, \`src/rendering/plantMaterials.ts\` |
 | Pools, streams and waterfalls | \`src/world/watercourse.ts\`, \`tools/bake-water.ts\` |
 | Ripple, caustic and foam texture | \`src/rendering/waterTexture.ts\` |

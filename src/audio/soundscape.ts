@@ -2,9 +2,11 @@ import { CONFIG } from '../config.ts';
 import { watercourse } from '../world/terrainShape.ts';
 import type { World } from '../world/world.ts';
 import { caveDepth } from '../world/caveShape.ts';
+import type { DeepReach } from '../world/deepAnswers.ts';
 import type { Piece, Singer } from '../world/forestSong.ts';
 import { Cavern } from './cavern.ts';
 import { Creatures } from './creatures.ts';
+import { Depths } from './depths.ts';
 import { Engine, type Place } from './engine.ts';
 import { Harmony } from './harmony.ts';
 import { Music, type Setting } from './music.ts';
@@ -28,6 +30,7 @@ export class Soundscape {
   private music!: Music;
   private voice!: Voice;
   private cavern!: Cavern;
+  private depths!: Depths;
   private wonders!: WonderSounds;
   private singers: Singers | null = null;
   /** Pieces of the song of the forest that the player has sung. */
@@ -61,6 +64,11 @@ export class Soundscape {
     this.singers = new Singers(e, harmony);
     this.cavern = new Cavern(e, harmony, world.cave);
     this.cavern.onDrip = (at) => world.water.splash(at.x, at.z, 0.55);
+    const { deep } = world;
+    this.depths = new Depths(e, harmony, deep, this.voice.motif);
+    deep.answers.onBell = (at, bell, strength) => this.depths.bell(at, bell, strength);
+    deep.lanterns.onBeat = () => { const near = [...deep.lanterns.all].sort((a, b) => Math.hypot(a.x - this.ears.x, a.z - this.ears.z) - Math.hypot(b.x - this.ears.x, b.z - this.ears.z))[0]; this.depths.beat(near, deep.lanterns.together); };
+    deep.whale.onSing = (seconds, why) => this.depths.song(seconds, why, () => deep.whale);
     this.wonders = new WonderSounds(e, harmony);
     world.openNight.onOpen = (flower) => this.voice.flower(flower, 0.05, Math.floor(flower.individual * 8));
     world.cave.onSing = (at, voice, strength) => this.cavern.sing(at, voice, strength);
@@ -128,10 +136,23 @@ export class Soundscape {
   }
 
   /** The touch key. Animals have voices of their own. */
-  touch(kind: 'animal' | 'ride' | Touched, at: Place, size: number): void {
+  touch(kind: 'animal' | 'ride' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
     if (!this.engine || kind === 'animal' || kind === 'ride') return;
+    if (kind === 'surface' || kind === 'whale' || kind === 'drifter' || kind === 'waterbell' || kind === 'anemone' || kind === 'shelf' || kind === 'weed' || kind === 'sap' || kind === 'sand') return this.depths.touch(kind, at);
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
+  }
+
+  /** Someone goes below the surface, or comes up again. */
+  through(at: Place, down: boolean): void {
+    if (!this.engine) return;
+    this.depths.through(at, down);
+    this.nature.splash(at, down ? 0.5 : 0.35);
+  }
+
+  /** Bubbles that somebody lets go. */
+  bubbles(at: Place, count: number): void {
+    if (this.engine) this.depths.bubbles(at, count);
   }
 
   /** A star falls over the canyon. */
@@ -165,7 +186,7 @@ export class Soundscape {
     this.ears = h.eye;
     this.stride += h.speed * dt;
     const pace = h.brisk ? 1.05 : 0.8;
-    if (h.speed < 0.2) this.stride = pace * 0.6;
+    if (h.speed < 0.2 || world.submerged !== null) this.stride = pace * 0.6;
     else if (this.stride > pace) { this.stride -= pace; this.nature.step(h.feet, h.wade, h.brisk); }
     if ((this.wait -= dt) > 0) return;
     this.wait = 0.1;
@@ -180,7 +201,10 @@ export class Soundscape {
       tree: smooth(26, 7, Math.hypot(tree.x - x, tree.z - z)) * (1 - indoors), water: Math.max(smooth(13, 2, water), fen * 0.85), open: smooth(2, 14, y - 8),
       moor, fen,
     };
-    e.enclose(indoors);
+    const under = world.submerged === null ? 0 : 1, far = world.deep.inside ? smooth(-14, -21, h.eye.y) : 0;
+    e.enclose(indoors, under, far);
+    this.depths.tick(under, far, h.speed);
+    this.depths.follow();
     e.deepen(h.still);
     this.cavern.tick(indoors);
     this.nature.tick({ ...h.eye, gust: world.wind.gustAt(x, z), rain, night, moor, fen, air: Math.min(1, h.flight / CONFIG.ride.gentle.speed) });

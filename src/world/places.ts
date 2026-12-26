@@ -4,11 +4,11 @@ import type { Spot } from '../wildlife/paths.ts';
 import type { GardenPlan } from './garden.ts';
 import type { Raft } from './rafts.ts';
 
-export interface Place extends Spot { /** For the notes that the game keeps. */ name: string; title: string; r: number; /** Up on the floating rock, or down in the cave. Otherwise it is on the land. */ level: Level; /** Where a grazer would lead a friend, if it can't get there itself. */ near?: Spot }
+export interface Place extends Spot { /** For the notes that the game keeps. */ name: string; title: string; r: number; /** Up on the floating rock, or down in the cave or the water. Otherwise it is on the land. */ level: Level; /** Where a grazer would lead a friend, if it can't get there itself. */ near?: Spot }
 export type Level = 'land' | 'aloft' | 'below';
 
 export const placesOf = (garden: GardenPlan, rafts: readonly Raft[], foot: Spot): Place[] => {
-  const { stones, fen, heroTree, pools, cave } = CONFIG.world, [hall] = cave.halls, pool = (name: string) => pools.find((p) => p.name === name)!, [bx, , bz] = garden.path[0], tarn = pool('tarn');
+  const { stones, fen, heroTree, pools, cave, deep } = CONFIG.world, [hall] = cave.halls, room = (name: string) => deep.rooms.find((r) => r.name === name)!, sunken = room('hall'), blue = room('blue'), pool = (name: string) => pools.find((p) => p.name === name)!, [bx, , bz] = garden.path[0], tarn = pool('tarn');
   return [
     { name: 'tree', title: 'The great fan tree', x: heroTree.x, z: heroTree.z, r: 11, level: 'land' },
     { name: 'bridge', title: 'The bridge of roots', x: bx, z: bz, r: 5, level: 'land' },
@@ -18,6 +18,8 @@ export const placesOf = (garden: GardenPlan, rafts: readonly Raft[], foot: Spot)
     { name: 'pads', title: 'The great pads', x: rafts[0].x, z: rafts[0].z, r: 7, level: 'land' },
     { name: 'stones', title: 'The singing stones', x: stones.x, z: stones.z, r: stones.radius + 6, level: 'land' },
     { name: 'cave', title: 'The cave of echoes', x: hall.x, z: hall.z, r: hall.rx + 1.5, level: 'below', near: cave.outside },
+    { name: 'deep', title: 'The singing deep', x: sunken.x, z: sunken.z, r: sunken.rx + 1, level: 'below', near: deep.outside },
+    { name: 'blue', title: 'The wide blue', x: blue.x, z: blue.z, r: blue.rx - 3, level: 'below' },
     { name: 'tarn', title: 'The tarn on the Windmoor', x: tarn.x, z: tarn.z, r: 11, level: 'land' },
   ];
 };

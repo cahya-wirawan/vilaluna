@@ -2,7 +2,7 @@
 // something that can be photographed in subjects.ts.
 
 /** The song has a chapter of its own, which fills by singing instead of taking pictures: songbook.ts. */
-export type Chapter = 'animals' | 'plants' | 'guests' | 'places' | 'sky' | 'song';
+export type Chapter = 'animals' | 'plants' | 'guests' | 'places' | 'deep' | 'sky' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -14,11 +14,11 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'sky', title: 'Sky' }, { name: 'song', title: 'Song' },
+  { name: 'animals', title: 'Animals' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'sky', title: 'Sky' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
-const animal = page('animals'), plant = page('plants'), guest = page('guests'), place = page('places'), sky = page('sky');
+const animal = page('animals'), plant = page('plants'), guest = page('guests'), place = page('places'), deep = page('deep'), sky = page('sky');
 
 export const PAGES: readonly Page[] = [
   animal('moth', 'Six-winged moth', 'By day the flocks drift over water and flowers. After dark they gather around the trees. Every one of them steers by its neighbours, so a flock turns as if it were a single thought.', 'Small wings in a loose cloud, over water by day and around the trees at night. Keep still and they come closer than you can go to them.'),
@@ -57,6 +57,16 @@ export const PAGES: readonly Page[] = [
   place('at-stones', 'The singing stones', 'A ring of standing stones on the Windmoor. Each has a note, and together they have a song. Touch them one after the other, or hum, and they remember it.', 'On the heath, tall stones stand together in a ring, as if they had just stopped talking.'),
   place('at-cave', 'The cave of echoes', 'Below the roots of the great tree, behind falling water, crystals keep every sound a little longer than it lasts. They are fond of songs.', 'One of the waterfalls is hiding something. Go and get wet.'),
   place('at-tarn', 'The tarn on the Windmoor', 'A round, dark water on the highest ground. When the wind rests, the planet lies in it.', 'The highest water of the canyon is not a waterfall. It lies quite still on the heath.'),
+
+  deep('at-deep', 'The singing deep', 'A hall below the elder of the Lowfen, with its roots for a ceiling. Whatever sounds there is heard everywhere. Hum once, and count how many voices answer.', 'Two ponds of the wetland are much deeper than the others. Wade to the middle of one, and slip under.'),
+  deep('at-blue', 'The wide blue', 'Behind the hall the walls move apart, until there is only water. Light comes from somewhere above and gets lost on its way down. You are not alone here, even if it looks like it.', 'From the hall of roots the way leads on, to where no wall can be seen any more.'),
+  deep('whale', 'Moonwhale', 'It lives alone in the wide blue, and one feels its voice before one hears it. A pale moon shines behind each of its eyes. It comes to those who are quiet, and answers those who hum.', 'Hum where the water is widest and darkest, and wait. The answer takes a moment, and it is very low.'),
+  deep('drifter', 'Drifting lantern', 'It swims by closing its bell, and rests between one beat and the next. After a hum all of them beat together for a while, like a single heart.', 'Soft lights float through the halls below the ponds. They are never in a hurry.'),
+  deep('glint', 'Glints', 'More than a hundred of them, none longer than a hand. They part around anyone who swims through, and close up again behind. Around someone who is still, they turn in a ring.', 'Where daylight falls into the deepest pond, something silver flashes and is gone. Hold still, and it comes back.'),
+  deep('waterbell', 'Water bell', 'A drop of light under glass, on a stalk that gives way to every current. Some of them know the notes of the old songs. Touch one, or hum to all of them at once.', 'Below the ponds, small lamps stand on thin stalks. Each is under a cover of glass, and it rings.'),
+  deep('anemone', 'Deep anemone', 'It holds out its arms for whatever the water brings, and closes them before anyone who is in a hurry. When it hears a hum, it opens wide.', 'Something on the ground below the ponds looks like a flower, until you swim past too fast.'),
+  deep('shelf', 'Moon shelves', 'They grow out of the walls one above the other, the largest at the bottom. Rings of light wander outward over them, as slowly as they have grown.', 'On the rock walls under water there are small glowing roofs. Nobody seems to live below them.'),
+  deep('weed', 'Ribbon weed', 'Green ribbons, some of them taller than two people, with their feet in the sand. They lean the way the water goes, and make room for those who swim through. In the dark, light climbs along their edges.', 'There is a forest below the water too. It has no trunks, and it never stands still.'),
 
   sky('planet', 'The ringed planet', 'It never rises and never sets. It hangs over the same end of the canyon, day and night, and the light on its face is the only clock it needs.', 'You can hardly miss it. It is the largest thing in the sky.'),
   sky('rain', 'Soft rain', 'It comes without wind and leaves without noise. The ground turns dark, mist stands up from the water, and everything smells of green.', 'It comes by itself, and it can be called.'),

@@ -30,7 +30,7 @@ const slope = (at: Place, e: number) => { const h = (dx: number, dz: number) => 
 const seeds = new Seeds({} as never);
 let splashes = 0;
 const world = {
-  physics, garden, seeds, night: 0, dark: 0,
+  physics, garden, seeds, night: 0, dark: 0, submerged: null as number | null, deep: { inside: false },
   water: { levelAt: level, splash: () => { splashes++; } },
   floor: { touch: () => {} }, hueAt: () => new Color(1, 1, 1),
   planting: {
@@ -148,6 +148,18 @@ const toss = (feet: Place, yaw: number, pitch: number, kind = BELL): Throw | nul
   let wet: Throw | null = null;
   for (let i = 0; i < 4000 && wet?.why !== 'water'; i++) { const px = -30 + rnd() * 40, pz = -30 + rnd() * 40, py = land.height(px, pz); if (py > level(px, pz) && slope({ x: px, y: py, z: pz }, 0.6) < 0.3) for (const a of [0, 1.57, 3.14, 4.71]) if (level(px - Math.sin(a) * 5, pz - Math.cos(a) * 5) > -90 && wet?.why !== 'water') wet = toss({ x: px, y: py, z: pz }, a, -17 * RAD); }
   check(wet?.why === 'water' && splashes > 0 && Math.abs(wet.to.y - F.radius - level(wet.to.x, wet.to.z)) < 0.02, 'on water it floats');
+}
+{
+  // ---------------------------------------------------------- under water
+  touching.empty();
+  stand({ x: 4, y: 0, z: 24 }, 0, 0.2);
+  touching.carry(BELL);
+  world.submerged = camera.position.y + 40;
+  for (let i = 0; i < 60; i++) tick();
+  news.length = 0;
+  touching.press();
+  check(news.length === 1 && news[0].what === 'kept' && touching.carried === BELL && !inAir().length, 'under water it stays in the hand');
+  world.submerged = null;
 }
 {
   // ---------------------------------------------------------- from the garden in the sky

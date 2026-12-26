@@ -12,9 +12,9 @@ import { Subjects } from './subjects.ts';
 const J = CONFIG.journal;
 
 /** Which part of the canyon a place belongs to, in words. */
-export const whereabouts = ({ cave, garden, land }: Pick<World, 'cave' | 'garden' | 'land'>, at: { x: number; y: number; z: number }): string => {
+export const whereabouts = ({ cave, deep, garden, land }: Pick<World, 'cave' | 'deep' | 'garden' | 'land'>, at: { x: number; y: number; z: number }): string => {
   const ground = land.height(at.x, at.z);
-  return cave.inside ? 'in the cave of echoes' : garden.within(at) ? 'in the garden in the sky' : at.y > ground + 18 ? 'high above the canyon' : ground < -7 ? 'in the Lowfen' : ground > 27.8 && at.x > 77 ? 'on the Windmoor' : 'on the terraces';
+  return cave.inside ? 'in the cave of echoes' : deep.inside ? 'below the Lowfen' : garden.within(at) ? 'in the garden in the sky' : at.y > ground + 18 ? 'high above the canyon' : ground < -7 ? 'in the Lowfen' : ground > 27.8 && at.x > 77 ? 'on the Windmoor' : 'on the terraces';
 };
 
 export class Fieldwork {

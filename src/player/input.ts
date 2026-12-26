@@ -33,6 +33,8 @@ export class Input {
   hum = false;
   /** The touch key is down. Some things take a hand that stays. */
   touch = false;
+  /** The key for sitting down is held. Under water it lets one rise. */
+  sit = false;
   /** Gamepad triggers: down -1, up 1. Photo mode flies with them. */
   lift = 0;
   /** Moves the time of day: -1 back, 1 ahead. */
@@ -131,6 +133,7 @@ export class Input {
     this.brisk = this.held('brisk');
     this.hum = this.held('hum');
     this.touch = this.held('touch') || this.down.has(CLICK);
+    this.sit = this.held('sit');
     this.lift = 0;
     this.time = Number(this.held('timeAhead')) - Number(this.held('timeBack'));
 
@@ -151,6 +154,7 @@ export class Input {
       this.brisk ||= Boolean(pad.buttons[10]?.pressed || pad.buttons[4]?.pressed);
       this.hum ||= pad.buttons[0]?.pressed ?? false;
       this.touch ||= pad.buttons[2]?.pressed ?? false;
+      this.sit ||= pad.buttons[1]?.pressed ?? false;
       this.lift = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0);
       // Direction pad: up holds the time, left and right move it.
       this.time += Number(pad.buttons[15]?.pressed ?? false) - Number(pad.buttons[14]?.pressed ?? false);
@@ -162,7 +166,7 @@ export class Input {
     }
     const l = Math.hypot(this.x, this.y);
     if (l > 1) { this.x /= l; this.y /= l; }
-    if (!this.active) { this.x = this.y = this.yaw = this.pitch = this.time = this.lift = 0; this.hum = this.touch = false; }
+    if (!this.active) { this.x = this.y = this.yaw = this.pitch = this.time = this.lift = 0; this.hum = this.touch = this.sit = false; }
   }
 
   /** Takes over what the guide wishes. The visitor's own gamepad can still end or steer the walk. */
@@ -176,7 +180,7 @@ export class Input {
       if (Math.hypot(pad.axes[0] ?? 0, pad.axes[1] ?? 0) > 0.6) pilot.pad('walk');
       if (this.pilot !== pilot) return;
     }
-    Object.assign(this, { x: pilot.x, y: pilot.y, yaw: pilot.yaw, pitch: pilot.pitch, lift: pilot.lift, brisk: held.has('brisk'), hum: held.has('hum'), touch: held.has('touch'), time: Number(held.has('timeAhead')) - Number(held.has('timeBack')) });
+    Object.assign(this, { x: pilot.x, y: pilot.y, yaw: pilot.yaw, pitch: pilot.pitch, lift: pilot.lift, brisk: held.has('brisk'), hum: held.has('hum'), touch: held.has('touch'), sit: held.has('sit'), time: Number(held.has('timeAhead')) - Number(held.has('timeBack')) });
   }
 
   endFrame(): void {

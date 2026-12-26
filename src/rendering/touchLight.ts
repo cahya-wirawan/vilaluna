@@ -3,7 +3,7 @@ import { exp, float, Fn, If, smoothstep, step, uniform, vec3 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import type { LightWaves } from './lightWaves.ts';
 import { worldTime } from './worldTime.ts';
-import { each, sharedArray, sharedCount, upTo } from './shared.ts';
+import { each, hill, sharedArray, sharedCount, upTo } from './shared.ts';
 
 type Vec2 = Node<'vec2'>;
 type Vec3 = Node<'vec3'>;
@@ -53,9 +53,9 @@ class TouchLight {
   /** Light in a tree. `along`: the way from its root in metres, `at`: the place itself. Stronger by day, to hold its own against the sun. */
   tree(root: Vec2, along: Float, at: Vec3, waves: LightWaves, tint: Vec3 = uniform(new Color(T.sap)) as unknown as Vec3): Vec3 {
     const glow = this.over(root, (hand, plant, t) => {
-      const palm = exp(at.sub(hand.xyz).length().div(T.palm).pow(2).negate()).mul(smoothstep(0, 0.45, t)).mul(smoothstep(4.5, 1.2, t)).mul(1.1);
+      const palm = hill(at.sub(hand.xyz).length().div(T.palm)).mul(smoothstep(0, 0.45, t)).mul(smoothstep(4.5, 1.2, t)).mul(1.1);
       const front = plant.z.add(t.sub(0.35).max(0).mul(T.climb)).toVar(), off = along.sub(front).toVar();
-      const rise = off.greaterThan(0).select(exp(off.div(0.8).pow(2).negate()), exp(off.div(T.trail)).mul(0.42).add(exp(off.div(0.9).pow(2).negate()).mul(0.6)));
+      const rise = off.greaterThan(0).select(hill(off.div(0.8)), exp(off.div(T.trail)).mul(0.42).add(hill(off.div(0.9)).mul(0.6)));
       return palm.add(rise.mul(smoothstep(0.2, 0.7, t))).mul(smoothstep(T.lastsSeconds, T.lastsSeconds * 0.45, t));
     });
     return tint.mul(glow).mul(float(T.dayBoost).sub(waves.amount.mul(T.dayBoost - 1)));

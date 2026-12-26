@@ -11,7 +11,8 @@ import { Company } from '../wildlife/company.ts';
 import { doorOf } from '../wildlife/signs.ts';
 import type { Spot } from '../wildlife/paths.ts';
 import type { Act, Chapter, Guide } from './guide.ts';
-import { bridgeWay, CAVE_WAY, LAND, PADS, PLACES } from './ways.ts';
+import { bellHeart } from '../world/deepPlan.ts';
+import { bridgeWay, CAVE_WAY, DEEP, LAND, PADS, PLACES } from './ways.ts';
 import { distanceTo, wrapAngle } from './steps.ts';
 
 type Place = { x: number; y: number; z: number };
@@ -743,6 +744,61 @@ function* yours(g: Guide): Act {
   yield* g.wait(1.5);
 }
 
+// ---------------------------------------------------------------- below the fen
+
+function* singingDeep(g: Guide): Act {
+  const { world, player, camera } = g.game, { deep } = world, { whale, glints, plan, plants } = deep, { diving } = player, eye = camera.position;
+  yield* g.scene({ x: DEEP.shore.x, z: DEEP.shore.z, yaw: Math.atan2(DEEP.shore.x - DEEP.pond.x, DEEP.shore.z - DEEP.pond.z) / RAD, pitch: -8, hour: 10.4 });
+  yield* g.say('Two ponds of the Lowfen go down much further than the others. The water carries whoever walks in, so nobody falls.');
+  yield* g.walk([DEEP.pond], { near: 0.5 });
+  g.look({ x: -15.6, y: -13.4, z: -135.4 });
+  yield* g.say('Where it is deep, the key for sitting takes you under.', 'sit');
+  yield* g.wait(1.2);
+  yield* g.tap('sit');
+  g.check('slip under', yield* g.until(() => diving.state === 'under', 3));
+  yield* g.say('Nobody counts your breath down here. You swim where you look, and the same key lets you rise.', 'forward', 'sit');
+  yield* g.swim(DEEP.well);
+  yield* g.say('Small fish make way for a swimmer. Around someone who hangs still, they turn in a ring.');
+  g.look(() => (g.away(glints.middle) > 0.8 ? glints.middle : null));
+  yield* g.wait(g.plain ? 3 : 5.5);
+  yield* g.silence();
+  yield* g.swim(DEEP.hall);
+  yield* g.say('This is the hall below the elder. Water carries a voice far. Hum, and the bells answer.', 'hum');
+  g.look({ x: -11.5, y: -24.2, z: -116 });
+  yield* g.wait(1);
+  const before = plants.states.filter((s) => s.x > 0).length, asked = g.count('hum');
+  yield* g.hold('hum', 1.8);
+  g.check('hum in the deep', g.count('hum') > asked);
+  g.check('the bells answer', yield* g.until(() => plants.states.filter((s) => s.x > 0).length > before || before === plan.voices, 5));
+  yield* g.wait(1.6);
+  const bells = plan.bells.map((b) => ({ ...bellHeart(b), r: b[4], b })).filter((b) => b.r > 0.12), bell = bells.sort((a, b) => g.away(a) - g.away(b))[0];
+  yield* g.say('Each of them rings when you touch it. Some know the notes of the old songs.', 'touch');
+  { const d = Math.hypot(eye.x - bell.x, eye.z - bell.z) || 1; yield* g.swim([{ x: bell.x + ((eye.x - bell.x) / d) * 1.5, y: bell.y + 0.5, z: bell.z + ((eye.z - bell.z) / d) * 1.5 }], { look: bell, near: 0.5 }); }
+  yield* g.touch('waterbell', bell);
+  yield* g.wait(1.4);
+  yield* g.silence();
+  yield* g.swim(DEEP.blue);
+  yield* g.found('blue');
+  yield* g.say('Behind the hall there is only water. Somebody lives out there. Hum to it, and then be still.', 'hum');
+  g.look(() => whale);
+  yield* g.wait(0.6);
+  yield* g.hold('hum', 1.6);
+  g.check('the moonwhale answers', yield* g.until(() => whale.song.since < whale.song.lasts, 6));
+  yield* g.say('The moonwhale. It answers those who hum, and comes to look at those who are quiet.');
+  const near = yield* g.until(() => whale.mood === 'stay' || Math.min(...[...whale.balls()].map((b) => g.away(b) - b.r)) < 3.6, 34);
+  g.check('it comes close', near);
+  yield* g.wait(1.5);
+  // It has turned its side to the visitor. A few strokes are enough.
+  const flank = () => [...whale.balls()].slice(1, 4).sort((a, b) => g.away(a) - g.away(b))[0];
+  yield* g.say('It doesn\'t mind a hand.', 'touch');
+  g.look(flank);
+  { const f = flank(), d = g.away(f), k = Math.max(0, d - f.r - 1.7) / d; if (k > 0) yield* g.swim([{ x: eye.x + (f.x - eye.x) * k, y: eye.y + (f.y - eye.y) * k, z: eye.z + (f.z - eye.z) * k }], { look: flank, near: 0.3, pace: 0.55, until: () => { const b = flank(); return g.away(b) - b.r < 1.8; } }); }
+  yield* g.touch('whale', flank);
+  g.look(() => whale.along(0.42));
+  yield* g.silence();
+  yield* g.wait(4.5);
+}
+
 export const TOUR: readonly Chapter[] = [
   { name: 'arrival', title: 'Arrival', seconds: 32, run: arrival },
   { name: 'tree', title: 'The great fan tree', seconds: 34, run: greatTree },
@@ -755,6 +811,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'garden', title: 'The garden in the sky', seconds: 56, run: garden },
   { name: 'ride', title: 'The great sky ray', seconds: 76, run: ride },
   { name: 'fen', title: 'The Lowfen at night', seconds: 63, run: lowfen },
+  { name: 'deep', title: 'The singing deep', seconds: 98, run: singingDeep },
   { name: 'moor', title: 'The Windmoor', seconds: 45, run: windmoor },
   { name: 'stones', title: 'The singing stones', seconds: 38, run: stones },
   { name: 'cave', title: 'The cave of echoes', seconds: 71, run: hiddenCave },

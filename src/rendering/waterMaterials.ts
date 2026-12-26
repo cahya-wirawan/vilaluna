@@ -1,4 +1,4 @@
-import { Color, DoubleSide, type Vector4, type DataTexture, type Node, type UniformArrayNode, type UniformNode } from 'three/webgpu';
+import { BackSide, Color, DoubleSide, MeshBasicNodeMaterial, type Vector4, type DataTexture, type Node, type UniformArrayNode, type UniformNode } from 'three/webgpu';
 import {
   attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, dot, exp, float, Fn, hash, If, int, max, mix, normalLocal, positionGeometry, positionViewDirection, positionWorld,
   property, screenUV, smoothstep, step, sin, texture, uint, uniform, uv, varying, varyingProperty, vec2, vec3, vec4, viewportSharedTexture,
@@ -12,7 +12,9 @@ import { nightGround, nightHue, shadeOf } from './night.ts';
 import { rainfall } from './rain.ts';
 import type { Reflection } from './reflection.ts';
 import { TranslucentMaterial } from './translucent.ts';
+import type { Underwater } from './underwater.ts';
 import type { Wind } from './wind.ts';
+import { hill } from './shared.ts';
 
 type Vec2 = Node<'vec2'>;
 type Vec3 = Node<'vec3'>;
@@ -76,7 +78,7 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
       const ring = rings.element(int(i)) as unknown as Vec4, away = at.sub(ring.xy).toVar(), d = away.length().max(0.02).toVar(), age = clock.sub(ring.z).max(0).toVar();
       const steady = sin(d.mul(8.5).sub(clock.mul(8))).mul(exp(d.mul(-0.36))).mul(smoothstep(0.1, 0.8, d));
       const front = d.sub(age.mul(0.85)).toVar();
-      const passing = sin(front.mul(15)).mul(exp(front.div(age.mul(0.16).add(0.2)).pow(2).negate())).mul(exp(age.mul(-0.75)));
+      const passing = sin(front.mul(15)).mul(hill(front.div(age.mul(0.16).add(0.2)))).mul(exp(age.mul(-0.75)));
       slope.addAssign(away.div(d).mul(mix(passing, steady, step(ring.w, 0))).mul(ring.w.abs()).mul(W.rings).mul(calm));
       // Rings from a hand are stronger than any step. Their crests gather the sunlight, and glow a little at night.
       stirred.addAssign(passing.max(0).pow(3).mul(ring.w.sub(1).max(0)));
@@ -88,20 +90,24 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
         const spot = at.mul(cells).add(shift * 17), cell = spot.floor().toVar(), seed = uint(cell.x.add(2048)).mul(uint(4096)).add(uint(cell.y.add(2048))).add(uint(shift * 1000)).toVar();
         const turn = clock.mul(1.15).add(hash(seed)).toVar(), age = turn.fract().toVar(), again = seed.add(uint(turn.floor()).mul(uint(7919))).toVar();
         const away = spot.sub(cell).sub(vec2(hash(again), hash(again.add(uint(99991)))).mul(0.4).add(0.3)).toVar(), d = away.length().max(0.01).toVar(), front = d.sub(age.mul(0.42)).mul(24).toVar();
-        const ring = sin(front.mul(1.6)).mul(exp(front.mul(front).mul(-0.35))).mul(age.oneMinus().pow(1.5)).mul(smoothstep(0.48, 0.36, d)).mul(step(hash(again.add(uint(5003))), rainfall.mul(0.9)));
+        const ring = sin(front.mul(1.6)).mul(exp(front.mul(front).mul(-0.35))).mul(age.oneMinus().max(0).pow(1.5)).mul(smoothstep(0.48, 0.36, d)).mul(step(hash(again.add(uint(5003))), rainfall.mul(0.9)));
         slope.addAssign(away.div(d).mul(ring).mul(CONFIG.rain.rings).mul(smoothstep(38, 12, range)));
       }
     });
     const n = vec3(slope.x.negate(), 1, slope.y.negate()).normalize().toVar();
-    const facing = dot(n, v).clamp(0.03, 1).toVar(), mirror = facing.oneMinus().pow(W.mirror.falloff).mul(1 - W.mirror.least).add(W.mirror.least).toVar();
+    const facing = dot(n, v).clamp(0.03, 1).toVar(), mirror = facing.oneMinus().max(0).pow(W.mirror.falloff).mul(1 - W.mirror.least).add(W.mirror.least).toVar();
 
     // The bed, seen along the bent ray and dimmed by the water it crosses, on the way in and out.
-    const bent = v.negate().refract(n, float(1 / 1.33)).toVar(), way = depth.div(bent.y.negate().max(0.25)).toVar(), bed = p.add(bent.mul(way)).toVar();
-    const kept = exp(vec3(...W.absorption).mul(way.add(depth.mul(0.6))).negate()).toVar();
+    const bent = v.negate().refract(n, float(1 / 1.33)).toVar(), way = depth.div(bent.y.negate().max(0.25)).toVar(), bed = p.add(bent.mul(way.min(2.2))).toVar();
+    // Over the wells of the fen the water is clear, and who looks down sees far into them. From the side it is like any other water.
+    const from = CONFIG.deep.above, wells = CONFIG.world.deep.mouths.map(({ x, z, r, lip }) => smoothstep(r + lip * 0.6, r + lip + 1.4, at.distance(vec2(x, z))).oneMinus()
+      .mul(smoothstep(from.within * 0.75, from.within, cameraPosition.xz.distance(vec2(x, z))).oneMinus()));
+    const well = wells[0].max(wells[1]).mul(smoothstep(0.2, 0.55, v.y)).mul(smoothstep(from.height * 0.6, from.height, toEye.y).oneMinus()).toVar();
+    const kept = exp(mix(vec3(...W.absorption), vec3(...from.absorption), well).mul(way.add(depth.mul(0.6))).negate()).toVar();
     const ray = atmosphere.lampDirection, spot = bed.xz.add(ray.xz.div(ray.y.max(0.25)).mul(depth)).toVar();
     const light1 = texture(ripples, spot.div(2.3).add(vec2(clock.mul(0.021), clock.mul(0.013)))).b, light2 = texture(ripples, vec2(spot.y, spot.x.negate()).div(1.9).add(vec2(clock.mul(-0.017), clock.mul(0.023)))).b;
     const web = light1.min(light2).mul(3).sub(0.32).mul(W.caustics).mul(smoothstep(0.02, 0.3, depth)).mul(exp(depth.mul(-0.7))).mul(smoothstep(20, 60, range).oneMinus()).toVar();
-    const milky = exp(way.mul(-W.milkiness)).oneMinus().toVar();
+    const milky = exp(way.mul(mix(float(W.milkiness), from.milkiness, well)).negate()).oneMinus().toVar();
     const ambient = atmosphere.radiance(vec3(0, 1, 0)).mul(0.9).add(atmosphere.brightness.mul(0.075)).add(waves.around(at).mul(CONFIG.waves.water)), body = colour(W.milk).mul(milky).mul(ambient).toVar();
 
     // The mirror image: the real scene for the nearest pool, the open sky for everything else.
@@ -149,8 +155,8 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
     } else {
       // Plain see-through water. Opacity can only dim all colours alike, so it follows red, which
       // fades first, and the green and blue that should still arrive from the bed are added back.
-      const hidden = kept.r.mul(mirror.oneMinus()).oneMinus().max(foam).clamp(0.02, 1).toVar();
-      const bedLight = colour(W.bed).mul(kept.sub(kept.r)).mul(web.add(1).max(0.4)).toVar();
+      const hidden = mix(kept.r, kept.g, well).mul(mirror.oneMinus()).oneMinus().max(foam).clamp(0.02, 1).toVar();
+      const bedLight = colour(W.bed).mul(kept.sub(kept.r)).mul(web.add(1).max(0.4)).mul(well.oneMinus()).toVar();
       outLight.assign(body.add(bedLight.mul(ambient)).add(living).mul(mirror.oneMinus()).add(seen.mul(mirror)).mul(clear).div(hidden).min(4));
       outMilk.assign(colour(W.milk).mul(milky).add(bedLight.mul(2.6)).mul(mirror.oneMinus()).mul(clear).div(hidden));
       outAlpha.assign(hidden.mul(soft));
@@ -163,6 +169,54 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
   m.opacityNode = outAlpha;
   // Sunlight scattered back by the minerals. It carries the shadows of trees and clouds onto the water.
   m.transmission = ({ lightColor }) => lightColor.mul(outMilk).mul(0.085);
+  return m;
+};
+
+/**
+ * The same surface from below. Straight above, one looks out through a round window into the world above, bent at its rim.
+ * Around it the water mirrors the ground of the pool and the dark further down.
+ */
+export const createUndersideMaterial = ({ atmosphere, ripples, clock, rings, ringCount }: WaterShading, water: Underwater): MeshBasicNodeMaterial => {
+  const m = new MeshBasicNodeMaterial({ side: BackSide, transparent: true, depthWrite: true });
+  m.name = 'underside';
+  m.fog = false;
+  const vWater = varying(attribute('aWater', 'vec4')) as unknown as Vec4, vFlow = varying(attribute('aFlow', 'vec2')) as unknown as Vec2, night = nightGround();
+  m.fragmentNode = Fn(() => {
+    const p = positionWorld, at = p.xz, depth = vWater.x.max(0.05).toVar(), ray = p.sub(cameraPosition).toVar(), range = ray.length().toVar(), d = ray.div(range).toVar();
+    const drift = vFlow.mul(clock).mul(0.12), broad = texture(ripples, at.div(3.4).sub(drift).add(vec2(clock.mul(0.019), clock.mul(0.012)))).toVar() as unknown as Vec4, fine = texture(ripples, vec2(at.y, at.x.negate()).div(1.27).add(vec2(clock.mul(-0.026), clock.mul(0.021)))).toVar() as unknown as Vec4;
+    const slope = broad.xy.mul(2).sub(1).add(fine.yx.mul(2).sub(1).mul(0.45)).mul(CONFIG.deep.ripples).mul(vWater.w.mul(0.8).add(1)).toVar(), woken = float(0).toVar();
+    for (let i = 0; i < ringCount; i++) {
+      const ring = rings.element(int(i)) as unknown as Vec4, away = at.sub(ring.xy).toVar(), off = away.length().max(0.02).toVar(), age = clock.sub(ring.z).max(0).toVar(), front = off.sub(age.mul(0.85)).toVar();
+      const steady = sin(off.mul(8.5).sub(clock.mul(8))).mul(exp(off.mul(-0.36))).mul(smoothstep(0.1, 0.8, off)), passing = sin(front.mul(15)).mul(hill(front.div(age.mul(0.16).add(0.2)))).mul(exp(age.mul(-0.75)));
+      const wave = mix(passing, steady, step(ring.w, 0)).mul(ring.w.abs()).toVar();
+      slope.addAssign(away.div(off).mul(wave).mul(W.rings * 1.5));
+      woken.addAssign(wave.max(0).pow(2));
+    }
+    const n = vec3(slope.x, -1, slope.y).normalize().toVar(), facing = dot(d, n).negate().clamp(0.02, 1).toVar();
+    // Beyond this angle nothing from above gets in any more.
+    const within = float(1).sub(facing.mul(facing).oneMinus().mul(1.333 * 1.333)).toVar(), open = smoothstep(0, 0.2, within).toVar();
+    const out = d.refract(n, float(1.333)).toVar();
+    out.assign(mix(vec3(d.x, d.y.max(0.02), d.z), out, step(0.001, within)).normalize());
+    const onScreen = (q: Vec3) => { const s = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(q, 1))).toVar(); return { to: s.xy.div(s.w.max(0.01)).mul(vec2(0.5, -0.5)).add(0.5).toVar(), front: step(0.05, s.w) }; };
+    const framed = (to: Vec2) => smoothstep(0, 0.1, to.x).mul(smoothstep(0, 0.1, to.x.oneMinus())).mul(smoothstep(0, 0.1, to.y)).mul(smoothstep(0, 0.1, to.y.oneMinus()));
+    const above = surroundings(atmosphere, out).toVar(), mirror = d.reflect(n).toVar(), down = mirror.y.negate().max(0.06).toVar();
+    // What the mirror shows: the ground of the pool where it is near, and otherwise the colour of the water there.
+    const way = depth.div(down).toVar(), foot = p.add(mirror.mul(way.min(9))).toVar(), light = water.sky as unknown as Vec3, dark = water.tint(foot).mul(water.glow).mul(water.haze(foot)).toVar(), below = dark.toVar();
+    if (quality.refraction) {
+      const o = onScreen(p.add(out.mul(14)));
+      above.assign(mix(above, viewportSharedTexture(o.to.clamp(0.002, 0.998)).rgb, framed(o.to).mul(o.front)));
+      const b = onScreen(foot);
+      below.assign(mix(dark, mix(dark, viewportSharedTexture(b.to.clamp(0.002, 0.998)).rgb, water.left(way).mul(0.85)), framed(b.to).mul(b.front).mul(smoothstep(12, 5, way))));
+    }
+    const gloss = facing.oneMinus().max(0).pow(4).mul(0.9).add(0.03), lit = mix(below, above, open.mul(gloss.oneMinus())).toVar();
+    // Ripples gather light into bright lines, foam scatters it.
+    const lines = broad.b.min(fine.b).mul(2.2), foam = smoothstep(vWater.y.oneMinus(), vWater.y.oneMinus().add(0.4), fine.w.mul(0.8).add(broad.w.mul(0.4))).mul(step(0.01, vWater.y));
+    lit.addAssign(water.sun.mul(lines.mul(lines).mul(0.045).mul(open.mul(0.8).add(0.2)).add(foam.mul(0.16)).add(woken.mul(0.12))));
+    lit.addAssign(light.mul(foam.mul(0.35)));
+    If(atmosphere.stars.greaterThan(0.01), () => { lit.addAssign(night(shadeOf(at, broad.b).mul(0.45)).mul(lines.mul(0.16).add(woken.mul(1.2)).add(foam.mul(0.2))).mul(atmosphere.stars).mul(CONFIG.night.water)); });
+    lit.addAssign(lightRings.at(p).mul(lines.mul(0.8).add(0.12)));
+    return vec4(lit, smoothstep(0, 0.05, vWater.x));
+  })();
   return m;
 };
 
@@ -200,7 +254,7 @@ export const createFallMaterial = ({ atmosphere, noise, clock, poured }: WaterSh
     outLight.assign(nightHue(positionWorld.x, positionWorld.y, shadeOf(positionWorld.xz, thread)).mul(smoothstep(0.42, 0.72, strands)).mul(body).mul(torn.mul(0.6).add(0.4)).mul(atmosphere.stars).mul(CONFIG.night.fall));
     // Light from the spring aloft falls as fast as the water itself, with a long tail of sparks.
     If(vMore.z.greaterThan(0.5), () => {
-      const p = poured as unknown as Vec4, late = clock.sub(p.x).sub(t).toVar(), front = late.lessThan(0).select(exp(late.div(0.12).pow(2).negate()), exp(late.mul(-0.85)));
+      const p = poured as unknown as Vec4, late = clock.sub(p.x).sub(t).toVar(), front = late.lessThan(0).select(hill(late.div(0.12)), exp(late.mul(-0.85)));
       outLight.addAssign(p.yzw.mul(front).mul(body.mul(0.35).add(smoothstep(0.4, 0.7, strands))).mul(CONFIG.answers.spring.strength).mul(atmosphere.stars.mul(0.6).add(0.4)));
     });
     return vec4(mix(colour(W.fall.clear).mul(body.mul(0.6).add(0.4)), colour(W.fall.colour).mul(body.mul(0.45).add(0.45)), air), 1);

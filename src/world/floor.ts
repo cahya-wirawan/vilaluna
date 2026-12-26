@@ -34,7 +34,7 @@ export class LivingFloor {
       this.was.x = feet.x; this.was.z = feet.z;
       if (!jumped && depth < 0.25) touchField.press(feet.x, feet.z, mx / dt, mz / dt, dt);
       // Someone who stands still is part of the garden: plants open again around them.
-      if (!jumped && feet.speed > 0.25) touchField.fold(feet.x, feet.z, dt);
+      if (!jumped && feet.speed > 0.25 && depth < 2) touchField.fold(feet.x, feet.z, dt);
       if (!jumped) this.stride += moved;
       if (this.stride > P.stride && moved > 1e-4) {
         this.stride = 0;

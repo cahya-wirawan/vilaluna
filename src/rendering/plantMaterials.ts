@@ -21,6 +21,7 @@ import { touchLight } from './touchLight.ts';
 import { TranslucentMaterial } from './translucent.ts';
 import type { Wind } from './wind.ts';
 import { worldTime as time } from './worldTime.ts';
+import { hill } from './shared.ts';
 
 type Vec3 = Node<'vec3'>;
 type Vec4 = Node<'vec4'>;
@@ -257,7 +258,7 @@ export const createBarkMaterial = ({ atmosphere, wind, maps, waves }: PlantShadi
       const away = at.x.sub(slide.x.mul(density).mul(depth)).sub(path).add(0.5).fract().sub(0.5).abs().div(density).toVar();
       const bead = sin(y.mul(1.7 - k * 0.3).sub(clock.mul((1.7 - k * 0.3) * (1 + k * 0.35))).add(vLook.y.mul(20)).add(k * 1.7)).mul(0.5).add(0.5).pow(7).toVar();
       const w = width.mul(bead.mul(0.9).add(0.75 + k * 0.25));
-      sap.addAssign(exp(away.div(w).pow(2).negate()).mul(bead.mul(1.6).add(0.5)).mul(1 - k * 0.2));
+      sap.addAssign(hill(away.div(w)).mul(bead.mul(1.6).add(0.5)).mul(1 - k * 0.2));
       halo.addAssign(exp(away.div(w).mul(-0.24)).mul(bead.mul(0.75).add(0.16)));
     }
     const sapColour = mix(colour(B.sapDeep), colour(B.sap), smoothstep(0.05, 0.9, sap)).toVar();
@@ -272,7 +273,7 @@ export const createBarkMaterial = ({ atmosphere, wind, maps, waves }: PlantShadi
     const behind = refraction
       ? (viewportSharedTexture(screenUV.add(shift).clamp(0.002, 0.998)).rgb as unknown as Vec3)
       : atmosphere.radiance(vec3(v.x.negate().sub(bent.x.mul(0.7)), v.y.negate().add(0.2).max(0.03), v.z.negate().sub(bent.z.mul(0.7))).normalize()).mul(0.75);
-    const edge = facing.oneMinus().pow(4).toVar();
+    const edge = facing.oneMinus().max(0).pow(4).toVar();
     const lens = behind.mul(tint).mul(edge.mul(0.85).oneMinus()).mul(crack.mul(0.12).add(0.88));
 
     const open = vWood.w.mul(vLook.z.mul(0.8).add(0.2)).toVar();

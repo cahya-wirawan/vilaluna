@@ -17,6 +17,7 @@ const clockText = (hour: number): string => {
 const PROMISES: Record<string, string> = {
   ride: 'climb on', seed: 'catch the seed', soil: 'plant it here', own: 'hold to take it back',
   lantern: 'wake the lanterns', sail: 'call the wind', globe: 'let its seeds rise', stone: 'wake the stone', crystal: 'let it sing', root: 'let the roots sing', spring: 'pour light into the spring',
+  waterbell: 'let it ring', drifter: 'light it up', whale: 'lay a hand on it',
 };
 
 /** The welcome screen with its settings, the statistics, short notes and the fade. */
@@ -94,7 +95,7 @@ export class Interface {
   private drawKeys(): void {
     const keys = (a: Action) => settings.values.keys[a].map(keyName).join(' or ') || 'no key', first = (a: Action) => (settings.values.keys[a][0] ? keyName(settings.values.keys[a][0]) : '?');
     const rows: [string, string][] = [
-      [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still'], [keys('hum'), 'hum. Look up or down for higher and lower notes'], [settings.values.keys.touch.length ? `${keys('touch')} or left click` : 'Left click', 'touch what is close, catch, plant or throw a seed, climb on, get off'], [keys('photo'), 'photo mode'], [keys('journal'), 'field journal, and in photo mode: keep the picture there'],
+      [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still. In deep water: slip under, and rise again'], ['Under water', 'swim where you look'], [keys('hum'), 'hum. Look up or down for higher and lower notes'], [settings.values.keys.touch.length ? `${keys('touch')} or left click` : 'Left click', 'touch what is close, catch, plant or throw a seed, climb on, get off'], [keys('photo'), 'photo mode'], [keys('journal'), 'field journal, and in photo mode: keep the picture there'],
       [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],
       ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, View for the journal, direction pad for time'],
     ];
@@ -190,9 +191,9 @@ export class Interface {
   }
 
   /** While someone sits still, everything but the canyon fades away. */
-  still(on: boolean): void {
+  still(on: boolean, words: string | null = 'Be still. Walk to stand up again'): void {
     this.root.classList.toggle('still', on);
-    if (on) this.note('Be still. Walk to stand up again');
+    if (on && words) this.note(words);
     else this.notice.classList.remove('on');
   }
 

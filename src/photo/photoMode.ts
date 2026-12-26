@@ -63,10 +63,14 @@ export class PhotoMode {
     }, { passive: false });
   }
 
+  /** Height of the surface above the player, or null for those who are not in the water. */
+  private water: number | null = null;
+
   open(): void {
     if (this.active) return;
     this.active = true;
     this.at.copy(this.camera.position);
+    this.water = this.world.submerged;
     this.from.copy(this.at);
     this.yaw = this.camera.rotation.y;
     this.pitch = this.camera.rotation.x;
@@ -125,11 +129,11 @@ export class PhotoMode {
     if (l > 0.01 && !this.countdown) {
       const speed = P.speed * (input.brisk ? 2.5 : 1) * dt, dir = this.step.divideScalar(l), free = (this.world.physics.distance(this.at, dir, 1, this.body.collider) ?? 1) - 0.25, length = Math.max(0, Math.min(speed * Math.min(1, l), free));
       this.at.addScaledVector(dir, length);
-      // Stay near the player, and above ground and water.
+      // Stay near the player, above the ground, and on the side of the surface where they are.
       const off = this.at.clone().sub(this.from), d = off.length();
       if (d > P.reach) this.at.copy(this.from).addScaledVector(off, P.reach / d);
-      const floor = Math.max(this.world.garden.ground(this.at), this.world.water.levelAt(this.at.x, this.at.z, this.at.y)) + 0.25;
-      this.at.y = Math.max(this.at.y, floor);
+      if (this.water !== null) this.at.y = Math.min(this.at.y, this.water - 0.2);
+      else this.at.y = Math.max(this.at.y, Math.max(this.world.garden.ground(this.at), this.world.water.levelAt(this.at.x, this.at.z, this.at.y)) + 0.25);
     }
     c.position.copy(this.at);
     c.rotation.set(this.pitch, this.yaw, this.roll);

@@ -2,7 +2,7 @@
 import { CONFIG } from '../config.ts';
 import type { Spot } from '../wildlife/paths.ts';
 
-const { cave, pads, pools, heroTree } = CONFIG.world, spot = (x: number, z: number): Spot => ({ x, z }), tarn = pools.find((p) => p.name === 'tarn')!;
+const { cave, deep, pads, pools, heroTree } = CONFIG.world, spot = (x: number, z: number): Spot => ({ x, z }), tarn = pools.find((p) => p.name === 'tarn')!;
 
 /** On the land. It finds its own way from one to the next. */
 export const LAND = {
@@ -26,4 +26,11 @@ export const bridgeWay = (path: readonly (readonly number[])[]): Spot[] => [...p
 
 export const PADS: readonly Spot[] = pads.way.map(([x, z]) => spot(x, z));
 export const CAVE_WAY: readonly Spot[] = [cave.outside, spot(-9.2, -0.6), ...cave.path.map(([x, , z]) => spot(x, z)), spot(cave.halls[0].x - 1.6, cave.halls[0].z - 1.4)];
+/** Below the ponds of the Lowfen: from the shore into the water, down the well, through the arch into the hall, and out into the blue. */
+export const DEEP = {
+  shore: deep.outside, pond: spot(-15.3, -137.8),
+  well: [{ x: -15.4, y: -16.6, z: -137 }, { x: -15.6, y: -21.6, z: -135.6 }],
+  hall: [{ x: -14.4, y: -22.9, z: -131.4 }, { x: -12.6, y: -23, z: -126 }, { x: -10.2, y: -22.7, z: -119.6 }, { x: -5.6, y: -22.8, z: -111.6 }],
+  blue: [{ x: -14, y: -22.9, z: -110.8 }, { x: -24, y: -24.1, z: -110 }, { x: -30.5, y: -24.6, z: -109.4 }],
+};
 export const PLACES = { foot: spot(-25.7, -9), tarn: spot(tarn.x, tarn.z), tree: spot(heroTree.x, heroTree.z) };

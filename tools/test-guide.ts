@@ -1,13 +1,15 @@
 // Headless check of the guided walk, with the real collision mesh, character controller and path search: node tools/test-guide.ts
 //  1. From every stop on the land there is a way to the next one, without detours, and nobody gets stuck or falls on it.
 //  2. The bridge, the great pads and the way into the hidden cave can be walked along the lines that the guide follows.
+//     (tools/test-dive.ts swims its way below the fen.)
 //  3. The stops lead into every place that there is to find.
 //  4. The sums for eyes and feet: directions, lines, and what the walking keys would say.
 import { CONFIG } from '../src/config.ts';
 import { distanceTo, lookOf, rideOn, Way } from '../src/guide/steps.ts';
-import { bridgeWay, CAVE_WAY, LAND, PADS } from '../src/guide/ways.ts';
+import { bridgeWay, CAVE_WAY, DEEP, LAND, PADS } from '../src/guide/ways.ts';
 import { ON_FOOT, Paths, type Spot } from '../src/wildlife/paths.ts';
 import { bridgeFoot, obstaclesOf } from '../src/world/colliders.ts';
+import { inDeep } from '../src/world/deepShape.ts';
 import { CharacterBody } from '../src/world/physics.ts';
 import { placesOf } from '../src/world/places.ts';
 import { raftSpots } from '../src/world/rafts.ts';
@@ -81,8 +83,9 @@ for (const [name, from, to, brisk] of legs) {
   const { stones: circle, fen } = CONFIG.world;
   been.push({ x: circle.x, y: land.height(circle.x, circle.z), z: circle.z }, { x: fen.elder.x + 3, y: land.height(fen.elder.x + 3, fen.elder.z), z: fen.elder.z });
   const foot = { x: -25.7, z: -9 }, hall = CONFIG.world.cave.halls[0];
+  for (const p of [...DEEP.well, ...DEEP.hall, ...DEEP.blue]) been.push({ x: p.x, y: p.y - CONFIG.diving.eye, z: p.z });
   for (const p of placesOf(garden, raftSpots(), foot)) {
-    const levels = { land: (b: { x: number; y: number; z: number }) => Math.abs(b.y - land.height(b.x, b.z)) < 1.2, aloft: (b: { y: number }) => b.y > garden.level - 1.2, below: (b: { x: number; y: number; z: number }) => b.y < 8.5 && distanceTo(b, hall) < 12 };
+    const levels = { land: (b: { x: number; y: number; z: number }) => Math.abs(b.y - land.height(b.x, b.z)) < 1.2, aloft: (b: { y: number }) => b.y > garden.level - 1.2, below: (b: { x: number; y: number; z: number }) => (b.y < 8.5 && distanceTo(b, hall) < 12) || inDeep(b.x, b.y + 0.4, b.z) };
     const closest = been.filter(levels[p.level]).reduce((d, b) => Math.min(d, distanceTo(b, p)), Infinity);
     report(closest < p.r - 0.3, `${p.title}: comes as close as ${closest.toFixed(1)} m, it counts within ${p.r.toFixed(1)} m`);
   }

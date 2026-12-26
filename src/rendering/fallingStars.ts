@@ -2,7 +2,7 @@ import { Color, Quaternion, Vector3, Vector4, type Node } from 'three/webgpu';
 import { cross, dot, exp, float, Fn, fwidth, If, mix, smoothstep, uniform, vec3 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import { direction, type Atmosphere, type Vec3 } from './atmosphere.ts';
-import { each, sharedArray, sharedCount, upTo } from './shared.ts';
+import { each, hill, sharedArray, sharedCount, upTo } from './shared.ts';
 
 type Float = Node<'float'>;
 type Vec4 = Node<'vec4'>;
@@ -92,7 +92,7 @@ export class FallingStars {
         const side = dot(dir, cross(head.xyz, back.xyz)).abs().toVar(), ahead = dot(dir, head.xyz).toVar();
         If(side.lessThan(0.06).and(ahead.greaterThan(0.5)), () => {
           const along = (dot(dir, back.xyz) as Float).atan(ahead).toVar(), x = along.div(back.w).toVar(), wide = float(S.width).mul(look.y).mul(x.clamp(0, 1).mul(-0.55).add(1)).toVar(), seen = wide.max(pixel).toVar();
-          const line = exp(side.div(seen).pow(2).negate()).mul(wide.div(seen)).add(exp(side.div(wide.mul(-5))).mul(0.07));
+          const line = hill(side.div(seen)).mul(wide.div(seen)).add(exp(side.div(wide.mul(-5))).mul(0.07));
           const trail = line.mul(smoothstep(-0.002, 0.004, along)).mul(x.oneMinus().max(0).pow(1.7)).mul(look.x);
           const spot = along.mul(along).add(side.mul(side)).toVar(), size = float(S.width * 1.7).max(pixel).toVar(), light = exp(spot.div(size.mul(size)).negate()).mul(1.9).add(exp(spot.sqrt().div(-0.011)).mul(0.16)).mul(head.w);
           sum.addAssign(mix(mix(near, middle, smoothstep(0.05, 0.4, x)), far, smoothstep(0.35, 0.95, x)).mul(trail).add(mix(vec3(1), near, 0.35).mul(light)));

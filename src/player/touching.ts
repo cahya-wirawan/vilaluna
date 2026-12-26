@@ -6,6 +6,7 @@ import type { Seed } from '../rendering/seeds.ts';
 import { touchLight } from '../rendering/touchLight.ts';
 import type { Touchable } from '../wildlife/newcomers.ts';
 import { railAt, relay, singingRoots, stirred } from '../world/answers.ts';
+import type { DeepReach } from '../world/deepAnswers.ts';
 import type { Plant } from '../world/forestPlan.ts';
 import { heir, type Refusal } from '../world/growth.ts';
 import type { World } from '../world/world.ts';
@@ -22,7 +23,10 @@ export type Reach =
   | { kind: 'stone' | 'crystal'; at: Place; index: number }
   /** The great sky ray waits at the edge. */
   | { kind: 'ride'; at: Place }
-  | { kind: 'water' | 'spring' | 'root' | 'ground'; at: Place };
+  /** Something in the world below the fen. */
+  | DeepReach
+  /** The surface of the water, from below. */
+  | { kind: 'water' | 'surface' | 'spring' | 'root' | 'ground'; at: Place };
 /** `size`: the height of a tree in metres, or how far along its row a pad lies (0..1). */
 export type TouchSound = (kind: Reach['kind'] | 'sprout' | 'back', at: Place, size: number) => void;
 /** Something further away answers. `share`: 0..1, how high its note is. */
@@ -39,7 +43,7 @@ export class Touching {
   /** An animal turned away: the player has been too quick. */
   onShy: () => void = () => {};
   /** A seed has come into the hand, or has left it: into the ground, or through the air. One that was thrown may stay where it can't grow. */
-  onSeed: (kind: string, what: 'caught' | 'planted' | 'back' | 'thrown' | 'lies', why?: Refusal | 'water') => void = () => {};
+  onSeed: (kind: string, what: 'caught' | 'planted' | 'back' | 'thrown' | 'lies' | 'kept', why?: Refusal | 'water') => void = () => {};
   /** Whether something to ride on waits within reach, and what happens when they take the offer. */
   offers: (eye: Place, ahead: Place) => boolean = () => false;
   onRide: () => void = () => {};
@@ -79,6 +83,7 @@ export class Touching {
   find(eye: Place, ahead: Place, solid: number): Reach | null {
     const { world } = this, on = (d: number): Place => ({ x: eye.x + ahead.x * d, y: eye.y + ahead.y * d, z: eye.z + ahead.z * d }), R = T.reach;
     if (this.offers(eye, ahead)) return { kind: 'ride', at: on(3) };
+    if (world.submerged !== null) return this.below(eye, ahead, solid, world.submerged);
     const animal = world.wildlife.hit(eye, ahead);
     if (animal && animal.distance < R.grazer && animal.distance < solid + 0.4) return { kind: 'animal', at: on(animal.distance), who: animal.who };
 
@@ -127,6 +132,13 @@ export class Touching {
       if (tree) return { kind: TREES[tree.species] ?? 'tree', at, plant: tree };
     }
     return solid < R.ground && Math.abs(at.y - land) < 0.16 ? { kind: 'ground', at } : null;
+  }
+
+  /** The same below the surface of a pool, which lies at `level`. */
+  private below(eye: Place, ahead: Place, solid: number, level: number): Reach | null {
+    const up = ahead.y > 0.05 ? (level - eye.y) / ahead.y : Infinity, near = this.world.deep.inside ? this.world.deep.answers.find(eye, ahead, solid) : null;
+    if (near) return near;
+    return up < Math.min(T.reach.water, solid) ? { kind: 'surface', at: { x: eye.x + ahead.x * up, y: level, z: eye.z + ahead.z * up } } : null;
   }
 
   /** The key goes down. */
@@ -215,6 +227,13 @@ export class Touching {
         [2.4, 1.9, 1.5].forEach((strength, i) => this.later.push({ after: i * 0.45, run: () => world.water.splash(at.x, at.z, strength) }));
         world.wildlife.shoal.lure(at.x, at.z);
         break;
+      case 'surface':
+        [1.8, 1.4].forEach((strength, i) => this.later.push({ after: i * 0.4, run: () => world.water.splash(at.x, at.z, strength) }));
+        lightRings.begin(at, world.colourAt(at, 0.1), 2.6, 0.45);
+        break;
+      case 'whale': case 'drifter': case 'waterbell': case 'anemone': case 'shelf': case 'weed': case 'sap': case 'sand':
+        world.deep.answers.touch(reach, this.view?.eye ?? at);
+        break;
       case 'ground':
         world.floor.touch(at, world.dark);
         if (!world.cave.inside) this.later.push({ after: 0.15, run: () => world.seeds.release({ ...at, y: at.y + 0.05 }, 3, { kind: world.seedAt(at) }) });
@@ -244,14 +263,16 @@ export class Touching {
   private toss(): void {
     const { carried, view, world } = this;
     if (!carried || !view) return;
+    // It would only drift about down there.
+    if (world.submerged !== null) return this.onSeed(carried, 'kept');
     this.rest = T.rest;
     this.carried = null;
     const seed = world.seeds.toss();
-    this.thrown.push({ kind: carried, seed, flight: new Flight(seed, view.eye, view.ahead, view.solid, this.below) });
+    this.thrown.push({ kind: carried, seed, flight: new Flight(seed, view.eye, view.ahead, view.solid, this.air) });
     this.onSeed(carried, 'thrown');
   }
 
-  private readonly below: Below = {
+  private readonly air: Below = {
     hit: (from, towards, reach) => this.world.physics.hit(from, towards, reach, this.self),
     water: (at) => this.world.water.levelAt(at.x, at.z, at.y),
   };
@@ -260,7 +281,7 @@ export class Touching {
   fly(dt: number): void {
     const { thrown, world } = this;
     for (let i = thrown.length - 1; i >= 0 && dt > 0; i--) {
-      const { kind, seed, flight } = thrown[i], landing = flight.step(dt, this.below);
+      const { kind, seed, flight } = thrown[i], landing = flight.step(dt, this.air);
       Object.assign(seed, flight.at);
       seed.size += (P.flight.size - seed.size) * (1 - Math.exp(-dt / 0.4));
       if (!landing) continue;

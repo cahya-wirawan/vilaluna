@@ -14,7 +14,7 @@ import type { Game } from './guide.ts';
 interface Aside {
   at: number; sown: Sown[]; guests: Guests['kept']; seed: string | null; trust: number; found: string[]; tune: Tune | null; song: ForestSong['kept'];
   hour: number; day: number; only: Wonders['only']; held: boolean; rain: number; wet: number; stats: boolean; lessons: () => void;
-  feet: { x: number; y: number; z: number }; look: { yaw: number; pitch: number }; aloft: boolean;
+  feet: { x: number; y: number; z: number }; look: { yaw: number; pitch: number }; aloft: boolean; /** Height of the eyes of someone who was in the water. */ dived: number | null;
 }
 
 export class Shelter {
@@ -39,7 +39,7 @@ export class Shelter {
     this.aside = {
       at: performance.now(), sown: planting.sown, guests: guests.kept, seed: touching.carried, trust: young.trust, found: [...places.found], tune: cave.song.tune, song: singing.song.kept,
       hour: clock.hour, day: clock.day, only: wonders.only, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
-      feet: { ...player.body.position }, look: player.look, aloft: garden.aloft(player.body.position),
+      feet: { ...player.body.position }, look: player.look, aloft: garden.aloft(player.body.position), dived: player.diving.state === 'under' ? player.diving.eye : null,
     };
     // Whoever is in the air comes back to the garden.
     if (riding.active) { const { x, z } = CONFIG.ride.home; Object.assign(this.aside, { feet: { x, y: garden.height(x, z), z }, aloft: true }); }
@@ -83,7 +83,9 @@ export class Shelter {
       clock.set(a.hour);
       weather.set(a.rain > 0.5);
       weather.wet = a.wet;
-      player.place(a.feet.x, a.feet.z, (a.look.yaw * 180) / Math.PI, (a.look.pitch * 180) / Math.PI, a.aloft, a.feet.y + 1.6);
+      const yaw = (a.look.yaw * 180) / Math.PI, pitch = (a.look.pitch * 180) / Math.PI;
+      if (a.dived !== null) player.plunge(a.feet.x, a.dived, a.feet.z, yaw, pitch);
+      else player.place(a.feet.x, a.feet.z, yaw, pitch, a.aloft, a.feet.y + 1.6);
     }
     weather.mode = settings.values.weather;
     this.journal.giveBack();

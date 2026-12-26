@@ -11,6 +11,7 @@ import type { Atmosphere, Vec3 } from './atmosphere.ts';
 import type { FallingStars } from './fallingStars.ts';
 import { reflectIn } from './reflection.ts';
 import { worldTime as time } from './worldTime.ts';
+import { hill } from './shared.ts';
 
 type Float = Node<'float'>;
 const P = CONFIG.sky.planet, E = CONFIG.wonders.eclipse;
@@ -123,7 +124,7 @@ export class Sky {
         for (let k = 0; k < LAYERS; k++) {
           const h = k / (LAYERS - 1), at = plain.mul(0.105 * (1 + 0.05 * k)).toVar();
           const n = texture(noise, at.add(vec2(drift, drift.mul(-0.6)))).level(float(1.5)).r.sub(0.5).abs().toVar();
-          const line = exp(n.div(0.034 + 0.03 * h).pow(2).negate()).add(exp(n.div(-0.13)).mul(0.14));
+          const line = hill(n.div(0.034 + 0.03 * h)).add(exp(n.div(-0.13)).mul(0.14));
           sum.addAssign((h < 0.5 ? mix(low, middle, h * 2) : mix(middle, high, h * 2 - 1)).mul(line).mul(smoothstep(0.28, 0.74, rays).mul(1.1 * h + 0.3).add(0.75 - 0.45 * h)).mul((1.15 - 0.55 * h) / LAYERS));
         }
         sum.mulAssign(place);
@@ -152,7 +153,7 @@ export class Sky {
         const tint = mix(vec3(1, 0.78, 0.58), vec3(0.72, 0.86, 1), r4);
         sum.addAssign(tint.mul(smoothstep(size.mul(0.25), size, away).oneMinus()).mul(rank.pow(3).mul(2.6).add(0.28)).mul(step(r3, S.share)).mul(shimmer).mul(S.brightness));
         const river = dot(q, vec3(0.36, 0.48, 0.8)), cloud = texture(noise, q.xy.mul(0.9)).level(float(1)).r.mul(texture(noise, q.yz.mul(2.3)).level(float(1)).g).mul(3.2);
-        sum.addAssign(vec3(0.8, 0.86, 1).mul(exp(river.mul(4.2).pow(2).negate())).mul(cloud).mul(S.band));
+        sum.addAssign(vec3(0.8, 0.86, 1).mul(hill(river.mul(4.2))).mul(cloud).mul(S.band));
         sum.mulAssign(A.stars.mul(A.overcast.mul(CONFIG.rain.stars).oneMinus()).mul(smoothstep(0.02, 0.3, dir.y)));
       });
       return sum;
@@ -212,7 +213,7 @@ export class Sky {
       const struck = n.add(sun.mul(reach)).length();
       light.mulAssign(reach.greaterThan(0).select(ringDensity(struck).mul(0.62).oneMinus(), float(1)));
       const limb = height.pow(0.45).mul(0.6).add(0.4);
-      const rim = height.oneMinus().pow(3).mul(smoothstep(-0.05, 0.6, facing));
+      const rim = height.oneMinus().max(0).pow(3).mul(smoothstep(-0.05, 0.6, facing));
       const globe = surface.mul(light.max(A.brightness.mul(0.85).add(0.32).mul(P.nightSide))).mul(limb).add(A.glow.mul(rim).mul(0.35));
 
       // Rings: where the view line crosses the ring plane.

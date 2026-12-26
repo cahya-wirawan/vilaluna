@@ -235,6 +235,33 @@ export const CONFIG = {
       /** Small crystals, roots that hang down from the great tree, and stones that drip from the ceiling. */
       small: 420, roots: 13, drips: 70,
     },
+    /**
+     * [bake] The water below the Lowfen. The pond called eye goes down like a well, into a round garden where sunlight falls in from
+     * above. From there an arch leads to a hall below the elder, whose roots hang into it. The hall opens into a wide, dark
+     * blue, and a winding passage climbs from it to the pond called basin. All heights are metres above the world's zero.
+     * `seam`: rock below this height belongs to the deep and no longer to the fen. `lip`: how far a mouth widens at its top.
+     */
+    deep: {
+      seam: -14.6,
+      /** On the shore of the first pond, where one can wade in. */
+      outside: { x: -9.2, z: -147.8 },
+      mouths: [
+        { name: 'eye', x: -15.5, z: -137, r: 3.7, lip: 1.7, to: -20 },
+        { name: 'basin', x: 3.4, z: -82, r: 1.75, lip: 0.8, to: -18.4 },
+      ],
+      /** Round rooms: middle, half their size, and the height of the ground. */
+      rooms: [
+        { name: 'well', x: -15.5, y: -22.6, z: -137, rx: 8.4, ry: 5, rz: 7.8, floor: -25.6 },
+        { name: 'hall', x: -6.5, y: -22.4, z: -112.5, rx: 12.5, ry: 5.9, rz: 10.5, floor: -26.6 },
+        { name: 'blue', x: -39, y: -26, z: -109, rx: 22, ry: 9.4, rz: 19, floor: -33.2 },
+      ],
+      /** Ways between them: x, y, z and radius at each point. The first is the arch, then the gate to the blue, then the passage. */
+      ways: [
+        [[-14.6, -23, -131, 2.7], [-12.6, -23.2, -126, 2.4], [-10.4, -23, -120.5, 3]],
+        [[-14, -22.8, -111, 4.6], [-24, -24.2, -110, 5]],
+        [[1.5, -23.6, -106, 2.3], [6.6, -23, -100.4, 1.9], [9.6, -22, -94.6, 1.75], [7.4, -20.6, -88.8, 1.75], [3.9, -18.9, -83.4, 1.8]],
+      ] as [number, number, number, number][][],
+    },
     /** [forest] A circle of singing stones on the Windmoor: its middle and radius, and their heights in metres, tallest first. */
     stones: { x: 124.5, z: 34, radius: 4.3, count: 8, height: [2.55, 1.35] },
 
@@ -268,6 +295,79 @@ export const CONFIG = {
       /** Seconds that the cave stays awake after a whole song. */
       awake: 48,
     },
+  },
+
+  /** The deep pools and the world below the Lowfen, seen by someone who is in the water. */
+  deep: {
+    /** Light lost per metre, for red, green and blue. It is far clearer in there than it looks from above. */
+    absorption: [0.21, 0.05, 0.056] as [number, number, number],
+    /** Share of the light per metre that the water throws aside. It turns distance into colour. */
+    scatter: 0.062,
+    /** The colour of that light: near the surface, further down, and in the wide blue. */
+    water: ['#7fe0c4', '#2f9fb4', '#1b57b8'] as [string, string, string],
+    /** How strongly the water itself shines by day, and how little is left of it where no day reaches. */
+    haze: 1.9, ember: 0.17,
+    /** The water never gets darker than this, also at night. */
+    least: 0.07,
+    /** At night whatever swims down there shines so much brighter: lanterns, and the lights of the moonwhale. */
+    night: { lanterns: 1.9, whale: 2 },
+    /** Sunbeams: their strength in the water and on the ground, how much the ripples break them up, and how upright they stay when the sun is low. */
+    beams: 0.021, sunlit: 0.75, streaks: 1.5, upright: 0.55, web: 1.55,
+    /** How far daylight spreads into the rooms from the foot of each mouth, in metres. */
+    spread: [9.5, 5] as [number, number],
+    /** Light from the open mouths on the rock, and light that comes from everywhere. */
+    sky: 3, fill: 2.4,
+    /** Lamps: how strongly they shine, how far, and how glossy wet rock is. */
+    light: 24, reach: 10, gloss: 0.3,
+    /** How brightly the water glows around them. */
+    halo: 0.05,
+    /** Lamps fade in and out at these distances from the eyes, in metres. */
+    fades: [30, 22] as [number, number],
+    /** Eyes get used to the dark: brightness of the picture, and the seconds it takes. */
+    exposure: 1.7, adaptSeconds: 2.6,
+    rock: '#6f8583', sand: '#c9d2ac', moss: ['#1d6b46', '#5fa648'] as [string, string],
+    /** Colours of everything that glows down there: shelves, bells, anemones and the tips of the weed. */
+    hues: ['#27e6c4', '#3f8cff', '#8f5cff', '#ff6fae'] as [string, string, string, string],
+    weed: ['#0f5a3c', '#6fbf4a'] as [string, string],
+    /** Brightness of things that glow, and what is left of it in full daylight. */
+    glows: { bell: 2.1, fan: 0.85, anemone: 1.1, weed: 0.8, root: 1.1, byDay: 0.3 },
+    /** A singing bell: its light at rest, when it sings, and the seconds until that has faded. */
+    bell: { rest: 0.42, sung: 0.95, fade: 2.6 },
+    /** Tiny living things that drift in the water: number, box in metres, size and strength. */
+    motes: { count: 420, wide: 15, high: 9, size: 0.0085, glow: 0.9 },
+    /** Bubbles in each column, and free ones at a time. */
+    bubbles: { column: 26, free: 48 },
+    /** Small fish that live in the well and the hall. They part around someone who swims through, and circle someone who is still. */
+    glints: { count: 130, length: [0.09, 0.17] as [number, number], speed: 0.62, quick: 2.4, shy: 1.25, around: [1.3, 2.5] as [number, number], hears: 16 },
+    /** Drifting lanterns: middle of their round, its radius, and the size of the bell. */
+    lanterns: {
+      rounds: [[-8.5, -22.6, -114.6, 2.3, 0.34], [-2.4, -21.6, -110, 1.7, 0.27], [-12, -21.4, -109.4, 1.6, 0.24], [-27.5, -24.6, -104, 3, 0.42], [-33, -27.4, -113.6, 3.4, 0.36], [-44, -25, -97.4, 2.6, 0.46], [-50.5, -27, -110.5, 2.8, 0.38], [-40.5, -22.4, -118.6, 2.8, 0.3]] as [number, number, number, number, number][],
+      /** Seconds from one beat to the next, and for how long they beat together after a hum. */
+      beat: [3.6, 5.4] as [number, number], together: 16,
+      level: 0.2,
+    },
+    /** The moonwhale. */
+    whale: {
+      length: 9.4, speed: 0.85, coming: 1.2, turn: 0.2, tilt: 0.12,
+      /** Its round through the blue: middle, half the size, and how far it rises and sinks. */
+      round: { x: -39, y: -25.4, z: -109, rx: 11.6, rz: 8.6, rise: 2.4 },
+      /** It never leaves this space. */
+      room: { rx: 15, rz: 12, low: -29.6, high: -21.2 },
+      /** How near it comes, how near it lets someone come to it, how long it stays in seconds, how long it is on its own afterwards, and how long someone has to be still for it to come. */
+      near: 3.9, hand: 1.1, stays: [24, 75] as [number, number], alone: 30, still: 7,
+      /** Seconds until it answers a hum. */
+      answers: 1.7,
+      back: '#22455f', belly: '#cfe2dc', light: ['#7fe8ff', '#b7a2ff'] as [string, string],
+    },
+    /** A hand or a hum down there: metres from the eyes, seconds an anemone stays shut after a touch and wide open after a hum, how far it is open otherwise, how far a hum goes, and the seconds between two bells that answer it. */
+    answers: { reach: { whale: 2.8, plant: 2.6, ground: 2.2 }, shut: 5, wide: 14, open: 0.72, hum: { reach: 36, strength: 0.7 }, apart: 0.16 },
+    /**
+     * The wells as one sees them from above: light lost per metre of water, and how milky it is. Their ground is drawn for
+     * someone less than `within` metres to the side of a mouth and `height` above it. The view fades in before that.
+     */
+    above: { absorption: [0.11, 0.022, 0.024] as [number, number, number], milkiness: 0.018, within: 8, height: 9 },
+    /** The surface from below: how strongly ripples bend the view through it. */
+    ripples: 0.13,
   },
 
   /** [forest] Values marked [forest] are used by `npm run bake:forest`, which grows and places all plants. */
@@ -382,6 +482,29 @@ export const CONFIG = {
     heightSmoothing: 0.11,
     /** Falling below this height gently returns the player to the last safe spot. */
     rescueBelow: -20,
+  },
+
+  /** Slipping under the water of a deep pool, and swimming there. Nobody needs to breathe, and nothing hurries anyone. */
+  diving: {
+    /** So deep must the water be, in metres, for someone to slip under. */
+    least: 1.12,
+    /** Radius of the body under water, how far below the eyes its middle lies, and how high the eyes are above the point that counts as the feet. */
+    radius: 0.32, crown: 0.14, eye: 0.5,
+    speed: 1.55, briskSpeed: 2.7,
+    /** Metres per second straight up, for those who hold the key. */
+    rise: 1.25,
+    /** Seconds to settle into a new speed. Water is slow. */
+    glide: 0.55,
+    /** The eyes stay so far below the surface until they come up. */
+    skin: 0.17,
+    /** Seconds for slipping under and for coming up, and how deep the eyes are at first. */
+    down: 1.25, up: 0.95, first: 0.62,
+    /** Where the ground lies less deep than this, one stands up by oneself. */
+    stand: 0.78,
+    /** Seconds without a move until stillness begins. */
+    settle: 3.5,
+    /** Seconds in deep water until somebody hears that they can slip under. */
+    hint: 1.6,
   },
 
   /** Sitting still, anywhere. */
@@ -657,6 +780,8 @@ export const CONFIG = {
     wonders: { star: 0.028, swell: 0.045, light: 0.085 },
     /** The hidden cave: how long and how loud its echo is, how much of the outside is left deep inside, drops and crystals. */
     cave: { echo: 1.5, seconds: 5.5, outside: 0.1, music: 0.4, drop: 0.12, air: 0.05, crystal: 0.13 },
+    /** Below the surface: where the sounds of the world above, the music and voices lose their highs in hertz, and what is left of the first two. `echo`: near the surface and far down. The rest is how loud things are. */
+    deep: { highs: { outside: 330, music: 1300, voice: 3000 }, outside: 0.4, music: 0.62, echo: [0.35, 1.15] as [number, number], body: 0.13, rush: 0.1, bubble: 0.12, through: 0.8, bell: 0.1, beat: 0.15, touch: 0.12, whale: 0.18 },
   },
   photo: {
     fov: [16, 95],
@@ -691,6 +816,7 @@ export const CONFIG = {
       moth: 0.07, grazer: 0.25, young: 0.2, fish: 0.1, strider: 0.28, snail: 0.11, ray: 0.1, tumbler: 0.12, great: 0.18,
       fantree: 0.6, lantern: 0.6, sail: 0.55, globe: 0.4, bell: 0.24, fern: 0.32, reed: 0.36, cushion: 0.24, rush: 0.36,
       trace: 0.16, cocoons: 0.16, pearls: 0.09, bowl: 0.16, bloomtail: 0.12, leafhouse: 0.18,
+      whale: 0.3, drifter: 0.16, glint: 0.045, waterbell: 0.17, anemone: 0.17, shelf: 0.16, weed: 0.45,
       hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, stones: 0.4, tarn: 0.4, planet: 0.25,
     },
   },
@@ -1500,6 +1626,11 @@ export const CONFIG = {
       { name: 'heath-edge', x: 100, z: -46, yawDeg: 30, pitchDeg: -10 },
       { name: 'root-bridge', x: -43.5, z: 24, yawDeg: -4, pitchDeg: 4, aloft: true },
       { name: 'garden', x: -41, z: -4, yawDeg: -28, pitchDeg: -8, aloft: true },
-    ] as { name: string; x: number; z: number; yawDeg: number; pitchDeg: number; aloft?: boolean }[],
+      { name: 'deep-pond', x: -9.2, z: -147.8, yawDeg: 149, pitchDeg: -14 },
+      { name: 'well-up', x: -15, y: -23, z: -135.5, yawDeg: 30, pitchDeg: 60 },
+      { name: 'deep-hall', x: -7, y: -22, z: -108, yawDeg: 20, pitchDeg: -4 },
+      { name: 'deep-gate', x: -4, y: -22.6, z: -113, yawDeg: 80, pitchDeg: -3 },
+      { name: 'wide-blue', x: -24, y: -24, z: -110, yawDeg: 90, pitchDeg: -12 },
+    ] as { name: string; x: number; /** Height of the eyes, for views in the water. */ y?: number; z: number; yawDeg: number; pitchDeg: number; aloft?: boolean }[],
   },
 };

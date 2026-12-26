@@ -15,6 +15,7 @@ import { worldTime } from '../rendering/worldTime.ts';
 import { crystalAt, type CavePlan } from './cavePlan.ts';
 import { CAVE_BOX, CAVE_POOL, caveDistance, caveFloor, inCave } from './caveShape.ts';
 import { CaveSong, type Why } from './caveSong.ts';
+import { rootTubes, staticGeometry } from './geometry.ts';
 import { random } from './noise.ts';
 
 const C = CONFIG.cave, SHAPE = CONFIG.world.cave;
@@ -80,7 +81,7 @@ export class Cave {
     };
     add(dripstones(plan.drips), rock, 'cave_drips', true).receiveShadow = true;
     add(crystals(plan.crystals), createCrystalMaterial(light, water), 'cave_crystals', true);
-    add(roots(plan.roots), createCaveRootMaterial(light, water, this.awake, this.flow), 'cave_roots', true);
+    add(rootTubes(plan.roots), createCaveRootMaterial(light, water, this.awake, this.flow), 'cave_roots', true);
     add(poolSurface(), createCavePoolMaterial(light, water, this.awake), 'cave_pool', false, 30);
     add(motes(plan), createCaveMoteMaterial(this.awake), 'cave_motes', false, 55);
     this.group.add(this.rest);
@@ -163,13 +164,6 @@ export class Cave {
 
 // ---------------------------------------------------------------- shapes
 
-const static_ = (attributes: Record<string, [number[], number]>, index: number[]): BufferGeometry => {
-  const g = new BufferGeometry();
-  for (const [name, [data, size]] of Object.entries(attributes)) g.setAttribute(name, new BufferAttribute(new Float32Array(data), size));
-  g.setIndex(index);
-  return g;
-};
-
 /** One six-sided crystal with a slanted tip, drawn many times. */
 const crystals = (rows: number[][]): BufferGeometry => {
   const position: number[] = [], normal: number[] = [], edge: number[] = [], index: number[] = [], shoulder = [0.8, 0.86, 0.83, 0.77, 0.74, 0.76], wide = [1, 0.82, 0.95, 1, 0.8, 0.92];
@@ -214,31 +208,9 @@ const dripstones = (rows: number[][]): BufferGeometry => {
       if (r && k) { const e = base + r * (SIDES + 1) + k, f = e - SIDES - 1; index.push(...(up ? [f - 1, e - 1, f, f, e - 1, e] : [f - 1, f, e - 1, f, e, e - 1])); }
     }
   }
-  const g = static_({ position: [position, 3], color: [colour, 4] }, index);
+  const g = staticGeometry({ position: [position, 3], color: [colour, 4] }, index);
   g.computeVertexNormals();
   return g;
-};
-
-const roots = (list: number[][][]): BufferGeometry => {
-  const position: number[] = [], normal: number[] = [], at: number[] = [], index: number[] = [];
-  list.forEach((points, which) => {
-    const sides = points[0][3] > 0.09 ? 10 : 6, base = position.length / 3;
-    let along = 0;
-    points.forEach(([x, y, z, r], i) => {
-      const [ax, ay, az] = points[Math.max(0, i - 1)], [bx, by, bz] = points[Math.min(points.length - 1, i + 1)], l = Math.hypot(bx - ax, by - ay, bz - az) || 1, d = [(bx - ax) / l, (by - ay) / l, (bz - az) / l];
-      if (i) along += Math.hypot(x - points[i - 1][0], y - points[i - 1][1], z - points[i - 1][2]);
-      // Two directions across the root. It mostly points down, so the x axis is a safe start.
-      const k = d[0], u = [1 - k * d[0], -k * d[1], -k * d[2]], ul = Math.hypot(...u), U = u.map((v) => v / ul), W = [d[1] * U[2] - d[2] * U[1], d[2] * U[0] - d[0] * U[2], d[0] * U[1] - d[1] * U[0]];
-      for (let s = 0; s <= sides; s++) {
-        const a = (s / sides) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a), N = [U[0] * c + W[0] * n, U[1] * c + W[1] * n, U[2] * c + W[2] * n], bump = r * (1 + 0.12 * Math.sin(a * 3 + along * 3 + which) + 0.07 * Math.sin(a * 5 - along * 7));
-        position.push(x + N[0] * bump, y + N[1] * bump, z + N[2] * bump);
-        normal.push(...N);
-        at.push(a, along, r, which);
-        if (i && s) { const e = base + i * (sides + 1) + s, f = e - sides - 1; index.push(f - 1, f, e - 1, f, e, e - 1); }
-      }
-    });
-  });
-  return static_({ position: [position, 3], normal: [normal, 3], aRoot: [at, 4] }, index);
 };
 
 /** The surface of the pool. Each corner knows how deep the water is below it. */
@@ -249,7 +221,7 @@ const poolSurface = (): BufferGeometry => {
     position.push(px, level, pz); normal.push(0, 1, 0); depth.push(level - caveFloor(px, pz));
     if (i && j) { const e = j * (N + 1) + i, f = e - N - 1; if (Math.max(depth[e], depth[e - 1], depth[f], depth[f - 1]) > -0.02) index.push(f - 1, e - 1, f, f, e - 1, e); }
   }
-  return static_({ position: [position, 3], normal: [normal, 3], aDepth: [depth, 1] }, index);
+  return staticGeometry({ position: [position, 3], normal: [normal, 3], aDepth: [depth, 1] }, index);
 };
 
 const motes = (plan: CavePlan): BufferGeometry => {

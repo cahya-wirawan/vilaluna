@@ -23,6 +23,7 @@ import { Input } from './player/input.ts';
 import { Player } from './player/player.ts';
 import { Riding } from './player/riding.ts';
 import { Singing } from './player/singing.ts';
+import { Swimming } from './player/swimming.ts';
 import { Touching } from './player/touching.ts';
 import { humField } from './rendering/humField.ts';
 import { lightRings } from './rendering/lightRings.ts';
@@ -46,7 +47,7 @@ const start = async (): Promise<void> => {
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
-  const player = new Player(world.physics, camera), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, cave, stones, wonders } = world, { young, company } = world.wildlife;
+  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, cave, stones, wonders } = world, { young, company } = world.wildlife;
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
   const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: planting.sown, guests: guests.kept, seed: touching.carried, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen] } })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound });
   for (const sown of recall(keepsake.first.sown, planting.kinds, keepsake.away)) planting.plant(sown);
@@ -77,6 +78,7 @@ const start = async (): Promise<void> => {
 
   const post = new Post(renderer, world.scene, camera, world), ahead = new Vector3();
   player.body.soft = { [Symbol.iterator]: () => (world.garden.apart(player.body.position) ? [][Symbol.iterator]() : world.wildlife.bodies()) };
+  player.body.afloat = { [Symbol.iterator]: () => (world.deep.inside ? world.deep.whale.balls() : [][Symbol.iterator]()) };
   const presence = (): Presence => ({ ...player.body.position, eye: player.eyes.height, yaw: player.eyes.yaw, speed: player.speed, sitting: player.stillness.sitting, level: riding.active ? 'aloft' : world.garden.below(player.body.position) ? 'below' : world.garden.aloft(player.body.position) ? 'aloft' : 'land' });
   world.update(camera, presence());
   const hideAgain = world.showAll();
@@ -141,7 +143,8 @@ const start = async (): Promise<void> => {
 
   const playing = (run: () => void) => () => { if (mode === 'play') run(); };
   input.on('stats', () => ui.toggleStats());
-  input.on('sit', playing(() => { if (!riding.active) still.toggle(); }));
+  // In deep water the same key takes one below the surface. In there it lets one rise, see player.ts.
+  input.on('sit', playing(() => { if (!riding.active && !player.diving.active && !player.slip()) still.toggle(); }));
   input.on('hold', playing(() => {
     clock.held = !clock.held;
     ui.note(clock.held ? `Holding this time: ${clock.name}` : 'Time moves on');
@@ -204,6 +207,7 @@ const start = async (): Promise<void> => {
     sound.hum(true, singing.tone);
     guide.touched('hum');
     if (!hushed && !guide.active && ++hums === 2) ui.note('Look up or down while you hum, and your voice follows', 5);
+    if (world.deep.inside) return world.deep.answers.hum({ x: camera.position.x, y: camera.position.y, z: camera.position.z }, hushed);
     if (world.garden.below(at)) return cave.hum(at, hushed);
     humField.begin(at.x, at.z);
     if (!hushed && Math.hypot(at.x - circle.x, at.z - circle.z) < circle.radius + 5) stones.round.hum(CONFIG.cave.song.old);
@@ -218,11 +222,15 @@ const start = async (): Promise<void> => {
   // The guide has words of its own for it.
   singing.onSay = (text, seconds) => { if (mode === 'play' && !guide.active) ui.note(text, seconds); };
   singing.onKeep = () => keepsake.write();
-  still.onChange = (sitting) => ui.still(sitting);
+  // In the water, stillness comes by itself when nobody moves.
+  still.onChange = (sitting) => ui.still(sitting, player.diving.active ? null : undefined);
+  const swimming = new Swimming(world, player, sound, () => ui.blink());
+  swimming.onSay = (text, seconds) => { if (mode === 'play' && !guide.active) ui.note(text, seconds); };
   touching.onSound = (kind, at, size) => { sound.touch(kind, at, size); ui.touched(kind); guide.touched(kind); };
   touching.onSeed = (kind, what, why) => {
     if (what === 'caught') ui.note(`The seed of ${nameOf(kind)}. Plant it in green ground, or throw it there`, 4.5);
     else if (what === 'lies' && why) ui.note(why === 'water' ? 'The seed floats on the water' : `${REFUSALS[why][0].toUpperCase()}${REFUSALS[why].slice(1)}. You can pick the seed up again`, 4);
+    else if (what === 'kept') return ui.note('It would only drift about down here. Keep it for ground under the sky', 4.5);
     else if (what === 'planted' && planting.count === 0) ui.note('It will grow, also while you are away', 4.5);
     keepsake.write();
   };
@@ -278,10 +286,10 @@ const start = async (): Promise<void> => {
   const RARE: Record<Wonder, string> = { eclipse: 'The planet hides the sun. For the forest it is night', stars: 'Stars are falling. Look up', bloom: 'Tonight every flower opens' };
   wonders.onBegin = (kind) => { if (kind === 'eclipse') sound.eclipse(false); };
   wonders.onEnd = (kind) => { if (kind === 'eclipse') sound.eclipse(true); };
-  /** Not while a menu is open or a picture is taken, and not to someone in the cave, who can't see any of it. */
+  /** Not while a menu is open or a picture is taken, and not to someone in the cave or in the deep, who can't see any of it. */
   const tell = () => {
     const { now, seen } = wonders;
-    if (!now || seen.has(now) || guide.active || mode !== 'play' || cave.inside) return;
+    if (!now || seen.has(now) || guide.active || mode !== 'play' || cave.inside || world.deep.inside) return;
     ui.note(RARE[now], 5);
     seen.add(now);
     keepsake.write();
@@ -437,6 +445,7 @@ const start = async (): Promise<void> => {
       player.wade = world.water.depthAt(player.body.position);
       player.update(input, dt);
       humming.update(dt, input.hum);
+      swimming.update(dt, humming.active, camera.position, camera.getWorldDirection(ahead));
       singing.update(dt, humming.active, camera.position, mode === 'play');
       if (input.time) clock.shift(input.time * CONFIG.day.scrubSpeed * dt);
       // Whoever turns the time ahead sees their plants grow.
@@ -471,7 +480,7 @@ const start = async (): Promise<void> => {
     if (mode !== 'play' || !reach || reach.kind === 'ground') ui.reach(null);
     else if (reach.kind === 'soil') ui.reach('soil', reach.why ? REFUSALS[reach.why] : '');
     else ui.reach('plant' in reach && !touching.carried && planting.owns(reach.plant) ? 'own' : reach.kind);
-    post.update((photo.active && photo.focus) || Math.min(solid, world.wildlife.distance(camera.position, ahead)), real);
+    post.update((photo.active && photo.focus) || Math.min(solid, world.wildlife.distance(camera.position, ahead), world.deep.distance(camera.position, ahead)), real);
     sound.update({ eye: camera.position, ahead, feet: player.body.position, still: still.value, speed: photo.active ? 0 : player.speed, wade: player.wade, brisk: input.brisk, flight: riding.active && !photo.active ? great.speed : 0 }, real);
     world.reflect();
     post.render();

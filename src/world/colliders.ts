@@ -32,7 +32,7 @@ export const addTrunks = (physics: Physics, plan: ForestPlan, aloft = false): vo
   }
 };
 
-/** The deep part of each pool holds the player up, as if floating, so the view never dips under water. */
+/** The deep part of each pool holds the player up, as if they trod water. Those who dive pass through it. */
 export const addPoolFloors = (physics: Physics): void => {
   for (const p of CONFIG.world.pools) {
     if (p.depth <= CONFIG.water.wadeDepth) continue;
@@ -43,8 +43,13 @@ export const addPoolFloors = (physics: Physics): void => {
       positions.push(p.x + Math.cos(a) * p.rx * share, y, p.z + Math.sin(a) * p.rz * share);
       indices.push(0, 1 + ((i + 1) % N), 1 + i);
     }
-    physics.addTerrain({ positions: new Float32Array(positions), indices: new Uint32Array(indices) });
+    physics.addTerrain({ positions: new Float32Array(positions), indices: new Uint32Array(indices) }, false, true);
   }
+};
+
+/** The rock around the water below the Lowfen. */
+export const addDeep = (physics: Physics, rock: CollisionMesh[]): void => {
+  for (const mesh of rock) physics.addTerrain(mesh);
 };
 
 /** The garden aloft and the bridge that leads up to it, with unseen walls along their edges, so that nobody falls. */

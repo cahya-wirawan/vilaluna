@@ -6,6 +6,7 @@ import {
 import { CONFIG } from '../config.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import type { CaveLight } from './caveLight.ts';
+import type { Underwater } from './underwater.ts';
 import { LAYERS, type GroundTextures, type Layer } from './groundTextures.ts';
 import type { Drift } from './drift.ts';
 import { flowering } from './flowering.ts';
@@ -41,11 +42,12 @@ export interface GroundShading {
  *
  * 'island' is for floating rocks. Their masks mean sky, bushes, moisture and wood, and `drift` moves the small ones.
  * 'cave' is for the hidden cave. Its second mask says how open a place is, and `lamps` light it instead of the sun.
+ * 'deep' is for the rock below the ponds of the fen, lit by `water`. Its masks mean sky, openness, growth and sand.
  */
-export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, garden }: GroundShading, kind: 'terrain' | 'rock' | 'island' | 'cave', { drift, lamps }: { drift?: Drift; lamps?: CaveLight } = {}): MeshStandardNodeMaterial => {
+export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, garden }: GroundShading, kind: 'terrain' | 'rock' | 'island' | 'cave' | 'deep', { drift, lamps, water }: { drift?: Drift; lamps?: CaveLight; water?: Underwater } = {}): MeshStandardNodeMaterial => {
   const material = new MeshStandardNodeMaterial({ metalness: 0 });
   material.name = kind;
-  const island = kind === 'island', cave = kind === 'cave';
+  const island = kind === 'island', cave = kind === 'cave', deep = kind === 'deep';
   if (drift) material.positionNode = drift.position();
 
   // Sampling inside a branch needs explicit gradients, so each projection carries its own.
@@ -67,7 +69,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
     const p = drift?.rest ?? positionWorld, n = (drift?.restNormal ?? normalWorldGeometry).normalize().toVar();
     const masks = varying(attribute('color', 'vec4')) as unknown as Node<'vec4'>;
     const sky = kind === 'rock' ? masks.r.mul(varying(attribute('aSky', 'float')) as unknown as Float) : masks.r;
-    const crust = kind !== 'terrain' ? float(0) : masks.g, damp = kind === 'rock' ? float(0.25) : cave ? float(0.6) : masks.b, worn = cave ? float(0.92) : kind !== 'terrain' ? float(0) : masks.a;
+    const crust = kind !== 'terrain' ? float(0) : masks.g, damp = kind === 'rock' ? float(0.25) : cave || deep ? float(0.6) : masks.b, worn = cave ? float(0.92) : deep ? masks.a : kind !== 'terrain' ? float(0) : masks.a;
     const leafage = island ? smoothstep(0.3, 0.7, masks.g).toVar() : float(0), wood = island ? masks.a : float(0);
     const lawn = island ? garden.floor(p).mul(wood.oneMinus()).mul(leafage.oneMinus()).toVar() : float(0); // the floor of the garden aloft
 
@@ -80,6 +82,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
 
     const moor = onMoor(p.x, p.y).toVar(), mossAmount = smoothstep(0.36, 0.62, wide.r.mul(0.5).add(mid.g.mul(0.3)).add(damp.mul(0.2)).add(G.mossCover).add(moor.mul(0.14)))
       .mul(worn.oneMinus().mul(0.85).add(0.15)).mul(crust.oneMinus()).max(leafage).max(lawn.mul(0.95)).max(wood.mul(n.y.max(0).mul(0.45).add(0.5))).mul(cave ? 0.3 : 1).toVar();
+    if (deep) mossAmount.assign(smoothstep(0.34, 0.62, masks.b.add(mid.g.sub(0.5).mul(0.7))).mul(worn.oneMinus().mul(0.9).add(0.1)));
     const gravelAmount = max(worn, smoothstep(0.6, 0.8, mid.b).mul(0.35)).mul(crust.mul(0.5).oneMinus()).toVar();
 
     // Slope decides rock or ground. Most pixels are clearly one or the other and skip half the work.
@@ -112,15 +115,19 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       const base = mix(albedo.rgb, vec3(luminance(albedo.rgb)), 0.78);
       colour.assign(base.mul(kind === 'rock' ? mix(tint(G.cliffStone), vec3(1), 0.45).mul(1.15) : palette.mul(3.1)));
       if (island) colour.assign(mix(colour, vec3(luminance(albedo.rgb)).mul(tint(G.rootWood)).mul(3.4), wood));
+      if (deep) colour.assign(vec3(luminance(albedo.rgb)).mul(tint(CONFIG.deep.rock)).mul(2.6));
       surface.assign(mix(nZ, nX, alongX));
 
       // Moss clings to the stone: on ledges, and in long streaks where water runs down.
       const flip = step(0.5, alongX), m = G.scale[layer] / G.scale.moss;
       const face = scaled({ uv: mix(fromZ.uv, fromX.uv, flip), dx: mix(fromZ.dx, fromX.dx, flip), dy: mix(fromZ.dy, fromX.dy, flip) }, m);
       const drip = { uv: vec2(mix(p.x, p.z, flip).div(13), p.y.div(58)), dx: vec2(mix(stepX.x, stepX.z, flip).div(13), stepX.y.div(58)), dy: vec2(mix(stepY.x, stepY.z, flip).div(13), stepY.y.div(58)) };
-      const streak = (texture(noise, drip.uv).grad(drip.dx, drip.dy) as unknown as Node<'vec4'>).b, moss = albedoOf('moss', face).toVar();
-      const cling = smoothstep(0.56, 0.68, streak.mul(0.42).add(wide.g.mul(0.26)).add(mid.r.mul(0.2)).add(n.y.max(0).mul(0.34)).add(wood.mul(n.y.mul(0.3).add(0.12))).add(moss.a.sub(albedo.a).mul(0.16))).mul(G.cliffMoss).max(leafage).toVar();
-      const leafy = mix(tint(G.mossDeep), tint(G.mossFresh), smoothstep(0.4, 0.66, mid.g.mul(0.5).add(streak.mul(0.5)).add(leafage.mul(0.1))));
+      // Walls of the deep are round. There a hard change from one side to the other would show as a straight edge.
+      const drips = (h: 'x' | 'z') => (texture(noise, vec2(p[h].div(13), p.y.div(58))).grad(vec2(stepX[h].div(13), stepX.y.div(58)), vec2(stepY[h].div(13), stepY.y.div(58))) as unknown as Node<'vec4'>).b;
+      const streak = deep ? mix(drips('x'), drips('z'), alongX).toVar() : (texture(noise, drip.uv).grad(drip.dx, drip.dy) as unknown as Node<'vec4'>).b;
+      const moss = (deep ? mix(albedoOf('moss', scaled(fromZ, m)), albedoOf('moss', scaled(fromX, m)), alongX) : albedoOf('moss', face)).toVar();
+      const cling = smoothstep(0.56, 0.68, streak.mul(0.42).add(wide.g.mul(0.26)).add(mid.r.mul(0.2)).add(n.y.max(0).mul(0.34)).add(wood.mul(n.y.mul(0.3).add(0.12))).add(moss.a.sub(albedo.a).mul(0.16))).mul(deep ? mossAmount.mul(0.95) : G.cliffMoss).max(leafage).toVar();
+      const leafy = mix(tint(deep ? CONFIG.deep.moss[0] : G.mossDeep), tint(deep ? CONFIG.deep.moss[1] : G.mossFresh), smoothstep(0.4, 0.66, mid.g.mul(0.5).add(streak.mul(0.5)).add(leafage.mul(0.1))));
       colour.assign(mix(colour, leafy.mul(luminance(moss.rgb)).mul(2.3), cling));
       surface.z.assign(mix(surface.z, 0.86, cling));
       clings.assign(cling.mul(smoothstep(0.5, 0.8, streak)));
@@ -154,7 +161,8 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
         const patch = smoothstep(0.42, 0.58, mid.g.mul(0.7).add(mid.a.mul(0.3))).toVar();
         const a = mix(albedoOf('gravel', uv), albedoOf('gravel', other), patch).toVar();
         const stones = smoothstep(0.24, 0.5, luminance(a.rgb)).mul(0.55).oneMinus(); // calm the brightest ones
-        gravelColour.assign(colourOf('gravel', a).mul(tint(G.gravelTint)).mul(stones));
+        // Under water the ground between the stones is fine, pale sand.
+        gravelColour.assign(deep ? mix(vec3(luminance(a.rgb)), vec3(0.42), 0.62).mul(tint(CONFIG.deep.sand)).mul(1.5) : colourOf('gravel', a).mul(tint(G.gravelTint)).mul(stones));
         gravelSurface.assign(mix(surfaceOf('gravel', uv), vec4(0.5, 0.5, surfaceOf('gravel', other).zw), patch.mul(0.7)));
         heights.z.assign(a.a.mul(0.6).mul(smoothstep(0.02, 0.2, gravelAmount)).add(gravelAmount.mul(0.95)));
       });
@@ -186,14 +194,17 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
     outNormal.assign(drift ? drift.turn(bent) : bent);
     outRoughness.assign(roughness);
     // Trees shade the ground below them from the open sky. The map covers all land within reach.
-    const shade = island || cave ? float(0) : texture(field, mapUv(p.xz)).a.mul(smoothstep(0.2, 0.7, n.y));
-    outOcclusion.assign(surface.w.mul(sky).mul(shade.mul(0.36).oneMinus()));
+    const shade = island || cave || deep ? float(0) : texture(field, mapUv(p.xz)).a.mul(smoothstep(0.2, 0.7, n.y));
+    // Rock of the deep: near the seam it is lit like the bed of the pond, further down only by what the water lets through.
+    const above = deep ? smoothstep(CONFIG.world.deep.seam - 2.6, CONFIG.world.deep.seam, p.y).toVar() : float(1);
+    outOcclusion.assign(surface.w.mul(sky).mul(shade.mul(0.36).oneMinus()).mul(above));
     // Sunlight filtered by the crowns brings green into the shade below them.
     outLeafLight.assign(colour.mul(tint(G.leafLightColour)).mul(shade.mul(G.leafLight).mul(atmosphere.daylight)));
     // At night, light from the crowns falls on whatever faces up. Floating rocks catch it from below.
-    const seen = mix(colour, vec3(luminance(colour)), 0.4).toVar(); // green moss would swallow all blue and rose
+    const seen = mix(colour, vec3(luminance(colour)), deep ? 0.12 : 0.4).toVar(); // green moss would swallow all blue and rose
     // In the cave only its own lamps count. They fade out toward the fall, where the cliff begins.
     if (lamps) outLeafLight.addAssign(lamps.at(positionWorld, bent, cameraPosition.sub(positionWorld).div(range.max(1e-3)), seen, roughness.oneMinus().mul(CONFIG.cave.gloss)).mul(masks.g.mul(masks.g).mul(surface.w)).mul(smoothstep(CONFIG.world.cave.seam, CONFIG.world.cave.seam + 3, p.z)));
+    else if (water) outLeafLight.addAssign(water.light(positionWorld, bent, cameraPosition.sub(positionWorld).div(range.max(1e-3)), seen, roughness.oneMinus().mul(CONFIG.deep.gloss), masks.r).mul(masks.g.mul(0.75).add(0.25)).mul(surface.w).mul(above.oneMinus()));
     else outLeafLight.addAssign(seen.mul(waves.around(p.xz)).mul(island ? mix(n.y.mul(-0.4).add(0.4), n.y.mul(0.5).add(0.5), lawn.max(wood)) : n.y.mul(0.5).add(0.5)).mul(surface.w).mul(CONFIG.waves.ground));
     // After dark, threads of light run through the moss, with small sparks along them. Slow pulses travel from place to place.
     // Which size of the noise fits is worked out once. Reads with gradients would find it out again each time, slowly.
@@ -207,7 +218,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       outLeafLight.addAssign(lightRings.at(positionWorld).mul(mix(lines.mul(1.7).add(luminance(colour).mul(2.2).add(0.05).min(0.4)).mul(smoothstep(0.1, 0.75, n.y).mul(0.75).add(0.25)), lines.mul(0.45).add(0.4), wood)).mul(surface.w.mul(surface.w)).mul(CONFIG.rings.ground));
     });
     const grown = mix(mossAmount.mul(leafage.mul(0.8).oneMinus()), clings.mul(CONFIG.night.cliff / CONFIG.night.moss), rocky).mul(crusted.oneMinus()).toVar();
-    if (!cave) If(atmosphere.stars.greaterThan(0.01).and(grown.greaterThan(0.03)), () => {
+    if (!cave && !deep) If(atmosphere.stars.greaterThan(0.01).and(grown.greaterThan(0.03)), () => {
       const net = threads(3.1, 0).toVar(), dust = threads(0.95, 0.37).a.toVar(), pulse = sin(worldTime.mul(0.5).sub(wide.r.mul(34)).sub(net.r.mul(9))).mul(0.42).add(0.58);
       const colony = smoothstep(0.5, 0.66, mid.g.mul(0.6).add(wide.b.mul(0.4))).mul(0.9).add(0.1), veins = smoothstep(0.765, 0.9, net.b).mul(dust.mul(1.9).add(0.05)).mul(0.85).add(smoothstep(0.72, 0.86, dust).mul(smoothstep(0.45, 0.7, net.g).mul(1.5).add(0.12))).mul(pulse).mul(colony);
       // The ground keeps to the first two colours of its region. The third is for flowers and lamps.
@@ -223,10 +234,11 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
   material.roughnessNode = outRoughness;
   material.aoNode = outOcclusion;
   material.emissiveNode = outLeafLight;
-  if (cave) {
+  if (cave || deep) {
     material.fog = false; // no mist from the canyon gets in here
     const sky = varying(attribute('color', 'vec4')) as unknown as Node<'vec4'>;
-    material.receivedShadowNode = ((shadow: Float) => shadow.mul(smoothstep(0.03, 0.2, sky.r))) as never; // and no sun, once the forest is no longer drawn
+    const lit = deep ? smoothstep(CONFIG.world.deep.seam - 2.6, CONFIG.world.deep.seam, positionWorld.y) : smoothstep(0.03, 0.2, sky.r);
+    material.receivedShadowNode = ((shadow: Float) => shadow.mul(lit)) as never; // and no sun, once the forest is no longer drawn
   }
   return material;
 };

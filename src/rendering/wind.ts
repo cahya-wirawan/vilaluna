@@ -1,9 +1,9 @@
 import type { DataTexture, Node } from 'three/webgpu';
 import { Vector2, Vector4 } from 'three/webgpu';
-import { exp, float, Fn, max, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { float, Fn, max, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import { worldTime as time } from './worldTime.ts';
-import { each, sharedArray, sharedCount, upTo } from './shared.ts';
+import { each, hill, sharedArray, sharedCount, upTo } from './shared.ts';
 
 type Vec2 = Node<'vec2'>;
 type Vec3 = Node<'vec3'>;
@@ -75,7 +75,7 @@ export class Wind {
       const sum = own.mul(this.hush).toVar();
       each(this.called, (i) => {
         const c = this.callNodes.element(i) as unknown as Node<'vec4'>, d = xz.sub(c.xy).length().toVar(), late = time.sub(c.z).sub(d.div(C.speed)).toVar();
-        sum.addAssign(late.lessThan(0).select(exp(late.div(0.5).pow(2).negate()), exp(late.div(C.seconds * 0.6).pow(2).negate())).mul(smoothstep(C.reach, C.reach * 0.4, d)).mul(c.w));
+        sum.addAssign(late.lessThan(0).select(hill(late.div(0.5)), hill(late.div(C.seconds * 0.6))).mul(smoothstep(C.reach, C.reach * 0.4, d)).mul(c.w));
       });
       return sum.min(1.15);
     })().mul(this.strength) as unknown as Float;

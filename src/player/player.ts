@@ -2,6 +2,7 @@ import type { PerspectiveCamera } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
 import { CharacterBody, type Physics } from '../world/physics.ts';
 import { settings } from '../core/settings.ts';
+import { Diving } from './diving.ts';
 import type { Input } from './input.ts';
 import { Stillness } from './stillness.ts';
 
@@ -19,6 +20,9 @@ export class Player {
   private walked = 0;
   private bob = 0;
   readonly stillness = new Stillness();
+  readonly diving: Diving;
+  /** They hold the key that lets them rise. The press that took them under does not count. */
+  private rises = false;
   /** Speed over the ground in m/s, as animals see it. */
   speed = 0;
   /** Depth of the water around the feet, in metres. Wading is slower. */
@@ -27,8 +31,10 @@ export class Player {
   /** Where the eyes are while something carries the player, and how far it has turned since the last frame. */
   seat: { x: number; y: number; z: number; turned: number } | null = null;
 
-  constructor(physics: Physics, camera: PerspectiveCamera) {
+  /** `water`: height of the water at a place, or -Infinity. */
+  constructor(physics: Physics, camera: PerspectiveCamera, water: (at: { x: number; y: number; z: number }) => number = () => -Infinity) {
     this.body = new CharacterBody(physics);
+    this.diving = new Diving(this.body, physics, water);
     this.camera = camera;
     camera.rotation.order = 'YXZ';
     const s = CONFIG.world.spawn;
@@ -37,6 +43,7 @@ export class Player {
 
   /** `aloft`: onto the garden or the bridge, where they lie above the land. `from`: onto the first ground below this height, for the cave. */
   place(x: number, z: number, yawDeg: number, pitchDeg: number, aloft = false, from = 80): void {
+    this.diving.abort();
     this.body.teleport(x, z, aloft, from);
     this.yaw = this.viewYaw = yawDeg * RAD;
     this.pitch = this.viewPitch = pitchDeg * RAD;
@@ -46,8 +53,25 @@ export class Player {
 
   /** Stands on the ground again, with the view as it is. */
   stand(x: number, z: number, aloft = false): void {
+    this.diving.abort();
     this.body.teleport(x, z, aloft);
     this.apply();
+  }
+
+  /** Into the water, with the eyes at a place below its surface. */
+  plunge(x: number, y: number, z: number, yawDeg: number, pitchDeg: number): void {
+    this.diving.abort();
+    this.diving.plunge({ x, y, z });
+    this.yaw = this.viewYaw = yawDeg * RAD;
+    this.pitch = this.viewPitch = pitchDeg * RAD;
+    this.eye = y;
+    this.apply();
+  }
+
+  /** The key for sitting down, in water that is deep enough. */
+  slip(): boolean {
+    this.rises = false;
+    return this.diving.slip(this.eye);
   }
 
   /** Where the view turns to, in radians. */
@@ -92,6 +116,18 @@ export class Player {
       this.body.carry(carried.x, carried.y - CONFIG.ride.seat.up, carried.z);
       this.eye = carried.y;
       this.speed = this.bob = 0;
+      return this.apply();
+    }
+    const { diving } = this;
+    if (diving.active) {
+      if (!input.sit) this.rises = true;
+      const lift = Math.max(-1, Math.min(1, input.lift + (input.sit && this.rises ? 1 : 0)));
+      if (still.sitting && Math.abs(lift) > 0.3) still.set(false);
+      diving.update(dt, { x: input.x, y: input.y, lift, brisk: input.brisk, yaw: this.viewYaw, pitch: this.viewPitch, speed: settings.values.speed });
+      if (diving.state === 'under' && diving.idle > CONFIG.diving.settle) still.set(true);
+      this.eye = diving.eye;
+      this.speed = Math.hypot(this.body.velocity.x, this.body.velocity.y, this.body.velocity.z);
+      this.bob = 0;
       return this.apply();
     }
     const drag = 1 - (1 - CONFIG.water.wadeSpeed) * Math.min(1, this.wade / CONFIG.water.wadeDepth);

@@ -22,6 +22,17 @@ export const rideOn = (out: { x: number; y: number }, from: Spot, to: Spot, yaw:
   out.y = (-dx * sin - dz * cos) * speed;
 };
 
+/**
+ * The same for someone in the water, who swims where they look: a wish to get to a place, as right, ahead and straight up.
+ * `look`: where they look now. `speed` and `rise`: metres per second of a stroke, and of the key that lets them rise.
+ */
+export const swimOn = (out: { x: number; y: number; lift: number }, from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, look: { yaw: number; pitch: number }, pace: number, speed: number, rise: number): void => {
+  const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, l = Math.hypot(dx, dy, dz) || 1, sin = Math.sin(look.yaw), cos = Math.cos(look.yaw), c = Math.max(0.35, Math.cos(look.pitch));
+  out.x = ((dx * cos - dz * sin) / l) * pace;
+  out.y = Math.max(-1, Math.min(1, ((-dx * sin - dz * cos) / l / c) * pace));
+  out.lift = Math.max(-1, Math.min(1, (((dy / l) * pace - out.y * Math.sin(look.pitch)) * speed) / rise));
+};
+
 /** A line of points to walk along. */
 export class Way {
   /** Metres walked so far, along the line. */

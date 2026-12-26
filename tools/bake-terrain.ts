@@ -6,6 +6,7 @@
 //  middle  1.5 m density field for the canyon walls around it.
 //  far     6 m height grid for the distant canyon and mesas.
 //  cave    the hidden cave, carved out of the terraces: part of the same lattice, in a file of its own.
+//  deep    the water below the Lowfen, in a file of its own too. The ponds above it get holes where it opens.
 //  rocks   four boulder shapes with three LODs, plus their placements.
 //
 // Each vertex carries four baked masks: R sky visibility, G mineral crust, B moisture, A gravel.
@@ -15,7 +16,8 @@ import { Worker } from 'node:worker_threads';
 import { Document } from '@gltf-transform/core';
 import { CONFIG } from '../src/config.ts';
 import { CAVE_BOX, caveDistance, cavePart } from '../src/world/caveShape.ts';
-import { fbm2, noise3, random } from '../src/world/noise.ts';
+import { DEEP_BOX, deepDistance } from '../src/world/deepShape.ts';
+import { fbm2, noise2, noise3, random } from '../src/world/noise.ts';
 import { causewayDistance, clamp, farRimDistance, heathDistance, onRamp, poolAt, rimDistance, smooth, streamDistance, wallDistance } from '../src/world/terrainShape.ts';
 import { createOccupancy, HeightGrid, skyVisibility, Volume } from './density.ts';
 import { addMesh as packMesh, compact, computeNormals, save as pack, simplify, simplifyShape, surfaceNets, type Mesh, type Surface } from './meshing.ts';
@@ -115,6 +117,7 @@ const MIDDLE: Box = [-180, -58, -300, 240, 110, 141];
 inner = INNER.map(({ name, box }) => {
   const v = new Volume(...box, CELL, 1);
   if (name === 'terraces') v.carve(CAVE_BOX, caveDistance);
+  if (name === 'fen') v.carve(DEEP_BOX, deepDistance);
   log(`${name} field ${v.nx} x ${v.ny} x ${v.nz}`);
   return v;
 });
@@ -134,14 +137,14 @@ const finish = async (name: string, raw: { position: Float32Array; index: Uint32
   return mesh;
 };
 
-/** Rock around a point that keeps light away: 0 in a tight corner, 1 in the open. For the inside of the cave. */
-const openness = (x: number, y: number, z: number, nx: number, ny: number, nz: number): number => {
+/** Rock around a point that keeps light away: 0 in a tight corner, 1 in the open. For the cave and the deep. */
+const openness = (distance: typeof caveDistance, x: number, y: number, z: number, nx: number, ny: number, nz: number): number => {
   let free = 0, all = 0;
   for (let i = 0; i < 40; i++) {
     const h = 1 - (2 * (i + 0.5)) / 40, r = Math.sqrt(1 - h * h), a = i * 2.399963, dx = r * Math.cos(a), dz = r * Math.sin(a), up = dx * nx + h * ny + dz * nz;
     if (up < 0.08) continue;
     let t = 0.25, reach = 2.4;
-    for (; t < 2.4; t += 0.3) if (caveDistance(x + dx * t, y + h * t, z + dz * t) > 0) { reach = t; break; }
+    for (; t < 2.4; t += 0.3) if (distance(x + dx * t, y + h * t, z + dz * t) > 0) { reach = t; break; }
     all += up;
     free += up * (reach / 2.4);
   }
@@ -164,6 +167,10 @@ for (const [n, { name, box, owns, across, along }] of INNER.entries()) {
       if (part !== 'cliff') { cave[part].push(mesh.index[t], mesh.index[t + 1], mesh.index[t + 2]); caveMesh = mesh; continue; }
       // A strip of cliff around the way in belongs to both, see below.
       if (cz > W.cave.seam - SKIRT && Math.abs(cx - W.cave.path[0][0]) < 3 && cy < 11.5 && Math.abs(caveDistance(cx, cy, cz)) < 0.7) cave.entry.push(mesh.index[t], mesh.index[t + 1], mesh.index[t + 2]);
+    }
+    if (name === 'fen') {
+      const cy = (mesh.position[mesh.index[t] * 3 + 1] + mesh.position[mesh.index[t + 1] * 3 + 1] + mesh.position[mesh.index[t + 2] * 3 + 1]) / 3;
+      if (cy < W.deep.seam && Math.abs(deepDistance(cx, cy, cz)) < 0.8) continue; // see below
     }
     const i = clamp(Math.floor(((cx - x0) / (x1 - x0)) * across), 0, across - 1), k = clamp(Math.floor(((cz - z0) / (z1 - z0)) * along), 0, along - 1);
     parts[k * across + i].push(mesh.index[t], mesh.index[t + 1], mesh.index[t + 2]);
@@ -228,7 +235,7 @@ if (caveMesh) {
   for (const part of ['entry', 'hall'] as const) {
     const full = compact(caveMesh as Mesh, new Uint32Array(cave[part])), { position: p, normal: n } = full;
     // There is no mineral crust in here. Its place in the masks says how much light a corner gets.
-    for (let i = 0; i < p.length / 3; i++) full.masks[i * 4 + 1] = 255 * openness(p[i * 3] + n[i * 3] * 0.12, p[i * 3 + 1] + n[i * 3 + 1] * 0.12, p[i * 3 + 2] + n[i * 3 + 2] * 0.12, n[i * 3], n[i * 3 + 1], n[i * 3 + 2]);
+    for (let i = 0; i < p.length / 3; i++) full.masks[i * 4 + 1] = 255 * openness(caveDistance, p[i * 3] + n[i * 3] * 0.12, p[i * 3 + 1] + n[i * 3 + 1] * 0.12, p[i * 3 + 2] + n[i * 3 + 2] * 0.12, n[i * 3], n[i * 3 + 1], n[i * 3 + 2]);
     // The two files round their positions differently, which would leave a hairline of sky at the seam. So the cave goes on for a
     // little way behind the surface of the cliff.
     for (let i = 0; i < p.length; i += 3) { const s = 0.07 * smooth(W.cave.seam - 0.02, W.cave.seam - 0.4, p[i + 2]); for (let c = 0; c < 3; c++) p[i + c] -= n[i + c] * s; }
@@ -237,6 +244,42 @@ if (caveMesh) {
     addMesh(cdoc, cscene, cbuf, cmat, `${part}_lod1`, simplify(l0, part === 'entry' ? 0.16 : 0.1)); // from afar, and in the mirror of the pool
   }
   await save(cdoc, 'cave.glb');
+}
+
+// ---------------------------------------------------------------- deep
+
+{
+  // The same lattice as the fen, further down.
+  const v = new Volume(-66, -38.4, -149.2, 16.4, -12, -74.8, CELL, 1);
+  v.carve(DEEP_BOX, deepDistance);
+  const mesh = await finish('deep', surfaceNets(v)), D = W.deep, ddoc = new Document(), dbuf = ddoc.createBuffer(), dscene = ddoc.createScene('deep'), dmat = ddoc.createMaterial('deep'), parts: Record<string, number[]> = {};
+  /** Which piece of the deep a place belongs to. The mouths are pieces of their own, for they can be seen from above. */
+  const partOf = (x: number, y: number, z: number): string => {
+    for (const m of D.mouths) if (y > m.to && Math.hypot(x - m.x, z - m.z) < m.r + 2.6) return m.name;
+    return x > 1.2 && z > -108 ? 'way' : z < -126.5 ? 'well' : x < -19 ? (z < -109 ? 'blue0' : 'blue1') : 'hall';
+  };
+  for (let t = 0; t < mesh.index.length; t += 3) {
+    const [x, y, z] = [0, 1, 2].map((c) => (mesh.position[mesh.index[t] * 3 + c] + mesh.position[mesh.index[t + 1] * 3 + c] + mesh.position[mesh.index[t + 2] * 3 + c]) / 3);
+    if (y > D.seam + 0.6 || Math.abs(deepDistance(x, y, z)) > 0.8) continue;
+    (parts[partOf(x, y, z)] ??= []).push(mesh.index[t], mesh.index[t + 1], mesh.index[t + 2]);
+  }
+  for (const [part, list] of Object.entries(parts)) {
+    const full = compact(mesh, new Uint32Array(list)), { position: p, normal: n } = full;
+    // The masks: R the sky, as everywhere. G how open a place is. B green growth. A sand.
+    for (let i = 0; i < p.length / 3; i++) {
+      const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]], up = n[i * 3 + 1], [nx, nz] = [n[i * 3], n[i * 3 + 2]];
+      const bed = Math.min(...D.rooms.map((r) => (Math.hypot((x - r.x) / r.rx, (z - r.z) / r.rz) < 1.1 ? y - r.floor : 9)));
+      const sand = smooth(1.1, 0.35, bed) * smooth(0.45, 0.8, up), patch = noise2(x / 4.4 + y / 6, z / 4.4, W.seed + 941) + 0.5 * noise2(x / 1.5, z / 1.5 + y / 2, W.seed + 942);
+      const lit = Math.max(...D.mouths.map((m) => smooth(m.r * 3.6, m.r * 1.2, Math.hypot(x - m.x, z - m.z))));
+      full.masks[i * 4 + 1] = 255 * openness(deepDistance, x + nx * 0.12, y + up * 0.12, z + nz * 0.12, nx, up, nz);
+      full.masks[i * 4 + 2] = 255 * clamp(smooth(-0.25, 0.4, patch + 0.35 * up + 0.35 * lit) * (0.45 + 0.55 * smooth(-0.5, 0.4, up)) * (1 - 0.75 * sand), 0, 1);
+      full.masks[i * 4 + 3] = 255 * sand;
+    }
+    // Where it meets the bed of a pond, it goes on for a little way behind it, so that no gap shows.
+    for (let i = 0; i < p.length; i += 3) { const s = 0.07 * smooth(D.seam + 0.02, D.seam + 0.4, p[i + 1]); for (let c = 0; c < 3; c++) p[i + c] -= n[i + c] * s; }
+    addMesh(ddoc, dscene, dbuf, dmat, `${part}_lod0`, simplify(full, part.startsWith('blue') ? 0.05 : 0.024));
+  }
+  await save(ddoc, 'deep.glb');
 }
 
 // ---------------------------------------------------------------- rocks

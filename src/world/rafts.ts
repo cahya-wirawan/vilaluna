@@ -40,7 +40,7 @@ export const addRafts = (physics: Physics): void => {
   ];
   const positions = new Float32Array(rows.flatMap(([x, h, z, dx, dz]) => [-half - 1.2, -half, half, half + 1.2].flatMap((side, k) => [x - dz * side, k === 0 || k === 3 ? WATER - DEEP - 0.08 : h, z + dx * side]))), indices: number[] = [];
   for (let i = 1; i < rows.length; i++) for (let k = 1; k < 4; k++) { const a = (i - 1) * 4 + k - 1, b = a + 1, c = a + 4, d = c + 1; indices.push(a, b, c, c, b, d); }
-  physics.addTerrain({ positions, indices: new Uint32Array(indices) });
+  physics.addTerrain({ positions, indices: new Uint32Array(indices) }, false, true);
 };
 
 /** Which pad someone stands on, or -1. */

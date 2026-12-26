@@ -4,6 +4,7 @@ import { CONFIG } from '../config.ts';
 import { quality } from '../core/quality.ts';
 import { Company } from '../wildlife/company.ts';
 import { reachOf } from '../wildlife/signs.ts';
+import { bellHeart } from '../world/deepPlan.ts';
 import type { World } from '../world/world.ts';
 import { PLANT_PAGES } from './pages.ts';
 import type { Around, Aloft, Scenery, Subject } from './sight.ts';
@@ -36,10 +37,29 @@ export class Subjects {
     this.places = placesIn(world);
   }
 
+  /** In the water below the fen. */
+  private below(eye: Vector3): Scenery {
+    const { glints, lanterns, whale, plan } = this.world.deep, blue = CONFIG.world.deep.rooms.find((r) => r.name === 'blue')!, subjects: Subject[] = [];
+    const add = (page: 'whale' | 'drifter' | 'glint' | 'waterbell' | 'anemone' | 'shelf' | 'weed', x: number, y: number, z: number, r: number, weight: number) => { subjects.push({ page, at: { x, y, z }, r, least: L[page], weight }); };
+    add('whale', whale.x, whale.y, whale.z, CONFIG.deep.whale.length / 2, W.animal * 1.15);
+    for (const l of lanterns.all) add('drifter', l.x, l.y - l.r * 0.5, l.z, l.r * 1.3, W.animal);
+    for (let i = 0; i < glints.count; i++) add('glint', glints.at[i * 3], glints.at[i * 3 + 1], glints.at[i * 3 + 2], glints.size[i], W.animal * 0.9);
+    // All of them together are as good a subject as a single one.
+    subjects.push({ page: 'glint', at: glints.middle, r: 1.2, least: 0.16, weight: W.animal });
+    const near = (x: number, z: number) => Math.hypot(x - eye.x, z - eye.z) < 14;
+    for (const b of plan.bells) if (near(b[0], b[2])) { const h = bellHeart(b); add('waterbell', h.x, h.y, h.z, b[4] * 1.6, W.plant); }
+    for (const [x, y, z, , , , h] of plan.anemones) if (near(x, z)) add('anemone', x, y + h * 0.6, z, h * 0.8, W.plant);
+    for (const [x, y, z, , , r] of plan.fans) if (near(x, z)) add('shelf', x, y, z, r, W.plant * 0.9);
+    for (const [x, y, z, h] of plan.weeds) if (near(x, z)) add('weed', x, y + h / 2, z, h / 2, W.plant * 0.8);
+    const wide = Math.hypot((eye.x - blue.x) / blue.rx, (eye.z - blue.z) / blue.rz) < 1.05;
+    return { subjects, aloft: [], around: [{ page: wide ? 'at-blue' : 'at-deep', weight: 0.4 }] };
+  }
+
   /** `eye`: where the camera is. */
   now(eye: Vector3): Scenery {
     const { world } = this, { wildlife, wonders, cave, weather, atmosphere, falling, garden } = world, { herd, young, shoal, newcomers, great } = wildlife;
     if (cave.inside) return { subjects: [], aloft: [], around: [{ page: 'at-cave', weight: 1 }] };
+    if (world.deep.inside) return this.below(eye);
     const subjects: Subject[] = [...this.places], aloft: Aloft[] = [], around: Around[] = [], weight = W.animal;
     const add = (page: string, at: { x: number; y: number; z: number }, up: number, r: number, least: number, w = weight) => { subjects.push({ page, at: { x: at.x, y: at.y + up, z: at.z }, r, least, weight: w }); };
     for (const g of herd.all) add('grazer', g.pose.at[0], 0, 1.5 * g.size, L.grazer);

@@ -48,7 +48,7 @@ export const createSnailMaterial = ({ atmosphere, waves, noise }: AnimalShading)
     const threads = thread(0.12, 0.022).add(thread(0.88, 0.022)).add(thread(0.0, 0.03)).add(thread(1.0, 0.03)).min(1).toVar(), cloud = texture(noise, vec2(vTurns.mul(0.35).add(vLook.x), round.mul(0.5))).toVar();
     const glass = mix(mix(two, one, smoothstep(2.2, 0.2, vTurns.add(cloud.r.sub(0.5).mul(1.6)))), pearl, threads.mul(0.75)).mul(growth.mul(0.22).add(0.86)).toVar();
     // The lamp sits deep in the coil: brightest where the glass is looked straight through.
-    const deep = edge.oneMinus().pow(2.4).mul(smoothstep(0.1, 1.5, vTurns).mul(0.55).add(0.45)).mul(cloud.g.mul(0.6).add(0.7)).toVar(), breath = sin(time.mul(0.75).add(vLook.x.mul(43))).mul(0.22).add(0.78);
+    const deep = edge.oneMinus().max(0).pow(2.4).mul(smoothstep(0.1, 1.5, vTurns).mul(0.55).add(0.45)).mul(cloud.g.mul(0.6).add(0.7)).toVar(), breath = sin(time.mul(0.75).add(vLook.x.mul(43))).mul(0.22).add(0.78);
 
     const moist = texture(noise, p.xz.mul(2.3).add(p.y)).toVar(), skirt = mix(colour(S.skin), one, 0.35), hide = mix(mix(colour(S.skinDark), colour(S.skin), smoothstep(0.35, 0.65, moist.g.add(p.y.mul(0.5)))), skirt.mul(1.25), round.mul(0.8)).toVar();
     hide.mulAssign(smoothstep(0.55, 0.75, moist.b).mul(0.35).oneMinus());

@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 15 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 16 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -29,10 +29,10 @@ The sound starts when you enter. Headphones are worth it.
 
 | Key | What it does |
 |---|---|
-| `W` `A` `S` `D` or arrow keys | Walk |
+| `W` `A` `S` `D` or arrow keys | Walk; under water, swim where you look |
 | Mouse | Look around |
 | `Shift` | Walk faster |
-| `C` or `Space` | Sit down and be still; any step stands you up again |
+| `C` or `Space` | Sit down and be still; any step stands you up again. In deep water, slip under; hold it down there to rise |
 | `H` | Hum; hold it, and look up or down for higher and lower notes |
 | `E` or left click | Touch what is close, catch, plant or throw a seed, climb on, get off |
 | `P` | Photo mode |
@@ -44,7 +44,7 @@ The sound starts when you enter. Headphones are worth it.
 | `F3` or `` ` `` | Statistics |
 | `Esc` | Free the mouse and open the menu |
 
-With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, `Y` opens photo mode, `View` opens the journal or keeps a picture in it, and left and right on the direction pad change the time.
+With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, slips under water and rises again, `Y` opens photo mode, `View` opens the journal or keeps a picture in it, and left and right on the direction pad change the time.
 
 You can change all keys in the settings, along with the volumes, walking speed, mouse and gamepad sensitivity, field of view, reduced motion and weather.
 
@@ -53,11 +53,20 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **The terraces:** the great fan tree, pools and waterfalls, and the grazers. They walk away from people in a hurry. Sit still, and the young one may come to see who you are.
 - **The floating garden:** follow the bridge of roots. A great sky ray circles out there. Sit still or hum, and it comes to the edge and lets you ride around the whole canyon.
 - **The Lowfen:** a wetland with lantern trees, floating pads that ring under your feet, and long-legged mist-striders.
+- **The world under the water:** two ponds of the Lowfen are much deeper than they look.
 - **The Windmoor:** a windy heath with sail trees, tumblers and a circle of singing stones.
 - **A hidden cave:** it's behind one of the waterfalls.
 - **An old song:** five who live in the canyon each know a piece of it. Sit down with them and listen.
 - **A garden of your own:** plant a few seeds close together, go for a walk, and look at the ground when you come back.
 - **Rare days and nights:** every few days, the sky or the forest does something it usually doesn't. Nothing announces it, so look up now and then.
+
+### Under the water
+
+Wade into one of the deep ponds of the Lowfen and press `C`. You slip under and swim slowly wherever you look. There's no air to run out of, and you can come up again whenever you like.
+
+![A dark blue whale with a pale crescent moon behind its eye and rows of small lights along its side](docs/images/deep.jpg)
+
+A well leads down to a hall below the roots of an old tree, where bells answer when you hum. Small fish circle anyone who hangs still. Beyond the hall lies open water, and somebody very large lives there. A narrow passage comes up in another pond.
 
 ### The song of the forest
 
@@ -81,7 +90,7 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 38 pages for pictures, and a chapter for the song of the forest. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 47 pages for pictures, and a chapter for the song of the forest. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
@@ -93,7 +102,7 @@ Plants, stones and animals react when you touch them or hum. You can catch the s
 
 The game uses WebGPU, and WebGL 2 where WebGPU isn't available.
 
-On a Mac with an M2 Pro, in Chrome at 1920 × 1080 and Medium quality, it runs at 60 frames per second in all 17 test views. If it's slow on your computer, press `1` for Low quality. High quality is meant for strong graphics chips.
+On a Mac with an M2 Pro, in Chrome at 1920 × 1080 and Medium quality, it runs at 60 frames per second in all 22 test views. If it's slow on your computer, press `1` for Low quality. High quality is meant for strong graphics chips.
 
 It was developed in Chrome on macOS and has also been tried in Safari. It has not been tested on Windows or with a physical gamepad yet.
 
@@ -104,10 +113,10 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the development server |
-| `npm run build` | Checks the types and writes the finished game to `dist/` (about 74 MB) |
+| `npm run build` | Checks the types and writes the finished game to `dist/` (about 75 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 19 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 20 test suites; the others are listed in [package.json](package.json) |
 
 `dist/` contains only static files, so any web host can serve it, also from a subfolder. Whenever `main` changes, [page.yml](.github/workflows/page.yml) builds the game and puts it online as a GitHub page.
 
@@ -120,7 +129,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | [src/wildlife](src/wildlife) | Animals: how they look, move and behave |
 | [src/rendering](src/rendering) | Materials, light, sky, mist and picture effects |
 | [src/audio](src/audio) | Music and sounds, all made while you play |
-| [src/player](src/player) | Walking, sitting, humming, touching and riding |
+| [src/player](src/player) | Walking, swimming, sitting, humming, touching and riding |
 | [src/guide](src/guide) | The guided walk |
 | [src/journal](src/journal) | The field journal: its pages, sketches and how it recognises things |
 | [src/photo](src/photo), [src/ui](src/ui) | Photo mode, menus and settings |
@@ -133,12 +142,13 @@ The finished models and textures are in `public/assets`, so you only need this a
 
 | Command | Builds | Run it after |
 |---|---|---|
-| `npm run bake` | Land, cliffs, boulders and the rock of the cave | |
+| `npm run bake` | Land, cliffs, boulders, and the rock of the cave and of the rooms below the ponds | |
 | `npm run bake:islands` | Floating rocks, garden and root bridges | `bake` |
 | `npm run bake:water` | Pools, streams, waterfalls and mist | `bake`, `bake:islands` |
 | `npm run bake:forest` | Trees and plants | `bake` |
 | `npm run bake:animals` | Grazers | |
 | `npm run bake:cave` | What grows in the cave, such as crystals and roots | |
+| `npm run bake:deep` | What grows below the ponds, such as weed, bells and shelves | |
 
 `npm run assets:fetch` downloads the original surface textures from Poly Haven, and `npm run assets:encode` packs them for the game.
 

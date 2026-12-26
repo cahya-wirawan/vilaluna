@@ -9,6 +9,7 @@ import type { CaveLight } from './caveLight.ts';
 import { lightRings } from './lightRings.ts';
 import type { WaterShading } from './waterMaterials.ts';
 import { worldTime } from './worldTime.ts';
+import { hill } from './shared.ts';
 
 type Vec2 = Node<'vec2'>;
 type Vec3 = Node<'vec3'>;
@@ -40,7 +41,7 @@ export const createCrystalMaterial = (light: CaveLight, { noise }: Pick<WaterSha
     // Small ones have small flaws, or they would look like coloured paper.
     const fineness = float(0.3).div(vIn.x.add(0.06)).clamp(0.85, 3.2).toVar(), bent = v.negate().refract(n, float(1 / 1.5)).toVar(), inside = p.add(bent.mul(vIn.x.mul(1.1).add(0.01))).mul(fineness).toVar();
     const veil = (texture(noise, vec2(inside.x.add(inside.z).mul(1.3).add(own), inside.y.mul(0.55).add(own.mul(3)))) as unknown as Vec4).toVar(), fine = (texture(noise, inside.xz.mul(2.7).add(inside.y.mul(1.9))) as unknown as Vec4).a;
-    const cloud = smoothstep(0.35, 0.72, veil.g.mul(0.6).add(fine.mul(0.4))).toVar(), rim = facing.oneMinus().pow(2.5).toVar(), foot = smoothstep(0, 0.3, vIn.z).mul(0.75).add(0.25);
+    const cloud = smoothstep(0.35, 0.72, veil.g.mul(0.6).add(fine.mul(0.4))).toVar(), rim = facing.oneMinus().max(0).pow(2.5).toVar(), foot = smoothstep(0, 0.3, vIn.z).mul(0.75).add(0.25);
     const facet = dot(n, vec3(0.45, 0.75, 0.38)).mul(0.6).add(0.72), near = vMore.y.min(vMore.z).toVar(), line = smoothstep(near.fwidth().mul(1.5).add(0.05), 0, near).mul(near.fwidth().mul(-5).add(1).clamp(0, 1)).toVar();
     const glow = level.mul(foot).mul(facet.mul(cloud.mul(1.35).add(0.28).add(rim.mul(1.1))).add(line.mul(0.75))).toVar();
     const lit = hue.mul(glow).add(vec3(1).mul(glow.mul(glow).mul(0.16))).mul(C.crystal).toVar();
@@ -63,7 +64,7 @@ export const createCaveRootMaterial = (light: CaveLight, { noise }: Pick<WaterSh
     // Sap: narrow veins that wind around the root, with slow pulses in them.
     const wind = sin(at.x.add(at.y.mul(2.1)).add(grain.mul(5)).add(at.w.mul(2.3))).mul(0.5).add(0.5), vein = smoothstep(0.8, 0.985, wind).add(smoothstep(0.66, 0.8, bark.g).mul(0.25)).toVar();
     const fibre = smoothstep(0.32, 0.62, (texture(noise, vec2(at.x.mul(0.9).add(grain.mul(0.3)), at.y.mul(0.11).add(at.w))) as unknown as Vec4).a).mul(0.75).add(0.25);
-    const pulse = sin(at.y.mul(1.7).add(flow).add(at.w.mul(1.9))).mul(0.5).add(0.5).pow(3).toVar(), rim = dot(n, v).abs().oneMinus().pow(3);
+    const pulse = sin(at.y.mul(1.7).add(flow).add(at.w.mul(1.9))).mul(0.5).add(0.5).pow(3).toVar(), rim = dot(n, v).abs().oneMinus().max(0).pow(3);
     const sap = mix(tint(C.root), tint('#ff7c8c'), smoothstep(0.3, 0.8, at.w.mul(0.23).fract())).toVar();
     const lit = light.at(p, n, v, colour, float(C.gloss * 0.6)).add(sap.mul(vein.mul(fibre).mul(pulse.mul(1.5).add(0.18)).add(rim.mul(0.1))).mul(awake.mul(1.7).add(0.3)).mul(C.roots)).toVar();
     lit.addAssign(lightRings.at(p).mul(vein.mul(0.8).add(0.1)));
@@ -81,7 +82,7 @@ export const createCavePoolMaterial = (light: CaveLight, { noise, ripples, refle
     const slope = a.xy.add(b.xy).sub(1).mul(0.035).toVar(), crest = float(0).toVar();
     for (let i = 0; i < ringCount; i++) {
       const ring = rings.element(int(i)) as unknown as Vec4, away = at.sub(ring.xy).toVar(), d = away.length().max(0.02).toVar(), age = clock.sub(ring.z).max(0).toVar(), front = d.sub(age.mul(0.85)).toVar();
-      const wave = sin(front.mul(15)).mul(exp(front.div(age.mul(0.16).add(0.2)).pow(2).negate())).mul(exp(age.mul(-0.6))).mul(ring.w.max(0)).toVar();
+      const wave = sin(front.mul(15)).mul(hill(front.div(age.mul(0.16).add(0.2)))).mul(exp(age.mul(-0.6))).mul(ring.w.max(0)).toVar();
       slope.addAssign(away.div(d).mul(wave).mul(CONFIG.water.rings * 0.8));
       crest.addAssign(wave.max(0).pow(2));
     }

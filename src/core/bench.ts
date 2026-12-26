@@ -24,7 +24,7 @@ export const createBench = (o: {
     since = now;
     warm = false;
     const v = views[index];
-    if (v) return o.player.place(v.x, v.z, v.yawDeg, v.pitchDeg, v.aloft);
+    if (v) return v.y === undefined ? o.player.place(v.x, v.z, v.yawDeg, v.pitchDeg, v.aloft) : o.player.plunge(v.x, v.y, v.z, v.yawDeg, v.pitchDeg);
     const report = { tag: o.tag, userAgent: navigator.userAgent, ...o.info(), views: rows };
     const table = rows.map((r) => `${String(r.name).padEnd(15)}${[r.fps, r.low, r.gpuMs ?? 'n/a', r.cpuMs, r.drawCalls, r.triangles, r.viewDrawCalls, r.viewTriangles].map((x) => String(x).padStart(11)).join('')}`);
     const pre = document.createElement('pre');

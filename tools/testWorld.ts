@@ -6,7 +6,7 @@ import type { Node } from '@gltf-transform/core';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { CONFIG } from '../src/config.ts';
 import type { CavePlan } from '../src/world/cavePlan.ts';
-import { addCave, addGarden, addPoolFloors, addRock, addTrunks, gardenPlants } from '../src/world/colliders.ts';
+import { addCave, addDeep, addGarden, addPoolFloors, addRock, addTrunks, gardenPlants } from '../src/world/colliders.ts';
 import type { ForestPlan } from '../src/world/forestPlan.ts';
 import type { GardenPlan } from '../src/world/garden.ts';
 import { Land } from '../src/world/land.ts';
@@ -36,6 +36,7 @@ export const cave = JSON.parse(await readFile(ASSETS + 'cave.json', 'utf8')) as 
   const nodes = (await io.read(ASSETS + 'cave.glb')).getRoot().listNodes();
   addCave(physics, ['entry_lod0', 'hall_lod0'].map((name) => solid(nodes.find((n) => n.getName() === name)!)), cave);
 }
+addDeep(physics, (await io.read(ASSETS + 'deep.glb')).getRoot().listNodes().filter((n) => n.getMesh()).map(solid));
 export const { rocks } = JSON.parse(await readFile(ASSETS + 'rocks.json', 'utf8')) as { rocks: RockRow[] };
 export const plan = JSON.parse(await readFile(ASSETS + 'forest.json', 'utf8')) as ForestPlan;
 /** How high each shape of boulder reaches. */

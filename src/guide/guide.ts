@@ -17,7 +17,7 @@ import type { Interface } from '../ui/interface.ts';
 import type { Spot } from '../wildlife/paths.ts';
 import type { Wonder } from '../world/wonders.ts';
 import type { World } from '../world/world.ts';
-import { distanceTo, isPlace, lookOf, rideOn, Way, wrapAngle, type Gaze } from './steps.ts';
+import { distanceTo, isPlace, lookOf, rideOn, swimOn, Way, wrapAngle, type Gaze } from './steps.ts';
 
 const G = CONFIG.guide;
 
@@ -411,6 +411,31 @@ export class Guide implements Pilot {
     this.check(`the way to ${end.x.toFixed(1)}, ${end.z.toFixed(1)} was blocked at ${this.feet.x.toFixed(1)}, ${this.feet.z.toFixed(1)}`, false);
     yield* this.behind(() => this.stand(end, start, o.onto));
     return false;
+  }
+
+  /** Swims from place to place below the surface, looking where it goes or at something else. */
+  *swim(points: readonly { x: number; y: number; z: number }[], o: { look?: Target; pace?: number; near?: number; until?: () => boolean } = {}): Act<boolean> {
+    const { player, camera } = this.game, S = CONFIG.diving, { near = 0.45, pace = 1 } = o, end = points[points.length - 1], from = points[points.length - 2] ?? { ...camera.position }, eye = camera.position, far = (p: { x: number; y: number; z: number }) => Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
+    const jump = () => { const l = lookOf(end, from); player.plunge(end.x, end.y, end.z, (l.yaw * 180) / Math.PI, (l.pitch * 90) / Math.PI); };
+    if (this.plain) { if (far(end) > near + 0.4) yield* this.behind(jump); if (o.look) this.look(o.look); return true; }
+    let since = 0;
+    if (o.look) this.look(o.look);
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i], last = i === points.length - 1;
+      for (let idle = 0, best = far(p); far(p) > (last ? near : 1.1); yield) {
+        if (o.until?.()) return true;
+        since += this.dt;
+        if (!o.look) { const next = points[i + 1], k = next ? Math.max(0, 1 - far(p) / 4) : 0; if (far(p) > 1.2 || next) this.gaze = next ? { x: p.x + (next.x - p.x) * k, y: p.y + (next.y - p.y) * k, z: p.z + (next.z - p.z) * k } : p; }
+        const { yaw, pitch } = player.look;
+        swimOn(this, eye, p, { yaw, pitch }, pace * Math.min(1, 0.2 + since / 1.2) * (last ? Math.min(1, 0.2 + far(p) / 1.6) : 1), S.speed * settings.values.speed, S.rise);
+        if (far(p) < best - 0.1) { best = far(p); idle = 0; } else idle += this.dt;
+        if (idle < 5) continue;
+        this.check(`the way through the water to ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)} was blocked`, false);
+        yield* this.behind(jump);
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Goes on somewhere else, with everything as it is. */

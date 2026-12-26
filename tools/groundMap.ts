@@ -2,6 +2,8 @@
 import { NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
+import { DEEP_LEVEL, mouthDepth } from '../src/world/deepShape.ts';
+import { baseHeight } from '../src/world/terrainShape.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -49,7 +51,17 @@ export class GroundMap {
         }
       }
     }
+    map.close();
     return map;
+  }
+
+  /** Where the water goes further down than a pond is deep, the map keeps the bed that the pond would have. */
+  private close(): void {
+    for (let k = 0; k < this.nz; k++) for (let i = 0; i < this.nx; i++) {
+      const x = this.x0 + (i + 0.5) * this.cell, z = this.z0 + (k + 0.5) * this.cell, o = k * this.nx + i;
+      if (mouthDepth(x, z) === 0 && !(this.y[o] === -99 && mouthDepth(x + 0.5, z) + mouthDepth(x - 0.5, z) + mouthDepth(x, z + 0.5) + mouthDepth(x, z - 0.5) > 0)) continue;
+      this.y[o] = Math.min(DEEP_LEVEL, baseHeight(x, z)); this.up[o] = 1; this.sky[o] = 0.8; this.crust[o] = 0; this.damp[o] = 1; this.worn[o] = 0;
+    }
   }
 
   /** Bilinear lookup in one of the grids. */

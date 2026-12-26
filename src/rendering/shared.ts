@@ -1,5 +1,5 @@
 import type { Node } from 'three/webgpu';
-import { int, Loop, renderGroup, uniform, uniformArray } from 'three/tsl';
+import { exp, int, Loop, renderGroup, uniform, uniformArray } from 'three/tsl';
 
 /**
  * A list of numbers that is the same for everything in a picture. By default Three.js gives every object a copy of its own
@@ -22,3 +22,6 @@ export const each = (count: Node<'int'>, body: (i: Node<'int'>) => void): void =
 
 /** The number of entries up to the last one that is still going on. */
 export const upTo = <T>(list: readonly T[], going: (entry: T, index: number) => boolean): number => list.reduce((most, entry, i) => (going(entry, i) ? i + 1 : most), 0);
+
+/** 1 at zero, and a soft fall to both sides. `pow(x, 2)` is not defined below zero: some graphics cards then answer with nonsense. */
+export const hill = (x: Node<'float'>): Node<'float'> => exp(x.mul(x).negate());

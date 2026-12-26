@@ -1,10 +1,10 @@
 import { CONFIG } from '../config.ts';
 
 const A = CONFIG.audio;
-export type Bus = 'music' | 'nature' | 'animals' | 'voice' | 'cave';
+export type Bus = 'music' | 'nature' | 'animals' | 'voice' | 'cave' | 'deep';
 export type Place = { x: number; y: number; z: number };
 
-/** The mixing desk: five buses, a shared canyon echo, another one for the cave, and a limiter at the end. All sound is made here, nothing is loaded. */
+/** The mixing desk: six buses, a shared canyon echo, another one for the cave, and a limiter at the end. All sound is made here, nothing is loaded. */
 export class Engine {
   readonly ctx: BaseAudioContext;
   readonly noise: Record<'white' | 'pink' | 'brown', AudioBuffer>;
@@ -17,7 +17,9 @@ export class Engine {
   private readonly echo: GainNode;
   /** The hidden cave: a long, dense echo of its own, and a door that shuts the outside out. */
   private readonly cave: { echo: GainNode; door: BiquadFilterNode; outside: GainNode; music: GainNode };
-  /** 0 outside, 1 deep in the cave. */
+  /** What water takes away from music and voices. */
+  private readonly water: { music: BiquadFilterNode; voice: BiquadFilterNode };
+  /** 0 outside, 1 deep in the cave or below the surface. */
   private indoors = 0;
 
   constructor(ctx: BaseAudioContext) {
@@ -38,16 +40,19 @@ export class Engine {
     this.cave = { echo: gain(0), door: new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 19000, Q: 0.3 }), outside: gain(1), music: gain(1) };
     rock.connect(dome).connect(this.cave.echo).connect(this.shelf);
     this.cave.door.connect(this.cave.outside).connect(this.veil);
-    this.cave.music.connect(this.shelf);
+    const open = () => new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 19000, Q: 0.3 });
+    this.water = { music: open(), voice: open() };
+    this.cave.music.connect(this.water.music).connect(this.shelf);
+    this.water.voice.connect(this.shelf);
     const make = (name: Bus, send: number, through: AudioNode) => {
       const fader = gain(1), bus = gain(1), away = gain(send);
       bus.connect(fader).connect(through);
       fader.connect(away).connect(input);
-      if (name === 'voice' || name === 'cave') fader.connect(gain(name === 'cave' ? 0.9 : 0.75)).connect(rock);
+      if (name === 'voice' || name === 'cave' || name === 'deep') fader.connect(gain(name === 'voice' ? 0.75 : 0.9)).connect(rock);
       return [name, bus, fader] as const;
     };
     this.veil.connect(this.shelf);
-    const all = [make('music', 0.5, this.cave.music), make('nature', 0.07, this.cave.door), make('animals', 0.34, this.cave.door), make('voice', 0.6, this.shelf), make('cave', 0, this.shelf)];
+    const all = [make('music', 0.5, this.cave.music), make('nature', 0.07, this.cave.door), make('animals', 0.34, this.cave.door), make('voice', 0.6, this.water.voice), make('cave', 0, this.shelf), make('deep', 0, this.shelf)];
     this.bus = Object.fromEntries(all.map(([n, b]) => [n, b])) as Record<Bus, GainNode>;
     this.fader = Object.fromEntries(all.map(([n, , f]) => [n, f])) as Record<Bus, GainNode>;
   }
@@ -68,6 +73,7 @@ export class Engine {
     this.to(this.fader.nature.gain, v.nature * v.nature, 0.05);
     this.to(this.fader.animals.gain, v.animals * v.animals, 0.05);
     this.to(this.fader.cave.gain, v.nature * v.nature, 0.05);
+    this.to(this.fader.deep.gain, v.animals * v.animals, 0.05);
   }
 
   /** Softer behind menus. */
@@ -82,14 +88,19 @@ export class Engine {
     this.to(this.echo.gain, A.echo.level * (1 + still * A.still.echo) * (1 - this.indoors), 0.4);
   }
 
-  /** In the cave the canyon falls silent behind the rock, and every sound rings on for seconds. `share`: 0 outside, 1 deep inside. */
-  enclose(share: number): void {
-    const C = A.cave;
-    this.indoors = share;
-    this.to(this.cave.echo.gain, C.echo * share, 0.5);
-    this.to(this.cave.door.frequency, 19000 * (420 / 19000) ** share, 0.4);
-    this.to(this.cave.outside.gain, 1 + (C.outside - 1) * share, 0.4);
-    this.to(this.cave.music.gain, 1 + (C.music - 1) * share, 0.9);
+  /**
+   * In the cave the canyon falls silent behind the rock, and every sound rings on for seconds. `share`: 0 outside, 1 deep inside.
+   * Below the surface of a pool everything from above gets soft and dull, all at once. `under`: 1 there. `far`: how far down, 0..1.
+   */
+  enclose(share: number, under = 0, far = 0): void {
+    const C = A.cave, W = A.deep, quick = under || this.indoors === 1 ? 0.09 : 0.4, dull = (to: number, k: number) => 19000 * (to / 19000) ** k;
+    this.indoors = Math.max(share, under);
+    this.to(this.cave.echo.gain, Math.max(C.echo * share, under * (W.echo[0] + (W.echo[1] - W.echo[0]) * far)), 0.5);
+    this.to(this.cave.door.frequency, Math.min(dull(420, share), dull(W.highs.outside, under)), quick);
+    this.to(this.cave.outside.gain, (1 + (C.outside - 1) * share) * (1 + (W.outside * (1 - 0.75 * far) - 1) * under), quick);
+    this.to(this.cave.music.gain, (1 + (C.music - 1) * share) * (1 + (W.music - 1) * under), 0.9);
+    this.to(this.water.music.frequency, dull(W.highs.music, under), quick);
+    this.to(this.water.voice.frequency, dull(W.highs.voice, under), quick);
   }
 
   listen(at: Place, ahead: Place): void {

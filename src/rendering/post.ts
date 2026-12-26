@@ -9,6 +9,8 @@ import type { Atmosphere } from './atmosphere.ts';
 import type { LightWaves } from './lightWaves.ts';
 import { mapUv } from './mapUv.ts';
 import type { Sun } from './sun.ts';
+import type { Underwater } from './underwater.ts';
+import { hill } from './shared.ts';
 
 type Vec2 = Node<'vec2'>;
 type Vec3 = Node<'vec3'>;
@@ -24,6 +26,8 @@ export interface PostSources {
   noise: DataTexture;
   /** From tools/bake-water.ts: R ground height, G mist, B its thickness, A spray. */
   mist: DataTexture;
+  /** What it looks like from within the water. */
+  underwater: Underwater;
 }
 
 /**
@@ -84,7 +88,7 @@ export class Post {
 
   private graph(): Vec4 {
     const scene = this.scenePass.getTextureNode('output'), viewZ = this.scenePass.getViewZNode() as unknown as Float;
-    const { atmosphere, waves } = this.sources, texel = this.texel;
+    const { atmosphere, waves, underwater } = this.sources, texel = this.texel;
     const at = uv();
     const point = (q: Vec2, depth: Float) => vec3(q.x.mul(2).sub(1).mul(this.lens.x), q.y.mul(-2).add(1).mul(this.lens.y), -1).mul(depth);
 
@@ -150,12 +154,29 @@ export class Post {
         lamps.mulAssign(CONFIG.waves.mist / 3);
       });
       const rim = smoothstep(0.32, 0.95, at.sub(0.5).mul(vec2(1.25, 1.1)).length().mul(1.35)).mul(this.stillness).mul(CONFIG.stillness.vignette).oneMinus();
-      return vec4(colour.mul(layer.a).add(atmosphere.lampColour.mul(layer.r)).add(shade.add(lamps).mul(layer.g)).add((glow as unknown as Vec4).rgb).mul(rim), 1);
+      const seen = colour.mul(layer.a).add(atmosphere.lampColour.mul(layer.r)).add(shade.add(lamps).mul(layer.g)).toVar();
+      If(atmosphere.under.greaterThan(0.5), () => {
+        const ray = this.view.mul(vec4(point(at, float(1)), 0)).xyz.toVar(), long = ray.length().toVar(), dir = ray.div(long).toVar(), range = depth.mul(long).toVar(), p = this.eye.add(dir.mul(range)).toVar();
+        // While the eyes pass the surface, a part of the picture is still in the air. The border is where the front of the lens meets the water.
+        const front = this.eye.add(ray.mul(CONFIG.camera.near)).toVar(), wave = front.x.mul(21).add(this.clock.mul(2.1)).sin().add(front.z.mul(17).sub(this.clock.mul(1.7)).sin()).mul(0.0022), off = underwater.level.add(wave).sub(front.y).toVar();
+        const wet = smoothstep(-0.0008, 0.0008, off).toVar();
+        // On the bed of the ponds lie webs of light. The rock of the deep has worked out its own.
+        const bed = smoothstep(CONFIG.world.deep.seam - 2.6, CONFIG.world.deep.seam, p.y).mul(smoothstep(0.03, 0.25, underwater.level.sub(p.y))).toVar(), below = colour.toVar();
+        If(bed.greaterThan(0.01), () => { below.mulAssign(underwater.web(underwater.spot(p), underwater.level.sub(p.y)).sub(0.42).mul(bed).mul(0.8).mul(atmosphere.daylight.min(1)).add(1).max(0.55)); });
+        const middle = this.eye.add(dir.mul(range.mul(0.5).min(7))).toVar(), tint = underwater.tint(middle).toVar(), D = CONFIG.deep;
+        const toSun = dot(dir, underwater.toward).max(0).toVar(), beams = (underwater.sun as unknown as Vec3).mul(mix(vec3(0.8, 1, 0.92), tint, 0.6)).mul(underwater.left(underwater.level.sub(middle.y))).mul(toSun.pow(6).mul(0.9).add(toSun.pow(2).mul(0.35)).add(0.4)).mul(D.beams);
+        const water = below.mul(underwater.left(range)).mul(layer.a).add(beams.mul(layer.r)).add(tint.mul(underwater.glow).mul(D.haze).mul(layer.g)).toVar();
+        water.addAssign(underwater.lamps.halo(this.eye, dir, range).mul(D.halo));
+        seen.assign(mix(colour.mul(layer.b), water, wet));
+        // A dark, bright-edged line where the water touches the lens.
+        seen.mulAssign(hill(off.div(0.0032)).mul(0.55).oneMinus());
+      });
+      return vec4(seen.add((glow as unknown as Vec4).rgb).mul(rim), 1);
     })();
   }
 
   private airNode(depthAt: (q: Vec2) => Float, point: (q: Vec2, depth: Float) => Vec3): Vec4 {
-    const { atmosphere, noise, mist, sun } = this.sources, O = P.occlusion, texel = this.texel, clock = this.clock;
+    const { atmosphere, noise, mist, sun, underwater } = this.sources, O = P.occlusion, texel = this.texel, clock = this.clock;
     const maps = sun.maps.map(({ shadow, until }) => ({ map: shadow.map!.depthTexture!, matrix: uniform(shadow.matrix), until }));
 
     /** 1 in sunlight, 0 in shadow. One sample per step is plenty, the blur does the rest. */
@@ -199,7 +220,7 @@ export class Post {
       const through = float(1).toVar(), bright = float(0).toVar(), dim = float(0).toVar(), beams = float(0).toVar(), shaded = float(0).toVar(), steps = quality.mistSteps, before = float(0).toVar();
       const toSun = dot(dir, atmosphere.lampDirection).max(0).toVar(), phase = toSun.pow(8).mul(0.75).add(toSun.pow(2).mul(0.2)).add(0.085).toVar();
       const cosine = depth.div(length).toVar();
-      If(atmosphere.enclosed.lessThan(0.5), () => { for (let i = 0; i < steps; i++) {
+      If(atmosphere.enclosed.lessThan(0.5).and(atmosphere.under.lessThan(0.5)), () => { for (let i = 0; i < steps; i++) {
         // Short steps close by, longer ones further out.
         const t = grain.add(i).div(steps).pow(1.7).mul(end).toVar(), span = float((i + 1) / steps).pow(1.7).mul(end).sub(before).toVar();
         before.addAssign(span);
@@ -222,7 +243,24 @@ export class Post {
       // Sunlit air only stands out where part of the way lies in shade. In the open it is simply haze, and the deep
       // shadow of a floating rock stays dark.
       const share = shaded.div(end).toVar(), shafts = beams.mul(M.shafts).mul(smoothstep(0.08, 0.6, share)).mul(smoothstep(0.55, 0.95, share).mul(0.6).oneMinus()).min(0.5);
-      return vec4(bright.add(shafts).mul(phase), dim, open, through);
+      const result = vec4(bright.add(shafts).mul(phase), dim, open, through).toVar();
+      // In the water: sunbeams below the wells and between the leaves on the ponds, and the light of the water itself.
+      If(atmosphere.under.greaterThan(0.5), () => {
+        const far = length.min(42).toVar(), rays = underwater.shafts(this.eye, dir, far, grain, Math.max(8, steps)).toVar(), water = float(0).toVar(), S = CONFIG.deep.scatter;
+        for (let i = 0; i < 6; i++) {
+          const t = grain.add(i).div(6).pow(1.4).mul(far).toVar(), span = far.mul(((i + 1) / 6) ** 1.4 - (i / 6) ** 1.4);
+          water.addAssign(underwater.haze(this.eye.add(dir.mul(t))).mul(exp(t.mul(-S))).mul(span).mul(S));
+        }
+        If(atmosphere.enclosed.lessThan(0.5).and(this.eye.y.greaterThan(CONFIG.world.deep.seam - 1)), () => {
+          const end = far.min(16).toVar();
+          for (let i = 0; i < 7; i++) {
+            const t = grain.add(i).div(7).mul(end).toVar(), q = this.eye.add(dir.mul(t)).toVar(), high = smoothstep(CONFIG.world.deep.seam - 1, CONFIG.world.deep.seam, q.y);
+            rays.addAssign(lit(q, t.mul(cosine)).mul(high).mul(underwater.web(underwater.spot(q), float(6)).mul(0.9).add(0.25)).mul(exp(t.mul(-S))).mul(end.div(7)).mul(0.45));
+          }
+        });
+        result.assign(vec4(rays, water, open, exp(length.mul(-S))));
+      });
+      return result;
     })();
   }
 }

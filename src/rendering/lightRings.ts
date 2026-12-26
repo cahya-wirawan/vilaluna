@@ -2,7 +2,7 @@ import { Color, Vector4, type Node } from 'three/webgpu';
 import { exp, float, Fn, smoothstep, vec3 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import { worldTime } from './worldTime.ts';
-import { each, sharedArray, sharedCount, upTo } from './shared.ts';
+import { each, hill, sharedArray, sharedCount, upTo } from './shared.ts';
 
 type Vec3 = Node<'vec3'>;
 type Vec4 = Node<'vec4'>;
@@ -39,7 +39,7 @@ class LightRings {
       each(this.count, (i) => {
         const place = this.placeNodes.element(i) as unknown as Vec4, look = this.lookNodes.element(i) as unknown as Vec4;
         const d = p.sub(place.xyz).length().toVar(), late = worldTime.sub(place.w).sub(d.div(R.speed)).toVar(); // seconds since the ring came by
-        const light = late.lessThan(0).select(exp(late.mul(R.speed / R.width).pow(2).negate()), exp(late.div(-R.trail)).mul(0.75).add(exp(late.mul(R.speed / R.width).pow(2).negate()).mul(0.25)));
+        const light = late.lessThan(0).select(hill(late.mul(R.speed / R.width)), exp(late.div(-R.trail)).mul(0.75).add(hill(late.mul(R.speed / R.width)).mul(0.25)));
         sum.addAssign(look.xyz.mul(light).mul(smoothstep(look.w, look.w.mul(0.3), d)).mul(smoothstep(0, 0.25, worldTime.sub(place.w).add(float(0.05)))));
       });
       return sum;

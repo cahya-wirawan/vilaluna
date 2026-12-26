@@ -40,6 +40,8 @@ export class Atmosphere {
   readonly overcast = uniform(0);
   /** 1 deep in the cave, where neither mist nor sunbeams reach. */
   readonly enclosed = uniform(0);
+  /** 1 while the eyes, or a part of the picture, are below the surface of a pool. */
+  readonly under = uniform(0);
   readonly starFrame = uniform(new Matrix3());
   readonly planetDirection = uniform(direction(CONFIG.sky.planet.azimuthDeg, CONFIG.sky.planet.elevationDeg));
   readonly planetGlow = uniform(new Color());
@@ -69,8 +71,8 @@ export class Atmosphere {
   readonly radiance = Fn(([dir]: [Vec3]) => {
     const up = dir.y.max(0).toVar();
     const toSun = dot(dir, this.sunDirection).max(0).toVar();
-    const low = up.oneMinus().pow(2.4).toVar();
-    const base = mix(mix(this.zenith, this.middle, low), this.horizon, up.oneMinus().pow(8));
+    const low = up.oneMinus().max(0).pow(2.4).toVar();
+    const base = mix(mix(this.zenith, this.middle, low), this.horizon, up.oneMinus().max(0).pow(8));
     const halo = toSun.pow(6).mul(0.22).add(toSun.pow(48).mul(0.4).add(toSun.pow(400).mul(1.2)).mul(this.sunlight));
     // At night the planet lights the air around it.
     const near = this.planetGlow.mul(dot(dir, this.planetDirection).max(0).pow(7)).mul(low.mul(0.5).add(0.5));
@@ -92,7 +94,7 @@ export class Atmosphere {
         return density.mul(exp(y0.negate().min(3))).mul(slope).mul(distance);
       };
       const depth = layer(this.airDensity, 0, H.air.falloff).add(layer(this.mistDensity, H.mist.level, H.mist.falloff));
-      const amount = exp(depth.negate()).oneMinus().min(H.maxOpacity);
+      const amount = exp(depth.negate()).oneMinus().min(H.maxOpacity).mul(this.under.oneMinus()); // water has a haze of its own, see underwater.ts
       const colour = this.radiance(vec3(dir.x, dir.y.max(0).add(0.04), dir.z).normalize());
       return vec4(mix(output.rgb, colour, amount), output.a);
     })();

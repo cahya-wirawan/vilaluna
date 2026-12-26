@@ -2,6 +2,7 @@
 // everything that asks for "the ground at this place" has to say how high up it is.
 import type { GardenMap } from '../rendering/gardenMap.ts';
 import { inCave } from './caveShape.ts';
+import { inDeep } from './deepShape.ts';
 import type { TreeRow } from './islands.ts';
 import type { Land } from './land.ts';
 import type { Physics } from './physics.ts';
@@ -49,9 +50,9 @@ export class Garden {
     return this.plan.path.some(([px, py, pz]) => Math.abs(y - py) < 1.2 && Math.hypot(x - px, z - pz) < 1.6);
   }
 
-  /** Whether someone stands in the cave below the land. */
+  /** Whether someone is in the cave below the land, or in the water below the fen. */
   below({ x, y, z }: Place): boolean {
-    return inCave(x, y + 0.4, z);
+    return inCave(x, y + 0.4, z) || inDeep(x, y + 0.4, z);
   }
 
   /** Whether someone is anywhere but on the land itself. */

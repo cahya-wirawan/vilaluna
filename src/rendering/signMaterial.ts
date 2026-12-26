@@ -41,7 +41,7 @@ export const createSignMaterial = ({ atmosphere, waves, wind, noise }: AnimalSha
       .add(glass.mul(pearl).mul(0.35)).add(mix(hay.mul(0.7), hay, chance).mul(straw)).add(foliage.mul(leaf)).add(blossom.mul(petal)).add(vec3(0.012, 0.016, 0.012).mul(dark)).toVar();
     outFilm.assign(foliage.mul(leaf).mul(0.9).add(blossom.mul(petal)).add(cream.mul(silk).mul(0.7)).add(glass.mul(pearl)).add(pale.mul(down).mul(0.35)).add(wing.mul(dust).mul(0.8)));
     // At night most of it glimmers a little, and slowly.
-    const night = atmosphere.stars.toVar(), breath = sin(time.mul(0.7).add(chance.mul(29))).mul(0.2).add(0.8).toVar(), deep = edge.oneMinus().pow(2).toVar(), rimmed = smoothstep(1, 0.55, across.abs());
+    const night = atmosphere.stars.toVar(), breath = sin(time.mul(0.7).add(chance.mul(29))).mul(0.2).add(0.8).toVar(), deep = edge.oneMinus().max(0).pow(2).toVar(), rimmed = smoothstep(1, 0.55, across.abs());
     outGlow.assign(mint.mul(print).mul(smoothstep(1, 0.2, along)).mul(night).mul(0.16));
     outGlow.addAssign(mix(mint, silver, 0.4).mul(slime).mul(rimmed).mul(night.mul(0.28).add(atmosphere.brightness.mul(edge.pow(3)).mul(0.35))).mul(grain.g.mul(0.9).add(0.4)));
     outGlow.addAssign(wing.mul(dust).mul(night.mul(0.3).mul(breath).add(shimmer.pow(4).mul(atmosphere.brightness).mul(0.25))));

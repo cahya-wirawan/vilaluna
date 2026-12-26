@@ -34,6 +34,10 @@ import { Guests } from './guests.ts';
 import { flowersOf, touchable, waveTrees, type Flower, type ForestPlan, type Plant } from './forestPlan.ts';
 import { LivingFloor } from './floor.ts';
 import { Cave } from './cave.ts';
+import { Deep } from './deep.ts';
+import type { DeepPlan } from './deepPlan.ts';
+import { DEEP_LEVEL, deepAlong, inDeep, inWell } from './deepShape.ts';
+import { Underwater } from '../rendering/underwater.ts';
 import type { CavePlan } from './cavePlan.ts';
 import { caveFloor } from './caveShape.ts';
 import { collisionMesh } from './geometry.ts';
@@ -48,7 +52,7 @@ import { Rocks, type RockRow } from './rocks.ts';
 import { SingingStones } from './singingStones.ts';
 import { addStones, stoneBodies, stoneSpots } from './stoneCircle.ts';
 import { Terrain } from './terrain.ts';
-import { addCave, addGarden, addPoolFloors, addTrunks, gardenPlants } from './colliders.ts';
+import { addCave, addDeep, addGarden, addPoolFloors, addTrunks, gardenPlants } from './colliders.ts';
 import { Water, type FallRow } from './water.ts';
 import { Wonders } from './wonders.ts';
 import { storeyAloft } from '../wildlife/company.ts';
@@ -71,6 +75,8 @@ interface Assets {
   grazer: GLTF;
   cave: GLTF;
   cavePlan: CavePlan;
+  deep: GLTF;
+  deepPlan: DeepPlan;
 }
 
 /** Lifts a light in the sky by up to so many degrees. Close to the horizon it stays where it is, as sunrise and sunset should. */
@@ -117,6 +123,11 @@ export class World {
   readonly garden: Garden;
   /** The hidden cave behind the fall. */
   readonly cave: Cave;
+  /** The world below the ponds of the fen, and what all water looks like from within. */
+  readonly deep: Deep;
+  readonly underwater: Underwater;
+  /** Height of the surface above the camera, or null while it is in the air. */
+  submerged: number | null = null;
   readonly wildlife: Wildlife;
   readonly floor: LivingFloor;
   readonly noise: DataTexture;
@@ -169,6 +180,9 @@ export class World {
     this.islands = new Islands(assets.islands, assets.islandLeaves, assets.islandPlan, { ...ground, wind: this.wind });
     this.water = new Water(assets.water, assets.falls.falls, garden.pool, { atmosphere, waves, wind: this.wind, noise });
     this.cave = new Cave(assets.cave, assets.cavePlan, ground, this.water.shading);
+    this.underwater = new Underwater(atmosphere, this.water.shading);
+    this.water.openBelow(this.underwater);
+    this.deep = new Deep(assets.deep, assets.deepPlan, ground, this.underwater, this.water.shading.clock, physics);
     this.rain = new Rain(atmosphere, this.wind, field);
     this.motes = new Motes(atmosphere, this.wind, field, map);
     this.stones = new SingingStones(stoneSpots((x, z) => this.land.height(x, z)), ground);
@@ -210,13 +224,14 @@ export class World {
     addPoolFloors(physics);
     addRafts(physics);
     addCave(physics, ['entry_lod0', 'hall_lod0'].map((name) => collisionMesh(this.cave.group.getObjectByName(name === 'entry_lod0' ? 'cave_entry_0' : 'cave_hall') as Mesh)), assets.cavePlan);
+    addDeep(physics, this.deep.rock);
     addStones(physics, this.stones.spots);
     physics.addBoundary();
     physics.commit();
     this.scene.fogNode = this.atmosphere.fogNode();
     this.outdoors.name = 'outdoors';
     this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.stones.mesh, this.rain.mesh, this.songLights.far);
-    this.scene.add(this.outdoors, this.cave.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
+    this.scene.add(this.outdoors, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
     // The last one is the darkness of an eclipse.
     this.sky.bakeDay(renderer, this.scene, keyHours.length + 1, (i) => (i < keyHours.length ? this.lightFor(keyHours[i]) : this.lightFor(12.5, { low: 1, sunlight: 0, dark: 1 })));
     this.lightFor(this.clock.hour);
@@ -224,7 +239,7 @@ export class World {
   }
 
   static async load(renderer: WebGPURenderer, base: string, hour: number | undefined, onProgress: (share: number) => void): Promise<World> {
-    const total = LAYERS.length * 2 + 16;
+    const total = LAYERS.length * 2 + 18;
     let done = 0;
     const tick = () => onProgress(++done / total);
     const counted = async <T>(p: Promise<T>): Promise<T> => { const v = await p; tick(); return v; };
@@ -234,7 +249,7 @@ export class World {
       if (!r.ok) throw new Error(`${r.status} while loading ${file}`);
       return r;
     };
-    const [physics, terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, forest, plan, field, water, falls, mist, grazer, cave, cavePlan, textures] = await Promise.all([
+    const [physics, terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, forest, plan, field, water, falls, mist, grazer, cave, cavePlan, deep, deepPlan, textures] = await Promise.all([
       counted(Physics.create()),
       counted(gltf.loadAsync(`${base}assets/terrain.glb`)),
       counted(gltf.loadAsync(`${base}assets/rocks.glb`)),
@@ -251,9 +266,11 @@ export class World {
       counted(gltf.loadAsync(`${base}assets/grazer.glb`)),
       counted(gltf.loadAsync(`${base}assets/cave.glb`)),
       counted(get('cave.json').then((r) => r.json() as Promise<CavePlan>)),
+      counted(gltf.loadAsync(`${base}assets/deep.glb`)),
+      counted(get('deep.json').then((r) => r.json() as Promise<DeepPlan>)),
       loadGroundTextures(renderer, base, tick),
     ]);
-    return new World(renderer, physics, { terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, textures, forest, plan, field, water, falls, mist, grazer, cave, cavePlan }, hour);
+    return new World(renderer, physics, { terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, textures, forest, plan, field, water, falls, mist, grazer, cave, cavePlan, deep, deepPlan }, hour);
   }
 
   /** Leaves out small plants where the bridge grows out of the ground. */
@@ -287,7 +304,8 @@ export class World {
     A.lampDirection.value.normalize();
     this.scene.environmentIntensity = CONFIG.light.environment * light.ambient * (1 - R.sky * 0.6 * rain);
     // Eyes get used to the dark of the cave.
-    this.renderer.toneMappingExposure = (light.exposure + (CONFIG.cave.exposure - light.exposure) * this.cave.adapted) * this.exposure;
+    const used = light.exposure + (CONFIG.cave.exposure - light.exposure) * this.cave.adapted;
+    this.renderer.toneMappingExposure = (used + (CONFIG.deep.exposure - used) * this.deep.adapted) * this.exposure;
   }
 
   /** Shows everything, also what is seen only now and then, so that all of it is ready before it is needed. Returns how to undo that. */
@@ -376,9 +394,15 @@ export class World {
     return Math.min(1, this.light.waves);
   }
 
-  /** How much things that shine in the dark can be seen where the player is: like `night`, but it is always dark in the cave. */
+  /** How much things that shine in the dark can be seen where the player is: like `night`, but it is always dark in the cave, and far down in the water. */
   get dark(): number {
-    return this.cave.inside ? 1 : this.night;
+    return this.cave.inside ? 1 : this.deep.inside ? Math.max(this.night, this.deep.adapted) : this.night;
+  }
+
+  /** Someone in the water lets a few bubbles go. They rise to the surface, or to the rock above. */
+  bubble(at: { x: number; y: number; z: number }, count: number, spread?: number, size?: number): void {
+    if (this.submerged === null) return;
+    this.deep.plants.bubble(at, this.deep.inside ? Math.min(DEEP_LEVEL, deepAlong(at.x, at.y, at.z, 1)) : this.submerged, count, spread, size);
   }
 
   /** `ahead`: seconds that have passed besides, because the player turns the time ahead. */
@@ -399,7 +423,13 @@ export class World {
     this.wind.update();
     this.stones.update(dt);
     this.cave.update(camera.position, dt);
-    this.hideOutdoors(this.cave.deep);
+    const eye = camera.position;
+    this.submerged = inDeep(eye.x, eye.y, eye.z) || inWell(eye.x, eye.y, eye.z) ? DEEP_LEVEL : this.water.over(eye, this.land.height(eye.x, eye.z) - 0.1);
+    this.atmosphere.under.value = this.submerged === null ? 0 : 1;
+    if (this.submerged !== null) this.underwater.level.value = this.submerged;
+    const eyes = { x: feet.x, y: feet.y + feet.eye, z: feet.z };
+    this.deep.update(eye, this.frustum, this.submerged !== null, dt, inDeep(eyes.x, eyes.y, eyes.z) ? { ...eyes, speed: feet.speed, still: feet.sitting ? 1 : 0 } : null);
+    this.hideOutdoors(this.cave.deep || this.deep.hidden);
     if (dt > 0) this.step(feet);
     if (dt > 0) this.places.update(dt, feet);
     const { wonders } = this;
@@ -408,24 +438,26 @@ export class World {
     const { from, to, share } = between(this.clock.hour);
     if (wonders.dark > 0) this.sky.light(from, keyHours.length, wonders.dark);
     else this.sky.light(from, to, share);
-    if (dt > 0 && !this.cave.inside) this.falling.update(dt, wonders.shower, feet.yaw);
-    this.openNight.update(dt, Math.max(wonders.bloom, this.serenade), feet, this.cave.inside);
+    if (dt > 0 && !this.cave.inside && !this.deep.inside) this.falling.update(dt, wonders.shower, feet.yaw);
+    this.openNight.update(dt, Math.max(wonders.bloom, this.serenade), feet, this.cave.inside || this.deep.inside);
     this.motes.update(this.atmosphere.stars.value);
+    // Neither rain nor fireflies fall or fly below the surface.
+    if (this.submerged !== null) this.rain.mesh.visible = this.motes.mesh.visible = false;
     this.waves.update(dt, this.light.waves);
     this.sky.follow(camera.position);
     this.garden.update(camera.position);
     if (dt > 0) this.planting.update(dt, feet, dt + ahead);
     if (dt > 0) this.guests.update(dt, dt + ahead, { x: camera.position.x, y: camera.position.y, z: camera.position.z, ahead: camera.getWorldDirection(this.looks) });
-    if (!this.cave.deep) this.sun.update();
+    if (this.outdoors.visible) this.sun.update();
     this.rocks.update(camera, this.frustum);
     leafLight.update(this.atmosphere.sunDirection.value, dt);
-    this.water.update(camera, this.frustum, feet, dt, this.cave.deep);
+    this.water.update(camera, this.frustum, feet, dt, this.cave.deep, this.submerged);
     const mirror = this.water.reflection.active ? this.water.reflection.frustum : null;
     this.terrain.update(camera.position, mirror);
     this.islands.update(camera, this.frustum, mirror, this.atmosphere.lampDirection.value);
     this.forest.update(camera, this.frustum, mirror, this.atmosphere.lampDirection.value);
     this.wildlife.update(camera, this.frustum, mirror, feet, this.night, dt);
-    this.floor.update(feet, this.water.depthAt(feet), this.dark, dt);
+    this.floor.update(feet, this.deep.inside ? Infinity : this.water.depthAt(feet), this.dark, dt);
     this.seeds.update(dt, this.night, this.air, dt > 0 ? camera : null);
   }
 
