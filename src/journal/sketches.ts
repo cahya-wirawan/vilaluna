@@ -63,6 +63,18 @@ const planet = (p: Pen, x: number, y: number, r: number): Pen => {
   return p.thin(false);
 };
 
+/** An opening in the moss, with blades around its edge. */
+const hollow = (p: Pen, x: number, y: number, w: number, h: number): Pen => {
+  p.arc(x, y, w, h).thin().arc(x, y + h * 0.12, w * 0.9, h * 0.82, 188, 352);
+  for (let i = 0; i < 9; i++) { const a = ((200 + i * 17.5) * Math.PI) / 180; p.grass(x + Math.cos(a) * w * 1.04, y - Math.sin(a) * h * 1.06, 3, 7); }
+  return p.thin(false);
+};
+
+/** A moth asleep with its wings folded over its back. */
+const sleeper = (p: Pen, x: number, y: number, a: number, s: number): Pen => p.leaf(x - 9 * s, y, a + 6, 21 * s, 5.4 * s).leaf(x - 9 * s, y, a - 14, 17 * s, 4.4 * s).line([x - 9 * s, y], [x - 14 * s, y - 3 * s]);
+/** A moth in the air, further away. */
+const moth3 = (p: Pen, x: number, y: number, s: number): Pen => { for (const side of [0, 1]) for (const [a, l, w] of [[38, 44, 13], [4, 38, 12], [-36, 34, 11]]) p.leaf(x + (side ? -2.5 : 2.5) * s, y - a * 0.1 * s, side ? 180 - a : a, l * s, w * s); return p; };
+
 /** A small fish, looking to the left. */
 const glint = (p: Pen, x: number, y: number, s: number, up = 0): Pen => {
   const q = (u: number, v: number): P => [x + u * s, y + (v - u * up) * s];
@@ -444,6 +456,54 @@ const DRAW: Record<string, (p: Pen) => Pen> = {
     p.thin();
     for (const [x, y] of [[24, 28], [48, 18], [84, 14], [104, 28], [134, 20], [146, 44], [12, 44]]) for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; p.edge([x + Math.cos(a) * 1.2, y - Math.sin(a) * 1.2], [x + Math.cos(a) * 3.6, y - Math.sin(a) * 3.6]); }
     return p.line([6, 94], [80, 95], [154, 94]).grass(18, 94, 4, 10).grass(84, 94, 3, 8).grass(128, 94, 3, 8);
+  },
+
+  // Secrets
+  'find-moths': (p) => {
+    hollow(p, 80, 74, 62, 17);
+    for (const [x, y, a, s] of [[52, 70, 20, 0.9], [68, 78, -8, 1], [84, 68, 14, 0.95], [98, 77, -20, 1], [112, 70, 8, 0.85], [76, 64, -14, 0.7]]) sleeper(p, x, y, a, s);
+    p.thin(); moth3(p, 46, 26, 0.34); moth3(p, 88, 14, 0.42); moth3(p, 122, 32, 0.3);
+    return p.line([58, 60], [52, 48], [48, 38]).line([92, 56], [94, 42], [90, 28]).line([110, 60], [120, 52], [122, 42]).thin(false);
+  },
+  'find-grove': (p) => {
+    hollow(p, 80, 78, 64, 14);
+    for (const [x, y, w, f] of [[80, 34, 17, 78], [52, 48, 12, 76], [108, 46, 13, 77], [66, 60, 8, 82], [96, 62, 7, 84], [124, 60, 7, 78], [36, 62, 7, 77]]) { crown(p, x, y, w); p.line([x - 1, y + 2], [x - 1.4, f]).line([x + 1, y + 2], [x + 1.4, f]); }
+    // Two blades of ordinary grass, for the size of it.
+    return p.line([16, 92], [13, 56], [22, 12]).line([19, 92], [18, 58], [22, 12]).line([144, 92], [149, 50], [138, 20]).line([141, 92], [144, 54], [138, 20]).grass(28, 92, 3, 12).grass(134, 92, 4, 14);
+  },
+  'find-star': (p) => {
+    hollow(p, 80, 78, 56, 14);
+    p.line([80, 24], [89, 42], [106, 46], [92, 58], [96, 73], [80, 65], [64, 73], [68, 58], [54, 46], [71, 42], [80, 24]).thin().line([80, 24], [80, 50], [96, 73]).line([80, 50], [64, 73]).line([54, 46], [80, 50], [106, 46]);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, r = i % 2 ? 36 : 33, l = i % 2 ? 5 : 10; if (Math.sin(a) > -0.5) p.edge([80 + Math.cos(a) * r, 50 - Math.sin(a) * r], [80 + Math.cos(a) * (r + l), 50 - Math.sin(a) * (r + l)]); }
+    return p.dot(40, 82).dot(116, 84, 0.7).dot(100, 88, 0.6).thin(false).grass(16, 92, 4, 14).grass(144, 91, 4, 16).grass(30, 94, 3, 9);
+  },
+  'find-flower': (p) => {
+    p.blossom(80, 36, 24, 8, 0.62).thin().blossom(80, 33, 13, 6, 0.6).arc(80, 32, 4, 2.4).thin(false);
+    p.line([79, 50], [77, 68], [79, 90]).line([82, 50], [80.5, 68], [83, 90]).leaf(80, 88, 158, 34, 10).leaf(81, 88, 22, 34, 10).leaf(80, 90, 128, 22, 8);
+    // Somebody small on the one side, and two boots on the other.
+    p.line([4, 60], [16, 52], [26, 54], [34, 61], [34, 66], [24, 68], [12, 72], [4, 74]).dot(24, 59, 1);
+    p.fan(13, 54, 118, 9, 80, 2);
+    return p.line([138, 8], [137, 66], [128, 76], [130, 80], [148, 80], [148, 8]).line([153, 8], [153, 70], [146, 82]).line([137, 62], [148, 62]).thin().line([6, 93], [60, 94], [112, 92], [156, 93]).grass(48, 93, 4, 12).grass(116, 92, 4, 11).thin(false);
+  },
+  'find-bed': (p) => {
+    p.arc(80, 62, 64, 26).arc(80, 60, 48, 16.5).thin();
+    for (let i = 0; i < 40; i++) { const a = i * 2.399, k = 0.8 + 0.2 * ((i * 0.618) % 1), x = 80 + Math.cos(a) * 58 * k, y = 61.5 + Math.sin(a) * 22 * k, d = 1.4 + 0.5 * Math.sin(i); p.edge([x + Math.sin(a + d) * 6, y - Math.cos(a + d) * 2.6], [x - Math.sin(a + d) * 6, y + Math.cos(a + d) * 2.6]); }
+    p.line([52, 60], [62, 53], [80, 51], [98, 54], [108, 61], [98, 67], [80, 69], [62, 66], [52, 60]).thin(false);
+    for (const [x, y, a] of [[66, 60, 30], [92, 62, 160], [80, 57, 80]]) p.leaf(x, y, a, 12, 3.4);
+    return p.grass(12, 90, 4, 16).grass(146, 90, 4, 18).grass(30, 94, 3, 10).grass(128, 95, 3, 10).line([6, 34], [24, 24], [48, 20]).line([112, 20], [136, 24], [154, 34]);
+  },
+  'find-print': (p) => {
+    p.line([48, 66], [50, 54], [64, 48], [84, 48], [100, 54], [106, 66], [98, 78], [80, 83], [60, 80], [48, 66]);
+    for (const [x, y, w, h] of [[36, 48, 8, 9], [52, 34, 8.5, 10], [72, 26, 9, 11], [94, 28, 9, 10.5], [113, 40, 8, 9]]) p.arc(x, y, w, h).thin().arc(x, y + 0.6, w * 0.66, h * 0.62).thin(false);
+    p.thin().line([54, 65], [60, 57], [78, 54], [94, 58], [100, 66]).rings(78, 68, 9, 3).line([6, 92], [44, 94], [104, 92], [154, 94]);
+    return p.thin(false).grass(20, 74, 4, 13).grass(128, 74, 4, 14).grass(138, 60, 3, 9).grass(26, 92, 3, 8).dot(62, 72, 0.8).dot(92, 72, 0.8);
+  },
+  'find-breath': (p) => {
+    p.line([8, 82], [30, 78], [52, 60], [80, 52], [108, 60], [130, 78], [152, 82]).thin().line([34, 74], [56, 52], [80, 44], [104, 52], [126, 74]).line([40, 66], [60, 44], [80, 37], [100, 44], [120, 66]);
+    for (const [x, y, k] of [[80, 56, 0], [66, 60, -1], [94, 60, 1], [52, 66, -2], [108, 66, 2]]) p.line([x, y], [x + k * 3, y + 9], [x + k * 7 - 2, y + 17], [x + k * 9, y + 26]);
+    p.thin(false);
+    for (const [x, y] of [[42, 69], [58, 58], [74, 53], [90, 53.6], [104, 59], [120, 70]]) p.grass(x, y, 3, 6);
+    return p.thin().line([24, 72], [48, 46], [80, 29], [112, 46], [136, 72]).thin(false).dot(36, 30, 0.7).dot(122, 26, 0.7).dot(134, 38, 0.5).dot(26, 44, 0.5).grass(14, 92, 4, 13).grass(146, 92, 4, 14);
   },
 };
 

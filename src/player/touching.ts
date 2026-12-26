@@ -7,6 +7,7 @@ import { touchLight } from '../rendering/touchLight.ts';
 import type { Touchable } from '../wildlife/newcomers.ts';
 import { railAt, relay, singingRoots, stirred } from '../world/answers.ts';
 import type { DeepReach } from '../world/deepAnswers.ts';
+import type { Find } from '../world/finds.ts';
 import type { Plant } from '../world/forestPlan.ts';
 import { dear, heir, type Heirloom, type Refusal, type Sown, type Trait } from '../world/growth.ts';
 import type { World } from '../world/world.ts';
@@ -21,6 +22,8 @@ export type Reach =
   /** Ground for the seed in the hand. With `why`, it would not grow there. */
   | { kind: 'soil'; at: Place; why: Refusal | null }
   | { kind: 'stone' | 'crystal'; at: Place; index: number }
+  /** Something that the young grazer has shown. */
+  | { kind: 'find'; at: Place; find: Find }
   /** The great sky ray waits at the edge. */
   | { kind: 'ride'; at: Place }
   /** Something in the world below the fen. */
@@ -43,7 +46,7 @@ export class Touching {
   /** An animal turned away: the player has been too quick. */
   onShy: () => void = () => {};
   /** A seed has come into the hand, or has left it: into the ground, or through the air. One that was thrown may stay where it can't grow. */
-  onSeed: (kind: string, what: 'caught' | 'planted' | 'back' | 'thrown' | 'lies' | 'kept', why?: Refusal | 'water') => void = () => {};
+  onSeed: (kind: string, what: 'caught' | 'planted' | 'back' | 'thrown' | 'lies' | 'kept' | 'worn' | 'full', why?: Refusal | 'water') => void = () => {};
   /** Whether something to ride on waits within reach, and what happens when they take the offer. */
   offers: (eye: Place, ahead: Place) => boolean = () => false;
   onRide: () => void = () => {};
@@ -103,6 +106,8 @@ export class Touching {
     const seed = world.seeds.near(eye, ahead, Math.min(P.reach, solid + 0.1, water)), drifting: Reach | null = seed && seed.kind !== this.carried ? { kind: 'seed', at: seed, seed } : null;
     let poor: Reach | null = null;
     if (!this.carried && drifting) return drifting;
+    const found = world.finds.find(eye, ahead, solid);
+    if (found && found.far < water + 0.3) return { kind: 'find', at: on(found.far), find: found.find };
     if (this.carried && solid < Math.min(R.ground, water)) {
       const at = on(solid);
       if (Math.abs(at.y - world.garden.ground(at)) < 0.16) {
@@ -165,6 +170,7 @@ export class Touching {
         break;
       case 'animal':
         if (!world.wildlife.touch(reach.who)) this.onShy();
+        else if (this.adorns) this.adorn(at);
         break;
       case 'tree': case 'lantern': case 'sail': {
         const { plant, kind } = reach, hue = kind === 'tree' ? undefined : world.hueAt(plant, plant.individual);
@@ -198,6 +204,9 @@ export class Touching {
         size = world.shareOf(reach.plant);
         touchLight.begin(reach.plant, at);
         world.water.splash(at.x, at.z, 1.2);
+        break;
+      case 'find':
+        world.finds.touch(reach.find);
         break;
       case 'stone':
         world.stones.round.touch(reach.index);
@@ -267,6 +276,23 @@ export class Touching {
     this.rooting.length = 0;
     this.world.seeds.carry(null);
     for (const { seed } of this.thrown.splice(0)) this.world.seeds.take(seed);
+  }
+
+  /** The hand holds a seed for the moss on the back of the young grazer, and is right there. A dear seed is for the ground only: it would be lost up there. */
+  get adorns(): boolean {
+    const { young } = this.world.wildlife;
+    return this.reach?.kind === 'animal' && Boolean(this.reach.who.young) && young.friend && this.carried !== null && !dear(this.trait);
+  }
+
+  private adorn(at: Place): void {
+    const { world, carried: kind } = this;
+    if (!kind) return;
+    if (!world.wildlife.young.wear(kind, `#${world.hueAt(at, Math.random()).getHexString()}`)) return this.onSeed(kind, 'full');
+    this.carried = this.trait = null;
+    world.seeds.carry(null);
+    lightRings.begin(at, world.hueAt(at, 0.3), 1.6, 0.5);
+    this.later.push({ after: 0.7, run: () => this.onSound('sprout', at, 0) });
+    this.onSeed(kind, 'worn');
   }
 
   /** Throws the seed to where the player looks. */

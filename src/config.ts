@@ -623,6 +623,39 @@ export const CONFIG = {
     shadow: 14,
     colours: { silver: '#dff5ee', down: '#ffe6bd', silk: '#fff0d2', straw: '#b9b873', leaf: '#5fa055', petal: '#ff7f78', glow: '#8dffd0', warm: '#ffbe55', soil: '#1f2a1a', bare: '#747a52' },
   },
+  /** Small hidden places that only the young grazer knows. They lie below the moss until it scrapes them free for a friend. */
+  finds: {
+    /** Where each of them is, x and z, and how wide: half of it, in metres. */
+    at: {
+      moths: [-16.8, 57.6, 0.8], grove: [50.7, 55.9, 0.9], star: [-60.6, -37.6, 0.66], flower: [25, -30, 0.5],
+      bed: [84.8, -5.5, 1.2], print: [-31.2, -146, 1.4], breath: [168, -37.7, 1.35],
+    },
+    /** Height of the part of each that a hand or a picture is meant for, in metres. */
+    high: { moths: 0.12, grove: 0.14, star: 0.16, flower: 0.5, bed: 0.1, print: 0.04, breath: 0.16 },
+    /** Seconds that each of them stays awake after a hand, a hum or a rest. The flower goes by who is there. */
+    awake: { moths: 14, grove: 8, star: 11, flower: 0, bed: 13, print: 8, breath: 8 },
+    /** Seconds to wake up, and to fall asleep again. */
+    wakes: 1.6,
+    sleeps: 5,
+    /** How far away a hand reaches, and a hum is heard, in metres. */
+    reach: 3,
+    hears: 7,
+    /** The flower opens when the player and their friend are both this close and nobody walks for some seconds. It closes when one of them is further away than `leaves`. */
+    pair: { player: 3.4, friend: 4.4, leaves: 6.5, seconds: 1.8, opens: 4.5, shy: 6 },
+    /** Someone who sits down this close to the bed hears the canyon after so many seconds, and again after a while. */
+    rest: { within: 2.4, seconds: 5, again: 60 },
+    /** The ground breathes once in so many seconds, and faster when it is awake. It rises by this much, in metres. */
+    breath: { seconds: 7, awake: 3.6, metres: 0.1 },
+    /** Nobody plants anything this close to the middle of one, in metres besides its own width. */
+    keep: 0.7,
+    /** They are drawn up to this far away, in metres, and have a shadow up to `shadow`. */
+    farthest: 45,
+    shadow: 14,
+    colours: {
+      soil: '#3a3d24', mud: '#33402a', moss: '#5c8a3a', deep: '#2c5228', straw: '#b9b873', down: '#ffe6bd', amber: '#ff9a2e', wing: '#ffcf8f', rose: '#ff8f9d', mint: '#8dffd0',
+      petal: '#ff9fb4', throat: '#fff1c9', wood: '#6b5a44', water: '#0d2b2a',
+    },
+  },
   stillness: {
     eyeHeight: 0.95,
     /** Seconds to sit down, to settle completely, and to come back. */
@@ -826,6 +859,8 @@ export const CONFIG = {
     wonders: { star: 0.028, swell: 0.045, light: 0.085 },
     /** Thunder far away, and the strings and the chord of a rainbow. In thick mist highs begin to fade at so many hertz, and there is more echo. */
     weather: { thunder: 0.5, bow: 0.06, swell: 0.032, mist: { highs: 8200, echo: 0.3 } },
+    /** What the young grazer has shown: how loud each of them is. */
+    finds: { moths: 0.06, grove: 0.075, star: 0.07, flower: 0.055, bed: 0.11, print: 0.085, breath: 0.075 },
     /** The hidden cave: how long and how loud its echo is, how much of the outside is left deep inside, drops and crystals. */
     cave: { echo: 1.5, seconds: 5.5, outside: 0.1, music: 0.4, drop: 0.12, air: 0.05, crystal: 0.13 },
     /** Below the surface: where the sounds of the world above, the music and voices lose their highs in hertz, and what is left of the first two. `echo`: near the surface and far down. The rest is how loud things are. */
@@ -858,13 +893,14 @@ export const CONFIG = {
     /** How much rather a picture fills an empty page. */
     fresh: 3,
     /** What a picture is about, if there are several things in it. */
-    weight: { animal: 1.6, sign: 1.7, plant: 1, tree: 0.85, place: 0.8, planet: 1, rare: 1.6 },
+    weight: { animal: 1.6, sign: 1.7, secret: 1.8, plant: 1, tree: 0.85, place: 0.8, planet: 1, rare: 1.6 },
     /** The least share of the picture's height that each has to fill. */
     least: {
       moth: 0.07, grazer: 0.25, young: 0.2, fish: 0.1, strider: 0.28, snail: 0.11, ray: 0.1, tumbler: 0.12, great: 0.18,
       fantree: 0.6, lantern: 0.6, sail: 0.55, globe: 0.4, bell: 0.24, fern: 0.32, reed: 0.36, cushion: 0.24, rush: 0.36,
       trace: 0.16, cocoons: 0.16, pearls: 0.09, bowl: 0.16, bloomtail: 0.12, leafhouse: 0.18,
       whale: 0.3, drifter: 0.16, glint: 0.045, waterbell: 0.17, anemone: 0.17, shelf: 0.16, weed: 0.45,
+      secret: 0.24,
       hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, stones: 0.4, tarn: 0.4, planet: 0.25,
     },
   },
@@ -1381,6 +1417,21 @@ export const CONFIG = {
         showEvery: [70, 130],
         showWithin: 130,
         ahead: 8,
+        /**
+         * Something hidden: a friend has to be this close before it begins to scrape, and it waits so long for them. Seconds that
+         * it scrapes, how far it swings its head meanwhile, in body units, and how often per second. Somewhere hidden seems so
+         * much closer to it than a place that everybody can find.
+         */
+        show: { near: 5.2, waits: 40, scrapes: 4.4, swing: 0.3, pace: 1.1, closer: 0.65 },
+        /**
+         * It grows up while you are away: by `visit` for every visit that begins at least `apart` hours after the last one, and by
+         * `find` for everything that it has shown you, up to 1. Then it is `size` large, and its head is no longer so big.
+         */
+        grow: { visit: 0.12, find: 0.09, apart: 1, size: 0.64, head: 1.08 },
+        /** Share of its back that is green at first, and when it has grown up. */
+        moss: [0.12, 1] as [number, number],
+        /** Seeds that it carries in its moss: how many, in how many minutes one opens, and how wide its flower is, in body units. */
+        flowers: { most: 5, minutes: 3, wide: 0.24 },
       },
     },
     moths: {

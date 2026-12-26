@@ -16,6 +16,8 @@ import { Singers } from './singers.ts';
 import { Voice, type Tone, type Touched } from './voice.ts';
 import { WeatherSounds } from './weather.ts';
 import { WonderSounds } from './wonders.ts';
+import type { Find, Why } from '../world/finds.ts';
+import { FindSounds } from './finds.ts';
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export interface Volumes { master: number; music: number; nature: number; animals: number }
@@ -35,6 +37,7 @@ export class Soundscape {
   private depths!: Depths;
   private wonders!: WonderSounds;
   private weather!: WeatherSounds;
+  private finds!: FindSounds;
   private singers: Singers | null = null;
   /** Pieces of the song of the forest that the player has sung. */
   known: () => readonly Piece[] = () => [];
@@ -74,6 +77,7 @@ export class Soundscape {
     deep.whale.onSing = (seconds, why) => this.depths.song(seconds, why, () => deep.whale);
     this.wonders = new WonderSounds(e, harmony);
     this.weather = new WeatherSounds(e, harmony);
+    this.finds = new FindSounds(e, harmony);
     world.openNight.onOpen = (flower) => this.voice.flower(flower, 0.05, Math.floor(flower.individual * 8));
     world.cave.onSing = (at, voice, strength) => this.cavern.sing(at, voice, strength);
     world.onSplash = (at, strength) => this.nature.splash(at, strength);
@@ -144,9 +148,9 @@ export class Soundscape {
     if (this.engine) this.voice.flower(at, seconds, index);
   }
 
-  /** The touch key. Animals have voices of their own. */
-  touch(kind: 'animal' | 'ride' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
-    if (!this.engine || kind === 'animal' || kind === 'ride') return;
+  /** The touch key. Animals and hidden places have voices of their own. */
+  touch(kind: 'animal' | 'ride' | 'find' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
+    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find') return;
     if (kind === 'surface' || kind === 'whale' || kind === 'drifter' || kind === 'waterbell' || kind === 'anemone' || kind === 'shelf' || kind === 'weed' || kind === 'sap' || kind === 'sand') return this.depths.touch(kind, at);
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
@@ -179,6 +183,11 @@ export class Soundscape {
   /** Thunder, from very far away. `from`: a direction. */
   thunder(from: { x: number; z: number }, strength: number): void {
     if (this.engine) this.weather.thunder(from, strength);
+  }
+
+  /** Something that the young grazer has shown wakes up, or answers. */
+  find(find: Find, why: Why): void {
+    if (this.engine) this.finds.answer(find, why);
   }
 
   /** A rainbow stands over the canyon. */

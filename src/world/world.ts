@@ -32,6 +32,8 @@ import { createMapTexture, Forest } from './forest.ts';
 import { heir } from './growth.ts';
 import { OpenNight } from './openNight.ts';
 import { Places, placesOf } from './places.ts';
+import { Finds } from './finds.ts';
+import { FindMesh } from './findMesh.ts';
 import { Planting } from './planting.ts';
 import { Guests } from './guests.ts';
 import { flowersOf, touchable, waveTrees, type Flower, type ForestPlan, type Plant } from './forestPlan.ts';
@@ -154,6 +156,9 @@ export class World {
   readonly guests: Guests;
   /** What there is to find, and what has been found. */
   readonly places: Places;
+  /** What only the young grazer knows, until it shows it to a friend. */
+  readonly finds: Finds;
+  private readonly findMesh: FindMesh;
   readonly trees: Plant[];
   readonly plants: Plant[];
   /** The singing stones of the Windmoor. */
@@ -216,10 +221,13 @@ export class World {
     this.songLights = new SongLights(atmosphere, this.land.height(CONFIG.world.heroTree.x, CONFIG.world.heroTree.z));
     const { stones, spawn } = CONFIG.world, foot = garden.path.filter(([x, y, z]) => y < this.land.height(x, z) + 3.5).map(([x, , z]) => ({ x, z, r: 2.6 }));
     this.places = new Places(placesOf(garden, this.rafts, this.water.foot));
-    this.wildlife.young.sights = () => this.places.left;
+    this.finds = new Finds((x, z) => this.land.height(x, z));
+    this.findMesh = new FindMesh(this.finds, (x, z) => this.land.height(x, z), { ...ground, wind: this.wind });
+    this.wildlife.young.sights = () => [...this.places.left, ...this.finds.left.map((f) => ({ x: f.x, z: f.z, name: f.name, hidden: true }))];
+    this.wildlife.young.onScrape = (name, share) => this.finds.scrape(name, share);
     this.planting = new Planting({
       kinds: plan.kinds, fields: this.forest.fields, trees: this.trees, plants: this.plants, flowers: this.flowers, waves,
-      keep: [{ x: spawn.x, z: spawn.z, r: 3 }, { x: stones.x, z: stones.z, r: stones.radius + 1.2 }, ...foot],
+      keep: [{ x: spawn.x, z: spawn.z, r: 3 }, { x: stones.x, z: stones.z, r: stones.radius + 1.2 }, ...foot, ...this.finds.all.map((f) => ({ x: f.x, z: f.z, r: f.r + CONFIG.finds.keep, all: true }))],
       below: (at) => this.garden.ground(at),
       green: (at) => (this.garden.below(at) ? 0 : this.garden.within(at) ? this.garden.green(at.x, at.z) : this.garden.aloft(at) ? 0 : land.fertility(at.x, at.z)),
       aloft: (at) => this.garden.aloft({ ...at, y: at.y + 0.1 }),
@@ -245,7 +253,7 @@ export class World {
     physics.commit();
     this.scene.fogNode = this.atmosphere.fogNode();
     this.outdoors.name = 'outdoors';
-    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.stones.mesh, this.rain.mesh, this.songLights.far);
+    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.stones.mesh, this.findMesh.mesh, this.rain.mesh, this.songLights.far);
     this.scene.add(this.outdoors, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
     // The last one is the darkness of an eclipse.
     this.sky.bakeDay(renderer, this.scene, keyHours.length + 1, (i) => (i < keyHours.length ? this.lightFor(keyHours[i]) : this.lightFor(12.5, { low: 1, sunlight: 0, dark: 1 })));
@@ -486,6 +494,9 @@ export class World {
     this.islands.update(camera, this.frustum, mirror, this.atmosphere.lampDirection.value);
     this.forest.update(camera, this.frustum, mirror, this.atmosphere.lampDirection.value);
     this.wildlife.update(camera, this.frustum, mirror, feet, this.night, dt, this.weather.wet);
+    const { young } = this.wildlife;
+    if (dt > 0) this.finds.update(dt, this.wildlife.visitor, young.friend ? young : null);
+    this.findMesh.update(camera, this.frustum, dt);
     this.floor.update(feet, this.deep.inside ? Infinity : this.water.depthAt(feet), this.dark, dt);
     this.seeds.update(dt, this.night, this.air, dt > 0 ? camera : null);
   }

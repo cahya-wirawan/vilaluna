@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, type Node } from 'three/webgpu';
+import { DataTexture, LinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, type Node } from 'three/webgpu';
 import { float, Fn, If, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 
@@ -23,6 +23,8 @@ class TouchField {
   private readonly map: DataTexture;
   private readonly centre = uniform(new Vector2(1e6, 1e6));
   private readonly active = uniform(0);
+  /** A round place where no grass grows, because something has been laid open there: x, z and how wide. */
+  readonly clearing = uniform(new Vector3(0, 0, 0));
   private column = 1e6;
   private row = 1e6;
   private busy = false;
@@ -141,6 +143,12 @@ class TouchField {
       });
       return out;
     })() as unknown as Vec4;
+  }
+
+  /** 1 where grass may grow, 0 within the clearing. */
+  free(xz: Vec2): Float {
+    const { clearing: c } = this;
+    return smoothstep(c.z.mul(0.9), c.z.mul(1.14).add(0.001), xz.sub(c.xy).length());
   }
 
   /** Draws a small plant together, up and away from the player. Wood and leaves both use it, so they stay attached. */

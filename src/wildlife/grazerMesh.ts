@@ -1,4 +1,4 @@
-import { BufferAttribute, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3, Vector4, type Material, type PerspectiveCamera, type Points } from 'three/webgpu';
+import { BufferAttribute, Color, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3, Vector4, type Material, type PerspectiveCamera, type Points } from 'three/webgpu';
 
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.ts';
@@ -7,6 +7,7 @@ import { createCoatMaterial, createHideMaterial, type AnimalShading } from '../r
 import { reflectIn } from '../rendering/reflection.ts';
 import { castIn } from '../rendering/sun.ts';
 import { random } from '../world/noise.ts';
+import { opened, WORN } from './childhood.ts';
 import { JOINTS, joint } from './grazerBody.ts';
 import type { Grazer } from './grazer.ts';
 import { ROWS } from './grazerPose.ts';
@@ -14,10 +15,14 @@ import { sharedArray } from '../rendering/shared.ts';
 
 interface Level { meshes: Mesh[]; who: InstancedBufferAttribute; shows(d: number, seen: boolean, mirrored: boolean): boolean; /** Seen by the main camera. */ visible: boolean }
 
+const tint = new Color();
+
 /** Draws all of them: a few calls for each level of detail, no matter how many of them use it. */
 export class GrazerMesh {
   readonly group = new Group();
   private readonly rows: Vector4[];
+  /** For each animal, the colours of the flowers on its back, and how far they are open. */
+  private readonly flowers: Vector4[];
   private readonly levels: Level[] = [];
   private readonly sphere = new Sphere(new Vector3(), 3.4);
   private readonly animals: readonly Grazer[];
@@ -26,7 +31,8 @@ export class GrazerMesh {
     this.animals = animals;
     this.group.name = 'grazers';
     this.rows = Array.from({ length: ROWS * animals.length }, () => new Vector4());
-    const nodes = sharedArray(this.rows, 'vec4') as never, hide = createHideMaterial(shading, nodes), coat = createCoatMaterial(shading, nodes), k = quality.lodScale, [near, far] = CONFIG.wildlife.grazers.lod.map((d) => d * k);
+    this.flowers = Array.from({ length: WORN * animals.length }, () => new Vector4());
+    const nodes = sharedArray(this.rows, 'vec4') as never, hide = createHideMaterial(shading, nodes), coat = createCoatMaterial(shading, nodes, sharedArray(this.flowers, 'vec4') as never), k = quality.lodScale, [near, far] = CONFIG.wildlife.grazers.lod.map((d) => d * k);
     const body = (lod: number) => ({ geometry: skin(gltf.scene.getObjectByName(`body_lod${lod}`) as Mesh), material: hide as Material });
     const moss = (share: number, grow: number) => ({ geometry: growCoat(gltf.scene.getObjectByName('moss') as Points, share, grow), material: coat as Material });
     this.add([body(0), moss(1, 1)], [], true, (d, v) => v && d < near);
@@ -60,6 +66,10 @@ export class GrazerMesh {
   update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null): void {
     const state = this.animals.map((g, i) => {
       g.pose.write(this.rows, i * ROWS, g.stance, i);
+      for (let k = 0; k < WORN; k++) {
+        const w = g.worn[k], f = this.flowers[i * WORN + k];
+        if (w) { tint.set(w.colour); f.set(tint.r, tint.g, tint.b, opened(w.age) * (/^(bell|globe)/.test(w.kind) ? 1 : -1)); } else f.set(0, 0, 0, 0);
+      }
       this.sphere.center.set(g.x, g.y + 1.5, g.z);
       return { d: camera.position.distanceTo(this.sphere.center) / Math.min(1, g.size * 1.2), seen: frustum.intersectsSphere(this.sphere), mirrored: mirror !== null && mirror.intersectsSphere(this.sphere) };
     });
@@ -90,7 +100,7 @@ const skin = (mesh: Mesh): InstancedBufferGeometry => {
   return out;
 };
 
-/** Unfolds the baked points into tufts, adds a few small leaves, and builds the two ear fans. */
+/** Unfolds the baked points into tufts, adds a few small leaves and the places for flowers, and builds the two ear fans. */
 const growCoat = (points: Points, share: number, grow: number): InstancedBufferGeometry => {
   const g = points.geometry, at = g.getAttribute('position'), facing = g.getAttribute('_facing'), bones = g.getAttribute('skinIndex'), weights = g.getAttribute('skinWeight'), masks = g.getAttribute('_masks'), chance = g.getAttribute('_random');
   const position: number[] = [], normal: number[] = [], coat: number[] = [], shade: number[] = [], index: number[] = [], joints: number[] = [], pull: number[] = [], rnd = random(911);
@@ -127,6 +137,24 @@ const growCoat = (points: Points, share: number, grow: number): InstancedBufferG
       add(v.copy(p).addScaledVector(dir, length * mid).sub(side).addScaledVector(n, bow), up, 0, mid, 1);
       add(v.copy(p).addScaledVector(dir, length), up, 0, 1, 0);
       index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    }
+  }
+  // Flowers stand along the back, now left and now right of the spine. All their points begin at the root, see createCoatMaterial.
+  const top = Array.from({ length: at.count }, (_, i) => i).filter((i) => facing.getY(i) > 0.8 && masks.getX(i) > 0.5).sort((a, b) => at.getZ(a) - at.getZ(b));
+  // The first one stands in the middle, the next ones before and behind it.
+  const order = Array.from({ length: WORN }, (_, f) => f).sort((a, b) => Math.abs(a - (WORN - 1) / 2) - Math.abs(b - (WORN - 1) / 2));
+  for (let f = 0; f < WORN && top.length; f++) {
+    const middle = Math.round(top.length * (0.16 + (0.7 * f) / Math.max(1, WORN - 1))), x = (f % 2 ? 1 : -1) * 0.13, i = top.slice(Math.max(0, middle - 40), middle + 40).reduce((a, b) => (Math.abs(at.getX(b) - x) < Math.abs(at.getX(a) - x) ? b : a));
+    const add = (part: number, up: number, a: number) => {
+      position.push(at.getX(i), at.getY(i), at.getZ(i)); normal.push(facing.getX(i), facing.getY(i), facing.getZ(i)); coat.push(3, up, a + f * 1.3, order.indexOf(f)); shade.push(part);
+      for (let c = 0; c < 4; c++) { joints.push(bones.getComponent(i, c)); pull.push(weights.getComponent(i, c)); }
+    };
+    for (const [part, petals, wide] of [[0, 4, 0.34], [1, 6, 0.42], [2, 5, 0.46], [3, 5, 0.63]] as const) for (let k = 0; k < petals; k++) {
+      const a = ((k + part * 0.5) / petals) * Math.PI * 2, base = position.length / 3;
+      add(part, 0, a);
+      if (part === 3) { add(3, 1, a - wide); add(3, 1, a + wide); index.push(base, base + 1, base + 2); continue; }
+      add(part, 0.42, a - wide); add(part, 0.42, a + wide); add(part, 0.8, a - wide * 0.72); add(part, 0.8, a + wide * 0.72); add(part, 1, a);
+      index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4, base + 3, base + 5, base + 4);
     }
   }
   const RIBS = 16, ROWS_OF_FAN = grow > 1 ? 2 : 4;

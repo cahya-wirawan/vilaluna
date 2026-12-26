@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 18 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 19 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -51,7 +51,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 
 ## Things to discover
 
-- **The terraces:** the great fan tree, pools and waterfalls, and the grazers. They walk away from people in a hurry. Sit still, and the young one may come to see who you are.
+- **The terraces:** the great fan tree, pools and waterfalls, and the grazers. They walk away from people in a hurry. Sit still, and the young one may come to see who you are. Once it trusts you, it has [something to show you](#what-the-young-grazer-knows).
 - **The floating garden:** follow the bridge of roots. A great sky ray circles out there. Sit still or hum, and it comes to the edge and lets you ride around the whole canyon.
 - **The Lowfen:** a wetland with lantern trees, floating pads that ring under your feet, and long-legged mist-striders.
 - **The world under the water:** two ponds of the Lowfen are much deeper than they look.
@@ -87,6 +87,14 @@ The grazers, the mist-striders, the great sky ray, the singing stones and the cr
 
 Once you know all five pieces, sit down below the great fan tree at night and sing them to it. The whole canyon answers, and the tree wears your song every night from then on. The journal writes down each piece that you have heard, and plays it back to you.
 
+### What the young grazer knows
+
+Once the young grazer is your friend, it sometimes runs ahead, stops and looks back at you. Follow it, and it leads you to one of seven small places that only it knows. Try your hand there, or your voice, or just sit down with it. If you'd rather go elsewhere, it comes back to you, and shows you the place another time.
+
+![The young grazer, with moss and coloured flowers on its back, looks back at you on its way across a meadow](docs/images/young.jpg)
+
+It grows a little with every visit, and with every place it shows you. Moss begins to cover its back. You can plant up to five of your seeds in there, and the flowers go wherever it goes.
+
 ### Guests in your garden
 
 What you plant decides who comes. Some animals look for one kind of plant, and one lives only where many different ones grow. They settle in slowly: first you find a trace, later there's a visitor, and one day somebody has built a nest. The next step only follows once you've found the last one, and it never happens while you're looking.
@@ -111,13 +119,13 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 51 pages for pictures, and a chapter for the song of the forest. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 58 pages for pictures, and a chapter for the song of the forest. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
 ### Seeds and time
 
-Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
 
 ## Browsers and speed
 
@@ -137,7 +145,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 75 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 22 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 23 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 

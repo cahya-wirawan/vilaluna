@@ -6,6 +6,7 @@ import {
 import { CONFIG } from '../config.ts';
 import { EYE, JOINT_COUNT } from '../wildlife/grazerBody.ts';
 import { ROWS } from '../wildlife/grazerPose.ts';
+import { WORN } from '../wildlife/childhood.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import { wetness } from './groundMaterial.ts';
 import { LAYERS, type GroundTextures, type Layer } from './groundTextures.ts';
@@ -45,7 +46,7 @@ const skinned = (rows: UniformArrayNode<'vec4'>) => {
     lines,
     point: (p: Vec3) => vec3(dot(lines[0], vec4(p, 1)), dot(lines[1], vec4(p, 1)), dot(lines[2], vec4(p, 1))),
     vector: (v: Vec3) => vec3(dot(lines[0].xyz, v), dot(lines[1].xyz, v), dot(lines[2].xyz, v)),
-    /** Glow of the voice, eyelids, shade of this animal, size. */
+    /** Glow of the voice, eyelids, shade of this animal, how much moss grows on it. */
     face: rows.element(base.add(int(JOINT_COUNT * 3))) as unknown as Vec4,
   };
 };
@@ -93,7 +94,7 @@ export const createHideMaterial = ({ atmosphere, waves, noise, maps }: AnimalSha
 
     const bend = bumpOf(skinBump).mul(0.8).toVar(), roughness = rough.z.mul(0.35).add(0.42).toVar(), occlusion = rough.w.toVar();
     // Painted moss lies under the real tufts and shows between them.
-    const cover = smoothstep(0.32, 0.6, vMasks.y.add(grain.a.sub(0.5).mul(-0.4)).add(fine.r.sub(0.5).mul(0.5))).toVar();
+    const cover = smoothstep(0.32, 0.6, vMasks.y.sub(vFace.w.oneMinus().mul(0.62)).add(grain.a.sub(0.5).mul(-0.4)).add(fine.r.sub(0.5).mul(0.5))).toVar();
     If(cover.greaterThan(0.01), () => {
       const green = blend(wrap(maps.albedoHeight, 'moss', A.mossTile)).toVar(), relief = wrap(maps.surface, 'moss', A.mossTile);
       const hue = mix(colour(G.mossDeep), colour(G.mossFresh), smoothstep(0.36, 0.64, blotch.r.mul(0.6).add(fine.g.mul(0.2)).add(vFace.z.mul(0.2))));
@@ -139,8 +140,11 @@ export const createHideMaterial = ({ atmosphere, waves, noise, maps }: AnimalSha
   return m;
 };
 
-/** Everything thin that grows on the animal: tufts of moss, small leaves, and the ear fans. */
-export const createCoatMaterial = ({ atmosphere, waves, wind, noise }: AnimalShading, rows: UniformArrayNode<'vec4'>): TranslucentMaterial => {
+/**
+ * Everything thin that grows on the animal: tufts of moss, small leaves, the ear fans, and the flowers that somebody has planted
+ * there. `flowers`: colour of each, and how far it is open. Below zero it is no flower but a sprout with slim leaves.
+ */
+export const createCoatMaterial = ({ atmosphere, waves, wind, noise }: AnimalShading, rows: UniformArrayNode<'vec4'>, flowers: UniformArrayNode<'vec4'>): TranslucentMaterial => {
   const m = new TranslucentMaterial({ metalness: 0, side: DoubleSide });
   m.name = 'coat';
   const vNormal = passed('vec3', 'vCoatNormal'), vCoat = passed('vec4', 'vCoatKind'), vTint = passed('vec3', 'vCoatTint'), vGlow = passed('float', 'vCoatGlow'), vShade = passed('float', 'vCoatShade');
@@ -151,11 +155,28 @@ export const createCoatMaterial = ({ atmosphere, waves, wind, noise }: AnimalSha
     // Thin fans tremble while the animal sings.
     at.addAssign(n.mul(sin(time.mul(19).add(kind.z.mul(3))).mul(kind.y.mul(kind.y)).mul(s.face.x).mul(fan).mul(0.006)));
     vNormal.assign(n);
-    vCoat.assign(kind);
     vGlow.assign(s.face.x);
-    vShade.assign(attr('aShade', 'float'));
     const wide = texture(noise, vec2(positionGeometry.z.mul(0.42).add(positionGeometry.x.mul(0.2)), positionGeometry.y.mul(0.5).add(positionGeometry.x.mul(0.31)))).level(int(0)).r;
     vTint.assign(mix(colour(G.mossDeep), colour(G.mossFresh), smoothstep(0.34, 0.66, wide.mul(0.6).add(kind.w.mul(0.25)).add(s.face.z.mul(0.16)))));
+    // Where the moss has not come yet, its tufts are still below the skin.
+    const moss = s.face.w, patch = wide.mul(0.7).add(kind.w.mul(0.3)), leaf = step(1.5, kind.x), up = mix(smoothstep(-0.1, 0.1, mix(float(0.24), float(1.02), moss).sub(patch)), smoothstep(0.6, 0.8, moss.add(kind.w.sub(0.5).mul(0.4))), leaf);
+    If(kind.x.lessThan(2.5), () => { at.subAssign(mix(n, s.vector(vec3(0, 1, 0)).normalize(), leaf).mul(up.oneMinus().mul(0.26)).mul(fan.oneMinus())); }).Else(() => {
+      const f = (flowers.element(int(attr('iWho', 'float')).mul(int(WORN)).add(int(kind.w.add(0.5)))) as unknown as Vec4).toVar(), open = f.w.abs().toVar(), slim = step(f.w, -0.001).toVar(), part = attr('aShade', 'float').toVar();
+      const scale = s.vector(vec3(0, 1, 0)).length().mul(CONFIG.wildlife.grazers.young.flowers.wide).mul(smoothstep(0, 0.4, open)).toVar(), unfold = smoothstep(0.3, 1, open).toVar();
+      const right = cross(n, s.vector(vec3(0, 0, 1))).normalize().toVar(), front = cross(right, n), out = right.mul(cos(kind.z)).add(front.mul(sin(kind.z))).toVar();
+      // part: 0 green leaves, 1 the outer petals, 2 the inner ones, 3 the heart.
+      const inner = smoothstep(1.5, 1.6, part).toVar(), heart = step(2.5, part).toVar(), green = step(part, 0.5).toVar();
+      const lean = mix(mix(mix(float(0.12), float(1.22), unfold), mix(float(0.05), float(0.66), unfold), inner), float(1.38), green).mul(slim.mul(green.oneMinus()).mul(-0.45).add(1)).add(kind.y.mul(0.26).mul(unfold)).toVar();
+      const long = mix(mix(mix(float(1), float(0.66), inner), float(0.24), heart), float(0.95), green).mul(kind.y).mul(slim.mul(0.35).add(1)).mul(scale).toVar();
+      at.addAssign(out.mul(long.mul(sin(lean))).add(n.mul(long.mul(cos(lean)).add(scale.mul(green.oneMinus()).mul(0.42)).add(heart.mul(scale).mul(kind.y.oneMinus().mul(0.16))))));
+      at.addAssign(wind.direction.x.mul(push).mul(right).mul(0.02).mul(kind.y));
+      n.assign(n.mul(sin(lean)).sub(out.mul(cos(lean))).normalize());
+      vNormal.assign(n);
+      vTint.assign(mix(f.xyz, vTint.mul(1.5), green.max(slim.mul(kind.y.oneMinus().mul(0.9)))));
+      kind.z.assign(part);
+    });
+    vCoat.assign(kind);
+    vShade.assign(mix(attr('aShade', 'float'), float(1), step(2.5, kind.x)));
     normalLocal.assign(n.mul(step(0, dot(n, atmosphere.lampDirection)).mul(2).sub(1)));
     return at;
   })();
@@ -163,16 +184,18 @@ export const createCoatMaterial = ({ atmosphere, waves, wind, noise }: AnimalSha
   const outThrough = property('vec3', 'coatThrough'), outGlow = property('vec3', 'coatGlow');
   m.colorNode = Fn(() => {
     const kind = vCoat.x, up = vCoat.y, across = vCoat.z, random = vCoat.w;
-    const isFan = step(0.5, kind).mul(step(kind, 1.5)).toVar(), isLeaf = step(1.5, kind).toVar();
+    const isFan = step(0.5, kind).mul(step(kind, 1.5)).toVar(), isFlower = step(2.5, kind).toVar(), isLeaf = step(1.5, kind).mul(isFlower.oneMinus()).toVar();
     const tuft = vTint.mul(up.mul(1.15).add(0.32)).mul(random.mul(0.5).add(0.78)).toVar();
     // Ear fans: pleated skin between fine ribs, coral at the rim.
     const rib = sin(across.mul(28)).toVar(), sheet = mix(colour(A.fanInner), colour(A.fanRim), smoothstep(0.25, 1, up)).mul(rib.mul(0.16).add(0.92)).toVar();
     const spots = smoothstep(0.62, 0.8, sin(across.mul(14)).mul(0.5).add(0.5)).mul(smoothstep(0.1, 0.02, up.sub(0.8).abs())).toVar();
     const leaf = mix(colour(CONFIG.forest.leaf.emerald), colour(CONFIG.forest.leaf.lime), random).mul(up.mul(0.6).add(0.6));
-    const albedo = mix(mix(tuft, sheet, isFan), leaf, isLeaf).toVar();
+    const heart = step(2.5, across), petal = mix(vTint.mul(up.mul(0.55).add(0.5)), colour(A.pore), heart.mul(0.8)), blossom = step(0.5, across).mul(isFlower).toVar();
+    const albedo = mix(mix(mix(tuft, sheet, isFan), leaf, isLeaf), petal, isFlower).toVar();
     outThrough.assign(mix(albedo.mul(vec3(1.5, 1.35, 0.6)).mul(up.mul(0.8).add(0.1)), sheet.mul(vec3(1.7, 0.95, 0.7)).mul(rib.mul(0.2).add(0.8)), isFan));
     const song = vGlow.mul(sin(up.mul(6).sub(time.mul(2.4)).sub(2)).mul(0.4).add(0.6)).toVar();
     outGlow.assign(sheet.mul(song).mul(0.5).add(colour(A.pore).mul(spots).mul(song.mul(A.poreGlow * 0.6).add(atmosphere.stars.mul(0.1)))).mul(isFan));
+    outGlow.addAssign(petal.mul(blossom).mul(atmosphere.stars.mul(sin(time.mul(0.7).add(random.mul(9))).mul(0.12).add(0.62)).add(vGlow.mul(0.3))));
     outGlow.addAssign(albedo.mul(waves.around(positionWorld.xz)).mul(up.mul(0.8).add(0.4)).mul(CONFIG.waves.ground));
     return vec4(albedo, 1);
   })();

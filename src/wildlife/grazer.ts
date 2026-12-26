@@ -1,6 +1,7 @@
 // One moss-backed grazer: what it is up to, where it looks, and how that moves its body.
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
+import type { Worn } from './childhood.ts';
 import type { Land } from '../world/land.ts';
 import type { Visitor } from './calm.ts';
 import { facing, GrazerPose, type Stance } from './grazerPose.ts';
@@ -23,7 +24,9 @@ export { clamp, headingTo, smooth };
 export class Grazer {
   readonly walker: Walker;
   readonly pose: GrazerPose;
-  readonly size: number;
+  size: number;
+  /** Flowers in the moss on its back. */
+  readonly worn: Worn[] = [];
   /** The bold one comes first and closer. */
   readonly bold: boolean;
   mood: Mood = 'graze';
@@ -84,6 +87,13 @@ export class Grazer {
     this.until = 14 + rnd() * 20;
     const w = this.walker;
     this.stance = { x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: 0, roll: 0, sway: 0, bend: 0, feet: w.feet, head: this.head.value.clone(), gaze: this.gaze.value, tilt: 0, jaw: 0, fans: 0, breath: 0, tail: 0, lids: 0, glow: 0 };
+  }
+
+  /** Another size for the whole animal, and for its head. Only for moments when nobody looks. */
+  protected resize(size: number, skull: number): void {
+    this.size = this.walker.size = this.headroom.size = size;
+    this.pose.grow(size, skull);
+    this.walker.place(this.x, this.z, this.walker.yaw);
   }
 
   get x(): number { return this.walker.x; }

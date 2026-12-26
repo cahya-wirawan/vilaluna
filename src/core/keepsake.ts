@@ -17,9 +17,12 @@ export interface Kept {
   trait: unknown;
   /** Seeds that friends have sent, checked by `Gifts.restore` before they are used. */
   gifts: unknown;
-  young: { trust: number };
+  /** The young grazer: how much it trusts the player, how often they have come back to it (null: nobody has counted yet), and the flowers in its moss, checked by `recallWorn` before they are used. */
+  young: { trust: number; visits: number | null; worn: unknown };
   /** Names of the places that the player has found. */
   found: string[];
+  /** Names of the hidden places that it has shown to the player. */
+  shown: string[];
   /** The melody that the crystals of the cave remember, checked by `recallTune` before it is used. */
   tune: unknown;
   /** Which pieces of the song of the forest the player has heard and sung, checked by `ForestSong.restore` before it is used. */
@@ -28,7 +31,7 @@ export interface Kept {
   days: { next: number; seen: string[] };
 }
 
-const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0 }, found: [], tune: null, song: null, days: { next: 0, seen: [] } });
+const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [] } });
 
 /** `off`: neither reads nor writes anything, for tests and measurements. */
 export class Keepsake {
@@ -99,10 +102,10 @@ const read = (): Kept => {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as (Partial<Kept> & { v?: number }) | null;
     if (!s || s.v !== VERSION) return empty;
-    const trust = Number(s.young?.trust), next = Number(s.days?.next), strings = (v: unknown) => (Array.isArray(v) ? v.filter((f): f is string => typeof f === 'string').slice(0, 50) : []);
+    const trust = Number(s.young?.trust), visits = s.young?.visits, next = Number(s.days?.next), strings = (v: unknown) => (Array.isArray(v) ? v.filter((f): f is string => typeof f === 'string').slice(0, 50) : []);
     return {
       at: Number.isFinite(s.at) ? Math.min(Number(s.at), empty.at) : empty.at, sown: s.sown, guests: s.guests, seed: typeof s.seed === 'string' ? s.seed : null, trait: s.trait, gifts: s.gifts,
-      young: { trust: Number.isFinite(trust) ? Math.min(1, Math.max(0, trust)) : 0 }, found: strings(s.found), tune: s.tune, song: s.song,
+      young: { trust: Number.isFinite(trust) ? Math.min(1, Math.max(0, trust)) : 0, visits: Number.isInteger(visits) && visits! >= 0 ? Math.min(visits!, 1e4) : null, worn: s.young?.worn }, found: strings(s.found), shown: strings(s.shown), tune: s.tune, song: s.song,
       days: { next: Number.isInteger(next) && next >= 0 && next < 1e6 ? next : 0, seen: strings(s.days?.seen) },
     };
   } catch { return empty; }

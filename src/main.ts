@@ -34,6 +34,7 @@ import { Post } from './rendering/post.ts';
 import { createRenderer, drawOnce, NoGraphics } from './rendering/renderer.ts';
 import { ARRIVALS } from './ui/giftCard.ts';
 import { Interface } from './ui/interface.ts';
+import { isVisit, maturity, recallWorn } from './wildlife/childhood.ts';
 import type { Presence } from './wildlife/wildlife.ts';
 import { heir, nameOf, NAMES, recall, recallTrait, REFUSALS } from './world/growth.ts';
 import type { Guest } from './world/guests.ts';
@@ -60,13 +61,21 @@ const start = async (): Promise<void> => {
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
-  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, cave, stones, wonders, weather } = world, { young, company } = world.wildlife;
+  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather } = world, { young, company } = world.wildlife;
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen] } })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen] } })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
   for (const sown of recall(keepsake.first.sown, planting.kinds, keepsake.away)) planting.plant(sown);
   /** Those who have come, or have built a nest, while nobody was there. */
   let news = guests.restore(keepsake.first.guests, keepsake.away);
   young.trust = keepsake.first.young.trust;
+  finds.restore(keepsake.first.shown);
+  // Whoever has made friends before this was counted has been back at least once.
+  young.visits = keepsake.first.young.visits ?? (young.friend ? 1 : 0);
+  young.worn.push(...recallWorn(keepsake.first.young.worn, keepsake.away, (kind) => planting.kinds.some((k) => k.name === kind)));
+  /** It has grown while nobody was there. */
+  let grew = young.friend && isVisit(keepsake.away) && maturity(young.visits, finds.known.size) < 1;
+  if (young.friend && isVisit(keepsake.away)) young.visits++;
+  young.grow(maturity(young.visits, finds.known.size));
   for (const name of keepsake.first.found) places.found.add(name);
   cave.song.tune = recallTune(keepsake.first.tune);
   singing.restore(keepsake.first.song);
@@ -130,7 +139,7 @@ const start = async (): Promise<void> => {
   const photo = new PhotoMode({ camera, world, canvas, root, body: player.body });
   // The field journal: pictures from photo mode, each on a page of its own. What the player has found already has a title there.
   const journal = new Journal(new Store(flags.bench || flags.fresh)), fieldwork = new Fieldwork({ world, renderer, camera, photo, journal, body: player.body });
-  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new Songbook(singing, keyOf));
+  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page.startsWith('find-') ? finds.all.some((f) => page === `find-${f.name}` && finds.known.has(f.name)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new Songbook(singing, keyOf));
   root.append(book.element);
   void journal.load();
   let sinceStats = 0, hurry = 0, rescues = 0, fov = camera.fov, exporting = false;
@@ -301,6 +310,7 @@ const start = async (): Promise<void> => {
       lightRings.begin(at, world.colourAt(at, 0.1), CONFIG.rings.hum.reach, CONFIG.rings.hum.strength);
     }
     world.wildlife.listen(hushed);
+    finds.hear(world.wildlife.visitor);
     // Mist draws back from a voice.
     weather.part();
   };
@@ -326,6 +336,8 @@ const start = async (): Promise<void> => {
     if (what === 'caught' && trait?.gift) { ui.note(`The seed of ${nameOf(kind)}, from a friend. Plant it in green ground, or throw it there`, 5); ui.arrival(''); }
     else if (what === 'caught') ui.note(`The seed of ${nameOf(kind)}. Plant it in green ground, or throw it there`, 4.5);
     else if (what === 'lies' && why) ui.note(why === 'water' ? 'The seed floats on the water' : `${REFUSALS[why][0].toUpperCase()}${REFUSALS[why].slice(1)}. You can pick the seed up again`, 4);
+    else if (what === 'full') return ui.note('There is no more room in its moss', 4);
+    else if (what === 'worn') { ui.touched('moss'); ui.note(young.worn.length === 1 ? 'It will flower on its back, and go wherever it goes' : 'One more flower for its back', 5); }
     else if (what === 'kept') return ui.note('It would only drift about down here. Keep it for ground under the sky', 4.5);
     else if (what === 'planted' && touching.rooting.at(-1)?.gift) ui.note(touching.rooting.at(-1)?.melody ? 'It will grow, and at night it hums the tune that your friend has given it' : 'It will grow, also while you are away', 6);
     else if (what === 'planted' && planting.count === 0) ui.note('It will grow, also while you are away', 4.5);
@@ -430,6 +442,25 @@ const start = async (): Promise<void> => {
     if (what === 'friend') { ui.note('The young grazer trusts you. It will walk with you, and come when you hum', 7); keepsake.write(); }
     if (what === 'lead' && mode === 'play') ui.note('It wants to show you something', 4.5);
   };
+  // What only the young grazer knows. It says so with a title, and the first time also what to do there.
+  finds.onFound = (find) => {
+    if (mode === 'play') ui.note(find.title, 5);
+    if (finds.known.size === 1 && !guide.active) setTimeout(() => { if (mode === 'play') ui.note('It is yours now. It wakes when you hum beside it, or lay a hand on it', 6); }, 7000);
+    keepsake.write();
+  };
+  let shut = false;
+  finds.onAnswer = (find, why) => {
+    const at = { x: find.x, y: find.y + 0.05, z: find.z }, dark = world.night > 0.5, own = world.colourAt(at, 0.4);
+    sound.find(find, why);
+    if (find.name === 'flower' && why === 'shut') { if (!shut && mode === 'play') ui.note('It stays closed. Perhaps it waits for both of you', 5); shut = true; return; }
+    if (why === 'shy') return;
+    lightRings.begin(at, own, find.name === 'breath' ? 5 : 2.4, 0.4);
+    // By night some of them reach further than one would think.
+    if (find.name === 'star' && dark && why !== 'open') world.falling.begin(player.eyes.yaw);
+    if ((find.name === 'grove' || find.name === 'flower') && dark) world.waves.begin(at, undefined, 0.7);
+    if (find.name === 'flower') for (let i = 0; i < 7; i++) world.seeds.release({ ...at, y: at.y + 0.5 }, 1, { kind: 'bell0', colour: world.hueAt(at, (i * 0.37) % 1), rising: true });
+    if (why === 'sit') world.wildlife.herd.remember();
+  };
   // Guests in the player's own garden. Each of them is introduced once somebody has seen what there is to see.
   const MET: Record<Guest, readonly [trace: string, visit: string, nest: string]> = {
     moths: ['Glittering dust below your bell flowers. Somebody has been here', 'Moths have moved in above your bell flowers', 'Cocoons, right beside your bell flowers. The moths mean to stay'],
@@ -456,6 +487,13 @@ const start = async (): Promise<void> => {
     news = [];
     ui.note('While you were away, somebody has been where your plants grow', 6);
   };
+  /** Someone who comes back sees that their friend has grown, once it stands before them. */
+  const marvel = () => {
+    const { x, z } = player.body.position;
+    if (!grew || mode !== 'play' || guide.active || Math.hypot(young.x - x, young.z - z) > 7 || !(young.doing === 'follow' || young.doing === 'home')) return;
+    grew = false;
+    ui.note(young.visits === 1 ? 'The young grazer has grown a little. Moss begins to cover its back' : 'The young grazer has grown again', 6);
+  };
   /** Once per visit, someone who comes in hears that a seed is waiting. */
   let announced = 0;
   const announce = (dt: number) => {
@@ -469,7 +507,7 @@ const start = async (): Promise<void> => {
     const said = [
       n && `${n === 1 ? 'One plant grows' : `${n} plants grow`} here that you have planted.`,
       here.length && `Beside ${n === 1 ? 'it' : 'them'} ${here.length > 1 || here[0] === 'moths' ? 'live' : 'lives'} ${here.length > 1 ? `${here.slice(0, -1).join(', ')} and ${here.at(-1)}` : here[0]}.`,
-      young.friend ? 'The young grazer is your friend.' : young.trust > 0.12 && 'The young grazer has begun to trust you.',
+      young.friend ? `The young grazer is your friend.${finds.known.size ? ` It has shown you ${finds.known.size === finds.all.length ? 'everything it knows' : finds.known.size === 1 ? 'one of its secrets' : `${finds.known.size} of its secrets`}.` : ''}${young.worn.length ? ` It carries ${young.worn.length === 1 ? 'a flower' : `${young.worn.length} flowers`} from you.` : ''}` : young.trust > 0.12 && 'The young grazer has begun to trust you.',
       shared.size === 5 ? 'You can sing the whole song of the forest.' : shared.size && `You can sing ${shared.size} of the 5 pieces of the old song.`,
       gifts.waiting && `${gifts.waiting === 1 ? 'A seed from a friend waits' : `${gifts.waiting} seeds from friends wait`} to be planted.`,
       journal.count && `Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.`,
@@ -483,7 +521,11 @@ const start = async (): Promise<void> => {
     guests.restore(null);
     news = [];
     touching.empty();
-    young.trust = 0;
+    young.trust = young.visits = 0;
+    young.worn.length = 0;
+    young.grow(0);
+    grew = false;
+    finds.restore([]);
     places.found.clear();
     cave.song.tune = null;
     singing.restore(null);
@@ -558,6 +600,7 @@ const start = async (): Promise<void> => {
       mention(dt);
       greet(dt);
       announce(dt);
+      marvel();
       tell();
       wakeBelow(dt);
       player.wade = world.water.depthAt(player.body.position);
@@ -600,6 +643,7 @@ const start = async (): Promise<void> => {
     const reach = riding.active ? null : touching.reach;
     if (mode !== 'play' || giving.busy || !reach || reach.kind === 'ground') ui.reach(null);
     else if (reach.kind === 'soil') ui.reach('soil', reach.why ? REFUSALS[reach.why] : '');
+    else if (touching.adorns) ui.reach('moss');
     else ui.reach('plant' in reach && !touching.carried && planting.owns(reach.plant) ? 'own' : reach.kind);
     post.update((photo.active && photo.focus) || Math.min(solid, world.wildlife.distance(camera.position, ahead), world.deep.distance(camera.position, ahead)), real);
     sound.update({ eye: camera.position, ahead, feet: player.body.position, still: still.value, speed: photo.active ? 0 : player.speed, wade: player.wade, brisk: input.brisk, flight: riding.active && !photo.active ? great.speed : 0 }, real);

@@ -39,7 +39,8 @@ export class Walker {
   private readonly steps: (Step | null)[] = [null, null, null, null];
   private readonly cycles = [-1, -1, -1, -1];
   private readonly land: Land;
-  private readonly size: number;
+  /** Changes only when an animal grows up. */
+  size: number;
   private readonly gait: Gait;
   private phase: number;
   /** 0 walks, 1 trots; 0 trots, 1 runs. */

@@ -8,6 +8,22 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.3.0 (2026-12-26)
+
+The young grazer has secrets of its own, and it shows them to its friends. If you already have its trust, it starts right away.
+
+### New
+
+- Once it's your friend, the young grazer sometimes runs ahead, stops and looks back at you. Follow it, and it leads you to something small that you'd hardly find alone. If you don't, it simply comes back
+- There are seven such places. Most of them answer your hand, your humming or your sitting still, and one needs a friend beside you
+- It grows over your visits. Moss begins to cover its back, and you can plant your own seeds in it
+- A new chapter in the field journal, "Secrets", with seven pages
+- A new chapter in the guided walk
+
+### Better
+
+- The young grazer walks around you when you stand in its way, instead of waiting in front of you
+
 ## 1.2.0 (2026-12-26)
 
 The canyon has weather now. Your first visit still begins on a clear morning.

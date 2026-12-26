@@ -1,8 +1,10 @@
 // What the field journal has pages for, and what it says there. Each has a sketch of the same name in sketches.ts, and
 // something that can be photographed in subjects.ts.
 
+import { FIND_TITLES, type FindName } from '../world/finds.ts';
+
 /** The song has a chapter of its own, which fills by singing instead of taking pictures: songbook.ts. */
-export type Chapter = 'animals' | 'plants' | 'guests' | 'places' | 'deep' | 'sky' | 'song';
+export type Chapter = 'animals' | 'plants' | 'guests' | 'places' | 'deep' | 'sky' | 'secrets' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -14,11 +16,12 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'sky', title: 'Sky' }, { name: 'song', title: 'Song' },
+  { name: 'animals', title: 'Animals' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'sky', title: 'Sky' }, { name: 'secrets', title: 'Secrets' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
 const animal = page('animals'), plant = page('plants'), guest = page('guests'), place = page('places'), deep = page('deep'), sky = page('sky');
+const secret = (name: FindName, text: string, hint: string): Page => page('secrets')(`find-${name}`, FIND_TITLES[name], text, hint);
 
 export const PAGES: readonly Page[] = [
   animal('moth', 'Six-winged moth', 'By day the flocks drift over water and flowers. After dark they gather around the trees. Every one of them steers by its neighbours, so a flock turns as if it were a single thought.', 'Small wings in a loose cloud, over water by day and around the trees at night. Keep still and they come closer than you can go to them.'),
@@ -77,6 +80,14 @@ export const PAGES: readonly Page[] = [
   sky('eclipse', 'Night at noon', 'For a minute the planet hides the sun. The forest takes it for night: the plants light up, and the moths go to their trees. Then the light returns, and nobody talks about it.', 'There are days when noon is the darkest hour. Watch the sun come close to the planet.'),
   sky('stars', 'Falling stars', 'They all come from the same place in the sky, slowly, a few at a time, and each one can be heard. The pools show them too.', 'On some nights the sky lets go of a few things. Look up, late in the evening.'),
   sky('bloom', 'The night of open flowers', 'Once in a while, late in the evening, everything that can flower does, all at once. Seeds of light rise from the grass until morning.', 'Some nights, the flowers don\'t wait to be sung to.'),
+
+  secret('moths', 'They lie below the moss, wing over wing, and keep each other warm. Hum, and they rise, turn a few times above your head, and lie down again as if nothing had happened.', 'Not every moth belongs to a flock. A small friend knows where some of them sleep.'),
+  secret('grove', 'Its trees are fully grown, and the tallest is as high as a hand. Light runs through them from the root to the crown, as it does in the great ones. It only has less far to go.', 'On the terraces there is a forest that you could step over without noticing. It takes someone with their nose close to the ground.'),
+  secret('star', 'It came down so long ago that moss has grown over it. When it wakes it becomes light again, and lifts itself off the ground a little, as if it remembered the way.', 'Not every falling star burns up. Something that is no stone lies below the moss of the terraces.'),
+  secret('flower', 'It stays closed for anyone who comes alone. When two friends stand beside it, and neither is in a hurry, it opens for both.', 'There is a bud that nobody has ever seen open. Perhaps nobody has ever come with a friend.'),
+  secret('bed', 'Straw, old down, and a hollow in the shape of somebody large. Those who sit down in it for a while can hear who it was: far away, they answer.', 'The moss-backed grazers have not always slept on the terraces. The young one has heard about it.'),
+  secret('print', 'Rain has filled it, and small plants grow around its edge. Whoever it was walked through the Lowfen a very long time ago. No one who lives here now has feet like that.', 'One of the pools in the Lowfen is not very deep, and has toes.'),
+  secret('breath', 'The moss rises and sinks, as slowly as the breath of someone who sleeps deeply. Hum beside it, and the next breath is a longer one. Nobody has ever dug here, and nobody should.', 'High up on the heath, in one certain place, lay your hand on the ground and wait. It moves.'),
 ];
 
 const byName = new Map(PAGES.map((p) => [p.name, p]));

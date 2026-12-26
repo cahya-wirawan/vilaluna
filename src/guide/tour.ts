@@ -352,6 +352,56 @@ function* youngGrazer(g: Guide): Act {
   yield* g.trail(() => young, 13, 2.6);
 }
 
+/** What only the young one knows, and what one can give it. */
+function* aSecret(g: Guide): Act {
+  const { world, touching } = g.game, { wildlife, finds, planting } = world, { young, herd } = wildlife, find = finds.of('moths')!, F = CONFIG.wildlife.grazers.young.flowers;
+  const back = (): Place => { const at = young.pose.at[0]; return { x: at.x, y: at.y + 0.25 * young.size, z: at.z }; };
+  yield* g.scene(() => {
+    const paths = wildlife.onFoot, far = g.plain ? 4.4 : 10, spots: (Spot & { a: number })[] = [];
+    for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2, s = { x: find.x + Math.sin(a) * far, z: find.z + Math.cos(a) * far, a }; if (paths.free(s.x, s.z) && paths.clear(s, find)) spots.push(s); }
+    // With the light behind the visitor.
+    const { x, z, a } = spots.sort((p, q) => Math.abs(wrapAngle(p.a - 0.6)) - Math.abs(wrapAngle(q.a - 0.6)))[0] ?? { x: find.x, z: find.z + far, a: 0 };
+    return { x, z, yaw: a / RAD, pitch: -14, hour: 16.1, ready: () => {
+      touching.empty();
+      finds.restore([]);
+      young.renew(0.9, herd.all[0]);
+      young.worn.length = 0;
+      const at = paths.nearest({ x: x - Math.sin(a - 0.7) * 2.6, z: z - Math.cos(a - 0.7) * 2.6 }, find, 5) ?? { x, z };
+      young.walker.place(at.x, at.z, a);
+      young.reveal('moths');
+    } };
+  });
+  g.look(back);
+  yield* g.say('To a friend it also shows what nobody else knows. Some things lie below the moss.');
+  yield* g.trail(() => young, 8, 3.2);
+  g.look(() => ({ x: find.x, y: find.y + 0.35, z: find.z }));
+  g.check('the young grazer shows a secret', yield* g.until(() => finds.known.has('moths'), 24));
+  yield* g.approach(find, 2.4, { pace: 0.7, look: { x: find.x, y: find.y + 0.6, z: find.z } });
+  yield* g.wait(3);
+  yield* g.say('From now on it is yours. Hum beside it, or lay a hand on it, and it wakes.', 'hum', 'touch');
+  yield* g.until(() => find.stir < 0.4, 12);
+  yield* g.hold('hum', 1.4);
+  g.check('a hum wakes it', yield* g.until(() => find.stir > 0.7, 4));
+  yield* g.wait(2);
+  touching.carry(planting.kinds.some((k) => k.name === 'bell0') ? 'bell0' : planting.kinds[0].name);
+  yield* g.say('The young one also likes seeds. Put one into its moss, and it flowers there.', 'touch');
+  // It doesn't stand still for that.
+  for (let i = 0; i < 5 && !young.worn.length; i++) {
+    yield* g.approach(young, 1.5, { pace: 0.6, look: back });
+    g.look(back);
+    if (yield* g.until(() => touching.adorns, 2.5)) { yield* g.wait(0.4); if (touching.adorns) yield* g.tap('touch'); }
+  }
+  g.check('it carries a flower', young.worn.length === 1);
+  g.look(() => { const at = back(); return { ...at, y: at.y + 0.1 }; });
+  // It takes some minutes. The guide has seconds.
+  const grows = (dt: number) => { for (const w of young.worn) w.age += (dt / 4) * F.minutes * 60; };
+  yield* g.wait(1.5, grows);
+  yield* g.approach(young, 2, { pace: 0.7, look: back });
+  yield* g.wait(2.5, grows);
+  yield* g.say('It grows up, too. Whenever you come back, it is a little larger and a little greener.');
+  yield* g.wait(1.5);
+}
+
 // ---------------------------------------------------------------- up to the garden, and into the air
 
 function* rain(g: Guide): Act {
@@ -921,6 +971,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'night', title: 'Nightfall', seconds: 41, run: nightfall },
   { name: 'still', title: 'Stillness, and a picture', seconds: 63, run: stillness },
   { name: 'young', title: 'The young grazer', seconds: 60, run: youngGrazer },
+  { name: 'secret', title: 'What only it knows', seconds: 45, run: aSecret },
   { name: 'rain', title: 'Rain', seconds: 34, run: rain },
   { name: 'bridge', title: 'The bridge of roots', seconds: 33, run: bridge },
   { name: 'garden', title: 'The garden in the sky', seconds: 56, run: garden },

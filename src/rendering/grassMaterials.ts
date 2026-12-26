@@ -69,7 +69,7 @@ export const createGrassMaterial = (shading: PlantShading, o: Ring & { broad: nu
     const cell = cellOf(shading, o), { xz, random, ground, moor, fen, lawn, mid, fertile, fade } = cell, r1 = random.x, r2 = random.y, r3 = random.z, r4 = random.w;
     // It grows in clumps, thick and tall in one place, low and thin beside it.
     const clump = smoothstep(0.32, 0.7, texture(noise, xz.div(F.clumps)).level(int(0)).b).toVar(), lush = clump.max(moor.mul(0.6)).toVar();
-    const grow = step(r3.mul(0.92).add(0.04), fertile.mul(lush.mul(0.4).add(0.75))).mul(fade).mul(fertile.mul(0.5).add(0.5)).toVar();
+    const grow = step(r3.mul(0.92).add(0.04), fertile.mul(lush.mul(0.4).add(0.75))).mul(fade).mul(fertile.mul(0.5).add(0.5)).mul(touchField.free(xz)).toVar();
     const out = vec3(xz.x, ground.r.sub(1), xz.y).toVar(); // where nothing grows, all corners meet in one point
     If(grow.greaterThan(0.001), () => {
       const blade = attr('aBlade', 'vec4'), own = positionGeometry.y; // x sideways, y height 0..1, z outward, w angle; a number of its own
@@ -134,7 +134,7 @@ export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clov
   m.positionNode = Fn(() => {
     const cell = cellOf(shading, o), { xz, random, ground, moor, fen, fertile, fade } = cell;
     const drift = texture(noise, xz.div(P.patches).add(flower ? 0.31 : 0.67)).level(int(0)).toVar(), here = smoothstep(P.where[0], P.where[1], drift.g).mul(P.most).add(P.least).toVar();
-    const grow = step(random.z, here).mul(smoothstep(0.12, 0.45, fertile)).mul(fade).mul(flower ? 1 : moor.mul(0.8).oneMinus()).toVar(), out = vec3(xz.x, ground.r.sub(1), xz.y).toVar();
+    const grow = step(random.z, here).mul(smoothstep(0.12, 0.45, fertile)).mul(fade).mul(flower ? 1 : moor.mul(0.8).oneMinus()).mul(touchField.free(xz)).toVar(), out = vec3(xz.x, ground.r.sub(1), xz.y).toVar();
     If(grow.greaterThan(0.001), () => {
       const bit = attr('aBit', 'vec4'), touch = touchField.at(xz).toVar(), bent = touch.xy.length().min(1).toVar(), own = random.w;
       const a = own.mul(6.283), c = cos(a).toVar(), s = sin(a).toVar(), turn = (v: Vec3) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)));

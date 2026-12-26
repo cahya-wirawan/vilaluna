@@ -53,8 +53,8 @@ export const fullScale = ({ height, trunk }: Kind, own: number): number => (trun
 export type Refusal = 'full' | 'steep' | 'bare' | 'close' | 'taken';
 export const REFUSALS: Record<Refusal, string> = { full: 'no room for more', steep: 'too steep for roots', bare: 'too bare here', close: 'a tree needs more room', taken: 'something grows here' };
 
-/** What the ground at a place is like. `keep`: places where no tree may stand in the way. */
-export interface Soil { fertility: number; slope: number; keep: readonly { x: number; z: number; r: number }[] }
+/** What the ground at a place is like. `keep`: places where no tree may stand in the way, or nothing at all. */
+export interface Soil { fertility: number; slope: number; keep: readonly { x: number; z: number; r: number; all?: boolean }[] }
 
 /** Whether a seed would grow at a place, and if not, why. `near`: all plants around it. */
 export const refusal = (kind: Kind, at: { x: number; y: number; z: number }, soil: Soil, near: readonly Plant[], sown: readonly { tree: boolean }[]): Refusal | null => {
@@ -62,13 +62,15 @@ export const refusal = (kind: Kind, at: { x: number; y: number; z: number }, soi
   if (sown.length >= P.most || (tree && sown.filter((s) => s.tree).length >= P.trees)) return 'full';
   if (soil.slope > P.slope) return 'steep';
   if (soil.fertility < P.soil) return 'bare';
+  const kept = soil.keep.find((k) => (tree || k.all) && Math.hypot(k.x - at.x, k.z - at.z) < k.r);
+  if (kept?.all) return 'taken';
   for (const p of near) {
     if (Math.abs(p.y - at.y) > 5) continue;
     const d = Math.hypot(p.x - at.x, p.z - at.z), trunk = p.trunk > 0;
     if (tree && trunk && d < P.room.tree + p.trunk) return 'close';
     if (d < (trunk ? p.trunk + 0.5 : P.room.small)) return 'taken';
   }
-  return tree && soil.keep.some((k) => Math.hypot(k.x - at.x, k.z - at.z) < k.r) ? 'close' : null;
+  return kept ? 'close' : null;
 };
 
 const number = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;

@@ -76,6 +76,8 @@ export class Subjects {
     for (const s of signs) { const page = s.nest ? NESTS[s.guest] : 'trace'; add(page, Company.middle(s), 0, reachOf(s), L[page], W.sign); }
     const { moths } = this, all = moths ? Math.min(quality.moths, moths.length / 4) : 0;
     for (let i = 0; i < all; i++) add('moth', { x: moths![i * 4], y: moths![i * 4 + 1], z: moths![i * 4 + 2] }, 0, CONFIG.wildlife.moths.span * 0.5, L.moth);
+    // What is still hidden can't be in a picture. What is awake may be larger than what lies there asleep.
+    for (const f of world.finds.all) if (world.finds.known.has(f.name)) add(`find-${f.name}`, f, CONFIG.finds.high[f.name] * (f.name === 'flower' ? 1 : 0.5) + (f.name === 'moths' ? 0.5 * f.stir : 0), f.name === 'flower' ? 0.3 : f.r * 0.8, L.secret, W.secret);
     // Plants that are far away can't fill enough of a picture, also when it is zoomed in.
     for (const list of [world.trees, world.plants]) for (const p of list) {
       const page = PLANT_PAGES[p.species];

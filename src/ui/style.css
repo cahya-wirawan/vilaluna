@@ -390,6 +390,7 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
 .journal.night[data-chapter='plants'] { --mark: #a8f07a; }
 .journal.night[data-chapter='places'] { --mark: #8fb4ff; }
 .journal.night[data-chapter='sky'] { --mark: #e79bff; }
+.journal.night[data-chapter='secrets'] { --mark: #ffa9b8; }
 .journal.night[data-chapter='song'] { --mark: #ffcf8a; }
 
 .leaf {
@@ -410,7 +411,7 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
 
 .contents { overflow: auto; display: flex; flex-direction: column; padding: clamp(30px, 6vh, 56px) clamp(28px, 3.4vw, 50px) clamp(24px, 5vh, 46px) clamp(36px, 4.8vw, 76px); }
 .contents h2 { margin: 0; font: 400 clamp(26px, 4.4vh, 38px) / 1.1 var(--serif); }
-.tabs { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: clamp(8px, 1.6vh, 16px) 0 clamp(10px, 2vh, 20px); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px clamp(10px, 1.2vw, 22px); margin: clamp(8px, 1.6vh, 16px) 0 clamp(10px, 2vh, 20px); }
 button.tab { padding: 5px 1px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--soft); font: 16px var(--sans); }
 button.tab:hover { border-color: var(--edge); background: none; color: var(--pen); }
 button.tab[aria-selected='true'] { border-color: var(--mark); color: var(--pen); }

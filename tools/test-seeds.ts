@@ -3,6 +3,7 @@
 //  2. A thrown seed flies to where one looks, comes down, and takes root on good ground.
 //  3. Anywhere else it lies still, and can be picked up again. On water it floats.
 //  4. It doesn't fly through trunks and walls, and it falls all the way from the garden to the land.
+//  5. The young grazer carries it in its moss, if it is a friend and the seed is not a dear one.
 import { Color, PerspectiveCamera } from 'three/webgpu';
 import { CONFIG } from '../src/config.ts';
 import { Touching } from '../src/player/touching.ts';
@@ -11,7 +12,12 @@ import type { Plant } from '../src/world/forestPlan.ts';
 import { Garden } from '../src/world/garden.ts';
 import { heir, refusal, type Sown } from '../src/world/growth.ts';
 import { watercourse } from '../src/world/terrainShape.ts';
+import { Finds } from '../src/world/finds.ts';
 import type { World } from '../src/world/world.ts';
+import { Herd } from '../src/wildlife/grazers.ts';
+import type { Touchable } from '../src/wildlife/newcomers.ts';
+import { EVERYWHERE, Paths } from '../src/wildlife/paths.ts';
+import type { YoungGrazer } from '../src/wildlife/youngGrazer.ts';
 import { garden as gardenPlan, land, physics, plan, trees } from './testWorld.ts';
 
 type Place = { x: number; y: number; z: number };
@@ -29,6 +35,8 @@ const level = (x: number, z: number) => watercourse().surface(x, z)?.y ?? -Infin
 const slope = (at: Place, e: number) => { const h = (dx: number, dz: number) => garden.ground({ x: at.x + dx, y: at.y + 0.3, z: at.z + dz }); return Math.hypot(h(e, 0) - h(-e, 0), h(0, e) - h(0, -e)) / (2 * e); };
 const seeds = new Seeds({} as never);
 let splashes = 0;
+/** The young grazer, right before the hand. */
+let animal: { who: Touchable; distance: number } | null = null;
 const world = {
   physics, garden, seeds, night: 0, dark: 0, submerged: null as number | null, deep: { inside: false },
   water: { levelAt: level, splash: () => { splashes++; } },
@@ -37,7 +45,8 @@ const world = {
     refuse: (name: string, at: Place) => { const kind = plan.kinds.find((k) => k.name === name)!; return refusal(kind, at, { fertility: garden.aloft({ ...at, y: at.y + 0.1 }) ? 0 : land.fertility(at.x, at.z), slope: slope(at, kind.trunk > 0 ? 0.5 : 0.3), keep: [] }, plants.filter((p) => Math.abs(p.x - at.x) < 6 && Math.abs(p.z - at.z) < 6), []); },
     plant: (s: Sown) => { sown.push(s); }, owns: () => false,
   },
-  plantsNear: () => [], stones: { at: () => -1 }, trees: [], cave: { inside: false }, wildlife: { hit: () => null },
+  plantsNear: () => [], stones: { at: () => -1 }, trees: [], cave: { inside: false }, finds: new Finds((x, z) => land.height(x, z)),
+  wildlife: { hit: () => animal, touch: () => true, young: null as never as YoungGrazer },
 };
 const touching = new Touching(world as unknown as World, undefined);
 const air = { height: (x: number, z: number) => land.height(x, z), gust: () => 0.5, direction: { x: 0.8, y: 0.6 }, strength: 1 };
@@ -172,6 +181,30 @@ const toss = (feet: Place, yaw: number, pitch: number, kind = BELL): Throw | nul
     longest = Math.max(longest, it.seconds);
   }
   check(tries > 8 && falls >= tries / 2, `thrown over the edge of the garden, ${falls} of ${tries} fall down to the land, for ${longest.toFixed(1)} s at most`);
+}
+{
+  // ---------------------------------------------------------- into the moss of the young grazer
+  const young = world.wildlife.young = new Herd(land, new Paths(land, []), new Paths(land, [], EVERYWHERE)).young!, most = CONFIG.wildlife.grazers.young.flowers.most, touchIt = () => { for (let i = 0; i < 60; i++) tick(); news.length = 0; touching.press(); };
+  touching.empty();
+  stand({ x: 4, y: land.height(4, 24), z: 24 }, 0, -0.3);
+  animal = { who: { touched: () => true, young: true }, distance: 1.2 };
+  touching.carry(BELL);
+  touchIt();
+  check(!touching.adorns && touching.carried === BELL && young.worn.length === 0 && !news.length, 'a seed stays in the hand that touches a young grazer that is no friend yet');
+  young.trust = 0.9;
+  touchIt();
+  check(touching.carried === null && young.worn.length === 1 && young.worn[0].kind === BELL && /^#[0-9a-f]{6}$/.test(young.worn[0].colour) && news[0]?.what === 'worn', 'a friend carries it in its moss');
+  touching.carry(BELL, undefined, { own: 0.3, hue: 0.2, gift: true });
+  touchIt();
+  check(!touching.adorns && touching.carried === BELL && young.worn.length === 1, 'the seed of a friend is not given away by accident');
+  touching.empty();
+  while (young.worn.length < most) young.wear(BELL, '#ffffff');
+  touching.carry(BELL);
+  touchIt();
+  check(touching.carried === BELL && young.worn.length === most && news[0]?.what === 'full', 'if there is no more room, it stays in the hand');
+  animal = { who: { touched: () => true }, distance: 1.2 };
+  touchIt();
+  check(!touching.adorns && touching.carried === BELL, 'other animals get no seeds');
 }
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);

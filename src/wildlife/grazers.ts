@@ -86,6 +86,11 @@ export class Herd {
     this.next = Math.max(this.next, 18);
   }
 
+  /** Somebody sits where one of them used to sleep. Wherever they are now, they call, and the other one answers. */
+  remember(): void {
+    if (!this.answer) this.next = Math.min(this.next, 3);
+  }
+
   /** The player puts out a hand. Someone welcome is answered with a hum, and the other one joins in. */
   touch(who: Grazer, visitor: Visitor): boolean {
     if (who === this.young) return this.young.touched(visitor);

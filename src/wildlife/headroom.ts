@@ -45,7 +45,8 @@ export class Headroom {
   private readonly q = new Quaternion();
   private readonly land: Land;
   private readonly paths: Paths;
-  private readonly size: number;
+  /** Changes only when an animal grows up. */
+  size: number;
   private readonly lip: Vector3;
 
   /** `lip`: from the head joint to the lips, in body units. */

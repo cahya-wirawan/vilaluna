@@ -56,11 +56,13 @@ export class GrazerPose {
   private readonly neckTurn = J.neck.map((j) => this.turn[j]);
   private readonly body = new Quaternion();
   private readonly gaze = new Vector3();
-  private readonly scale: number;
+  private scale: number;
+  /** How much moss grows on it, 0..1. */
+  moss = 1;
   /** Seconds in which the trunk sinks, and rises again. */
   private readonly sink: readonly number[];
   /** How much larger the head is than on a grown animal of this size. */
-  private readonly skull: number;
+  private skull: number;
   /** From the head joint to the lips, in body units. */
   readonly lip: Vector3;
 
@@ -68,7 +70,15 @@ export class GrazerPose {
     this.scale = scale;
     this.sink = sink;
     this.skull = skull;
-    this.lip = LIP_OFFSET.clone().multiplyScalar(skull);
+    this.lip = LIP_OFFSET.clone();
+    this.grow(scale, skull);
+  }
+
+  /** Another size for the whole animal, and for its head. */
+  grow(scale: number, skull: number): void {
+    this.scale = scale;
+    this.skull = skull;
+    this.lip.copy(LIP_OFFSET).multiplyScalar(skull);
     for (const j of [J.head, J.jaw, ...J.fans]) this.size[j].setScalar(skull);
   }
 
@@ -182,6 +192,6 @@ export class GrazerPose {
         rows[n + row].set(ex, ey, ez, p.getComponent(row) - ex * o.x - ey * o.y - ez * o.z);
       }
     }
-    rows[offset + JOINT_COUNT * 3].set(s.glow, s.lids, shade, k);
+    rows[offset + JOINT_COUNT * 3].set(s.glow, s.lids, shade, this.moss);
   }
 }

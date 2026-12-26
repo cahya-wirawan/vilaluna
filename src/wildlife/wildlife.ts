@@ -167,7 +167,7 @@ export class Wildlife {
     if (nearest < before && nearest < (other?.distance ?? Infinity)) return { who: bloomtail, distance: nearest };
     nearest = before;
     if (other && other.distance < nearest) return other;
-    return grazer && { who: { touched: (visitor) => this.herd.touch(grazer, visitor) }, distance: nearest };
+    return grazer && { who: { touched: (visitor) => this.herd.touch(grazer, visitor), young: grazer === this.herd.young }, distance: nearest };
   }
 }
 

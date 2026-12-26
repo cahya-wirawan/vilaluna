@@ -307,7 +307,7 @@ export class Guide implements Pilot {
 
   // ------------------------------------------------------------ time and words
 
-  *wait(seconds: number): Act { for (const end = this.clock + seconds; this.clock < end;) yield; }
+  *wait(seconds: number, each?: (dt: number) => void): Act { for (const end = this.clock + seconds; this.clock < end; each?.(this.dt)) yield; }
 
   /** Waits for something, but not forever. */
   *until(ready: () => boolean, limit: number): Act<boolean> {
