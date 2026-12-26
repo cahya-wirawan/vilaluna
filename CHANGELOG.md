@@ -8,6 +8,23 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.1.0 (2026-12-26)
+
+The forest is greener, from the ground under your feet to the far meadows.
+
+### New
+
+- Small flowers and clover in the grass; at night the flowers glow faintly
+
+### Better looking
+
+- Meadows reach into the distance instead of ending a few steps ahead, and grow in clumps
+- Blades of grass are slender and pointed, with a paler rib along the middle
+- Moss and grass stay green in the warm light of morning and evening, when they used to turn brown
+- Moss lies on round stones without streaks
+- Hanging vines keep their stems and shadows further away, so they no longer fall apart into loose leaves
+- The wind on the Windmoor stirs fewer bright dots in the grass at night
+
 ## 1.0.0 (2026-12-26)
 
 The first version with a number. This is what the forest holds so far.

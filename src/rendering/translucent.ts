@@ -1,5 +1,5 @@
 import { MeshStandardNodeMaterial, PhysicalLightingModel, type Node } from 'three/webgpu';
-import { mix } from 'three/tsl';
+import { mix, specularColor, specularColorBlended, specularF90, vec3 } from 'three/tsl';
 
 type Vec3 = Node<'vec3'>;
 export interface DirectLight { lightDirection: Vec3; lightColor: Vec3 }
@@ -44,5 +44,20 @@ export class TranslucentMaterial extends MeshStandardNodeMaterial {
 
   override setupLightingModel(): PhysicalLightingModel {
     return this.transmission ? new TranslucentLighting(this.transmission, this.mirrorsSky, this.glint) : new PhysicalLightingModel();
+  }
+}
+
+/** A standard material whose shine can be lowered. Moss scatters light between its leaves, and has no smooth skin that would mirror a low sun. */
+export class SoftMaterial extends MeshStandardNodeMaterial {
+  /** 1 for the shine that everything has by nature, 0 for none. */
+  shine: Node<'float'> | null = null;
+
+  override setupSpecular(): void {
+    const shine = this.shine;
+    if (!shine) return super.setupSpecular();
+    const own = vec3(0.04).mul(shine);
+    specularColor.assign(own);
+    specularColorBlended.assign(own);
+    specularF90.assign(shine);
   }
 }

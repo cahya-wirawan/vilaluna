@@ -24,6 +24,8 @@ export class Atmosphere {
   readonly lampDirection = uniform(new Vector3(0, 1, 0));
   /** Colour times strength of that light. */
   readonly lampColour = uniform(new Color());
+  /** What the green of moss and grass is multiplied with, so that orange light does not turn it brown. */
+  readonly verdure = uniform(new Color(1, 1, 1));
   /** 1 in full sunlight, close to 0 at night. */
   readonly daylight = uniform(1);
   readonly zenith = uniform(new Color());
@@ -60,6 +62,9 @@ export class Atmosphere {
     this.brightness.value = light.brightness;
     this.lampColour.value.copy(light.lamp).multiplyScalar(light.power * CONFIG.sky.sunIntensity);
     this.daylight.value = light.power;
+    const { r, g, b } = light.lamp, grey = r * 0.3 + g * 0.6 + b * 0.1, keep = CONFIG.ground.evergreen * (1 - light.stars);
+    // Blue is raised less than it is missing, or the shade would turn cold. What a low sun loses in strength comes back in part.
+    this.verdure.value.setRGB((grey / r) ** keep, (grey / g) ** keep, (grey / b) ** (keep * 0.35)).multiplyScalar(1 + Math.max(0, 1 - g / r) * keep * 0.9);
     this.mist.value = light.mist;
     this.stars.value = light.stars;
     this.planetGlow.value.copy(light.lamp).multiplyScalar(light.planetGlow);

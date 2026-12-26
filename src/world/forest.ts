@@ -77,12 +77,14 @@ export class Forest {
         ];
         if (mirrors) levels.push({ parts: [{ ...wood(name, 2), material: image }, leaves(name, 2, 0.4, 1.54)], cascades: [], visible: false, mirrored: true, shows: (_d, _v, m) => m });
       } else {
-        const cull = (name.startsWith('vine') ? L.vineCull : L.plantCull) * k;
+        const vine = name.startsWith('vine'), cull = (vine ? L.vineCull : L.plantCull) * k, bare = vine ? L.vineStem * k : p1; // from `bare` on, no stems are drawn
         levels = [
           { parts: [wood(name, 0), leaves(name, 0)], cascades: [0], visible: true, shows: (d, v) => v && d < p0 },
           { parts: [wood(name, 1), leaves(name, 1)], cascades: [0], visible: true, shows: (d, v) => v && d >= p0 && d < p1 },
-          { parts: [leaves(name, 2, name.startsWith('vine') ? 0.55 : 1, name.startsWith('vine') ? 1.32 : 1)], cascades: [], visible: true, shows: (d, v) => v && d >= p1 && d < cull },
+          { parts: [leaves(name, 2, vine ? L.vineShare : 1, vine ? Math.sqrt(1 / L.vineShare) : 1)], cascades: [], visible: true, shows: (d, v) => v && d >= bare && d < cull },
         ];
+        // Without its stem, and its shadow on the rock, a hanging vine falls apart into single leaves.
+        if (vine) levels.push({ parts: [wood(name, 1), leaves(name, 2)], cascades: [0, 1], visible: true, shows: (d, v) => v && d >= p1 && d < bare });
         // Ferns and reeds close to the shore show up in the water beside them.
         if (mirrors) levels.push({ parts: [{ ...wood(name, 1), material: image }, leaves(name, 1)], cascades: [], visible: false, mirrored: true, shows: (d, _v, m) => m && d < near });
       }

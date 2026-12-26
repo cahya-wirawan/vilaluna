@@ -448,11 +448,24 @@ export const CONFIG = {
       billow: 0.55,
       dip: 0.12,
     },
-    grass: { near: 6.3, far: 25, spacing: [0.17, 0.42], height: 0.19,
+    grass: {
+      /** Rings around the player: how far they reach in metres, how far apart their tufts stand, and how much broader their blades are. */
+      rings: [{ to: 7, spacing: 0.19, broad: 1 }, { to: 17, spacing: 0.29, broad: 1.45 }, { to: 38, spacing: 0.58, broad: 2.7 }],
+      /** Height of a tuft, half the width of a blade, and the size of the clumps that it grows in. */
+      height: 0.19, blade: 0.0185, clumps: 5.3,
       /** Tall feather-grass covers the Windmoor, sedge the Lowfen: how much taller they are, and the colour of the plumes. */
       moor: 3.1, fen: 1.75, plume: '#d3e8b4' },
-    /** Distance in metres at which each level of detail hands over to the next. */
-    lod: { hero: 7, heroFar: 100, trees: [11, 40], shadow: 20, plants: [9, 22], plantCull: 62, vineCull: 130, skins: [9, 30], elder: 14 },
+    /**
+     * Small plants in the grass. `patches`: metres from one patch to the next. `where`: from which value of the noise one begins, and
+     * where it is full. `most`, `least`: share of the places that are taken inside and outside of it. `fen`, `moor`: how much taller there.
+     */
+    meadow: {
+      clover: { to: 11, spacing: 0.29, patches: 9, where: [0.44, 0.56], most: 0.92, least: 0.06, size: [0.028, 0.046], height: [0.03, 0.07], fen: 1.5, moor: 1.6, glow: 0, colours: ['#ffffff', '#ffffff', '#ffffff'] },
+      flowers: { to: 22, spacing: 0.52, patches: 11, where: [0.47, 0.62], most: 0.6, least: 0.03, size: [0.022, 0.036], height: [0.1, 0.2], fen: 1.6, moor: 2.3, glow: 0.24, colours: ['#fdf8ee', '#f2b4d8', '#b5a8ff'] },
+      heart: '#ffd27a',
+    },
+    /** Distance in metres at which each level of detail hands over to the next. `vineStem`: up to here a hanging vine keeps its stem and its shadow. `vineShare`: how many of its leaves are left further away. With too few of them its strands fall apart. */
+    lod: { hero: 7, heroFar: 100, trees: [11, 40], shadow: 20, plants: [9, 22], plantCull: 62, vineCull: 130, vineStem: 48, vineShare: 0.9, skins: [9, 30], elder: 14 },
   },
 
   camera: { fov: 62, near: 0.12, far: 1600 },
@@ -1031,6 +1044,8 @@ export const CONFIG = {
     /** The same on cliffs. */
     cliff: 0.1,
     grass: 0.45,
+    /** Its share on the Windmoor, where the wind swings the blades about and their lights would seem to blink. */
+    moorGrass: 0.55,
     /** Tiny living lights in the water. They gather where it moves. */
     water: 0.8,
     fall: 0.5,
@@ -1586,7 +1601,13 @@ export const CONFIG = {
     /** Moss and grass in the Lowfen and on the Windmoor. */
     regions: { fenDeep: '#115848', fenFresh: '#3f8a4a', moorDeep: '#2c7443', moorFresh: '#6aa84f' },
     /** How much of the open ground moss and grass cover, 0 to about 0.3. */
-    mossCover: 0.17,
+    mossCover: 0.29,
+    /** Beyond the first grass the ground looks like a meadow: at which distances this begins and is complete, how much of it shows, and its colour. */
+    meadow: { from: [7, 26], share: 0.6, bright: 1.1, tint: '#fff0c8' },
+    /** How much moss and grass shine. With 1, a low sun would lay a brown glare over them. Rain gives the shine back, and so does the night. */
+    mossShine: 0.12,
+    /** How much moss, grass and clover keep their green in the warm light of morning and evening: 0 as in nature, 1 as at noon. */
+    evergreen: 0.74,
     /** Moss that clings to the cliffs, 0 for bare stone. */
     cliffMoss: 0.85,
     soilTint: '#968f7c',

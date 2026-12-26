@@ -1,7 +1,7 @@
 import { Color, DoubleSide, Vector3, type DataTexture, type Node } from 'three/webgpu';
 import {
-  attribute, cameraPosition, cameraViewMatrix, cos, cross, dot, exp, float, Fn, If, instanceIndex, int, mix, normalLocal, normalView, output,
-  positionGeometry, positionViewDirection, positionWorld, property, screenUV, sin, smoothstep, step, texture, uniform, uint, uv, varying, varyingProperty, vec2, vec3, vec4, viewportSharedTexture, hash,
+  attribute, cameraPosition, cameraViewMatrix, cos, cross, dot, exp, float, Fn, If, int, mix, normalLocal, normalView, output,
+  positionGeometry, positionViewDirection, positionWorld, property, screenUV, sin, smoothstep, step, texture, uniform, uv, varying, varyingProperty, vec2, vec3, vec4, viewportSharedTexture,
 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import type { Atmosphere } from './atmosphere.ts';
@@ -13,9 +13,8 @@ import { flowering } from './flowering.ts';
 import { humField } from './humField.ts';
 import { lightRings } from './lightRings.ts';
 import type { LightWaves } from './lightWaves.ts';
-import { mapUv } from './mapUv.ts';
 import { breathe, nightHue, shadeOf } from './night.ts';
-import { inFen, onMoor, regional } from './regions.ts';
+import { inFen, onMoor } from './regions.ts';
 import { touchField } from './touchField.ts';
 import { touchLight } from './touchLight.ts';
 import { TranslucentMaterial } from './translucent.ts';
@@ -308,70 +307,3 @@ export const createBarkMaterial = ({ atmosphere, wind, maps, waves }: PlantShadi
   };
   return m;
 };
-
-// ---------------------------------------------------------------- grass
-
-/**
- * Soft tufts around the player. They live on an endless grid: the shader derives each tuft from its
- * world cell, so they never pop or slide, and nothing is stored or uploaded per tuft.
- */
-export const createGrassMaterial = ({ atmosphere, wind, noise, field, waves, garden }: PlantShading, o: { side: number; spacing: number; from: number; to: number; centre: Node<'vec2'> }): TranslucentMaterial => {
-  const m = new TranslucentMaterial({ metalness: 0, side: DoubleSide });
-  m.name = 'grass';
-  const G = CONFIG.ground, vNormal = passed('vec3', 'vGrassNormal'), vLook = passed('vec4', 'vGrassLook'), vTint = passed('vec3', 'vGrassTint'), vNight = passed('vec3', 'vGrassNight'), vTip = passed('vec3', 'vGrassTip');
-
-  m.positionNode = Fn(() => {
-    const index = int(instanceIndex), cell = vec2(float(index.mod(int(o.side))), float(index.div(int(o.side)))).sub(o.side / 2).add(o.centre).toVar();
-    const seed = uint(cell.x.add(4096)).mul(uint(8192)).add(uint(cell.y.add(4096))).toVar();
-    const r1 = hash(seed), r2 = hash(seed.add(uint(77777777))), r3 = hash(seed.add(uint(133333333))), r4 = hash(seed.add(uint(211111111)));
-    const xz = cell.add(vec2(r1, r2)).mul(o.spacing).toVar();
-    const ground = garden.lawn(texture(field, mapUv(xz)).level(int(0)) as unknown as Vec4, xz).toVar() as unknown as Vec4, moor = onMoor(xz.x, ground.r).toVar(), fen = inFen(ground.r).toVar();
-    const lawn = step(garden.level - 2, ground.r).mul(garden.aloft).toVar(); // in the garden aloft it grows thick everywhere
-
-    // The same noise that paints moss on the ground decides where tufts grow, and their hue.
-    const wide = texture(noise, xz.div(71)).level(int(0)).toVar(), mid = texture(noise, xz.div(19).add(wide.rg.mul(0.4))).level(int(0)).toVar();
-    const moss = smoothstep(0.36, 0.6, wide.r.mul(0.5).add(mid.g.mul(0.3)).add(ground.b.mul(0.2)).add(G.mossCover).add(moor.mul(0.2)));
-    const fertile = ground.g.mul(moss.max(lawn).mul(0.96).add(0.04)).toVar();
-    const range = xz.sub(cameraPosition.xz).length().toVar();
-    const fade = smoothstep(o.to * 0.72, o.to, range).oneMinus().mul(o.from > 0 ? smoothstep(o.from * 0.8, o.from, range) : float(1));
-    const grow = step(r3.mul(0.92).add(0.04), fertile).mul(fade).mul(fertile.mul(0.5).add(0.5)).toVar();
-
-    const blade = attr('aBlade', 'vec4'); // x sideways, y height 0..1, z outward, w blade angle
-    const touch = touchField.at(xz).toVar(), bent = touch.xy.length().min(1).toVar();
-    const a = blade.w.add(r4.mul(6.283)), dir = vec2(cos(a), sin(a)).toVar();
-    const tall = mix(0.55, 1.35, r2.mul(r4).add(mid.r.mul(0.4))).mul(F.grass.height).mul(mix(mix(1, F.grass.fen, fen), F.grass.moor, moor)).mul(grow).toVar();
-    const up = blade.y, out = blade.z.mul(moor.mul(0.7).oneMinus()).add(up.mul(up).mul(mix(0.62, 0.34, moor.max(fen.mul(0.6))))).mul(tall).toVar();
-    const gust = wind.gust(xz), push = gust.mul(0.62).add(sin(time.mul(2.3).add(r1.mul(6.283)).add(xz.x)).mul(0.07).mul(wind.strength)).mul(up.mul(up)).mul(tall);
-    const flat = dir.mul(out).add(vec2(dir.y.negate(), dir.x).mul(blade.x.mul(grow).mul(mix(1, 0.62, moor.max(fen.mul(0.7)))))).add(wind.direction.mul(push).mul(bent.oneMinus())).add(touch.xy.mul(up.mul(tall)).mul(0.95));
-
-    const n = vec3(dir.x.mul(0.45), 1, dir.y.mul(0.45)).normalize();
-    vNormal.assign(n);
-    // On the moor the plumes catch the light as a gust bends them, so waves run through the grass.
-    vLook.assign(vec4(up, ground.a, r1, moor.mul(gust.mul(0.75).add(0.35))));
-    vNight.assign(waves.around(xz, 0).add(lightRings.at(vec3(xz.x, ground.r, xz.y)).mul(CONFIG.rings.ground)).add(colour(CONFIG.hum.colour).mul(humField.passing(xz)).mul(atmosphere.stars.mul(0.7).add(0.3)).mul(CONFIG.hum.ring)).add(colour(CONFIG.floor.print.colour).mul(touch.w.mul(waves.amount))));
-    const light = smoothstep(0.46, 0.68, wide.g.mul(0.6).add(mid.r.mul(0.4))).toVar();
-    vTint.assign(regional(mix(colour(G.mossDeep), colour(G.mossFresh), light), light, fen.max(lawn.mul(0.45)), moor));
-    // At night some tufts carry a light in their tips. On the moor a gust wakes more of them. They come and go softly: a light that
-    // is simply switched on and off looks like flicker once a whole meadow does it. On the night of the flowers most of them do.
-    const own = r1.mul(7.13).fract().sub(mix(0.8, 0.62, fen.max(lawn))).toVar(), open = flowering.open(xz, r3).toVar(), more = CONFIG.wonders.bloom, awake = step(0, own).max(smoothstep(0, 0.4, own.add(gust.mul(0.55))).mul(moor)).max(smoothstep(0, 0.1, own.add(open.mul(more.tips))).mul(open)).mul(breathe(time, r3)).mul(open.mul(more.tipGlow).add(1));
-    vTip.assign(nightHue(xz.x, ground.r, shadeOf(xz, r4)).mul(awake).mul(atmosphere.stars).mul(CONFIG.night.grass));
-    normalLocal.assign(n);
-    return vec3(xz.x.add(flat.x), ground.r.sub(0.02).add(up.mul(tall).mul(up.mul(0.22).oneMinus()).mul(bent.mul(0.76).oneMinus())).sub(push.mul(bent.oneMinus()).mul(0.35)), xz.y.add(flat.y));
-  })();
-
-  const leafy = mix(vTint, vec3(0.2, 0.4, 0.13), 0.22), height = within(vLook.x as Float);
-  const blade = leafy.mul(height.mul(0.92).add(0.42)).mul(vLook.z.mul(0.5).add(0.8)).add(vec3(0.06, 0.1, 0.03).mul(height.pow(3)));
-  m.colorNode = vec4(mix(blade, colour(F.grass.plume), smoothstep(0.45, 1, vLook.x).mul(vLook.w).mul(0.8)), 1);
-  m.normalNode = cameraViewMatrix.mul(vec4(vNormal.normalize(), 0)).xyz.normalize();
-  m.roughnessNode = mix(float(0.75), float(0.35), wetness);
-  m.aoNode = height.mul(0.5).add(0.5).mul(vLook.y.mul(0.36).oneMinus());
-  m.emissiveNode = vTint.mul(colour(G.leafLightColour)).mul(vLook.y.mul(height.mul(0.7).add(0.3)).mul(G.leafLight * 0.7).mul(atmosphere.daylight))
-    .add(mix(vTint, vec3(dot(vTint, vec3(0.3, 0.6, 0.1))), 0.35).mul(vNight).mul(height.mul(1.1).add(0.3)).mul(CONFIG.waves.ground)).add(vTip.mul(smoothstep(0.35, 1, vLook.x)));
-  m.receivedShadowPositionNode = positionWorld.add(atmosphere.lampDirection.mul(0.05));
-  m.transmission = ({ lightDirection, lightColor }) => {
-    const glare = dot(positionViewDirection, lightDirection).negate().max(0).pow(4);
-    return lightColor.mul(vTint).mul(vec3(1.1, 1.45, 0.6)).mul(height).mul(glare.mul(0.9).add(0.16)).mul(PI_INVERSE);
-  };
-  return m;
-};
-
