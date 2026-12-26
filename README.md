@@ -116,7 +116,7 @@ The game uses WebGPU, and WebGL 2 where WebGPU isn't available.
 
 On a Mac with an M2 Pro, in Chrome at 1920 × 1080 and Medium quality, it runs at 60 frames per second in all 22 test views. If it's slow on your computer, press `1` for Low quality. High quality is meant for strong graphics chips.
 
-It was developed in Chrome on macOS and has also been tried in Safari. It has not been tested on Windows or with a physical gamepad yet.
+It was developed in Chrome on macOS. In Safari, only an early state has been tried so far. It has not been tested on Windows or with a physical gamepad yet.
 
 ## For developers
 
@@ -129,6 +129,8 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
 | `npm run test:walk` | Runs one of the 21 test suites; the others are listed in [package.json](package.json) |
+
+The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
 `dist/` contains only static files, so any web host can serve it, also from a subfolder. Whenever `main` changes, [page.yml](.github/workflows/page.yml) builds the game and puts it online as a GitHub page.
 

@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { CONFIG } from '../config.ts';
 import type { StatsSample } from '../core/stats.ts';
 import { keyName, settings, type Action } from '../core/settings.ts';
@@ -117,7 +118,7 @@ export class Interface {
         <label><input type="checkbox"> Hold this time</label>
       </div>
       <dl></dl>
-      <p class="source">Vilaluna is open source. <a href="${CONFIG.repository}" target="_blank" rel="noopener">See the code on GitHub</a></p>`;
+      <p class="source">Vilaluna is open source. <a href="${CONFIG.repository}" target="_blank" rel="noopener">See the code on GitHub</a> <span>Version ${version}</span></p>`;
     this.arrival(this.news);
     this.drawKeys();
     this.welcome.classList.remove('loading');

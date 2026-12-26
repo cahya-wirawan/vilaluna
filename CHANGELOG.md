@@ -1,0 +1,56 @@
+# Changelog
+
+What each version of [Vilaluna](README.md) brought, newest first. The welcome screen shows which version you're playing.
+
+The three numbers follow [semantic versioning](https://semver.org), adapted to a game:
+
+- **First number:** forests saved in the browser, or links to gifts, from older versions no longer work.
+- **Second number:** there's something new to see or do.
+- **Third number:** something was repaired or improved.
+
+## 1.0.0 (2026-12-26)
+
+The first version with a number. This is what the forest holds so far.
+
+### Places
+
+- The terraces with the great fan tree, pools and waterfalls
+- A garden on a floating rock, reached over a bridge of living roots
+- The Lowfen, a wetland that glows at night, and the Windmoor, a windy heath with a circle of singing stones
+- A cave of singing crystals, hidden behind a waterfall
+- A world under the water, below two ponds of the Lowfen
+
+### Animals
+
+- Grazers with moss on their backs, and a young one that learns to trust you
+- Six-winged moths, ribbon fish, mist-striders, snails, tumblers and sky rays
+- A great sky ray that carries you around the whole canyon
+- Bells, drifting lanterns and somebody very large under the water
+
+### Things to do
+
+- Walk, swim, or sit still and watch what comes closer
+- Hum with `H` or the right mouse button, higher or lower depending on where you look; plants and animals answer
+- Touch plants, stones and animals with `E` or a left click
+- Catch seeds and plant a garden, which grows while you're away and attracts animals of its own
+- Give a friend a seed from your garden, in a link that also carries a tune you've hummed
+- Learn the five pieces of an old song, and sing it to the great fan tree at night
+- Take pictures in photo mode, and collect them in a field journal with 47 pages
+- Let the guided walk show you everything, in about 17 minutes
+
+### Day, night and weather
+
+- A day of 12 minutes, with plants that make their own light after dark; you can turn the time or hold it
+- Soft rain
+- Three rare events that nobody announces
+
+### Settings
+
+- Low, Medium and High picture quality
+- Volumes, walking speed, sensitivity, field of view, reduced motion, and a free choice of keys
+- Keyboard and mouse, or a gamepad
+
+### Not tested yet
+
+- Windows, and a physical gamepad
+- Safari, for most of the game: only an early state ran there, without seeds, the cave, the ride, the journal and everything that came later
