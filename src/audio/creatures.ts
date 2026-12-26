@@ -24,7 +24,10 @@ export class Creatures {
       g.onHum = (seconds, answer) => (g === life.young ? this.sing(g, seconds, motif.at(-1)) : this.hum(g, seconds, answer));
       g.onBite = () => this.bite(this.mouth(g));
       g.walker.onStep = (foot) => this.thud(foot, g.size);
+      g.onBreath = (out) => this.breathe(this.mouth(g), g.size, out);
+      g.onShake = () => this.shake(g);
     }
+    life.herd.onDrip = (at, strength) => this.newcomers.drip(at, strength);
     // Three pairs of wings, one after the other: a soft purr.
     const level = e.gain(0), beat = e.gain(0.5), panner = e.place({ x: 0, y: 0, z: 0 }, 1.1, 1.5, true), lfo = new OscillatorNode(e.ctx, { type: 'triangle', frequency: CONFIG.wildlife.moths.beat * 3 }), depth = e.gain(0.5);
     lfo.connect(depth).connect(beat.gain);
@@ -118,6 +121,29 @@ export class Creatures {
     if (this.away(foot) > 16) return;
     const t = e.now, panner = e.place(foot, 1.8, 1.3), amp = e.envelope(t, A.step * Math.min(1, size * size * 1.4), 0.012, 0.16), low = e.filter('lowpass', 150 / size, 0.8);
     e.burst('brown', t, 0.5, [amp, low, panner]).connect(low).connect(amp).connect(panner).connect(e.bus.animals);
+  }
+
+  /** Someone sleeps. The way in is higher and shorter than the way out. */
+  private breathe(at: Place, size: number, out: boolean): void {
+    const { e } = this, seconds = 0.5 / CONFIG.wildlife.daily.sleep.breath;
+    if (this.away(at) > 9) return;
+    const t = e.now + 0.05, panner = e.place(at, 1.2, 1.5), tone = e.filter('bandpass', (out ? 330 : 520) / Math.sqrt(size), 0.9), amp = e.gain(0), loud = A.breath * (out ? 1 : 0.55) * (0.6 + 0.4 * size);
+    amp.gain.setValueAtTime(0, t);
+    amp.gain.linearRampToValueAtTime(loud, t + seconds * (out ? 0.22 : 0.45));
+    amp.gain.setTargetAtTime(0, t + seconds * (out ? 0.3 : 0.5), seconds * 0.16);
+    e.burst('pink', t, seconds, [amp, tone, panner]).connect(tone).connect(amp).connect(panner).connect(e.bus.animals);
+  }
+
+  /** Wet moss and loose skin flap from side to side, slower and slower. */
+  private shake(g: Grazer): void {
+    const { e } = this, { seconds, pace } = CONFIG.wildlife.daily.shake, beats = Math.floor(seconds * pace * 2);
+    if (this.away(this.mouth(g)) > 24) return;
+    const panner = e.place({ x: g.x, y: g.y + g.size, z: g.z }, 2.2, 1.2);
+    for (let i = 0; i < beats; i++) {
+      const t = e.now + 0.04 + (i / (pace * 2)) * (1 + 0.012 * i), fall = Math.sin((Math.PI * (i + 1)) / (beats + 1)), amp = e.envelope(t, A.shake * fall * (0.7 + 0.3 * Math.random()), 0.02, 0.07), tone = e.filter('bandpass', (i % 2 ? 420 : 560) / g.size, 0.7);
+      e.burst(i % 3 ? 'pink' : 'brown', t, 0.3, i === beats - 1 ? [amp, tone, panner] : [amp, tone]).connect(tone).connect(amp).connect(panner);
+    }
+    panner.connect(e.bus.animals);
   }
 
   private ear: Place = { x: 0, y: 0, z: 0 };

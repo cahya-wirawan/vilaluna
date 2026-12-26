@@ -8,6 +8,26 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.4.0 (2026-12-26)
+
+The animals have a day of their own now. They go to sleep, wake up, drink and look for shelter, whether you're there or not.
+
+### New
+
+- In the evening, the grazers walk to their tree and lie down close together, with the young one in the middle. They come back to the same tree every night
+- If the young grazer trusts you, sit down near them at night. It gets up, comes over and goes back to sleep beside you
+- In the morning they wake one after another, stretch, and go to a pool to drink
+- When it rains, they wait under the leaves. Afterwards they shake themselves dry, and the drops fly
+- The mist-striders sleep in the shallow water, with one leg drawn up. A hum close by wakes one of them, and it answers
+- Distant thunder makes the grazers lift their heads, and when the great sky ray passes over them, they look up
+- Sleeping animals sometimes have a visitor. Stay a while and look closely
+- A new chapter in the field journal, "Habits", with six pages
+- A new chapter in the guided walk
+
+### Better
+
+- The two grown grazers stop and give way when the young one is in front of them
+
 ## 1.3.0 (2026-12-26)
 
 The young grazer has secrets of its own, and it shows them to its friends. If you already have its trust, it starts right away.

@@ -399,7 +399,7 @@ const start = async (): Promise<void> => {
   const SKY: Record<Sight, string> = { mist: 'Mist fills the canyon. Hum, and it draws back from you', wind: 'A warm wind brings seeds from all over the canyon', storm: 'Far away there is a storm. Here it stays dry', rainbow: 'The rain has left a rainbow behind' };
   weather.onBegin = (what) => { if (what === 'rainbow' && world.night < 0.5 && !cave.inside && !world.deep.inside) sound.rainbow(); };
   // Its thunder takes a while to get here. Now and then the forest answers it with light.
-  world.farStorm.onThunder = (from) => sound.thunder(from, from.strength);
+  world.farStorm.onThunder = (from) => { sound.thunder(from, from.strength); world.wildlife.rumble(from); };
   world.farStorm.onAnswer = (from) => {
     const { x, z } = player.body.position, far = CONFIG.weather.storm.from;
     if (world.night > 0.5) world.waves.begin({ x: x + from.x * far, z: z + from.z * far }, undefined, 0.7);

@@ -1,4 +1,5 @@
 // Four long thin legs that wade: a foot stays exactly where it was set down until its turn to step comes.
+import { CONFIG } from '../config.ts';
 import type { Foot } from './grazerPose.ts';
 import { apart, soon, wrapAngle } from './easing.ts';
 import type { Range } from './range.ts';
@@ -32,6 +33,10 @@ export class Stilts {
   private readonly aim: Foot = { x: 0, y: 0, z: 0, yaw: 0, tip: 0, ahead: 0, aside: 0 };
   private readonly soon: Motion = { x: 0, z: 0, yaw: 0, speed: 0, turning: 0 };
   private phase: number;
+  /** The foot that is to be drawn up below the body, the one that is, and how far. -1 is none of them. */
+  tucks = -1;
+  private tucked = -1;
+  private up = 0;
 
   constructor(range: Range, x: number, z: number, yaw: number, size: number, gait: Gait, phase: number) {
     this.range = range; this.x = x; this.z = z; this.yaw = yaw; this.size = size; this.gait = gait; this.phase = phase;
@@ -43,7 +48,11 @@ export class Stilts {
   get beat(): number { return this.phase; }
   get walking(): boolean { return this.steps.some((s) => s !== null); }
   /** True while foot `i` carries weight. */
-  stands(i: number): boolean { return this.steps[i] === null; }
+  stands(i: number): boolean { return this.steps[i] === null && i !== this.tucked; }
+  /** It stands on all its feet, or is walking. */
+  get ready(): boolean { return this.tucked < 0; }
+  /** How far that leg is up, 0 to 1. */
+  get tuckedUp(): number { return this.up; }
 
   private plant(i: number, x: number, z: number, yaw: number, out: Foot): Foot {
     const [fx, , fz] = LEGS[i].foot, c = Math.cos(yaw), s = Math.sin(yaw), k = this.size, L = this.range.land, e = 0.16 * k;
@@ -88,14 +97,33 @@ export class Stilts {
     if (rate > 0.03) this.phase += rate * dt;
     for (let i = 0; i < 4; i++) {
       const at = this.phase + ORDER[i], cycle = Math.floor(at);
-      if (!this.steps[i] && rate > 0.03 && this.cycles[i] !== cycle && at - cycle < SWING) {
+      if (!this.steps[i] && i !== this.tucked && rate > 0.03 && this.cycles[i] !== cycle && at - cycle < SWING) {
         this.cycles[i] = cycle;
         this.lift(i, clamp(SWING / rate, 0.6, 1.5));
       }
       if (this.steps[i]) this.swing(i, this.steps[i]!, rate, stride, dt);
     }
     if (rate <= 0.03 && !this.walking) this.tidy();
+    this.tuck(dt);
     this.settle(dt);
+  }
+
+  /** Draws one leg up and keeps it there, or sets it down again on the same spot. */
+  private tuck(dt: number): void {
+    if (this.tucked < 0) {
+      if (this.tucks < 0 || this.walking || this.speed > 0.01) return;
+      this.tucked = this.tucks;
+      this.onStep(this.feet[this.tucked], true);
+    }
+    const foot = this.feet[this.tucked], ground = this.range.land.height(foot.x, foot.z);
+    this.up = clamp(this.up + (this.tucks === this.tucked ? dt / 2.2 : -dt / 1.1));
+    foot.y = ground + smooth(0, 1, this.up) * CONFIG.wildlife.daily.striders.high * this.size;
+    foot.tip = smooth(0, 0.5, this.up);
+    if (this.up > 0) return;
+    foot.y = ground;
+    foot.tip = 0;
+    this.tucked = -1;
+    this.onStep(foot, false);
   }
 
   private lift(i: number, seconds: number): void {
@@ -124,6 +152,7 @@ export class Stilts {
   private tidy(): void {
     let worst = 0.2 * this.size, which = -1;
     for (let i = 0; i < 4; i++) {
+      if (i === this.tucked) continue;
       this.plant(i, this.x, this.z, this.yaw, this.aim);
       const d = apart(this.aim, this.feet[i]) + Math.abs(wrapAngle(this.aim.yaw - this.feet[i].yaw)) * 0.15;
       if (d > worst) { worst = d; which = i; }
@@ -134,14 +163,14 @@ export class Stilts {
   /** The trunk rides on the feet that stand, almost level, and leans over them a little. */
   private settle(dt: number): void {
     const now = dt >= 1, by = (tau: number) => (now ? 1 : soon(dt, tau)), { feet: f, size: k } = this, L = this.range.land;
-    const [a, b, c, d] = f.map((p, i) => (this.steps[i] ? L.height(p.x, p.z) : p.y)), front = (a + b) / 2, back = (c + d) / 2;
+    const [a, b, c, d] = f.map((p, i) => (this.stands(i) ? p.y : L.height(p.x, p.z))), front = (a + b) / 2, back = (c + d) / 2;
     const y = (front + back) / 2 - 0.3 * Math.abs(front - back);
     this.y = now ? y : this.y + (y - this.y) * by(0.3);
     this.pitch += (Math.atan((front - back) / (0.65 * k)) * 0.4 - this.pitch) * by(0.4);
     this.roll += (Math.atan(((b + d) / 2 - (a + c) / 2) / (0.32 * k)) * 0.12 - this.roll) * by(0.4);
     let side = 0, n = 0;
     const co = Math.cos(this.yaw), si = Math.sin(this.yaw);
-    f.forEach((p, i) => { if (!this.steps[i]) { side += (p.x - this.x) * co - (p.z - this.z) * si; n++; } });
+    f.forEach((p, i) => { if (this.stands(i)) { side += (p.x - this.x) * co - (p.z - this.z) * si; n++; } });
     this.sway += ((n ? (side / n) * 0.5 : 0) - this.sway) * by(0.3);
   }
 }

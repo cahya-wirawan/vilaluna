@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 19 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 20 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -60,6 +60,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **An old song:** five who live in the canyon each know a piece of it. Sit down with them and listen.
 - **A garden of your own:** plant a few seeds close together, go for a walk, and look at the ground when you come back.
 - **A gift for a friend:** a seed from your garden travels in a link, together with a tune that you hum.
+- **The animals' day:** they sleep, wake, drink and shelter from the rain, each at its own time.
 - **Weather:** mist on some mornings, a warm wind on some afternoons, a storm far away on some nights, and a rainbow after rain.
 - **Rare days and nights:** every few days, the sky or the forest does something it usually doesn't. Nothing announces it, so look up now and then.
 
@@ -78,6 +79,14 @@ Most days bring something. Morning mist fills the canyon until only treetops and
 ![Morning mist fills the canyon; trees, cliffs and floating rocks rise out of it below the ringed planet](docs/images/mist.jpg)
 
 Rain passes after one to three minutes and leaves a rainbow. You can start or stop it with `R`, or choose one kind of weather in the settings and keep it.
+
+### The animals' day
+
+Every evening, the grazers walk to the same tree and lie down close together, with the young one in the middle. If it already trusts you, sit down near them at night: it gets up, comes over and goes back to sleep beside you. In the morning they wake one after another, stretch, and go to a pool to drink.
+
+![Three moss-backed grazers asleep at night beside the glowing roots of the great fan tree, the young one in the middle](docs/images/asleep.jpg)
+
+When it rains, they wait under the leaves, and shake themselves dry afterwards. The mist-striders sleep in the shallow water of the Lowfen, with one leg drawn up. If you find somebody asleep, stay a while. They sometimes have a visitor.
 
 ### The song of the forest
 
@@ -119,7 +128,7 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 58 pages for pictures, and a chapter for the song of the forest. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 64 pages for pictures, and a chapter for the song of the forest. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
@@ -145,7 +154,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 75 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 23 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 24 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 

@@ -1,7 +1,7 @@
 // Bends the grazer's skeleton: legs that reach for the ground, a neck that reaches for whatever the
 // animal is interested in. Works in world space and writes plain matrix rows for the shader.
 import { Matrix4, Quaternion, Vector3, type Vector4 } from 'three/webgpu';
-import { FEET, JOINT_COUNT, JOINTS, joint, LIPS } from './grazerBody.ts';
+import { FEET, JOINT_COUNT, JOINTS, joint, LIPS, NOSE } from './grazerBody.ts';
 import { layNeck } from './neck.ts';
 
 /** Rows per animal: three per joint, and one with the state of its face. */
@@ -19,6 +19,8 @@ export interface Stance {
   feet: Foot[];
   head: Vector3; gaze: Vector3; tilt: number;
   jaw: number; fans: number; breath: number; tail: number; lids: number; glow: number;
+  /** 1 when the tail lies on the ground behind it. */
+  rest?: number;
 }
 
 const rest = JOINTS.map((p) => new Vector3(...p)), J = {
@@ -30,6 +32,8 @@ const PIVOT = new Vector3(0, 1.25, 0), X = new Vector3(1, 0, 0), Y = new Vector3
 const TOES = 0.16;
 /** From the head joint to the lips, in the head's own frame. */
 export const LIP_OFFSET = new Vector3(...LIPS).sub(rest[J.head]);
+/** And to the top of the nose. */
+const NOSE_OFFSET = new Vector3(...NOSE).sub(new Vector3(...JOINTS[joint('head')]));
 const upperRest = J.legs.map(([a, b]) => rest[b].clone().sub(rest[a])), lowerRest = J.legs.map(([, b, c]) => rest[c].clone().sub(rest[b])), ankleRest = J.legs.map(([, , c], i) => rest[c].clone().sub(new Vector3(...FEET[i])));
 
 const a = new Vector3(), b = new Vector3(), c = new Vector3(), d = new Vector3(), q = new Quaternion(), r = new Quaternion(), m = new Matrix4();
@@ -90,6 +94,11 @@ export class GrazerPose {
   /** The lips in world space. */
   lips(out: Vector3): Vector3 {
     return out.copy(this.lip).multiplyScalar(this.scale).applyQuaternion(this.turn[J.head]).add(this.at[J.head]);
+  }
+
+  /** The top of the nose in world space. */
+  nose(out: Vector3): Vector3 {
+    return out.copy(NOSE_OFFSET).multiplyScalar(this.scale * this.skull).applyQuaternion(this.turn[J.head]).add(this.at[J.head]);
   }
 
   /** `dt`: seconds since the last time. */
@@ -164,7 +173,7 @@ export class GrazerPose {
     let above = J.hips;
     J.tail.forEach((t, i) => {
       this.hang(t, above);
-      turn[t].copy(turn[above]).multiply(q.setFromAxisAngle(Y, s.tail * (0.5 + i * 0.35))).multiply(q.setFromAxisAngle(X, 0.05 * i));
+      turn[t].copy(turn[above]).multiply(q.setFromAxisAngle(Y, s.tail * (0.5 + i * 0.35))).multiply(q.setFromAxisAngle(X, 0.05 * i - (s.rest ?? 0) * [0.02, 0.3, 0.42][i]));
       above = t;
     });
     size[J.chest].set(1 + s.breath * 0.022, 1 + s.breath * 0.014, 1);

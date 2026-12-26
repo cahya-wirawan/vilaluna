@@ -206,6 +206,8 @@ export class World {
     this.wildlife.shoal.onSplash = (x, y, z, strength) => { this.water.burst(x, y, z, strength); this.onSplash({ x, y, z }, strength); };
     const { striders } = this.wildlife.newcomers;
     striders.onRipple = (x, z, strength) => this.water.splash(x, z, strength);
+    this.wildlife.herd.onRipple = (x, z, strength) => this.water.splash(x, z, strength);
+    this.wildlife.herd.onSpray = (at, high) => this.water.fling(at.x, at.y, at.z, high, 1.9, 1.2, 1.15);
     this.floor = new LivingFloor(this.garden, noise, [...this.wildlife.herd.everyone, ...striders.all.map((s) => s.tracks)]);
     this.flowers = flowersOf(plan);
     const all = touchable(plan), { land, wind } = this;
@@ -493,7 +495,7 @@ export class World {
     this.terrain.update(camera.position, mirror);
     this.islands.update(camera, this.frustum, mirror, this.atmosphere.lampDirection.value);
     this.forest.update(camera, this.frustum, mirror, this.atmosphere.lampDirection.value);
-    this.wildlife.update(camera, this.frustum, mirror, feet, this.night, dt, this.weather.wet);
+    this.wildlife.update(camera, this.frustum, mirror, feet, this.night, dt, this.weather.wet, { hour: this.clock.hour, rain: this.weather.rain });
     const { young } = this.wildlife;
     if (dt > 0) this.finds.update(dt, this.wildlife.visitor, young.friend ? young : null);
     this.findMesh.update(camera, this.frustum, dt);

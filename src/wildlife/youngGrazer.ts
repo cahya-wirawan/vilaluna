@@ -2,21 +2,23 @@
 import { CONFIG } from '../config.ts';
 import type { Land } from '../world/land.ts';
 import type { Visitor } from './calm.ts';
+import type { Errand } from './grazer.ts';
 import { apart } from './easing.ts';
 import { clamp, Grazer, headingTo, smooth } from './grazer.ts';
 import type { Paths, Spot } from './paths.ts';
 import { wrapAngle } from './walker.ts';
 
-const Y = CONFIG.wildlife.grazers.young, T = Y.trust;
+const Y = CONFIG.wildlife.grazers.young, T = Y.trust, D = CONFIG.wildlife.daily;
 /** How far in front of its middle its lips reach the ground, in body units. */
 const SCRAPE = -2.5;
 
 /**
  * home: near its mother, grazing or at play. hide: behind her. visit: coming to look at someone who is still. follow: walking
  * with a friend. rest: lying beside a friend who sits. lead: going ahead to a place. show: standing over something hidden, and
- * scraping the moss away once the friend is there. wait: the friend has gone where it can't follow.
+ * scraping the moss away once the friend is there. wait: the friend has gone where it can't follow. errand: sleeping between the
+ * grown ones, drinking beside its mother or standing with them under a tree, or on its way there.
  */
-export type Doing = 'home' | 'hide' | 'visit' | 'follow' | 'rest' | 'lead' | 'show' | 'wait';
+export type Doing = 'home' | 'hide' | 'visit' | 'follow' | 'rest' | 'lead' | 'show' | 'wait' | 'errand';
 /** Somewhere worth going. */
 export interface Sight extends Spot { name: string; /** It lies below the moss, and nobody else knows it. */ hidden?: boolean }
 
@@ -62,6 +64,15 @@ export class YoungGrazer extends Grazer {
   private pal: Spot | null = null;
   /** Seconds that it has been scraping. */
   private scraped = 0;
+  /** Seconds that it has been lying beside its friend, and that somebody has been sitting near its bed. */
+  private lain = 0;
+  /** Metres before its head would touch one of the others. */
+  private space = 3;
+  /** A straight way between two others who lie or stand still. It takes that without shying away from them. */
+  private lane: Spot | null = null;
+  private sat = 0;
+  /** Where it lies at night beside a friend, and which way. Not before their eyes: they came to see all of them. */
+  private flank: (Spot & { yaw: number }) | null = null;
   private side: -1 | 1 = 1;
   /** Seconds since when there is room to walk beside its friend. */
   private room = 0;
@@ -95,19 +106,23 @@ export class YoungGrazer extends Grazer {
     this.moodFor += dt;
     for (const k of Object.keys(this.rests) as (keyof typeof this.rests)[]) this.rests[k] -= dt;
     this.called -= dt;
+    if (this.heeding && (this.heeding.left -= dt) < 0) this.heeding = null;
     for (const f of this.worn) f.age += dt;
     const w = this.walker, away = visitor.level !== 'land' ? Infinity : apart(w, visitor);
     this.near = away;
     this.pal = this.doing === 'lead' && away < 4 && visitor.speed < 0.3 ? visitor : null;
-    this.heed(dt, visitor);
+    this.notice(dt, visitor);
     this.learn(dt, visitor, away);
     this.sing(dt);
     this.think();
     this.decide(visitor, away);
 
-    if (this.path.length === 0) this.dodge(visitor, away);
+    this.sat = visitor.sitting && away < Y.night.near ? this.sat + dt : 0;
+    if (this.path.length === 0 && this.doing !== 'errand') this.dodge(visitor, away);
     let speed = 0;
-    switch (this.doing) {
+    if (this.mood !== 'shake') this.shaking = 0;
+    if (this.mood === 'shake') this.shake();
+    else switch (this.doing) {
       case 'home': speed = this.atHome(dt, visitor, away); break;
       case 'hide': speed = this.hide(visitor); break;
       case 'visit': speed = this.come(visitor, away); break;
@@ -116,14 +131,22 @@ export class YoungGrazer extends Grazer {
       case 'lead': speed = this.lead(dt, visitor, away); break;
       case 'show': speed = this.unearth(dt, visitor, away); break;
       case 'wait': speed = this.linger(dt, visitor); break;
+      case 'errand': speed = this.obey(dt, visitor, away); break;
     }
     if (this.mood === 'lean') { speed = 0; this.face = null; this.lookAt(visitor, 1); if (this.moodFor > 4.5) this.begin('watch', 2); }
 
     // Down to the ground, and up again before it walks.
-    const lies = this.doing === 'rest' && this.path.length === 0 && this.moodFor > 1.5 && away < Y.distance[1] + 1.4 && !w.walking;
+    const beside = this.doing === 'rest' && this.path.length === 0 && this.moodFor > 1.5 && away < Y.distance[1] + 1.4 && (this.low > 0.1 || !w.walking), lies = beside || (this.doing === 'errand' && this.bedded && (this.low > 0.1 || (this.moodFor > 0.8 && !w.walking)));
+    this.lain = beside ? this.lain + dt : 0;
+    const sleeps = lies && this.low > 0.5 && this.mood !== 'lean' && !this.tune && (this.doing === 'errand' || this.dozes);
+    this.drowsy += ((sleeps ? (this.heeding ? 0.3 : 1) : 0) - this.drowsy) * (1 - Math.exp(-dt / (sleeps ? 1.8 : 0.5)));
+    if (this.drowsy < 0.004) this.drowsy = 0;
+    w.forward = lies && this.low > 0.15 ? D.lie.forelegs : 0;
     this.low += ((lies ? 0.66 : 0) - this.low) * (1 - Math.exp(-dt / (lies ? 1.1 : 0.4)));
     if (this.low > 0.14 && !lies) speed = 0;
     this.fond += ((this.mood === 'lean' ? 1 : 0) - this.fond) * (1 - Math.exp(-dt / 0.6));
+    // Among the others there is less room for its head.
+    this.space += (Math.min(3, this.doing === 'errand' || (this.lane && this.path[0] === this.lane) ? this.beforeNose() : 3) - this.space) * (1 - Math.exp(-dt / 0.35));
     this.tempo += (speed - this.tempo) * (1 - Math.exp(-dt / (speed > this.tempo ? 0.3 : 0.4)));
     if ((this.doing === 'follow' || this.doing === 'lead') && this.low < 0.14 && this.mood !== 'lean') speed = this.tempo > 0.12 ? this.tempo : speed;
     w.update(dt, this.careful(dt, speed, visitor), this.face ?? w.yaw);
@@ -137,6 +160,7 @@ export class YoungGrazer extends Grazer {
   renew(trust: number, mother: Grazer): void {
     const spot = this.beside(mother);
     this.trust = trust;
+    this.free();
     this.go('home');
     this.path = [];
     this.tune = null;
@@ -146,6 +170,42 @@ export class YoungGrazer extends Grazer {
     this.joined = false;
     Object.assign(this.rests, { hum: 0, hand: 0, scare: 0, sing: 0, plan: 0, dodge: 0, play: 12, look: 4, note: 0 });
     if (spot) this.walker.place(spot.x, spot.z, mother.walker.yaw);
+  }
+
+  /** At night it falls asleep beside a friend who sits for a while. */
+  private get dozes(): boolean { return this.errand?.what === 'sleep' && this.lain > Y.night.dozes; }
+
+  override send(errand: Errand | null): void {
+    const { errand: was, there } = this;
+    this.errand = errand;
+    this.again = 0;
+    if (!there || !was) return;
+    if (errand && apart(errand.at, was.at) < 0.5) return this.begin('graze', 0);
+    // Out between the heads of the grown ones, before it does anything else.
+    this.go(this.friend ? 'follow' : 'home');
+    this.out = was.at.out;
+    if (was.what === 'shelter' && !errand) this.begin('shake', 0); else this.walkOut();
+  }
+
+  protected override walkOut(): void {
+    const { out } = this;
+    this.out = null;
+    if (out) { this.path = [(this.lane = out)]; this.begin('wander', 1e9); } else this.begin('graze', 1e9);
+  }
+
+  override appear(errand: Errand): void {
+    this.go('errand');
+    this.tune = null;
+    super.appear(errand);
+  }
+
+  override free(): void {
+    if (this.doing === 'errand') this.go('home');
+    super.free();
+  }
+
+  override heed(at: { x: number; y: number; z: number } | Visitor, seconds: number): void {
+    if (this.there || (this.doing === 'home' && !this.path.length)) this.heeding = { at, left: seconds };
   }
 
   /** Grows up, by `share` from a small child to nearly as large as its mother. Only for moments when nobody looks. */
@@ -172,7 +232,7 @@ export class YoungGrazer extends Grazer {
   }
 
   /** Notices which way the player walks. */
-  private heed(dt: number, { x, z, yaw }: Visitor): void {
+  private notice(dt: number, { x, z, yaw }: Visitor): void {
     const c = this.course, k = 1 - Math.exp(-dt / 0.25), jump = !c.set || Math.hypot(x - c.x, z - c.z) > 1;
     if (jump) Object.assign(c, { vx: 0, vz: 0, yaw, set: true });
     else if (dt > 0) { c.vx += ((x - c.x) / dt - c.vx) * k; c.vz += ((z - c.z) / dt - c.vz) * k; }
@@ -207,7 +267,8 @@ export class YoungGrazer extends Grazer {
     if (this.friend && away < Y.comes) this.called = 25;
     if (away > (this.friend ? Y.comes : Y.hears) || visitor.alarm > 0.4) return;
     if (this.rests.hum < 0 && this.doing !== 'hide') { this.rests.hum = Y.rest.hum; this.gain(T.hum); }
-    if (this.path.length === 0 && this.doing !== 'rest') { this.begin('watch', 4); this.rests.look = 8; }
+    if (this.there) this.heed(visitor, 4);
+    else if (this.path.length === 0 && this.doing !== 'rest') { this.begin('watch', 4); this.rests.look = 8; }
     if (!hushed && (this.trust > 0.12 || visitor.calm > 0.3)) this.sing1(1.5 + this.rnd() * 0.7, 1.4 + this.rnd() * 0.7);
   }
 
@@ -256,6 +317,9 @@ export class YoungGrazer extends Grazer {
     this.search = null;
     this.playing = false;
     this.idle = this.waited = this.scraped = 0;
+    this.there = false;
+    this.heeding = null;
+    this.flank = null;
     this.rests.plan = 0;
     if (doing !== 'lead' && doing !== 'show') this.sight = null;
     this.begin(doing === 'home' ? 'graze' : 'watch', 1e9);
@@ -263,6 +327,8 @@ export class YoungGrazer extends Grazer {
 
   private decide(visitor: Visitor, away: number): void {
     const near = this.distanceFor();
+    if (this.doing !== 'errand' && this.lane && this.path[0] === this.lane && visitor.alarm < 0.35) return; // first out from between the others
+    if (this.errand && this.follows(this.errand, visitor, away)) return;
     if (!this.friend) {
       if (this.doing === 'hide') return;
       if (visitor.alarm > 0.35 && away < Y.hides * (0.45 + 0.55 * visitor.alarm)) return this.startle(visitor, T.scare);
@@ -283,12 +349,58 @@ export class YoungGrazer extends Grazer {
     if (this.doing === 'rest') this.go('follow');
   }
 
+  /** Whether it does what the hour asks for. A friend can be more important, but not than a good sleep. */
+  private follows({ what, at }: Errand, visitor: Visitor, away: number): boolean {
+    const calls = this.friend && this.called > 0 && away < Y.comes, company = this.friend && what !== 'sleep' && away < Y.lost - 4;
+    if (this.doing === 'errand') {
+      if (!this.friend && visitor.alarm > 0.35 && away < Y.hides * 0.6 * (0.45 + 0.55 * visitor.alarm)) { this.startle(visitor, T.scare); return true; }
+      if (calls || company) this.go('follow');
+      else if (this.friend && this.sat > Y.night.sits) this.go('rest');
+      return true;
+    }
+    if (calls || company || this.doing === 'hide') return false;
+    if (this.doing === 'home' || this.doing === 'visit' || (this.doing === 'follow' && this.idle > Y.night.stands && apart(this.walker, at) < Y.night.bed)) { this.go('errand'); return true; }
+    return false;
+  }
+
   /** How close it dares to come. */
   protected override distanceFor(): number {
     return Y.distance[0] + (Y.distance[1] - Y.distance[0]) * smooth(0, T.friend, this.trust);
   }
 
   // ------------------------------------------------------------ each of them
+
+  /** Goes to its place among the grown ones, and does there what they do. */
+  private obey(dt: number, visitor: Visitor, away: number): number {
+    const e = this.errand, w = this.walker;
+    if (!e) { this.go(this.friend && away < Y.lost ? 'follow' : 'home'); return 0; }
+    if (this.there) {
+      this.face = null;
+      if (e.what === 'drink') { this.drink(dt); return 0; }
+      if (!this.heeding && away < D.wary.within && visitor.speed > D.wary.speed && this.clock > this.again) { this.again = this.clock + 11; this.heeding = { at: visitor, left: 3 }; }
+      if (this.heeding) this.gazeAt(this.heeding.at);
+      else if (e.what === 'sleep' && this.low > 0.4) this.layHead(this.inward * 0.18);
+      else { this.wantHead.set(0, 1.9, -2.3); this.wantGaze.set(0, -0.2, -1); this.headSeconds = 1.4; }
+      return 0;
+    }
+    if (this.path.length) return this.travel(Y.walk * 1.2);
+    const { at } = e, x = w.x - at.x, z = w.z - at.z, s = Math.sin(at.yaw), c = Math.cos(at.yaw), behind = x * s + z * c;
+    if (Math.hypot(x, z) < 0.38) {
+      this.face = at.yaw;
+      if (w.speed < 0.05 && Math.abs(wrapAngle(at.yaw - w.yaw)) < 0.12) this.arrive(e.what);
+      return 0;
+    }
+    this.wantHead.set(0, 2, -2.3); this.wantGaze.set(0, -0.2, -1);
+    if (this.rests.plan > 0 || this.search) return 0;
+    // In from behind, never over the necks of the others.
+    this.rests.plan = 2;
+    if (behind > 0.6 && Math.abs(x * c - z * s) < 0.6 && this.paths.clear(w, at)) this.set([(this.lane = { x: at.x, z: at.z })]);
+    else if (apart(w, at.from) > 0.5) this.plan(at.from);
+    return 0;
+  }
+
+  /** Its mother lies on its left. */
+  protected override get inward(): number { return 1; }
 
   private atHome(dt: number, visitor: Visitor, away: number): number {
     const m = this.mother, off = apart(this.walker, m);
@@ -315,6 +427,7 @@ export class YoungGrazer extends Grazer {
   private potter(dt: number, visitor: Visitor, away: number, centre: Spot): number {
     if (this.path.length) return this.travel(this.playing ? Y.play : Y.walk);
     this.playing = false;
+    if (this.heeding) { this.face = null; this.gazeAt(this.heeding.at); return 0; }
     if (this.mood === 'watch') {
       this.lookAt(visitor, 1);
       if (this.moodFor > Math.min(4, this.until)) this.begin('graze', 1e9);
@@ -349,7 +462,7 @@ export class YoungGrazer extends Grazer {
   private hide(visitor: Visitor): number {
     const w = this.walker;
     if (this.path.length) return this.travel(Y.play + 0.4);
-    const spot = this.shelter(visitor);
+    const spot = this.refuge(visitor);
     if (apart(w, spot) > 2 && this.rests.plan < 0) { this.rests.plan = 1; this.plan(this.paths.nearest(spot, w, 4)); }
     this.lookAt(visitor, 1);
     if (this.moodFor > 4.5 && (visitor.alarm < 0.15 || apart(w, visitor) > 16) && !this.search) this.go(this.friend ? 'follow' : 'home');
@@ -357,7 +470,7 @@ export class YoungGrazer extends Grazer {
   }
 
   /** The place at its mother's side that is best hidden from the player. Never where she is about to walk. */
-  private shelter(visitor: Visitor): Spot {
+  private refuge(visitor: Visitor): Spot {
     const m = this.mother, away = Math.atan2(m.x - visitor.x, m.z - visitor.z);
     let best: Spot = this.walker, least = Infinity;
     for (let i = -4; i <= 4; i++) {
@@ -389,10 +502,17 @@ export class YoungGrazer extends Grazer {
 
   private lieDown(visitor: Visitor, away: number): number {
     const near = Y.distance[1];
-    if (this.path.length) return away < near ? ((this.path = []), 0) : this.travel(away > 6 ? Y.play : Y.walk);
+    if (this.path.length) return away < near && !this.flank ? ((this.path = []), 0) : this.travel(away > 6 && !this.flank ? Y.play : Y.walk);
+    if (this.errand?.what === 'sleep' && !this.flank && this.low < 0.1 && this.rests.plan < 0 && !this.search && (this.flank = this.flankOf(visitor, near + 0.2))) { this.rests.plan = 2; this.plan(this.flank); return 0; }
     if (away > near + 1.1 && this.rests.plan < 0 && !this.search) { this.rests.plan = 2; this.plan(this.facingSpot(visitor, near + 0.15)); }
-    if (this.low < 0.1) this.regard(visitor);
-    else { this.face = null; this.lookAt(visitor, 1); }
+    if (this.low < 0.1) {
+      this.regard(visitor);
+      if (this.flank) this.face = this.flank.yaw;
+    } else {
+      this.face = null;
+      if (this.dozes) this.layHead(clamp(wrapAngle(headingTo(this.walker, visitor) - this.walker.yaw), -0.5, 0.5));
+      else this.lookAt(visitor, 1);
+    }
     return 0;
   }
 
@@ -610,9 +730,24 @@ export class YoungGrazer extends Grazer {
     const w = this.walker, here = Math.atan2(w.x - visitor.x, w.z - visitor.z), front = visitor.yaw + Math.PI, side = clamp(wrapAngle(here - front), -0.65, 0.65);
     for (let i = 0; i < 18; i++) {
       const a = front + side + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.32, r = near + Math.floor(i / 6) * 0.5, p = { x: visitor.x + Math.sin(a) * r, z: visitor.z + Math.cos(a) * r };
-      if (this.paths.free(p.x, p.z) && !this.crowded(p)) return p;
+      if (this.paths.free(p.x, p.z) && !this.crowded(p) && !this.disturbs(p, a)) return p;
     }
     return null;
+  }
+
+  /** A place at somebody's side, a little ahead of them. On the side from which it comes, if there is room. */
+  private flankOf(visitor: Visitor, near: number): (Spot & { yaw: number }) | null {
+    const w = this.walker, c = Math.cos(visitor.yaw), s = Math.sin(visitor.yaw), here = (w.x - visitor.x) * c - (w.z - visitor.z) * s > 0 ? 1 : -1;
+    for (const side of [here, -here]) for (const turn of [1.25, 1.5, 1.05, 1.75]) for (const r of [near, near + 0.4]) {
+      const a = visitor.yaw - side * turn, p = { x: visitor.x - Math.sin(a) * r, z: visitor.z - Math.cos(a) * r, yaw: visitor.yaw + side * 0.75 };
+      if (this.paths.free(p.x, p.z) && !this.crowded(p) && !this.disturbs(p, p.yaw)) return p;
+    }
+    return null;
+  }
+
+  /** Whether it would lie on somebody's nose there. `a`: the direction in which its back is. */
+  private disturbs(p: Spot, a: number): boolean {
+    return this.grown.some((g) => g.low > 0.3 && [0, 0.6].some((d) => apart(g.pose.at[7], { x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d }) < 1.25));
   }
 
   override reconsider(): void {
@@ -666,9 +801,9 @@ export class YoungGrazer extends Grazer {
     while (path.length && apart(path[0], w) < (path.length > 1 ? 0.75 : 0.35)) path.shift();
     if (!path.length) { this.begin(this.doing === 'visit' || this.doing === 'rest' ? 'visit' : this.doing === 'home' ? 'graze' : 'watch', 2); return 0; }
     const goal = path[0], left = apart(goal, w);
-    if (path.length === 1 && this.crowded(goal)) { this.path = []; return 0; } // somebody stands there now
+    if (path.length === 1 && goal !== this.lane && this.crowded(goal)) { this.path = []; return 0; } // somebody stands there now
     const straight = headingTo(w, goal);
-    this.face = this.heading = this.around(straight, left);
+    this.face = this.heading = goal === this.lane ? straight : this.around(straight, left);
     // Somebody stands in the way: soon it looks for a way around them. If there is none, it waits a little instead of turning in circles.
     const detour = Math.abs(wrapAngle(this.face - straight));
     if (detour < 0.2) this.blocked = this.clock;
@@ -681,7 +816,7 @@ export class YoungGrazer extends Grazer {
     }
     const side = clamp(wrapAngle(this.face - w.yaw), -0.7, 0.7);
     // Close to someone it draws its head back before it stops, not after.
-    const reach = clamp((this.near - CONFIG.wildlife.grazers.nearestTouch) / this.size - 0.45, 1.45, 2.35);
+    const reach = clamp(Math.min(this.near - CONFIG.wildlife.grazers.nearestTouch, this.space) / this.size - 0.45, 1.45, 2.35);
     this.wantHead.set(-Math.sin(side) * 1.1, 2.2 + (2.35 - reach) * 0.25, -reach); // the walker lets it nod with its steps
     this.wantGaze.set(-Math.sin(side), -0.12, -Math.cos(side));
     this.headSeconds = 0.9;
@@ -691,7 +826,17 @@ export class YoungGrazer extends Grazer {
   /** Circles that the grown ones stand in. While it shows the way, its friend is one of those that it walks around. */
   private *bodies(): Generator<{ x: number; z: number; r: number }> {
     if (this.pal) yield { x: this.pal.x, z: this.pal.z, r: 0.92 };
+    // Whoever sleeps has the head on the ground, where somebody small could step on it.
+    for (const g of this.grown) if (g.low > 0.3) { const head = g.pose.at[7]; yield { x: head.x, z: head.z, r: 0.6 }; }
     for (const g of this.grown) for (const along of [-1.1, -0.3, 0.6, 1.3]) yield { x: g.x + Math.sin(g.walker.yaw) * along * g.size, z: g.z + Math.cos(g.walker.yaw) * along * g.size, r: 0.62 * g.size + 0.38 };
+  }
+
+  /** Metres from its chest to the flank of a grown one in front of it, and a little more. */
+  private beforeNose(): number {
+    const w = this.walker, on = 0.7 * this.size, x = w.x - Math.sin(w.yaw) * on, z = w.z - Math.cos(w.yaw) * on;
+    let least = Infinity;
+    for (const b of this.bodies()) if ((x - b.x) * Math.sin(w.yaw) + (z - b.z) * Math.cos(w.yaw) > -0.2) least = Math.min(least, Math.hypot(x - b.x, z - b.z) - b.r + 0.38);
+    return least + 0.3;
   }
 
   private crowded(p: Spot, room = 0): boolean {
@@ -749,6 +894,8 @@ export class YoungGrazer extends Grazer {
     if (speed <= 0) { this.stuck = 0; return 0; }
     const w = this.walker, nose = 0.85, fx = w.x - Math.sin(w.yaw) * nose, fz = w.z - Math.cos(w.yaw) * nose;
     if (visitor.level === 'land' && Math.hypot(visitor.x - fx, visitor.z - fz) < 0.85) speed = 0;
+    // Out from between the others it goes straight on, but not before the feet of one who walks.
+    if (this.lane && this.path[0] === this.lane && this.grown.some((g) => g.walker.speed > 0.1 && (g.aside({ x: fx, z: fz }, 3.6, -0.9) < 0.4 || g.aside(w, 3.6, -0.9) < 0.4))) { this.stuck = 0; return 0; }
     // Turn first, then go on, where a trunk or a grown one stands in the way.
     // The faster it goes, the sooner it has to begin.
     const soon = w.speed * 0.45;

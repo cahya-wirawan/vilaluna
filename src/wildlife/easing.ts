@@ -32,6 +32,9 @@ export class Glide {
 
   constructor(v: number) { this.value = v; }
 
+  /** Is there at once, and stands still. */
+  set(v: number): void { this.value = v; this.pace = 0; }
+
   follow(goal: number, seconds: number, dt: number): number {
     const w = 2 / seconds, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), c = this.value - goal, t = (this.pace + w * c) * dt;
     this.pace = (this.pace - w * t) * e;

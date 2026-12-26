@@ -1,7 +1,9 @@
 // One moss-backed grazer: what it is up to, where it looks, and how that moves its body.
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
+import { LIPS_AHEAD, type Berth } from './beds.ts';
 import type { Worn } from './childhood.ts';
+import { Glide } from './easing.ts';
 import type { Land } from '../world/land.ts';
 import type { Visitor } from './calm.ts';
 import { facing, GrazerPose, type Stance } from './grazerPose.ts';
@@ -10,15 +12,19 @@ import { NECK, ROOT, Swing, within } from './neck.ts';
 import type { Paths, Spot } from './paths.ts';
 import { Walker, wrapAngle, type Gait } from './walker.ts';
 
-const G = CONFIG.wildlife.grazers, clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const G = CONFIG.wildlife.grazers, D = CONFIG.wildlife.daily, clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const headingTo = (from: Spot, to: Spot) => Math.atan2(from.x - to.x, from.z - to.z);
 
 /**
  * graze: head in the moss. wander: on the way to another patch. watch: looking at the player.
  * hum: calling to the other one. visit: coming to see someone who sits still. lean: head against a hand.
- * leave: moving off, unhurried.
+ * leave: moving off, unhurried. errand: on the way to where the hour wants it to be. sleep, shelter, drink: there. rise: getting up,
+ * and stretching. shake: shaking itself dry. gaze: looking at something in the sky.
  */
-export type Mood = 'graze' | 'wander' | 'watch' | 'hum' | 'visit' | 'lean' | 'leave';
+export type Mood = 'graze' | 'wander' | 'watch' | 'hum' | 'visit' | 'lean' | 'leave' | 'errand' | 'sleep' | 'shelter' | 'drink' | 'rise' | 'shake' | 'gaze';
+type Place = { x: number; y: number; z: number };
+/** What to do in a place. */
+export interface Errand { what: 'sleep' | 'shelter' | 'drink'; at: Berth }
 export { clamp, headingTo, smooth };
 
 export class Grazer {
@@ -36,6 +42,22 @@ export class Grazer {
   onHum: (seconds: number, answer: boolean) => void = () => {};
   /** Called when the lips close on a tuft. */
   onBite: () => void = () => {};
+  /** Its lips touch the water, or drops fall from them. Strength 0..1. */
+  onSip: (at: Vector3, strength: number) => void = () => {};
+  /** It shakes itself dry. */
+  onShake: () => void = () => {};
+  /** While it shakes, water flies off its back at a place, that far above the ground. */
+  onSpray: (at: Vector3, high: number) => void = () => {};
+  /** Asleep, it breathes in, or out. */
+  onBreath: (out: boolean) => void = () => {};
+  /** Where the hour wants it to be. It goes there by itself as soon as it has nothing else to do. */
+  errand: Errand | null = null;
+  /** Whether it has arrived there. */
+  there = false;
+  /** It wants to drink before it goes to see anybody. */
+  thirsty = false;
+  /** 0 wide awake, 1 fast asleep. */
+  drowsy = 0;
   readonly stance: Stance;
   protected readonly land: Land;
   protected readonly paths: Paths;
@@ -75,6 +97,21 @@ export class Grazer {
   protected home: Spot = G.home;
   /** Grows while a hand rests on it. */
   protected fond = 0;
+  /** No second try to get there before this time. */
+  protected again = 0;
+  protected readonly sunk = new Glide(0);
+  /** Something that it looks at for so many seconds: a place, or somebody. */
+  protected heeding: { at: Place | Visitor; left: number } | null = null;
+  /** Straight out of the place where it has been, between the others, before it goes anywhere else. */
+  protected out: Spot | null = null;
+  /** Drinking: how often the head still goes down, whether it is down, and since when. */
+  private gulps = { left: 0, down: false, since: 0, sips: 4 };
+  /** While asleep: how the head lies, when it moves again, and an ear that twitches. */
+  protected doze = { turn: 0, next: 0, ear: 0 };
+  private breathing = 0;
+  private bow = 0;
+  private yawn = 0;
+  protected shaking = 0;
 
   constructor(land: Land, paths: Paths, at: Spot & { yaw: number }, size: number, bold: boolean, rnd: () => number, gait: Gait = G.gait, skull?: number) {
     this.land = land; this.paths = paths; this.size = size; this.bold = bold; this.rnd = rnd;
@@ -101,7 +138,18 @@ export class Grazer {
   get y(): number { return this.walker.y; }
   get humming(): boolean { return this.mood === 'hum'; }
   /** How deep the body has sunk to the ground, in body units. */
-  protected low = 0;
+  low = 0;
+  /** It lies in its sleeping place, or is about to. */
+  get bedded(): boolean { return this.there && this.errand?.what === 'sleep' && this.mood !== 'leave' && this.mood !== 'rise'; }
+  /** What it is doing, if that is something to remember. */
+  get habit(): 'asleep' | 'drinking' | 'sheltered' | 'shaking' | null {
+    if (this.there && this.errand?.what === 'shelter') return 'sheltered'; // also while it hums
+    switch (this.mood) {
+      case 'drink': return 'drinking';
+      case 'shake': return this.shaking ? 'shaking' : null;
+      default: return this.bedded && this.low > 0.6 && this.drowsy > 0.6 ? 'asleep' : null;
+    }
+  }
   /** Whether it raises its fans to sing, and how loud it is by now. */
   protected get song(): { calls: boolean; loud: number } {
     const calls = this.mood === 'hum' || this.mood === 'lean';
@@ -110,13 +158,17 @@ export class Grazer {
 
   /** On its way somewhere. Not when it finds at once that it is there already. */
   get bound(): boolean { return this.path.length > 0 && this.going > 0.15; }
-  /** Metres between a place and the strip of ground that it is about to walk over, up to `far` body units ahead. */
-  aside(p: Spot, far: number): number {
-    const w = this.walker, c = Math.cos(w.yaw), s = Math.sin(w.yaw), x = p.x - w.x, z = p.z - w.z, on = clamp(-(x * s + z * c), 1.2 * this.size, far * this.size);
+  /** Metres between a place and the strip of ground that it is about to walk over, up to `far` body units ahead. `from`: where that begins, before its chest or already at its flank. */
+  aside(p: Spot, far: number, from = 1.2): number {
+    const w = this.walker, c = Math.cos(w.yaw), s = Math.sin(w.yaw), x = p.x - w.x, z = p.z - w.z, on = clamp(-(x * s + z * c), from * this.size, far * this.size);
     return Math.hypot(x + s * on, z + c * on) - 0.62 * this.size;
   }
+  /** Grazes, or has looked at a visitor for long enough. */
+  get willing(): boolean { return !this.errand && (this.mood === 'graze' || (this.mood === 'visit' && !this.path.length && this.moodFor > D.drink.greets)); }
   /** Free to answer a call. */
-  get atEase(): boolean { return this.mood === 'graze' || this.mood === 'wander' || this.mood === 'watch' || (this.mood === 'visit' && this.path.length === 0); }
+  get atEase(): boolean { return this.vacant || this.mood === 'errand' || this.mood === 'sleep' || this.mood === 'shelter' || this.mood === 'drink' || this.mood === 'gaze'; }
+  /** Has nothing to do that anybody else would mind. */
+  private get vacant(): boolean { return this.mood === 'graze' || this.mood === 'wander' || this.mood === 'watch' || (this.mood === 'visit' && this.path.length === 0); }
 
   /** Calls out. The head rises first, then the voice. `song`: it sings the song of the forest, which has a voice of its own. */
   hum(answer: boolean, seconds = 5 + this.rnd() * 2, song = false): void {
@@ -125,6 +177,7 @@ export class Grazer {
     this.humAt = 1.1;
     this.humFor = seconds;
     this.path = [];
+    this.again = Math.min(this.again, this.clock); // then on with what it was doing
     if (!song) this.onHum(seconds, answer);
   }
 
@@ -149,11 +202,15 @@ export class Grazer {
     this.clock += dt;
     this.moodFor += dt;
     this.lookAgain -= dt;
+    if (this.heeding && (this.heeding.left -= dt) < 0) this.heeding = null;
     const w = this.walker, away = Math.hypot(visitor.x - w.x, visitor.z - w.z), calmNeed = this.bold ? G.visitCalm : G.visitCalm + 0.12;
 
     // Someone in a hurry is reason enough to be elsewhere. Nobody runs.
-    if (this.mood !== 'leave' && away < G.shyWithin * (0.45 + 0.55 * visitor.alarm) && visitor.alarm > 0.35) this.leave(visitor, other);
-    else if (this.mood !== 'leave' && away < 2.6 && visitor.speed > 0.8 && visitor.calm < 0.4) this.leave(visitor, other);
+    // Whoever sleeps notices less.
+    const wary = 1 - 0.45 * this.drowsy;
+    if (this.mood !== 'leave' && away < G.shyWithin * wary * (0.45 + 0.55 * visitor.alarm) && visitor.alarm > 0.35) this.leave(visitor, other);
+    else if (this.mood !== 'leave' && away < 2.6 * wary && visitor.speed > 0.8 && visitor.calm < 0.4) this.leave(visitor, other);
+    else if (this.errand && !this.there && this.clock > this.again && (this.vacant || this.mood === 'gaze')) this.setOut();
 
     let speed = 0;
     switch (this.mood) {
@@ -178,10 +235,21 @@ export class Grazer {
         if (this.moodFor > this.humAt + this.humFor + 1.6) this.begin(visitor.calm > calmNeed ? 'visit' : 'watch', 5);
         break;
       case 'visit': speed = this.visit(dt, visitor, other, away); break;
+      case 'errand': speed = this.goThere(other); break;
+      case 'sleep': this.sleep(visitor, away); break;
+      case 'shelter': this.shelter(visitor, away); break;
+      case 'drink': this.drink(dt); break;
+      case 'rise': this.rise(); break;
+      case 'shake': this.shake(); break;
+      case 'gaze':
+        this.face = null;
+        if (this.heeding) this.gazeAt(this.heeding.at); else this.begin('graze', 6 + this.rnd() * 14);
+        break;
     }
     this.fond += ((this.mood === 'lean' ? 1 : 0) - this.fond) * (1 - Math.exp(-dt / 0.9));
-    if (this.atEase && this.mood !== 'visit') {
-      const calls = visitor.calm > calmNeed && away < G.visitWithin && this.clock > this.askAgain;
+    this.settle(dt);
+    if (this.vacant && this.mood !== 'visit' && !this.errand) {
+      const calls = !this.thirsty && visitor.calm > calmNeed && away < G.visitWithin && this.clock > this.askAgain;
       if (calls && this.goVisit(visitor, other)) this.begin('visit', 1e9);
       else if (this.mood !== 'watch' && this.lookAgain < 0 && away < G.lookWithin && visitor.speed > 0.4) this.begin('watch', 2.6 + this.rnd() * 2.2);
     }
@@ -190,7 +258,7 @@ export class Grazer {
     // Wait for anyone standing in the way. If they stay there, this is far enough.
     if (speed > 0) {
       const nose = 2.1 * this.size, fx = w.x - Math.sin(w.yaw) * nose, fz = w.z - Math.cos(w.yaw) * nose, d = Math.hypot(other.x - fx, other.z - fz);
-      let gives = child ? smooth(G.child.stop, G.child.slow, this.aside(child, 2.6)) : 1;
+      let gives = child ? smooth(G.child.stop, G.child.slow, this.aside(child, 2.6, 0.2)) : 1;
       if (d < 2.3 && this.bold !== (other.mood === 'visit')) gives *= smooth(1.4, 2.3, d);
       this.held = gives < 0.3 ? this.held + dt : 0;
       speed *= Math.hypot(visitor.x - fx, visitor.z - fz) < 1.7 ? 0 : gives;
@@ -209,6 +277,8 @@ export class Grazer {
     if (Math.abs(off) < 0.9 || off * this.round > 0) this.round = 0;
     else if (side && off * side < 0) this.round = side;
     if (this.round) face = w.yaw + this.round * 1.2;
+    // First up, then on.
+    if (this.low > 0.05) { speed = 0; face = w.yaw; }
     w.update(dt, waits ? 0 : speed, waits ? w.yaw : face);
     this.move(dt);
   }
@@ -220,6 +290,9 @@ export class Grazer {
   }
 
   protected begin(mood: Mood, seconds: number): void {
+    // Whatever has disturbed it: afterwards it goes on with what it was doing there.
+    if (this.there && this.errand && (mood === 'graze' || mood === 'watch' || mood === 'visit' || mood === 'wander')) mood = this.errand.what;
+    if (mood === 'drink' && this.gulps.down) this.gulps.since = 0; // the head has to come down again
     this.mood = mood;
     this.moodFor = 0;
     this.until = seconds;
@@ -287,9 +360,9 @@ export class Grazer {
   }
 
   /** Lowers the lips to the ground in front of the body. x and z in body units, and so is the height that it returns: how far up that ground is. */
-  protected reachFor(x: number, z: number, w: { x: number; y: number; z: number; yaw: number } = this.walker): number {
+  protected reachFor(x: number, z: number, w: { x: number; y: number; z: number; yaw: number } = this.walker, water = -Infinity): number {
     const k = this.size, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
-    const gx = w.x + (x * c + z * s) * k, gz = w.z + (z * c - x * s) * k, ground = (this.land.height(gx, gz) - w.y) / k + 0.05;
+    const gx = w.x + (x * c + z * s) * k, gz = w.z + (z * c - x * s) * k, ground = (Math.max(this.land.height(gx, gz), water) - w.y) / k + (water > -Infinity ? 0.005 : 0.05);
     facing(this.spot.copy(this.wantGaze), 0, this.turn);
     this.wantHead.copy(this.pose.lip).applyQuaternion(this.turn).negate();
     this.wantHead.x += x; this.wantHead.y += ground; this.wantHead.z += z;
@@ -329,6 +402,9 @@ export class Grazer {
   }
 
   protected leave(visitor: Visitor, other: Grazer): void {
+    this.there = false;
+    this.again = this.clock + 16; // later, when nobody rushes about
+    this.heeding = null;
     const w = this.walker, out = Math.atan2(w.x - visitor.x, w.z - visitor.z);
     for (let i = 0; i < 14; i++) {
       const a = out + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.32, r = 11 + this.rnd() * 6, goal = this.paths.nearest({ x: w.x + Math.sin(a) * r, z: w.z + Math.cos(a) * r }, w, 4);
@@ -339,6 +415,239 @@ export class Grazer {
       this.begin('leave', 0);
       return;
     }
+  }
+
+  // ------------------------------------------------------------ what the hour asks for
+
+  /** Sends it somewhere, or lets it go its own way again. */
+  send(errand: Errand | null): void {
+    const { errand: was, there } = this, stays = there && was !== null && errand !== null && Math.hypot(was.at.x - errand.at.x, was.at.z - errand.at.z) < 0.5;
+    this.errand = errand;
+    this.there = stays;
+    this.again = 0;
+    if (stays) return this.begin('graze', 0); // which is what the errand says
+    if (there && was) {
+      this.out = was.at.out;
+      if (was.what === 'sleep') { this.path = []; return this.begin('rise', 0); }
+      if (was.what === 'shelter' && !errand) { this.path = []; return this.begin('shake', 0); }
+      return this.begin('graze', 3);
+    }
+    if (this.mood === 'errand') { this.path = []; this.begin('graze', 5); }
+  }
+
+  /** Is there at once. Only while nobody looks. */
+  appear(errand: Errand): void {
+    const { at, what } = errand, lies = what === 'sleep';
+    this.errand = errand;
+    this.path = [];
+    this.heeding = this.out = null;
+    this.walker.place(at.x, at.z, at.yaw, lies ? D.lie.forelegs : 0);
+    this.sunk.set(lies ? D.lie.low : 0);
+    this.low = this.sunk.value;
+    this.drowsy = lies ? 1 : 0;
+    this.arrive(what);
+  }
+
+  protected arrive(what: Errand['what']): void {
+    const [least, most] = D.drink.times;
+    this.there = true;
+    Object.assign(this.gulps, { left: least + Math.floor(this.rnd() * (most - least + 1)), down: true, since: 0, sips: 4 });
+    this.begin(what, 0);
+  }
+
+  /** Forgets about the hour, and stands up. Only while nobody looks. */
+  free(): void {
+    this.errand = this.heeding = this.out = null;
+    this.there = false;
+    this.sunk.set(0);
+    this.low = this.drowsy = this.walker.forward = 0;
+    if (this.mood === 'errand' || this.mood === 'sleep' || this.mood === 'shelter' || this.mood === 'drink' || this.mood === 'rise') { this.path = []; this.begin('graze', 8 + this.rnd() * 10); }
+  }
+
+  /** Something in the distance: it lifts its head, and looks there for a while. */
+  heed(at: Place | Visitor, seconds: number): void {
+    if (!(this.mood === 'graze' || this.mood === 'wander' || this.mood === 'shelter' || this.mood === 'sleep' || this.mood === 'gaze')) return;
+    this.heeding = { at, left: seconds };
+    if (this.mood !== 'graze' && this.mood !== 'wander') return;
+    this.path = [];
+    this.begin('gaze', 0);
+  }
+
+  protected setOut(): void {
+    const { at } = this.errand!, w = this.walker, start = this.leaveBy(), s = Math.sin(at.yaw), c = Math.cos(at.yaw), x = w.x - at.x, z = w.z - at.z, behind = x * s + z * c;
+    this.again = this.clock + 8;
+    // Right behind its place already, or a longer way to there.
+    const near = !start && behind > 0 && behind < 5 && Math.abs(x * c - z * s) < 0.6 && Math.abs(wrapAngle(at.yaw - w.yaw)) < 0.8, path = near ? [] : this.paths.route(start ?? w, at.from, 170);
+    if (!path) return;
+    this.path = [...(start ? [start] : []), ...path, { x: at.x, z: at.z }];
+    this.begin('errand', 0);
+  }
+
+  /** Between the others it can't turn: it has to walk straight out first. */
+  private leaveBy(): Spot | null {
+    const { out, walker: w } = this;
+    this.out = null;
+    return out && Math.hypot(out.x - w.x, out.z - w.z) < 7 ? out : null;
+  }
+
+  private goThere(other: Grazer): number {
+    const { at, what } = this.errand!, w = this.walker, s = Math.sin(at.yaw), c = Math.cos(at.yaw), dx = at.x - w.x, dz = at.z - w.z, left = -(dx * s + dz * c), off = Math.abs(dx * c - dz * s);
+    if (this.path.length > 1 || !this.path.length || off > 0.9) {
+      const speed = this.follow(what === 'shelter' ? D.hurry : D.walk, other);
+      if (!this.path.length && Math.hypot(dx, dz) > 0.9) { this.again = this.clock + 5; this.begin('graze', 9); }
+      if (this.path.length || Math.hypot(dx, dz) > 0.9) return speed;
+    }
+    // The last metres go straight on, along the line on which it will lie or stand.
+    if (left > 0.05) {
+      this.path = [{ x: at.x, z: at.z }];
+      const on = Math.max(1, left * 0.5);
+      this.face = Math.atan2(w.x - (at.x - s * on), w.z - (at.z - c * on));
+      if (left < 1) this.face = w.yaw + wrapAngle(this.face - w.yaw) * left;
+      this.wantHead.set(0, what === 'drink' ? 1.7 : 2.02, -2.45);
+      this.wantGaze.set(0, -0.3, -1);
+      this.headSeconds = 2;
+      return Math.max(0.16, Math.min(D.walk, left * 0.55));
+    }
+    this.path = [];
+    this.face = at.yaw;
+    if (w.speed > 0.05 || Math.abs(wrapAngle(at.yaw - w.yaw)) > 0.09) return 0;
+    this.arrive(what);
+    return 0;
+  }
+
+  /** Lying down and getting up, and how fast asleep it is by now. */
+  protected settle(dt: number): void {
+    const L = D.lie, lies = this.bedded && (this.mood !== 'sleep' || this.moodFor > 1.4 || this.low > 0.1), stretch = this.mood === 'rise' && this.low < 0.3 ? this.bow : 0;
+    this.low = this.sunk.follow(lies ? L.low : stretch * 0.9, lies ? L.down : L.up * (stretch ? 0.4 : 1), dt);
+    if (this.low < 0.002 && !lies) this.low = 0;
+    // The front goes down first, and comes up last.
+    const share = clamp(this.low / L.low, 0, 1), kneels = L.kneel * 4 * share * (1 - share), bows = this.mood === 'rise' ? 0.2 * smooth(3.4, 4.6, this.moodFor) * smooth(7.2, 6, this.moodFor) : 0;
+    this.bow += (Math.max(kneels, bows) - this.bow) * (1 - Math.exp(-dt / 0.25));
+    this.walker.forward = lies ? L.forelegs * smooth(0.1, 0.5, share) : bows > 0.03 ? 0.4 : share > 0.4 ? L.forelegs : 0;
+    this.yawn = this.mood === 'rise' ? smooth(6.4, 7.3, this.moodFor) * smooth(9, 8.2, this.moodFor) : 0;
+    const rests = lies && share > 0.8 && this.mood === 'sleep';
+    this.drowsy += ((rests ? (this.heeding ? 0.3 : 1) : this.mood === 'rise' ? 0.4 * smooth(3, 0, this.moodFor) : 0) - this.drowsy) * (1 - Math.exp(-dt / (rests && !this.heeding ? 2.4 : 0.6)));
+    if (this.drowsy < 0.004) this.drowsy = 0;
+    if (this.mood !== 'shake') this.shaking = 0;
+  }
+
+  private sleep(visitor: Visitor, away: number): void {
+    const z = this.doze;
+    this.face = null;
+    // Somebody walks past close by.
+    if (!this.heeding && away < D.wary.within && visitor.speed > D.wary.speed && this.clock > this.again) { this.again = this.clock + 11; this.heeding = { at: visitor, left: 3 + this.rnd() * 2 }; }
+    if (this.heeding) return this.gazeAt(this.heeding.at);
+    if (this.low < D.lie.low * 0.6) {
+      this.wantHead.set(0, 1.75, -2.6);
+      this.wantGaze.set(0, -0.35, -1);
+      this.headSeconds = 2;
+      return;
+    }
+    if (this.clock > z.next) {
+      const [from, to] = D.sleep.stirs;
+      z.next = this.clock + from + this.rnd() * (to - from);
+      z.turn = this.inward * D.sleep.turn * (0.7 + 0.6 * this.rnd());
+      z.ear = 1;
+    }
+    z.ear = Math.max(0, z.ear - 0.05);
+    this.layHead(z.turn);
+  }
+
+  /** The side on which the young one lies: 1 to the left, -1 to the right. */
+  protected get inward(): number { return this.bold ? -1 : 1; }
+
+  /** Chin on the moss. `turn`: how far to the left, in radians. */
+  protected layHead(turn: number): void {
+    const w = this.walker, k = this.size, x = -Math.sin(turn) * 1.62, z = ROOT.z - Math.cos(turn) * 1.62, c = Math.cos(w.yaw), s = Math.sin(w.yaw), lift = 0.012 * Math.sin(this.breathing);
+    const ground = (at: number) => (this.land.height(w.x + ((x - Math.sin(turn) * at) * c + (z - Math.cos(turn) * at) * s) * k, w.z + ((z - Math.cos(turn) * at) * c - (x - Math.sin(turn) * at) * s) * k) - w.y) / k;
+    this.wantHead.set(x, Math.max(ground(0), ground(0.5)) + this.low + 0.27 * (this.pose.lip.length() / 0.75) + lift, z);
+    this.wantGaze.set(-Math.sin(turn * 1.5), -0.1, -Math.cos(turn * 1.5));
+    this.headSeconds = 3.2;
+  }
+
+  private shelter(visitor: Visitor, away: number): void {
+    this.face = null;
+    if (this.heeding) return this.gazeAt(this.heeding.at);
+    if (away < 7 && visitor.speed > 0.4 && this.lookAgain < 0) { this.lookAgain = 14; this.heeding = { at: visitor, left: 4 }; }
+    const t = this.clock * 0.21 + (this.bold ? 0 : 2.4), side = 0.5 * Math.sin(t) * smooth(0.1, 0.6, Math.abs(Math.sin(t)));
+    this.wantHead.set(-Math.sin(side) * 1.2, 1.95 + 0.05 * Math.sin(this.clock * 0.7), -0.95 - Math.cos(side) * 1.4);
+    this.wantGaze.set(-Math.sin(side), -0.24, -Math.cos(side));
+    this.headSeconds = 2.4;
+  }
+
+  protected drink(dt: number): void {
+    const g = this.gulps, { water = -Infinity } = this.errand!.at, w = this.walker, p = this.spot;
+    this.face = null;
+    if (g.down) {
+      this.wantGaze.set(0, -1.5, -1);
+      this.reachFor(0.02 * Math.sin(this.clock * 1.7), -LIPS_AHEAD, w, water);
+      this.headSeconds = 2.1;
+      if (!g.since && this.pose.lips(p).y > water + 0.05) return;
+      const n = Math.floor(g.since / 1.35);
+      g.since += dt;
+      if (Math.floor(g.since / 1.35) !== n || g.since === dt) this.onSip(this.pose.lips(p).setY(water), 0.16);
+      if (g.since < g.sips) return;
+      Object.assign(g, { down: false, since: 0, sips: D.drink.sips[0] + this.rnd() * (D.drink.sips[1] - D.drink.sips[0]) });
+      g.left--;
+      return;
+    }
+    // Head up. The water runs from its lips, and it looks about.
+    const before = g.since;
+    g.since += dt;
+    for (const at of [0.9, 1.7, 2.8]) if (before < at && g.since >= at) this.onSip(this.pose.lips(p).setY(water), 0.07);
+    const side = 0.5 * Math.sin(this.clock * 0.5);
+    this.wantHead.set(-Math.sin(side) * 0.9, 1.9, -2.5);
+    this.wantGaze.set(-Math.sin(side), -0.1, -Math.cos(side));
+    this.headSeconds = 1.9;
+    if (g.since < 3.6) return;
+    if (g.left > 0) { g.down = true; g.since = 0; return; }
+    this.errand = null;
+    this.there = false;
+    this.begin('graze', 4 + this.rnd() * 5);
+  }
+
+  /** Up on its feet, then a long stretch and a yawn. */
+  private rise(): void {
+    const t = this.moodFor, bow = smooth(3.4, 4.6, t) * smooth(7.2, 6, t);
+    this.face = null;
+    this.wantHead.set(0, 2.05 - 0.45 * bow + 0.35 * this.yawn, -2.5);
+    this.wantGaze.set(0, -0.2 + 0.6 * this.yawn, -1);
+    this.headSeconds = 1.8;
+    if (t < 9.4 || this.low > 0.03) return;
+    this.walkOut();
+  }
+
+  protected shake(): void {
+    const S = D.shake, t = this.moodFor - 0.5;
+    this.face = null;
+    this.wantHead.set(0, 1.85, -2.5);
+    this.wantGaze.set(0, -0.35, -1);
+    this.headSeconds = 1.2;
+    const was = this.shaking;
+    this.shaking = t > 0 ? Math.sin(t * S.pace * Math.PI * 2) * smooth(0, 0.3, t) * smooth(S.seconds, S.seconds * 0.55, t) : 0;
+    if (!was && this.shaking) this.onShake();
+    // At every turn of the shake some drops fly off, first at the shoulders and at last over the tail.
+    if (this.shaking && Math.sign(was) !== Math.sign(this.shaking)) {
+      const along = clamp(t / S.seconds, 0, 1) * 1.3 - 0.15, side = 0.34 * Math.sign(this.shaking) * this.size, p = this.spot.lerpVectors(this.pose.at[1], this.pose.at[0], along), { yaw, y } = this.walker;
+      this.onSpray(p.set(p.x + side * Math.cos(yaw), p.y + 0.42 * this.size, p.z - side * Math.sin(yaw)), p.y - y);
+    }
+    if (t > S.seconds + 0.6) this.walkOut();
+  }
+
+  /** Out from among the others, before it does anything else. */
+  protected walkOut(): void {
+    const out = this.leaveBy();
+    this.path = out && this.paths.clear(this.walker, out) ? [out] : [];
+    this.begin(this.path.length ? 'wander' : 'graze', 3 + this.rnd() * 4);
+  }
+
+  /** Turns head and eyes to something far off, or to somebody. */
+  protected gazeAt(p: Place | Visitor): void {
+    const w = this.walker, k = this.size, dx = p.x - w.x, dz = p.z - w.z, c = Math.cos(w.yaw), s = Math.sin(w.yaw), lx = (dx * c - dz * s) / k, lz = (dx * s + dz * c) / k, ly = (p.y + ('eye' in p ? p.eye : 0) - w.y) / k + this.low;
+    const angle = Math.atan2(-lx, -lz), side = Math.abs(angle) > 2.2 ? Math.sign(this.wantHead.x ? -this.wantHead.x : angle) * 1.4 : clamp(angle, -1.4, 1.4);
+    this.wantHead.set(-Math.sin(side) * 1.3, 2.5, ROOT.z - Math.cos(side) * 1.35);
+    this.wantGaze.set(lx - this.wantHead.x, ly - 2.5, lz - this.wantHead.z).normalize();
+    this.headSeconds = this.drowsy > 0.3 ? 2.2 : 1.5;
   }
 
   // ------------------------------------------------------------ going places
@@ -393,7 +702,7 @@ export class Grazer {
   /** Turns head and eyes to the player. At `share` 1 the neck follows too, and closes in as trust grows. */
   protected lookAt(v: Visitor, share: number): void {
     const w = this.walker, k = this.size, dx = v.x - w.x, dz = v.z - w.z, c = Math.cos(w.yaw), s = Math.sin(w.yaw), away = Math.hypot(dx, dz);
-    const lx = (dx * c - dz * s) / k, lz = (dx * s + dz * c) / k, ly = (v.y + v.eye - w.y) / k, angle = Math.atan2(-lx, -lz);
+    const lx = (dx * c - dz * s) / k, lz = (dx * s + dz * c) / k, ly = (v.y + v.eye - w.y) / k + this.low, angle = Math.atan2(-lx, -lz);
     // Someone right behind it: it keeps looking over the same shoulder.
     const side = Math.abs(angle) > 2 ? -Math.sign(this.wantHead.x || -angle) * 1.5 : clamp(angle, -1.5, 1.5);
     const trust = Math.max(this.fond, v.calm > G.visitCalm ? smooth(0.7, 1, v.calm) * smooth(6, 3.6, away) : 0), sniff = trust * 0.045 * Math.sin(this.clock * 2.3) * smooth(0.2, 0.8, Math.sin(this.clock * 0.4));
@@ -413,10 +722,12 @@ export class Grazer {
 
   protected move(dt: number): void {
     const s = this.stance, w = this.walker, t = this.clock, ease = (tau: number) => 1 - Math.exp(-dt / tau);
-    s.x = w.x; s.y = w.y + w.lift - this.low * this.size; s.z = w.z; s.yaw = w.yaw; s.pitch = w.pitch + w.rock; s.roll = w.roll + w.lean; s.sway = w.sway;
+    s.x = w.x; s.y = w.y + w.lift - this.low * this.size; s.z = w.z; s.yaw = w.yaw; s.pitch = w.pitch + w.rock - this.bow; s.roll = w.roll + w.lean + this.shaking * D.shake.roll; s.sway = w.sway;
     this.arch += (clamp(w.turning * 0.5, -0.3, 0.3) - this.arch) * ease(0.5);
     this.drag += (clamp(-w.turning * 0.6, -0.4, 0.4) + 0.2 * Math.sin(t * 0.9) * smooth(-0.4, 0.8, Math.sin(t * 0.23)) - this.drag) * ease(0.4);
-    s.bend = this.arch + w.twist; s.tail = this.drag + w.wag;
+    // Whoever lies puts the tail around itself, on the side where nobody else is.
+    s.rest = smooth(0.25, 0.6, this.low);
+    s.bend = this.arch + w.twist; s.tail = (this.drag + w.wag) * (1 - 0.8 * s.rest) - this.inward * 0.5 * s.rest;
     within(this.wantHead, this.wantGaze);
     // Something is close to the head already: get it out of there sooner.
     const hurry = this.headroom.seek(dt, w, s.y - this.pose.dip(this.head.value.y), this.wantHead, this.wantGaze, this.head.value, this.gaze.value) ? 0.55 : 1;
@@ -426,20 +737,24 @@ export class Grazer {
 
     const { calls, loud: singing } = this.song;
     this.voice = singing;
-    const watching = this.mood === 'watch' || (this.mood === 'visit' && this.path.length === 0);
-    this.open += ((calls ? smooth(0.2, 1.4, this.moodFor) * (0.85 + 0.15 * Math.sin(t * 2.1)) : watching ? 0.55 : this.mood === 'leave' ? 0.15 : 0.08 + 0.05 * Math.sin(t * 0.7)) - this.open) * ease(0.55);
+    const watching = this.mood === 'watch' || this.mood === 'gaze' || (this.mood === 'visit' && this.path.length === 0) || (this.heeding !== null && this.drowsy < 0.5);
+    this.open += ((calls ? smooth(0.2, 1.4, this.moodFor) * (0.85 + 0.15 * Math.sin(t * 2.1)) : watching ? 0.55 : this.mood === 'leave' ? 0.15 : this.drowsy > 0.5 ? 0.4 * this.doze.ear : 0.08 + 0.05 * Math.sin(t * 0.7)) - this.open) * ease(0.55);
     s.fans = clamp(this.open + 0.02 * Math.sin(t * 7) * this.open, 0, 1);
     s.glow += (Math.max(singing, watching ? 0.12 : 0.03) - s.glow) * ease(0.35);
-    s.breath = Math.sin(t * (1.15 + w.speed * 0.5)) + singing * 0.8;
+    const before = Math.sin(this.breathing), slow = this.drowsy;
+    this.breathing += dt * ((1.15 + w.speed * 0.5) * (1 - slow) + D.sleep.breath * Math.PI * 2 * slow);
+    s.breath = Math.sin(this.breathing) * (1 + 0.9 * slow) + singing * 0.8;
+    if (slow > 0.9 && before * Math.sin(this.breathing) < 0) this.onBreath(before > 0);
     s.tilt += ((watching ? 0.16 * Math.sin(t * 0.33 + (this.bold ? 0 : 2)) : 0) - s.tilt) * ease(0.8);
-    const chewing = this.mood === 'graze' ? Math.max(0, Math.sin(t * 5.2)) * (this.patch.chew ? 0.13 : 0.2) : 0;
-    s.jaw += (chewing + singing * (0.07 + 0.02 * Math.sin(t * 3)) - s.jaw) * ease(0.07);
+    if (this.shaking) s.tilt = -this.shaking * 0.2;
+    const chewing = this.mood === 'drink' && this.gulps.down && this.gulps.since > 0 ? 0.1 * Math.max(0, Math.sin(t * 3.4)) : this.mood === 'graze' ? Math.max(0, Math.sin(t * 5.2)) * (this.patch.chew ? 0.13 : 0.2) : 0;
+    s.jaw += (chewing + this.yawn * 0.5 + singing * (0.07 + 0.02 * Math.sin(t * 3)) - s.jaw) * ease(0.07 + 0.2 * this.yawn);
 
     // Slow blinks. Eyes close halfway in song.
     this.blink -= dt;
     if (this.blink < -0.34) this.blink = 2.5 + this.rnd() * 5;
     const shut = this.blink < 0 ? Math.sin((-this.blink / 0.34) * Math.PI) : 0;
-    s.lids = Math.max(shut, singing * 0.62, watching ? 0 : 0.12);
+    s.lids = Math.max(shut, singing * 0.62, watching ? 0 : 0.12, this.drowsy, this.yawn * 0.9);
     this.pose.bend(s, dt);
   }
 }

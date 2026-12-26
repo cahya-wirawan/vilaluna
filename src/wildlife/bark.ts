@@ -63,6 +63,18 @@ export const trunksOf = (plan: ForestPlan, forest: GLTF | null, home: Home, most
     return { x, y, z, r, low: 0, out: read(map), middle: () => FOOT };
   });
 
+/** Where the roots of the great tree lie on the ground. */
+export const rootsOf = (plan: ForestPlan, forest: GLTF, land: { height(x: number, z: number): number }): { x: number; z: number }[] => {
+  const p = plan.plants.find((q) => plan.kinds[q[9]].name === 'hero'), wood = forest.scene.getObjectByName('hero_wood_lod0') as Mesh | undefined, found = new Map<string, { x: number; z: number }>();
+  if (!p || !wood) return [];
+  const [x, y, z, yaw, scale, stretch, , , lean] = p, at = wood.geometry.getAttribute('position'), c = Math.cos(yaw), s = Math.sin(yaw);
+  for (let i = 0; i < at.count; i++) {
+    const px = (at.getX(i) + at.getY(i) * lean) * scale, pz = at.getZ(i) * scale, q = { x: x + px * c + pz * s, z: z + pz * c - px * s }, up = y + at.getY(i) * stretch * scale - land.height(q.x, q.z);
+    if (up > -0.03 && up < 1.7) found.set(`${Math.round(q.x / 0.3)},${Math.round(q.z / 0.3)}`, q);
+  }
+  return [...found.values()];
+};
+
 /** Treetops, for animals that fly over them. */
 export const crownsOf = (plan: ForestPlan): Crown[] => plan.plants.flatMap((p) => {
   const { height, radius, trunk } = plan.kinds[p[9]];

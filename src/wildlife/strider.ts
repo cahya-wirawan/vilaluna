@@ -10,15 +10,16 @@ import { clamp, lerp, smooth } from './sculpt.ts';
 import { Stilts, type Motion } from './stilts.ts';
 import { BILL_TIP, StriderPose, type Stance } from './striderPose.ts';
 
-const S = CONFIG.wildlife.striders;
+const S = CONFIG.wildlife.striders, N = CONFIG.wildlife.daily.striders;
 /** Room they leave between each other's middles, in metres. */
 const BERTH = 1.7;
 
 /**
  * stand: looking about. wade: on the way somewhere. sip: bill in the water. preen: bill in its plumes. watch: looking at
  * the player. call: singing. visit: coming to see someone who sits still. greet: head lowered to a hand. leave: striding off.
+ * sleep: bill in its plumes, and one leg drawn up.
  */
-export type StriderMood = 'stand' | 'wade' | 'sip' | 'preen' | 'watch' | 'call' | 'visit' | 'greet' | 'leave';
+export type StriderMood = 'stand' | 'wade' | 'sip' | 'preen' | 'watch' | 'call' | 'visit' | 'greet' | 'leave' | 'sleep';
 export type StriderCall = 'song' | 'answer' | 'greeting';
 
 export class Strider {
@@ -57,8 +58,14 @@ export class Strider {
   private swallow = 0;
   private open = 0;
   private blink = 2;
+  private air = 0;
   private replan = 0;
   private side = 1;
+  /** How fast asleep it is, 0..1. */
+  drowsy = 0;
+  private leg = { up: -1, next: 0 };
+  /** Something in the distance that it looks at, for so many seconds. */
+  private heeding: { at: { x: number; y: number; z: number }; left: number } | null = null;
 
   constructor(range: Range, at: Spot, yaw: number, size: number, index: number, rnd: () => number) {
     this.range = range; this.size = size; this.index = index; this.rnd = rnd;
@@ -75,7 +82,12 @@ export class Strider {
   get x(): number { return this.walker.x; }
   get y(): number { return this.walker.y; }
   get z(): number { return this.walker.z; }
-  get atEase(): boolean { return this.mood === 'stand' || this.mood === 'wade' || this.mood === 'preen' || this.mood === 'watch' || (this.mood === 'visit' && !this.goal); }
+  /** Asleep, with one leg drawn up. */
+  get tucked(): boolean { return this.drowsy > 0.8 && this.walker.tuckedUp > 0.8; }
+  get atEase(): boolean { return this.mood === 'stand' || this.mood === 'wade' || this.mood === 'preen' || this.mood === 'watch' || this.mood === 'sleep' || (this.mood === 'visit' && !this.goal); }
+
+  /** Something in the distance: up goes the head. */
+  heed(at: { x: number; y: number; z: number }, seconds: number): void { if (this.mood === 'sleep' || this.mood === 'stand' || this.mood === 'preen') this.heeding = { at, left: seconds }; }
 
   /** `song`: it sings the song of the forest, which has a voice of its own. */
   call(kind: StriderCall, seconds: number, song = false): void {
@@ -93,7 +105,8 @@ export class Strider {
     return true;
   }
 
-  update(dt: number, visitor: Visitor, others: readonly Strider[], centre: Spot): void {
+  /** `bedtime`: the hours in which they sleep. */
+  update(dt: number, visitor: Visitor, others: readonly Strider[], centre: Spot, bedtime = false): void {
     this.others = others;
     this.clock += dt;
     this.moodFor += dt;
@@ -105,8 +118,10 @@ export class Strider {
     switch (this.mood) {
       case 'stand':
         this.idle();
-        if (this.moodFor > this.until) this.next(others, centre, visitor);
+        if (this.moodFor <= this.until) break;
+        if (bedtime) this.turnIn(others, centre); else this.next(others, centre, visitor);
         break;
+      case 'sleep': this.sleep(bedtime); break;
       case 'preen': this.preen(); break;
       case 'sip': this.sip(); break;
       case 'wade':
@@ -130,7 +145,11 @@ export class Strider {
         break;
       case 'visit': speed = this.visit(dt, visitor, others, away); break;
     }
-    if (this.atEase && this.mood !== 'visit') {
+    if (this.heeding && (this.heeding.left -= dt) < 0) this.heeding = null;
+    if (this.heeding && (this.mood === 'sleep' || this.mood === 'stand' || this.mood === 'preen')) this.lookUp(this.heeding.at);
+    this.drowsy += ((this.mood === 'sleep' && this.moodFor > 3 && !this.heeding ? 1 : 0) - this.drowsy) * soon(dt, this.mood === 'sleep' && !this.heeding ? 2.2 : 0.7);
+    if (this.drowsy < 0.004) this.drowsy = 0;
+    if (this.atEase && this.mood !== 'visit' && !(this.mood === 'sleep' && bedtime)) {
       if (visitor.calm > need && away < S.visitWithin && this.goVisit(visitor, others)) this.begin('visit', 0);
       else if (this.mood !== 'watch' && this.lookAgain < 0 && away < S.lookWithin && visitor.speed > 0.4) this.begin('watch', 3 + this.rnd() * 2);
     }
@@ -140,7 +159,9 @@ export class Strider {
       const fx = w.x - Math.sin(w.yaw) * 1.1, fz = w.z - Math.cos(w.yaw) * 1.1;
       if (this.mood !== 'leave' && Math.hypot(visitor.x - fx, visitor.z - fz) < 1.2) speed = 0;
     }
-    w.update(dt, speed, this.face ?? w.yaw);
+    // All four feet on the ground first.
+    w.tucks = this.mood === 'sleep' ? this.leg.up : -1;
+    if (w.ready) w.update(dt, speed, this.face ?? w.yaw); else w.update(dt, 0, w.yaw);
     this.move(dt);
   }
 
@@ -171,6 +192,45 @@ export class Strider {
     if (!goal) { this.begin('stand', 4); return; }
     this.goal = goal;
     this.begin('wade', 0);
+  }
+
+  /** To a shallow place close to the others, and to sleep there. */
+  private turnIn(others: readonly Strider[], centre: Spot): void {
+    const { range, walker: w } = this, [least, most] = N.depth, room = (p: Spot) => Math.min(...others.map((o) => (o === this ? 99 : apart(p, o)))), fine = (p: Spot) => { const d = range.depth(p.x, p.z); return d > least && d < most; };
+    if (this.tries < 4 && !(fine(w) && room(w) > 2.2 && (apart(w, centre) < 7 || room(w) < 7))) {
+      this.tries++;
+      const goal = range.pick(this.rnd, w, 2, 14, (p) => (fine(p) ? 2 : 0) - Math.max(0, apart(p, centre) - 4) * 0.12 - Math.max(0, 2.6 - room(p)) * 2 - (this.crossed(p) ? 2 : 0), 30);
+      if (goal && fine(goal)) { this.goal = goal; this.begin('wade', 0); return; }
+    }
+    this.tries = 0;
+    this.side = this.rnd() < 0.5 ? -1 : 1;
+    this.leg = { up: -1, next: this.clock + 5 };
+    this.begin('sleep', 2 + this.index * 6 + this.rnd() * 5);
+    this.woken = 0;
+  }
+  private tries = 0;
+  private woken = 0;
+
+  private sleep(bedtime: boolean): void {
+    const t = this.clock, s = this.side, l = this.leg, [from, to] = N.changes;
+    this.face = null;
+    if (this.clock > l.next) {
+      // A hind leg, and after a while the other one.
+      l.up = l.up < 0 ? 2 + Math.floor(this.rnd() * 2) : -1;
+      l.next = this.clock + (l.up < 0 ? 3 : from + this.rnd() * (to - from));
+    }
+    this.wantHead.set(s * 0.4, 2.36 + 0.012 * Math.sin(t * 0.8), 0.1);
+    this.wantGaze.set(-s * 0.42, -0.62, 0.8);
+    this.headSeconds = 3;
+    if (bedtime) { this.woken = this.moodFor; return; }
+    if (this.moodFor - this.woken > this.until) this.begin('stand', 5 + this.rnd() * 5);
+  }
+
+  private lookUp(p: { x: number; y: number; z: number }): void {
+    const w = this.walker, k = this.size, dx = p.x - w.x, dz = p.z - w.z, c = Math.cos(w.yaw), s = Math.sin(w.yaw), lx = (dx * c - dz * s) / k, lz = (dx * s + dz * c) / k, side = clamp(Math.atan2(-lx, -lz), -1.7, 1.7);
+    this.wantHead.set(-Math.sin(side) * 0.4, 3.12, -0.6 - Math.cos(side) * 0.4);
+    this.wantGaze.set(lx - this.wantHead.x, (p.y - w.y) / k - 3.12, lz - this.wantHead.z).normalize();
+    this.headSeconds = 1.7;
   }
 
   private sip(): void {
@@ -341,11 +401,12 @@ export class Strider {
     s.glow += (singing - s.glow) * by(0.3);
     this.swallow = Math.max(0, this.swallow - dt * 1.3);
     s.throat += (singing * (0.75 + 0.25 * Math.sin(t * 4.2)) + 0.5 * Math.sin(this.swallow * Math.PI) - s.throat) * by(0.16);
-    s.breath = Math.sin(t * (1.3 + w.speed * 0.5)) + singing * 0.8;
+    this.air += dt * (1.3 + w.speed * 0.5 - 0.6 * this.drowsy);
+    s.breath = Math.sin(this.air) * (1 + this.drowsy) + singing * 0.8;
     s.tilt += ((this.mood === 'watch' || this.mood === 'visit' ? 0.24 * Math.sin(t * 0.4 + this.index * 2) : 0) - s.tilt) * by(0.7);
     this.blink -= dt;
     if (this.blink < -0.26) this.blink = 2 + this.rnd() * 5;
-    s.lids = Math.max(this.blink < 0 ? Math.sin((-this.blink / 0.26) * Math.PI) : 0, singing * 0.5, this.mood === 'preen' ? 0.45 : 0.04);
+    s.lids = Math.max(this.blink < 0 ? Math.sin((-this.blink / 0.26) * Math.PI) : 0, singing * 0.5, this.mood === 'preen' ? 0.45 : 0.04, this.drowsy);
     this.pose.bend(s);
   }
 

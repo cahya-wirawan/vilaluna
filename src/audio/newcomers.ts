@@ -73,7 +73,7 @@ export class Newcomers {
   }
 
   /** A few drops fall back into the water. */
-  private drip(at: Place, strength: number): void {
+  drip(at: Place, strength: number): void {
     const { e } = this;
     if (this.away(at) > 18) return;
     const panner = e.place(at, 1.6, 1.3), drops = 1 + Math.floor(Math.random() * 2 + strength * 4);

@@ -4,7 +4,7 @@
 import { FIND_TITLES, type FindName } from '../world/finds.ts';
 
 /** The song has a chapter of its own, which fills by singing instead of taking pictures: songbook.ts. */
-export type Chapter = 'animals' | 'plants' | 'guests' | 'places' | 'deep' | 'sky' | 'secrets' | 'song';
+export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'sky' | 'secrets' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -16,11 +16,11 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'sky', title: 'Sky' }, { name: 'secrets', title: 'Secrets' }, { name: 'song', title: 'Song' },
+  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'sky', title: 'Sky' }, { name: 'secrets', title: 'Secrets' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
-const animal = page('animals'), plant = page('plants'), guest = page('guests'), place = page('places'), deep = page('deep'), sky = page('sky');
+const animal = page('animals'), habit = page('habits'), plant = page('plants'), guest = page('guests'), place = page('places'), deep = page('deep'), sky = page('sky');
 const secret = (name: FindName, text: string, hint: string): Page => page('secrets')(`find-${name}`, FIND_TITLES[name], text, hint);
 
 export const PAGES: readonly Page[] = [
@@ -33,6 +33,13 @@ export const PAGES: readonly Page[] = [
   animal('ray', 'Sky ray', 'They circle on the wind above the Windmoor, one behind the other, and seldom need to beat their wings.', 'Look up on the high heath. Those are not clouds.'),
   animal('tumbler', 'Tumbler', 'All ears, feet and fluff. When something startles it, it curls up and lets the wind roll it away.', 'Something round rolls over the heath of the Windmoor, and then stands up.'),
   animal('great', 'The great sky ray', 'It circles far out around the floating garden, and knows the way around the whole canyon. It comes to the edge for those who are still, or who hum, and lets them ride.', 'From the garden in the sky, a wide shadow can be seen far out over the canyon. It is not a cloud, and it has noticed you.'),
+
+  habit('asleep', 'The family asleep', 'Every evening they come back to the same tree, and lie down so close together that the moss on their backs looks like one meadow. The smallest lies in the middle.', 'The large ones of the terraces share one bed. Go with them when it gets dark, or look for them below the trees at night.'),
+  habit('drinking', 'The first drink', 'They wake one after another and stretch, and then they walk down to the water. One drinks while another looks up. Rings run out over the pool, and the ribbon fish come to see who it was.', 'Early in the day, someone heavy bends down to the warm pool, very carefully.'),
+  habit('sheltered', 'Under the leaves', 'When it rains they stand below the nearest crown and listen to it. There is room for one more, and nobody minds if you come in as well.', 'Even a back full of moss gets wet enough at some point. Look below the trees while it rains.'),
+  habit('shaking', 'Shaken dry', 'It begins at the head and ends at the tail. For a moment the whole meadow flies, and then it lies where it was before, only greener.', 'After a shower somebody has a lot of water to get rid of. Stay near, and be quick for once.'),
+  habit('tucked', 'Asleep on three legs', 'At night the mist-striders stand in shallow water, with the bill in their plumes and one leg drawn up. In the morning it is another leg. Nobody has ever seen one fall over.', 'After dark some of the reeds in the Lowfen have no head, and one foot too few.'),
+  habit('nose', 'A visitor on the nose', 'It came down in a long curve, folded its six wings, and stayed. The sleeper has noticed nothing yet. In its dream it probably smells of flowers.', 'Sit with those who sleep, and wait. Someone very light is looking for a warm place to land.'),
 
   plant('fantree', 'Fan tree', 'The tree of the terraces. Its pleated leaves let half of the light through, and turn a little with every wind. Touch one at night, and light climbs from the roots to the crown.', 'Most of the shade on the terraces comes from the same kind of tree. Its leaves are folded like paper.'),
   plant('lantern', 'Lantern tree', 'It stands in the ponds of the Lowfen on roots like stilts, under a cap that drips light. All of them seem to be one family: wake one, and the others wake too.', 'In the wetland below the falls, umbrellas grow out of the water.'),

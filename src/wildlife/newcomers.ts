@@ -53,9 +53,9 @@ export class Newcomers {
     for (const m of [this.striderMesh, this.snailMesh, this.rayMesh, this.tumblerMesh]) this.group.add(m.crowd.group);
   }
 
-  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, visitor: Visitor, above: Visitor, night: number, dt: number, wet = 0): void {
+  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, visitor: Visitor, above: Visitor, night: number, dt: number, wet = 0, hour?: number): void {
     if (dt > 0) {
-      this.striders.update(dt, visitor);
+      this.striders.update(dt, visitor, hour);
       this.rainSnails.update(dt, visitor, wet);
       this.snails.update(dt, visitor, night, above, wet);
       this.rays.update(dt, visitor, this.great);

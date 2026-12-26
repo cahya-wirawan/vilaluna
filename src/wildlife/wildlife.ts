@@ -7,6 +7,7 @@ import type { ForestPlan } from '../world/forestPlan.ts';
 import type { GardenPlan } from '../world/garden.ts';
 import type { GardenMap } from '../rendering/gardenMap.ts';
 import type { Land } from '../world/land.ts';
+import { random } from '../world/noise.ts';
 import type { Standing } from '../world/guests.ts';
 import type { RockRow } from '../world/rocks.ts';
 import { roaming } from '../world/terrainShape.ts';
@@ -23,7 +24,9 @@ import { Newcomers, type Touchable } from './newcomers.ts';
 import { EVERYWHERE, ON_FOOT, Paths, type Obstacle } from './paths.ts';
 import type { WaterLevel } from './range.ts';
 import type { YoungGrazer } from './youngGrazer.ts';
-import { crownsOf, trunksOf } from './bark.ts';
+import { crownsOf, rootsOf, trunksOf } from './bark.ts';
+import { bushesOf, canopiesOf, type Canopy } from './beds.ts';
+import { NoseMoth, type Sky } from './daily.ts';
 
 /** What the animals need to know about the player each frame. */
 export type Presence = Omit<Visitor, 'calm' | 'alarm'>;
@@ -49,6 +52,11 @@ export class Wildlife {
   private readonly land: Land;
   private readonly obstacles: Obstacle[];
   private footpaths: Paths | null = null;
+  /** Trees that the player has planted, for those who like to sleep under them. */
+  private readonly planted = new Map<object, Canopy>();
+  private readonly canopies: Canopy[];
+  private thunder = 0;
+  readonly noseMoth = new NoseMoth(random(CONFIG.world.seed + 37));
 
   constructor(gltf: GLTF, land: Land, plan: ForestPlan, rocks: RockRow[], field: DataTexture, shading: AnimalShading & { garden: GardenMap }, level: WaterLevel, forest: GLTF, garden: GardenPlan, stones: { x: number; z: number; r: number }[], lodging: { aloft: Storey; plants: () => readonly Standing[] }) {
     this.group.name = 'wildlife';
@@ -56,7 +64,10 @@ export class Wildlife {
     this.land = land;
     this.obstacles = obstacles;
     this.paths = [new Paths(land, obstacles), new Paths(land, obstacles, EVERYWHERE)];
-    this.herd = new Herd(land, this.paths[0], this.paths[1]);
+    this.canopies = canopiesOf(plan);
+    const { heroTree } = CONFIG.world, great = this.canopies.find((t) => Math.hypot(t.x - heroTree.x, t.z - heroTree.z) < 0.5);
+    if (great) great.roots = rootsOf(plan, forest, land);
+    this.herd = new Herd(land, this.paths[0], this.paths[1], { trees: this.canopies, bushes: bushesOf(plan), level });
     this.shoal = new Shoal(land, obstacles);
     this.fish = new FishMesh(this.shoal, shading);
     this.grazers = new GrazerMesh(gltf, shading, this.herd.everyone);
@@ -66,7 +77,7 @@ export class Wildlife {
     this.group.add(this.grazers.group, this.moths.mesh, this.fish.mesh, this.newcomers.group, this.company.group);
   }
 
-  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, presence: Presence, night: number, dt: number, wet = 0): void {
+  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, presence: Presence, night: number, dt: number, wet = 0, sky: Sky | null = null): void {
     const v = Object.assign(this.visitor, presence);
     this.calm.update(dt, v.speed, v.sitting);
     v.calm = this.calm.value;
@@ -76,14 +87,17 @@ export class Wildlife {
     Object.assign(v.level === 'land' ? above : passer, far);
     if (v.level === 'below') Object.assign(above, far);
     if (dt > 0) {
-      this.herd.update(dt, passer, v);
+      const { great } = this;
+      this.thunder -= dt;
+      this.herd.update(dt, passer, v, sky, great.ridden || night < 0.4 ? great : null);
       this.shoal.update(dt, passer);
     }
     this.fish.update(camera, frustum);
+    if (dt > 0) this.noseMoth.update(dt, this.herd.everyone, passer, (at, yaw) => this.moths.sit(at, yaw));
     this.moths.update(dt, night, v.level === 'below' ? passer : v);
     this.moths.cull(camera, frustum, mirror);
     this.grazers.update(camera, frustum, mirror);
-    this.newcomers.update(camera, frustum, mirror, passer, above, night, dt, wet);
+    this.newcomers.update(camera, frustum, mirror, passer, above, night, dt, wet, sky?.hour);
     this.company.update(camera, frustum, passer, above, night, dt);
   }
 
@@ -96,6 +110,15 @@ export class Wildlife {
     this.newcomers.hear(this.passer, this.above);
     this.company.lodgers.hear(this.passer, this.above);
     this.great.hear(this.visitor);
+  }
+
+  /** Thunder far away, from a direction. */
+  rumble(from: { x: number; y: number; z: number }): void {
+    if (this.thunder > 0) return;
+    const { thunder, seconds } = CONFIG.wildlife.daily.heed, { x, y, z } = this.visitor, at = { x: x + from.x * 400, y: y + from.y * 400, z: z + from.z * 400 };
+    this.thunder = thunder;
+    this.herd.rhythm?.heed(at);
+    this.newcomers.striders.heed(at, seconds);
   }
 
   /** The ray that carries people. */
@@ -121,6 +144,10 @@ export class Wildlife {
     if (aloft) return;
     for (const p of this.paths) if (gone) p.unblock(trunk); else p.block(trunk);
     this.newcomers.block(trunk, gone);
+    const canopy = this.planted.get(trunk) ?? { x: trunk.x, z: trunk.z, r: Math.min(6, trunk.r * 13), trunk: trunk.r, own: true };
+    if (gone) { this.planted.delete(trunk); const i = this.canopies.indexOf(canopy); if (i >= 0) this.canopies.splice(i, 1); }
+    else if (canopy.r > 2.4) { this.planted.set(trunk, canopy); this.canopies.push(canopy); }
+    this.herd.rhythm?.changed(canopy, gone);
     if (!gone) for (const g of this.herd.everyone) g.reconsider();
   }
 

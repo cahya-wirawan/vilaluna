@@ -65,8 +65,13 @@ export class Subjects {
     const add = (page: string, at: { x: number; y: number; z: number }, up: number, r: number, least: number, w = weight) => { subjects.push({ page, at: { x: at.x, y: at.y + up, z: at.z }, r, least, weight: w }); };
     for (const g of herd.all) add('grazer', g.pose.at[0], 0, 1.5 * g.size, L.grazer);
     add('young', young.pose.at[0], 0, 1.4 * young.size, L.young, weight * 1.15);
+    // What they are doing says more than who they are.
+    const asleep = herd.all.every((g) => g.habit === 'asleep');
+    if (asleep) add('asleep', { x: (herd.all[0].x + herd.all[1].x) / 2, y: (herd.all[0].y + herd.all[1].y) / 2, z: (herd.all[0].z + herd.all[1].z) / 2 }, 0.8, 2.1, L.asleep, W.habit);
+    for (const g of herd.everyone) if (g.habit && g.habit !== 'asleep') add(g.habit, g.pose.at[0], 0, 1.5 * g.size, L[g.habit], W.habit);
     for (const f of shoal.all) add('fish', f, 0, f.length * 0.5, L.fish);
     for (const s of newcomers.striders.all) add('strider', s.pose.at[0], 0, 1.1 * s.size, L.strider);
+    for (const s of newcomers.striders.all) if (s.tucked) add('tucked', s.pose.at[0], 0, 1.1 * s.size, L.tucked, W.habit);
     for (const s of newcomers.snails.all) add('snail', s, 0.3 * s.size, 0.55 * s.size, L.snail);
     for (const t of newcomers.tumblers.all) add('tumbler', t, 0.6 * t.size, 0.75 * t.size, L.tumbler);
     for (const r of newcomers.rays.all) add('ray', r, 0, 0.5 * r.span, L.ray);
@@ -76,6 +81,8 @@ export class Subjects {
     for (const s of signs) { const page = s.nest ? NESTS[s.guest] : 'trace'; add(page, Company.middle(s), 0, reachOf(s), L[page], W.sign); }
     const { moths } = this, all = moths ? Math.min(quality.moths, moths.length / 4) : 0;
     for (let i = 0; i < all; i++) add('moth', { x: moths![i * 4], y: moths![i * 4 + 1], z: moths![i * 4 + 2] }, 0, CONFIG.wildlife.moths.span * 0.5, L.moth);
+    const i = wildlife.moths.sitter * 4, { at } = wildlife.noseMoth;
+    if (i >= 0 && i < all * 4 && Math.hypot(moths![i] - at.x, moths![i + 1] - at.y, moths![i + 2] - at.z) < 0.2) add('nose', at, 0, 0.4, L.nose, W.secret);
     // What is still hidden can't be in a picture. What is awake may be larger than what lies there asleep.
     for (const f of world.finds.all) if (world.finds.known.has(f.name)) add(`find-${f.name}`, f, CONFIG.finds.high[f.name] * (f.name === 'flower' ? 1 : 0.5) + (f.name === 'moths' ? 0.5 * f.stir : 0), f.name === 'flower' ? 0.3 : f.r * 0.8, L.secret, W.secret);
     // Plants that are far away can't fill enough of a picture, also when it is zoomed in.

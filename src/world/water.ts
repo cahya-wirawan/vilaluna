@@ -15,7 +15,7 @@ import { sharedArray } from '../rendering/shared.ts';
 /** Written by tools/bake-water.ts. `end`: height where the sheet stops. `foot`: where it lands. */
 export interface FallRow { x: number; y: number; z: number; dx: number; dz: number; speed: number; width: number; end: number; footX: number; footZ: number; pool: boolean; /** From a floating rock. */ aloft?: boolean }
 
-const W = CONFIG.water, RINGS = 10, BURSTS = 6;
+const W = CONFIG.water, RINGS = 10, BURSTS = 12;
 
 /** Pools, streams and waterfalls, and everything that disturbs them. */
 export class Water {
@@ -25,6 +25,8 @@ export class Water {
   private readonly clock = uniform(0);
   private readonly rings: Vector4[] = Array.from({ length: RINGS }, () => new Vector4(0, 0, -1e3, 0.0001));
   private readonly bursts: Vector4[] = Array.from({ length: BURSTS }, () => new Vector4(0, 0, 0, -1e3));
+  /** For each of them: how far its drops fall below where they came from, and how fast they fly outwards, how large they are, and how fast they rise. */
+  private readonly throws: Vector4[] = this.bursts.map(() => new Vector4(0.01, 1, 1, 1));
   readonly spray: Mesh;
   private readonly surface: Mesh;
   /** The surface as it looks from below. */
@@ -85,7 +87,7 @@ export class Water {
     this.surface = add('surface', geometry, createWaterMaterial(all), 30);
     reflectIn(add('falls', sheets(falls, this.spring), createFallMaterial(all), 31));
     add('drops', drops(falls.filter((f) => f.y - f.end < 12)), createDropMaterial(all), 32);
-    this.spray = add('spray', spray(), createBurstMaterial(all, sharedArray(this.bursts, 'vec4') as never), 33);
+    this.spray = add('spray', spray(), createBurstMaterial(all, sharedArray(this.bursts, 'vec4') as never, sharedArray(this.throws, 'vec4') as never), 33);
     reflectIn(this.spray);
     this.spray.visible = false;
   }
@@ -115,6 +117,12 @@ export class Water {
   /** A small splash: a ring and a handful of drops. `strength` 0.3..1. */
   burst(x: number, y: number, z: number, strength = 1): void {
     this.splash(x, z, strength);
+    this.fling(x, y, z, 0.01);
+  }
+
+  /** A handful of drops from somewhere above the ground. They fall `depth` metres below that place. The rest compares them to the drops of a splash. */
+  fling(x: number, y: number, z: number, depth: number, speed = 1, size = 1, rise = 1): void {
+    this.throws[this.nextBurst].set(depth, speed, size, rise);
     this.bursts[this.nextBurst].set(x, y, z, this.clock.value);
     this.nextBurst = (this.nextBurst + 1) % BURSTS;
     this.lastBurst = this.clock.value;

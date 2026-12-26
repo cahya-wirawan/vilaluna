@@ -387,6 +387,7 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
 }
 .journal[hidden] { display: none; }
 .journal.night { --leaf: #10292d; --edge: #2c5550; --pen: #d8efe4; --soft: rgba(216, 239, 228, 0.76); --vein: rgba(122, 196, 170, 0.42); --mark: #7ff5da; }
+.journal.night[data-chapter='habits'] { --mark: #ffd99a; }
 .journal.night[data-chapter='plants'] { --mark: #a8f07a; }
 .journal.night[data-chapter='places'] { --mark: #8fb4ff; }
 .journal.night[data-chapter='sky'] { --mark: #e79bff; }
@@ -411,8 +412,8 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
 
 .contents { overflow: auto; display: flex; flex-direction: column; padding: clamp(30px, 6vh, 56px) clamp(28px, 3.4vw, 50px) clamp(24px, 5vh, 46px) clamp(36px, 4.8vw, 76px); }
 .contents h2 { margin: 0; font: 400 clamp(26px, 4.4vh, 38px) / 1.1 var(--serif); }
-.tabs { display: flex; flex-wrap: wrap; gap: 4px clamp(10px, 1.2vw, 22px); margin: clamp(8px, 1.6vh, 16px) 0 clamp(10px, 2vh, 20px); }
-button.tab { padding: 5px 1px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--soft); font: 16px var(--sans); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px clamp(9px, 0.95vw, 20px); margin: clamp(8px, 1.6vh, 16px) 0 clamp(10px, 2vh, 20px); }
+button.tab { padding: 5px 1px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--soft); font: clamp(14px, 1.08vw, 16px) var(--sans); }
 button.tab:hover { border-color: var(--edge); background: none; color: var(--pen); }
 button.tab[aria-selected='true'] { border-color: var(--mark); color: var(--pen); }
 .plates { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(4px, 1.1vh, 12px) clamp(12px, 1.4vw, 22px); }

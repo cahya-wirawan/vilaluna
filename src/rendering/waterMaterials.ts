@@ -292,16 +292,16 @@ export const createDropMaterial = ({ clock }: WaterShading): TranslucentMaterial
 };
 
 /** Drops thrown up where a fish breaks the surface. `bursts`: place, and the moment it happened. */
-export const createBurstMaterial = ({ clock }: WaterShading, bursts: UniformArrayNode<'vec4'>): TranslucentMaterial => {
+export const createBurstMaterial = ({ clock }: WaterShading, bursts: UniformArrayNode<'vec4'>, throws: UniformArrayNode<'vec4'>): TranslucentMaterial => {
   const m = new TranslucentMaterial({ metalness: 0, transparent: true, depthWrite: false });
   m.name = 'spray';
   const vFade = passed('float', 'vSprayFade');
   m.positionNode = Fn(() => {
-    const r = attribute('iRandom', 'vec4') as unknown as Vec4, burst = (bursts.element(int(r.x)) as unknown as Vec4).toVar(), t = clock.sub(burst.w).toVar();
-    const turn = r.y.mul(6.283), out = r.z.mul(0.75).add(0.2), up = r.w.mul(1.5).add(0.8).mul(r.z.mul(-0.35).add(1.1)).toVar();
+    const r = attribute('iRandom', 'vec4') as unknown as Vec4, burst = (bursts.element(int(r.x)) as unknown as Vec4).toVar(), t = clock.sub(burst.w).toVar(), thrown = (throws.element(int(r.x)) as unknown as Vec4).toVar();
+    const turn = r.y.mul(6.283), out = r.z.mul(0.75).add(0.2).mul(thrown.y), up = r.w.mul(1.5).add(0.8).mul(r.z.mul(-0.35).add(1.1)).mul(thrown.w).toVar();
     const y = up.mul(t).sub(t.mul(t).mul(W.fall.gravity * 0.5)).toVar(), centre = burst.xyz.add(vec3(turn.cos().mul(out).mul(t.add(0.08)), y, turn.sin().mul(out).mul(t.add(0.08)))).toVar();
-    vFade.assign(step(-0.01, y).mul(step(t, 1.2)));
-    const right = (vec4(1, 0, 0, 0).mul(cameraViewMatrix) as unknown as Vec4).xyz, size = r.y.mul(37).fract().mul(0.013).add(0.007).mul(vFade);
+    vFade.assign(step(thrown.x.negate(), y).mul(step(t, 1.2)));
+    const right = (vec4(1, 0, 0, 0).mul(cameraViewMatrix) as unknown as Vec4).xyz, size = r.y.mul(37).fract().mul(0.013).add(0.007).mul(vFade).mul(thrown.z);
     normalLocal.assign(vec3(0, 1, 0));
     return centre.add(right.mul(positionGeometry.x.mul(size))).add(vec3(0, positionGeometry.y.mul(size).mul(1.5), 0));
   })();

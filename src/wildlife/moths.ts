@@ -49,6 +49,11 @@ export class Moths {
   private readonly eye = uniform(new Vector4());
   private readonly ahead = uniform(new Vector3());
   private readonly alarm = uniform(0);
+  /** Where one of them sits down (w 1), the way it looks there, and which one. */
+  private readonly perch = uniform(new Vector4());
+  private readonly perchWay = uniform(new Vector3(0, 0, -1));
+  private readonly percher = uniform(0, 'int');
+  private coming = -1;
   private now = 0;
   private readonly land: Land;
   private readonly garden: GardenPlan;
@@ -150,6 +155,11 @@ export class Moths {
       const glide = smoothstep(0.55, 0.9, sin(t.mul(0.6).add(r3.mul(71)))).mul(smoothstep(-0.05, -0.3, v.y).max(0.3));
       const effort = v.y.mul(0.5).add(0.62).sub(glide.mul(0.62)).clamp(0.05, 1);
       const next = vec4(v, mix(before.w, effort, exp(this.dt.mul(-4)).oneMinus())).toVar();
+      // One of them has found a nose to sit on. It comes down slowly, and folds its wings out flat.
+      If(me.equal(this.percher as unknown as Node<'int'>).and(this.perch.w.greaterThan(0.5)), () => {
+        const off = this.perch.xyz.sub(p).toVar(), d = off.length().toVar(), sits = smoothstep(0.14, 0.05, d).toVar(), pace = off.div(d.max(0.01)).mul(d.mul(1.1).add(0.08).min(float(M.speed)));
+        next.assign(vec4(mix(mix(before.xyz, pace, exp(this.dt.mul(-3.5)).oneMinus()), this.perchWay.mul(0.45), sits), mix(before.w, mix(float(0.6), float(0), sits), exp(this.dt.mul(-2.5)).oneMinus())));
+      });
       const start = vec4(sin(r1.mul(40)), 0, cos(r1.mul(40)), 0.5);
       return mix(next, start, this.fresh);
     })() as unknown as Vec4;
@@ -160,7 +170,11 @@ export class Moths {
     return Fn(() => {
       const me = this.self.toVar(), seed = uint(me).toVar(), was = this.load(this.placeNode, me).toVar(), v = this.load(this.flightNode, me).toVar();
       const beat = mix(float(3), float(M.beat * 6.283), v.w).mul(hash(seed.add(uint(17))).mul(0.3).add(0.85));
-      const next = vec4(was.xyz.add(v.xyz.mul(this.dt)), was.w.add(beat.mul(this.dt)).mod(6.28318 * 32));
+      const next = vec4(was.xyz.add(v.xyz.mul(this.dt)), was.w.add(beat.mul(this.dt)).mod(6.28318 * 32)).toVar();
+      If(me.equal(this.percher as unknown as Node<'int'>).and(this.perch.w.greaterThan(0.5)), () => {
+        const off = this.perch.xyz.sub(was.xyz).toVar(), sits = smoothstep(0.14, 0.05, off.length()).toVar();
+        next.xyz.assign(mix(next.xyz, was.xyz.add(off.mul(this.dt.mul(9).min(1))), sits));
+      });
       const guide = flocks.element(me.mod(int(M.flocks))) as unknown as Vec4, spread = (n: number) => hash(seed.add(uint(n))).sub(0.5);
       const start = vec4(guide.xyz.add(vec3(spread(3), spread(777).mul(0.5), spread(5555)).mul(guide.w).mul(1.4)), hash(seed).mul(6.28));
       return mix(next, start, this.fresh);
@@ -195,6 +209,23 @@ export class Moths {
     this.ahead.value.set(fx, 0, fz);
     this.alarm.value = visitor.alarm;
   }
+
+  /** One moth of the nearest flock comes and sits down here, looking along `yaw`, or flies on. Gives the seconds that it needs to get here, or -1 if none is near enough. */
+  sit(at: { x: number; y: number; z: number } | null, yaw = 0): number {
+    const p = this.perch.value;
+    if (!at) { p.w = 0; return -1; }
+    if (p.w < 0.5) {
+      let least: number = M.visits.within;
+      this.coming = -1;
+      this.flocks.forEach((f, i) => { const d = Math.hypot(f.x - at.x, f.y - at.y, f.z - at.z); if (d < least) { least = d; p.w = 1; this.percher.value = i; this.coming = 4 + d / (M.speed * 0.8); } });
+    }
+    p.x = at.x; p.y = at.y; p.z = at.z;
+    this.perchWay.value.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    return this.coming;
+  }
+
+  /** The one that comes to sit down, or -1. */
+  get sitter(): number { return this.perch.value.w > 0.5 ? this.percher.value : -1; }
 
   /** One flock moves in at a place, or is free again. */
   settle(haunt: Haunt | null): void {
@@ -241,8 +272,12 @@ export class Moths {
 
   /** Where all of them are right now, four numbers for each. It takes a moment, for only the graphics chip knows. */
   async whereabouts(renderer: WebGPURenderer): Promise<Float32Array> {
-    const from = this.place[this.now];
-    return await renderer.readRenderTargetPixelsAsync(from, 0, 0, from.width, from.height) as Float32Array;
+    const from = this.place[this.now], all = await renderer.readRenderTargetPixelsAsync(from, 0, 0, from.width, from.height) as Float32Array;
+    if (!(renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend) return all;
+    // WebGL keeps the rows of a picture from the bottom up.
+    const out = new Float32Array(all.length), row = from.width * 4;
+    for (let y = 0; y < from.height; y++) out.set(all.subarray(y * row, (y + 1) * row), (from.height - 1 - y) * row);
+    return out;
   }
 
   /** Picks the flocks that can be seen, directly or in the water. */

@@ -42,5 +42,7 @@ export const joint = (name: string): number => {
 export const EYE = { at: onHead([0.112, 2.4, -2.765]), radius: 0.057 };
 /** Middle of the lips, where the animal touches what it eats. */
 export const LIPS: Point = onHead([0, 2.17, -3.08]);
+/** The top of the nose, where a moth can sit. */
+export const NOSE: Point = onHead([0, 2.455, -2.96]);
 /** Where the feet stand when the animal is at ease: front left, front right, hind left, hind right. */
 export const FEET: Point[] = [[-0.4, 0, -0.9], [0.4, 0, -0.9], [-0.4, 0, 1.02], [0.4, 0, 1.02]];

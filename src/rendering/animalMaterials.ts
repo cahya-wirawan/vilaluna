@@ -113,7 +113,9 @@ export const createHideMaterial = ({ atmosphere, waves, noise, maps }: AnimalSha
       const ball = mix(vec3(0.006, 0.004, 0.005), iris, pupil.mul(smoothstep(0.84, 0.7, ring)).mul(step(0, out))).add(vec3(0.02, 0.012, 0.01));
       // Lids close from above, and a little from below.
       const lid = smoothstep(-0.05, 0.05, e.y.sub(mix(float(0.86), float(-0.62), vFace.y))).max(smoothstep(-0.05, 0.05, mix(float(-0.95), float(-0.6), vFace.y).sub(e.y))).toVar();
-      base.assign(mix(ball, colour(A.hideDark).mul(0.62), lid));
+      // Skin like around it, and a dark line where they meet.
+      const seam = smoothstep(0.18, 0.07, e.y.add(0.44).sub(side.mul(side).mul(0.42)).abs()).mul(smoothstep(0.75, 1, vFace.y));
+      base.assign(mix(ball, base.mul(seam.mul(-0.86).add(1)), lid));
       roughness.assign(mix(float(0.05), float(0.6), lid));
       bend.mulAssign(lid.mul(0.3));
       occlusion.assign(1);

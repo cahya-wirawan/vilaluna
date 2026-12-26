@@ -851,7 +851,7 @@ export const CONFIG = {
     still: { bassDb: 5, highs: 5200, echo: 0.7 },
     music: { pad: 0.075, lead: 0.12, drone: 0.1, swell: 0.03, /** Seconds per chord, and between phrases. */ chord: [15, 23], phrase: [6, 15] },
     nature: { fall: 0.4, stream: 0.45, pool: 0.5, wind: 0.46, leaves: 0.08, /** The sail trees of the Windmoor, humming in the wind. */ sails: 0.5, rain: 0.26, drop: 0.09, bubble: 0.16, splash: 0.34, step: 0.18 },
-    animals: { hum: 0.17, young: 0.12, bite: 0.08, step: 0.3, wings: 0.11, chime: 0.03 },
+    animals: { hum: 0.17, young: 0.12, bite: 0.08, step: 0.3, wings: 0.11, chime: 0.03, breath: 0.05, shake: 0.16 },
     voice: { hum: 0.085, flower: 0.1, touch: 0.12, stone: 0.1 },
     /** The song of the forest: how loud each singer is, the soft glass that answers a found note, the strings of the great tree, and the chord below them when everybody sings. `hush`: the share of the other music that is left meanwhile. */
     song: { grazers: 0.27, young: 0.1, striders: 0.17, ray: 0.2, found: 0.05, tree: 0.12, chord: 0.05, hush: 0.22 },
@@ -893,10 +893,11 @@ export const CONFIG = {
     /** How much rather a picture fills an empty page. */
     fresh: 3,
     /** What a picture is about, if there are several things in it. */
-    weight: { animal: 1.6, sign: 1.7, secret: 1.8, plant: 1, tree: 0.85, place: 0.8, planet: 1, rare: 1.6 },
+    weight: { animal: 1.6, habit: 1.75, sign: 1.7, secret: 1.8, plant: 1, tree: 0.85, place: 0.8, planet: 1, rare: 1.6 },
     /** The least share of the picture's height that each has to fill. */
     least: {
       moth: 0.07, grazer: 0.25, young: 0.2, fish: 0.1, strider: 0.28, snail: 0.11, ray: 0.1, tumbler: 0.12, great: 0.18,
+      asleep: 0.24, drinking: 0.22, sheltered: 0.22, shaking: 0.2, tucked: 0.26, nose: 0.13,
       fantree: 0.6, lantern: 0.6, sail: 0.55, globe: 0.4, bell: 0.24, fern: 0.32, reed: 0.36, cushion: 0.24, rush: 0.36,
       trace: 0.16, cocoons: 0.16, pearls: 0.09, bowl: 0.16, bloomtail: 0.12, leafhouse: 0.18,
       whale: 0.3, drifter: 0.16, glint: 0.045, waterbell: 0.17, anemone: 0.17, shelf: 0.16, weed: 0.45,
@@ -1428,11 +1429,61 @@ export const CONFIG = {
          * `find` for everything that it has shown you, up to 1. Then it is `size` large, and its head is no longer so big.
          */
         grow: { visit: 0.12, find: 0.09, apart: 1, size: 0.64, head: 1.08 },
+        /**
+         * At night it sleeps between the grown ones. It gets up for a friend who has been sitting this close for so many seconds,
+         * and falls asleep beside them after a while. A friend who stands for so many seconds, this close to its bed, brings it back there.
+         */
+        night: { near: 7.5, sits: 5, dozes: 11, stands: 6, bed: 14 },
         /** Share of its back that is green at first, and when it has grown up. */
         moss: [0.12, 1] as [number, number],
         /** Seeds that it carries in its moss: how many, in how many minutes one opens, and how wide its flower is, in body units. */
         flowers: { most: 5, minutes: 3, wide: 0.24 },
       },
+    },
+    /** What the hour, the rain and distant thunder do to the grazers and the mist-striders. Lengths of bodies are for an animal of size 1. */
+    daily: {
+      /** The grazers set out for the place where they sleep at the first hour, and begin to wake at the second. */
+      night: [19.7, 5.1],
+      /** Seconds until the bold one follows the young one out of the nest, and the other one follows her. */
+      wakes: [8, 11],
+      /** After waking they go to drink, but no later than this hour. */
+      drinkUntil: 10.4,
+      /** Metres per second on their way there, and when it rains. */
+      walk: 0.62, hurry: 0.82,
+      /** They lie or stand side by side under a tree, with the young one between them. */
+      nest: {
+        /** How far they go for it in the evening, and when it rains, in metres. */
+        reach: 62, shelter: 32,
+        /** Metres from the young one to the bold one on its left and to the other one on its right, and how much further ahead those two and the young one lie. */
+        beside: [1.27, 1.16], ahead: [0, 0.3, 0.25],
+        /** Straight ways in from behind and out to the front, in metres. */
+        behind: 3.2, front: 3.4,
+        /** Ground may rise and fall this much below all of them, in metres. Trunks and boulders keep this far away. */
+        even: 0.34, room: 0.2,
+        /** How much more they like a green place than bare ground. */
+        green: 0.9,
+        /** Trees that the player has planted are as good as others that are so many metres closer, and so is the tree where they always sleep. */
+        own: 40, same: 30,
+      },
+      /** How far a body sinks to lie, how long it takes to lie down and to get up, how far the front goes first (radians), and how far the forelegs stretch out. */
+      lie: { low: 0.74, down: 3.8, up: 3, kneel: 0.17, forelegs: 0.46 },
+      /** Asleep: how far the head turns towards the young one (radians), breaths per second, and seconds between two small movements. */
+      sleep: { turn: 0.36, breath: 0.12, stirs: [14, 34] },
+      /** Someone who walks past a sleeping one, closer and faster than this, makes it lift its head. */
+      wary: { within: 5.5, speed: 1.1 },
+      /** How hard it has to rain until they look for shelter, and until they leave it. */
+      rain: [0.35, 0.1],
+      /** They shake themselves dry: seconds, radians and times per second. */
+      shake: { seconds: 1.7, roll: 0.1, pace: 3.6 },
+      /** At the water: how often the head goes down, how many seconds the lips stay there, and the distance between two who drink. Whoever is with a visitor goes on to the water after `greets` seconds. The young one comes along from within `child` metres. */
+      drink: { times: [3, 5], sips: [3.4, 5.6], apart: [3.7, 8], reach: 55, greets: 16, child: 24 },
+      /** They look up at anyone large who flies within so many metres of them, for so many seconds, and not again for a while. `thunder`: seconds before they lift their heads for the next one. */
+      heed: { within: 58, seconds: 4.5, rests: 80, thunder: 24 },
+      /**
+       * The mist-striders sleep between these `hours`, in water of this `depth` in metres, and sing when they wake. One leg is drawn up `high`
+       * (body lengths), and another one after so many seconds.
+       */
+      striders: { hours: [20.9, 5.3], depth: [0.05, 0.42], high: 0.52, changes: [40, 75] },
     },
     moths: {
       flocks: 6,
@@ -1447,6 +1498,8 @@ export const CONFIG = {
       stay: [26, 55],
       /** Share of the moths that come to look at someone who sits still. */
       curious: 0.3,
+      /** Now and then one of them sits down on the nose of a sleeping grazer: from how far it comes, how many seconds it stays, and how many pass until the next one. */
+      visits: { within: 36, stays: [13, 24], every: [30, 65] },
       farthest: 75,
       /** Their own light at night. */
       nightGlow: 0.13,

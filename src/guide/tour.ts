@@ -402,6 +402,45 @@ function* aSecret(g: Guide): Act {
   yield* g.wait(1.5);
 }
 
+/** A night with all three of them. */
+function* familyAsleep(g: Guide): Act {
+  const { world } = g.game, { wildlife, clock } = world, { young, herd } = wildlife, [bold, mother] = herd.all, rhythm = herd.rhythm!;
+  const head = (): Place => { const at = young.pose.at[7]; return { x: at.x, y: at.y, z: at.z }; };
+  const all = (): Place => ({ x: (bold.x + mother.x) / 2, y: bold.y + 0.7, z: (bold.z + mother.z) / 2 });
+  let seat: Spot = LAND.clearing;
+  yield* g.scene(() => {
+    young.renew(0.9, mother);
+    rhythm.settle({ hour: 22.6, rain: 0 }, { x: 1e3, z: 1e3 });
+    // From the front, a little aside, over open ground.
+    const paths = wildlife.onFoot, at = all(), spots: { from: Spot; seat: Spot; cost: number }[] = [];
+    for (let i = -8; i <= 8; i++) for (const far of [11, 9.5, 8]) {
+      const a = bold.walker.yaw + i * 0.16, on = (d: number): Spot => ({ x: at.x - Math.sin(a) * d, z: at.z - Math.cos(a) * d }), from = on(far), seat = on(4.7);
+      if (paths.free(from.x, from.z) && paths.free(seat.x, seat.z) && paths.clear(from, seat)) spots.push({ from, seat, cost: Math.abs(Math.abs(i * 0.16) - 0.5) + (11 - far) * 0.15 });
+    }
+    const best = spots.sort((a, b) => a.cost - b.cost)[0], from = best?.from ?? paths.nearest({ x: at.x, z: at.z + 9 }, at, 8) ?? LAND.clearing;
+    seat = best?.seat ?? from;
+    return { x: from.x, z: from.z, yaw: Math.atan2(from.x - at.x, from.z - at.z) / RAD, hour: 22.6 };
+  });
+  g.look(all);
+  yield* g.say('In the evening all three go back to the same tree, and sleep close together.');
+  yield* g.wait(1.5);
+  yield* g.to(seat, { pace: 0.5, look: all });
+  g.check('the family sleeps', rhythm.quiet);
+  yield* g.say('Sit down with them. A friend is not alone for long.', 'sit');
+  yield* g.wait(0.6);
+  yield* g.tap('sit');
+  g.look(head);
+  g.check('the young grazer lies down beside you', yield* g.until(() => distanceTo(feet(g), young) < 3.4 && young.low > 0.3 && young.walker.speed < 0.05, 30));
+  yield* g.wait(3);
+  yield* g.say('Turn the time ahead to the first light, and they wake, one after the other.', 'timeAhead');
+  yield* g.wait(1);
+  yield* g.hold('timeAhead', 8, () => clock.hour > 5.15 && clock.hour < 12);
+  g.look(() => ({ x: bold.x, y: bold.y + 1.2, z: bold.z }));
+  g.check('they get up and stretch', yield* g.until(() => bold.mood === 'rise' && bold.low < 0.1, 20));
+  yield* g.say('Then they walk down to the water to drink. When it rains, they wait under the leaves.');
+  yield* g.wait(3);
+}
+
 // ---------------------------------------------------------------- up to the garden, and into the air
 
 function* rain(g: Guide): Act {
@@ -540,7 +579,7 @@ function* ride(g: Guide): Act {
 
 function* lowfen(g: Guide): Act {
   const { world } = g.game, { newcomers } = world.wildlife, { elder } = CONFIG.world.fen, tree = treeOf(g, elder.x, elder.z);
-  yield* g.scene({ ...LAND.fen, yaw: 100, hour: 21.2 });
+  yield* g.scene({ ...LAND.fen, yaw: 100, hour: 20.05 });
   yield* g.say('The Lowfen, a wetland at the foot of the falls. Its lantern trees are all of one family.');
   g.look({ x: tree.x, y: feet(g).y + 6, z: tree.z });
   yield* g.wait(2.5);
@@ -553,7 +592,7 @@ function* lowfen(g: Guide): Act {
   yield* g.to(LAND.view, { look: { x: LAND.view.x - 8, y: feet(g).y + 3.5, z: LAND.view.z - 30 } });
   yield* g.wait(2);
   const { all } = newcomers.striders, strider = () => { const s = all.slice().sort((a, b) => distanceTo(a, feet(g)) - distanceTo(b, feet(g)))[0]; return { x: s.x, y: s.y + 2.2, z: s.z }; };
-  yield* g.say('Mist-striders wade through the ponds. Hum, and one of them calls back.', 'hum');
+  yield* g.say('Mist-striders wade through the ponds. They sleep here too, with one leg drawn up. Hum, and one of them calls back.', 'hum');
   yield* g.to(LAND.striders, { pace: 0.9 });
   yield* g.aim(strider, 0.12);
   yield* g.hold('hum', 2.4);
@@ -972,6 +1011,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'still', title: 'Stillness, and a picture', seconds: 63, run: stillness },
   { name: 'young', title: 'The young grazer', seconds: 60, run: youngGrazer },
   { name: 'secret', title: 'What only it knows', seconds: 45, run: aSecret },
+  { name: 'family', title: 'The family asleep', seconds: 55, run: familyAsleep },
   { name: 'rain', title: 'Rain', seconds: 34, run: rain },
   { name: 'bridge', title: 'The bridge of roots', seconds: 33, run: bridge },
   { name: 'garden', title: 'The garden in the sky', seconds: 56, run: garden },

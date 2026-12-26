@@ -379,6 +379,8 @@ export class Guide implements Pilot {
       world.weather.only = s.sky ?? 'none';
       world.weather.set(s.rain ?? false);
       player.place(s.x, s.z, s.yaw, s.pitch ?? -4, s.aloft, s.from);
+      // The herd is where it would be at this hour.
+      if (s.hour !== undefined) world.wildlife.herd.rhythm?.settle({ hour: s.hour, rain: 0 }, this.feet);
       s.ready?.();
     });
     yield* this.wait(0.5);

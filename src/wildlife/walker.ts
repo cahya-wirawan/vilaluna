@@ -34,6 +34,8 @@ export class Walker {
   /** How the body moves along with the steps: off its usual height, nose up, right side up, spine to the left, head up, tail to the left. */
   lift = 0; rock = 0; lean = 0; twist = 0; nod = 0; wag = 0;
   readonly feet: Foot[];
+  /** How far in front of their usual place the forefeet stand, in body units. For someone who lies, or stretches. */
+  forward = 0;
   /** Called when a foot comes down. */
   onStep: (foot: Foot) => void = () => {};
   private readonly steps: (Step | null)[] = [null, null, null, null];
@@ -57,8 +59,8 @@ export class Walker {
   }
 
   /** Appears somewhere else. Only for moments when nobody looks. */
-  place(x: number, z: number, yaw: number): void {
-    Object.assign(this, { x, z, yaw, speed: 0, turning: 0, lift: 0, rock: 0, lean: 0, twist: 0, nod: 0, wag: 0, trot: 0, run: 0 });
+  place(x: number, z: number, yaw: number, forward = 0): void {
+    Object.assign(this, { x, z, yaw, speed: 0, turning: 0, lift: 0, rock: 0, lean: 0, twist: 0, nod: 0, wag: 0, trot: 0, run: 0, forward });
     this.feet.forEach((f, i) => { this.plant(i, x, z, yaw, f); this.steps[i] = null; f.air = undefined; });
     this.settle(1);
   }
@@ -74,7 +76,7 @@ export class Walker {
 
   /** The spot on the ground below hip `i` for a body at x, z. */
   private plant(i: number, x: number, z: number, yaw: number, out: Foot): Foot {
-    const fx = FEET[i][0] * (1 - this.gait.narrow * Math.min(1, this.speed / 0.8)), fz = FEET[i][2], c = Math.cos(yaw), s = Math.sin(yaw), k = this.size, L = this.land;
+    const fx = FEET[i][0] * (1 - this.gait.narrow * Math.min(1, this.speed / 0.8)), fz = FEET[i][2] - (i < 2 ? this.forward : 0), c = Math.cos(yaw), s = Math.sin(yaw), k = this.size, L = this.land;
     out.x = x + (fx * c + fz * s) * k; out.z = z + (fz * c - fx * s) * k; out.yaw = yaw; out.tip = 0;
     out.y = L.height(out.x, out.z);
     const e = 0.22 * k, slope = (dx: number, dz: number) => (L.height(out.x + dx * e, out.z + dz * e) - L.height(out.x - dx * e, out.z - dz * e)) / (2 * e);
