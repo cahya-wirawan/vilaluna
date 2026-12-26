@@ -225,7 +225,7 @@ function* nightfall(g: Guide): Act {
   yield* g.move({ ...LAND.moss, yaw: 50 });
   g.look({ x: heroTree.x - 9, y: feet(g).y + 1.5, z: heroTree.z });
   yield* g.to(LAND.bells, { pace: 0.8 });
-  yield* g.say('Hold this key to hum. Flowers open, the trees answer, and animals listen.', 'hum');
+  yield* g.say('Hold this key to hum, or the right mouse button. Flowers open, the trees answer, and animals listen.', 'hum');
   const flower = closest(g, feet(g), (p) => p.species === 'bell');
   if (flower) yield* g.aim(heart(flower), 0.08);
   const hums = g.count('hum');

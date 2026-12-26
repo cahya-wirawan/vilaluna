@@ -78,7 +78,7 @@ export class GiftCard {
       : stage === 'hears' ? 'It listens. Take your time between the notes, and stop when your tune is over.'
         : stage === 'repeats' ? 'This is how it remembers.'
           : melody.length ? 'Send this link to a friend. The seed will wait for them in their own forest, and what grows from it sings your tune at night.' : 'Send this link to a friend. The seed will wait for them in their own forest.';
-    this.keys.replaceChildren(...(stage === 'asks' ? [[first('hum'), 'hold to hum'], [first('give'), knew ? 'keep the tune that it knows' : 'give it without a tune']] : stage === 'hears' ? [[first('give'), 'that was all of it']] : [])
+    this.keys.replaceChildren(...(stage === 'asks' ? [settings.values.keys.hum.length ? [first('hum'), 'or right click: hold to hum'] : ['Right click', 'hold to hum'], [first('give'), knew ? 'keep the tune that it knows' : 'give it without a tune']] : stage === 'hears' ? [[first('give'), 'that was all of it']] : [])
       .map(([key, what]) => { const s = el('span'), k = el('kbd'); k.textContent = key; s.append(k, what); return s; }));
     this.parcel.hidden = !ready;
     if (!ready) return;

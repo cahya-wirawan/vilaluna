@@ -33,7 +33,7 @@ The sound starts when you enter. Headphones are worth it.
 | Mouse | Look around |
 | `Shift` | Walk faster |
 | `C` or `Space` | Sit down and be still; any step stands you up again. In deep water, slip under; hold it down there to rise |
-| `H` | Hum; hold it, and look up or down for higher and lower notes |
+| `H` or right click | Hum; hold it, and look up or down for higher and lower notes |
 | `E` or left click | Touch what is close, catch, plant or throw a seed, climb on, get off |
 | `G` | Give a seed of your own plant to a friend |
 | `P` | Photo mode |

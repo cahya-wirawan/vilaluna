@@ -4,8 +4,8 @@ import { settings, type Action } from '../core/settings.ts';
 /** Standard gamepad buttons for actions that happen once per press. */
 const PAD_BUTTONS: [Action, number][] = [['hold', 12], ['sit', 1], ['photo', 3], ['touch', 2], ['journal', 8], ['give', 13]];
 
-/** The left mouse button, among the keys that are down. */
-const CLICK = 'click';
+/** What the mouse buttons do, while the game has the mouse. */
+const MOUSE_BUTTONS: Partial<Record<number, Action>> = { 0: 'touch', 2: 'hum' };
 
 /** Someone else holds the controls: the guided walk. Its wishes, in the same terms as those of keys, mouse and sticks. */
 export interface Pilot {
@@ -46,6 +46,8 @@ export class Input {
 
   private readonly canvas: HTMLCanvasElement;
   private readonly down = new Set<string>();
+  /** What the mouse buttons that are down stand for. */
+  private readonly clicked = new Set<Action>();
   private readonly pressed = new Map<string, Action>();
   private readonly listeners = new Map<Action, () => void>();
   private dragging = false;
@@ -70,10 +72,10 @@ export class Input {
       this.down.add(e.code);
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
-    addEventListener('blur', () => { this.down.clear(); this.dragging = false; });
+    addEventListener('blur', () => { this.release(); this.dragging = false; });
     document.addEventListener('pointerlockchange', () => {
       this.skipMove = 2; // browsers can report one large jump right after locking
-      if (!this.locked) this.down.clear();
+      if (!this.locked) this.release();
       this.onLockChange(this.locked);
     });
     canvas.addEventListener('pointerdown', (e) => {
@@ -82,13 +84,22 @@ export class Input {
       this.dragging = true;
     });
     addEventListener('pointerup', () => { this.dragging = false; });
-    // While the game has the mouse, a left click touches, as the key does. The click that gives it the mouse does not.
+    // While the game has the mouse, its buttons do what their keys do. The click that gives it the mouse does nothing else.
+    let menu = false;
     addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || !this.active || this.pilot || !this.locked) return;
-      this.listeners.get('touch')?.();
-      this.down.add(CLICK);
+      const action = MOUSE_BUTTONS[e.button];
+      menu = false;
+      if (!action || !this.active || this.pilot || !this.locked) return;
+      menu = e.button === 2;
+      this.listeners.get(action)?.();
+      this.clicked.add(action);
     });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.down.delete(CLICK); });
+    addEventListener('mouseup', (e) => { const action = MOUSE_BUTTONS[e.button]; if (action) this.clicked.delete(action); });
+    // A right click would open the menu of the browser. On Windows that comes when the button is let go, and by then the game may have given the mouse back.
+    addEventListener('contextmenu', (e) => {
+      if (menu || (this.active && !this.pilot)) e.preventDefault();
+      menu = false;
+    });
     addEventListener('pointermove', (e) => {
       if (!this.active || !(this.locked || this.dragging)) return;
       if (this.skipMove > 0) { this.skipMove--; return; }
@@ -122,7 +133,13 @@ export class Input {
   }
 
   private held(action: Action): boolean {
-    return settings.values.keys[action].some((c) => this.down.has(c));
+    return this.clicked.has(action) || settings.values.keys[action].some((c) => this.down.has(c));
+  }
+
+  /** Nothing is pressed any more. */
+  private release(): void {
+    this.down.clear();
+    this.clicked.clear();
   }
 
   poll(dt: number): void {
@@ -132,7 +149,7 @@ export class Input {
     this.y = Number(this.held('forward')) - Number(this.held('back'));
     this.brisk = this.held('brisk');
     this.hum = this.held('hum');
-    this.touch = this.held('touch') || this.down.has(CLICK);
+    this.touch = this.held('touch');
     this.sit = this.held('sit');
     this.lift = 0;
     this.time = Number(this.held('timeAhead')) - Number(this.held('timeBack'));
