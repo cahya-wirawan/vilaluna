@@ -1,12 +1,28 @@
 // What becomes of a seed: which plant it carries, how fast that grows, and where it would. Plain sums, so that they can be tested.
 import { CONFIG } from '../config.ts';
 import type { ForestPlan, Plant } from './forestPlan.ts';
+import { recallMelody, type Melody } from './melody.ts';
 
 const P = CONFIG.planting;
 type Kind = ForestPlan['kinds'][number];
 
+/** What makes a plant this very one, wherever its seed ends up. */
+export interface Trait {
+  /** 0..1, its own number, as for every plant. */
+  own: number;
+  hue: number;
+  /** A tune that somebody has hummed to it. */
+  melody?: Melody;
+  /** A friend has sent it. */
+  gift?: boolean;
+}
 /** Something the player has planted. `kind` is the name of the plant, `age` in seconds. */
-export interface Sown { kind: string; x: number; y: number; z: number; yaw: number; hue: number; /** 0..1, its own number, as for every plant. */ own: number; age: number }
+export interface Sown extends Trait { kind: string; x: number; y: number; z: number; yaw: number; age: number }
+/** A seed of a certain plant. */
+export interface Heirloom { kind: string; trait: Trait }
+
+/** Whether it would be a pity to lose the seed of this plant. */
+export const dear = (trait: Trait | null | undefined): trait is Trait => Boolean(trait && (trait.gift || trait.melody?.length));
 
 /** The plants that grow from the seeds of others. The hero tree and the elder of the fen have seeds of their smaller kin. */
 const HEIRS: Record<string, string> = { hero: 'tree2', elder: 'lantern0', lantern: 'lantern0', sail: 'sail0', globe: 'globe0', cushion: 'cushion0', rush: 'rush0' };
@@ -56,6 +72,14 @@ export const refusal = (kind: Kind, at: { x: number; y: number; z: number }, soi
 };
 
 const number = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+const extras = (v: Partial<Trait>): Pick<Trait, 'melody' | 'gift'> => { const melody = recallMelody(v.melody); return { ...(melody.length && { melody }), ...(v.gift === true && { gift: true }) }; };
+/** Takes over what is sound in a stored trait, or null if there is none. */
+export const recallTrait = (v: unknown): Trait | null => {
+  const t = v as Partial<Trait> | null | undefined;
+  return number(t?.own, 0, 1) && number(t?.hue, 0, 1) ? { own: t.own, hue: t.hue, ...extras(t) } : null;
+};
+/** Whether a kind of plant can grow from a seed at all. */
+export const sowable = (name: string): boolean => heir(name) === name || /^(tree|fern|reed)\d$/.test(name);
 /** Takes over what is sound in a stored list, and ignores the rest. `away`: seconds that have passed since it was stored. */
 export const recall = (list: unknown, kinds: readonly Kind[], away: number): Sown[] => {
   if (!Array.isArray(list)) return [];
@@ -63,10 +87,10 @@ export const recall = (list: unknown, kinds: readonly Kind[], away: number): Sow
   let trees = 0;
   for (const s of list as Partial<Sown>[]) {
     const kind = kinds.find((k) => k.name === s?.kind);
-    if (!kind || heir(kind.name) !== kind.name && !/^(tree|fern|reed)\d$/.test(kind.name)) continue;
+    if (!kind || !sowable(kind.name)) continue;
     if (!number(s.x, M.x - M.half, M.x + M.half) || !number(s.z, M.z - M.half, M.z + M.half) || !number(s.y, -40, 80)) continue;
     if (kept.length >= P.most || (kind.trunk > 0 && ++trees > P.trees)) continue;
-    kept.push({ kind: kind.name, x: s.x, y: s.y, z: s.z, yaw: number(s.yaw, -10, 10) ? s.yaw : 0, hue: number(s.hue, 0, 1) ? s.hue : 0.4, own: number(s.own, 0, 1) ? s.own : 0.5, age: (number(s.age, 0, 1e9) ? s.age : 0) + since });
+    kept.push({ kind: kind.name, x: s.x, y: s.y, z: s.z, yaw: number(s.yaw, -10, 10) ? s.yaw : 0, hue: number(s.hue, 0, 1) ? s.hue : 0.4, own: number(s.own, 0, 1) ? s.own : 0.5, age: (number(s.age, 0, 1e9) ? s.age : 0) + since, ...extras(s) });
   }
   return kept;
 };

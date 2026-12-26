@@ -548,6 +548,34 @@ export const CONFIG = {
       around: [0.35, 0.7],
     },
   },
+  /** A seed of a plant of the player's own, with a tune that they have hummed to it, travels to a friend in a link. */
+  gift: {
+    /**
+     * What a plant can remember of a tune: seconds for each beat, the most notes, the lowest and the highest step of the scale, the
+     * most beats for a note and for the silence after it, how short a note may be before it only counts as a slide to the next one,
+     * after how much silence the tune is over, and its greatest length. The link has room for exactly this: see gift/letter.ts.
+     */
+    tune: { beat: 0.125, notes: 16, steps: [-4, 11] as [number, number], long: 32, rest: 15, shortest: 0.15, ends: 2.2, seconds: 15 },
+    /**
+     * What the voice can do while a plant listens. `notes`: steps of the scale from low to high, five to an octave, so that every tune
+     * sounds well. `deg`: degrees to look further up for the next one, and `hold`: how much further before the voice lets go of a note, in
+     * notes. `least`, `rest`: seconds of the shortest hum, and before the next one.
+     */
+    voice: { notes: [-3, -2, 0, 1, 2, 4, 5, 7, 8, 9, 11], deg: 6, hold: 0.65, least: 0.17, rest: 0.05 },
+    /** Metres that someone may walk away from the plant while it listens, and how far away it can be at first. */
+    leaves: 6,
+    reach: 3.2,
+    /** Where seeds from friends wait: a little ahead of where every visit begins, side by side. How many, how high they float, and their size. */
+    waits: {
+      x: 0.5, z: 36.9, apart: 1.1, most: 8, height: 1.15, sway: 0.06, size: 0.15, light: { radius: 2.6, strength: 0.5 }, /** Seconds from one ring of light to the next. */ ring: 7,
+      /** Small lights that circle around the first few of them: how many, how far out, their size, and seconds for one round. */
+      around: { count: 6, gifts: 3, radius: [0.26, 0.4] as [number, number], size: 0.021, seconds: 13 },
+    },
+    /** Such a seed hums its tune to someone this close, and again after so many seconds. */
+    calls: { within: 7, every: 30 },
+    /** At night a plant sings its tune to someone this close, and again after so many seconds. `loud`: its voice then, and `asked`: when someone touches it or has just taught it, as shares of the player's own. */
+    sings: { within: 13, every: [26, 48] as [number, number], loud: 0.48, asked: 0.72, light: 0.7 },
+  },
   /** Animals that settle where the player has planted something. */
   guests: {
     /** So many of these plants have to stand within so many metres, or so many different ones. Lamp snails also want water that close. */
@@ -616,6 +644,8 @@ export const CONFIG = {
       hum: ['KeyH'],
       /** Touches whatever is close and in the middle of the view. */
       touch: ['KeyE'],
+      /** Beside a plant of the player's own: gives a seed of it to a friend. */
+      give: ['KeyG'],
       photo: ['KeyP'],
       /** Opens the field journal. In photo mode it keeps the picture there. */
       journal: ['KeyJ'],
@@ -828,7 +858,8 @@ export const CONFIG = {
     openSeconds: 1.5,
     staySeconds: 13,
     closeSeconds: 7,
-    /** Seconds before the next hum can begin, and the longest breath. */
+    /** Seconds of the shortest hum, before the next one can begin, and of the longest breath. */
+    least: 0.8,
     rest: 0.7,
     longest: 8,
     /** Degrees to look further up for the next note of the scale, and how much further before the voice lets go of a note, in notes. */

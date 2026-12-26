@@ -10,6 +10,7 @@ import type { Plant } from '../world/forestPlan.ts';
 import { Company } from '../wildlife/company.ts';
 import { doorOf } from '../wildlife/signs.ts';
 import type { Spot } from '../wildlife/paths.ts';
+import { openLink } from '../gift/letter.ts';
 import type { Act, Chapter, Guide } from './guide.ts';
 import { bellHeart } from '../world/deepPlan.ts';
 import { bridgeWay, CAVE_WAY, DEEP, LAND, PADS, PLACES } from './ways.ts';
@@ -734,7 +735,7 @@ function* yours(g: Guide): Act {
   g.check('statistics', ui.showsStats !== shown);
   yield* g.silence();
   if (ui.showsStats !== shown) yield* g.tap('stats');
-  yield* g.say('A gamepad works as well: the sticks walk and look, A hums, X touches, B sits, Y takes a picture.');
+  yield* g.say('A gamepad works as well: the sticks walk and look, A hums, X touches, B sits, Y takes a picture, and down on the cross gives a seed away.');
   yield* g.wait(3);
   yield* g.say('What you plant, who lives there, who trusts you, and what you have found is kept in this browser. It will be there when you come back.');
   if (g.whole) g.check(`all places seen: ${world.places.found.size} of ${world.places.all.length}`, world.places.found.size === world.places.all.length);
@@ -799,6 +800,85 @@ function* singingDeep(g: Guide): Act {
   yield* g.wait(4.5);
 }
 
+/** Hums a few notes to a plant: how far up it looks for each of them, in degrees, and how long it holds it. */
+const LITTLE_TUNE: readonly (readonly [up: number, seconds: number])[] = [[-8, 0.8], [6, 0.6], [15, 0.6], [-2, 1.2]];
+
+function* aGift(g: Guide): Act {
+  const { world, touching, gifts, giving, ui } = g.game, { planting, clock, seeds, land } = world, { spawn } = CONFIG.world;
+  yield* g.scene(() => {
+    gifts.clear();
+    planting.clear();
+    // On the rise where visits begin, on the first spot where nothing else grows.
+    for (let i = 0; i < 60 && !planting.count; i++) {
+      const r = 0.3 * Math.sqrt(i), x = 1.6 + Math.sin(i * 2.4) * r, z = 37.2 + Math.cos(i * 2.4) * r, at = { x, y: land.height(x, z), z };
+      if (!planting.refuse('bell0', at)) planting.plant({ kind: 'bell0', ...at, y: at.y - 0.01, yaw: 1, hue: 0.3, own: 0.62, age: 1e5 });
+    }
+    const [at = { x: 1.6, z: 37.2 }] = planting.sown;
+    return { x: at.x - 0.5, z: at.z + 2.3, yaw: -12, pitch: -10, hour: 17.4 };
+  });
+  const mine = world.plants.find((p) => planting.owns(p));
+  if (!g.check('a plant of one\'s own', mine !== undefined) || !mine) return;
+  const up = (deg: number) => ({ yaw: Math.atan2(g.game.camera.position.x - mine.x, g.game.camera.position.z - mine.z), pitch: deg * RAD });
+  g.look(heart(mine));
+  yield* g.say('What you have planted can travel to a friend. Stand beside it, and press this key.', 'give');
+  yield* g.approach(mine, 1.6, { pace: 0.7, look: heart(mine) });
+  yield* g.aim(heart(mine), 0.08);
+  yield* g.silence();
+  yield* g.tap('give');
+  g.check('the plant listens', giving.listens);
+  yield* g.say('Hum a little tune to it. Look up for higher notes, and down for lower ones.', 'hum', 'mouse');
+  yield* g.wait(2.2);
+  for (const [deg, seconds] of LITTLE_TUNE) {
+    yield* g.aim(up(deg), 0.05, 2);
+    yield* g.hold('hum', seconds);
+    yield* g.wait(0.25);
+  }
+  g.look(heart(mine));
+  g.check('it sings the tune back', yield* g.until(() => giving.stage === 'repeats', 6));
+  yield* g.say('Then be quiet for a moment. It sings the tune back to you, and won\'t forget it.');
+  g.check('the link is ready', yield* g.until(() => giving.stage === 'ready', 18));
+  // The keyboard still belongs to the walk.
+  (document.activeElement as HTMLElement | null)?.blur();
+  const link = openLink(ui.gift.address), sent = link && 'gift' in link ? link : null;
+  g.check(`the link holds the plant and its tune: ${sent?.gift.melody.map((n) => `${n.step} for ${n.long}, ${n.rest}`).join('; ')}`, sent?.gift.kind === 'bell0' && sent.gift.melody.length >= 3);
+  yield* g.say('Now its seed is in this link. Send it to a friend, by mail or in a message. Your own plant stays with you.');
+  yield* g.wait(1.5);
+  yield* g.silence();
+  if (giving.busy) yield* g.tap('give');
+  g.check('put the link away', !giving.busy);
+  if (!sent) return;
+  yield* g.scene({ x: spawn.x, z: spawn.z, yaw: spawn.yawDeg, pitch: -4, hour: 19.2, ready: () => { gifts.clear(); planting.clear(); gifts.receive(sent); } });
+  const gift = () => seeds.lying.find((s) => s.dear) ?? null;
+  g.check('a seed waits', gift() !== null);
+  g.look(gift);
+  yield* g.say('This is what your friend finds, a few steps from where they begin. It already hums your tune.');
+  g.check('the seed hums', yield* g.until(() => gifts.singing, 6));
+  yield* g.wait(1.5);
+  const at = gift();
+  if (at) yield* g.approach(at, 1.5, { pace: 0.7, look: gift });
+  yield* g.say('They catch it, and plant it wherever they like.', 'touch');
+  yield* g.touch('seed', gift, { only: true });
+  g.check('catch the gift', touching.trait?.gift === true);
+  yield* g.wait(1.3);
+  let place = ground(g);
+  for (const way of [{ x: 1.4, z: 38.6 }, { x: 0.2, z: 38 }]) if (!place) { yield* g.to(way); place = ground(g); }
+  if (place) yield* g.touch('soil', place, { which: (r) => r.kind === 'soil' && !r.why });
+  yield* g.until(() => planting.count > 0, 3);
+  const [sown] = planting.sown;
+  if (!g.check('plant the gift', sown?.gift === true && (sown.melody?.length ?? 0) >= 3) || !sown) return;
+  yield* g.aim({ x: sown.x, y: sown.y + 0.4, z: sown.z }, 0.05);
+  yield* g.wait(0.8);
+  yield* g.say('Out of it grows your plant, in your colours.', 'timeAhead');
+  // Deep into the night, but not until the morning.
+  const hour = clock.hour, turned = () => (clock.hour - hour + 24) % 24;
+  yield* g.hold('timeAhead', 7, () => turned() > 7.2);
+  g.check(`it grows: ${turned().toFixed(1)} hours`, turned() > 7 && world.night > 0.5 && planting.singers.length === 1);
+  yield* g.say('And at night, when somebody is near, it hums the tune that you have given it.');
+  g.check('it hums at night', yield* g.until(() => gifts.singing, 12));
+  yield* g.silence();
+  yield* g.wait(3.5);
+}
+
 export const TOUR: readonly Chapter[] = [
   { name: 'arrival', title: 'Arrival', seconds: 32, run: arrival },
   { name: 'tree', title: 'The great fan tree', seconds: 34, run: greatTree },
@@ -817,6 +897,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'cave', title: 'The cave of echoes', seconds: 71, run: hiddenCave },
   { name: 'song', title: 'The song of the forest', seconds: 72, run: oldSong },
   { name: 'guests', title: 'Guests', seconds: 34, run: guestsInGarden },
+  { name: 'gift', title: 'A gift for a friend', seconds: 60, run: aGift },
   { name: 'rare', title: 'Rare days', seconds: 51, run: rareDays },
-  { name: 'yours', title: 'Make it yours', seconds: 38, run: yours },
+  { name: 'yours', title: 'Make it yours', seconds: 41, run: yours },
 ];

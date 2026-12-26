@@ -86,9 +86,13 @@ export class Singing implements Choir {
     this.world.songLights.wear(sung);
   }
 
+  /** Somebody else who listens says which note it is, or null. `up`: how high the player looks, in degrees. */
+  lent: (up: number) => number | null = () => null;
+
   /** What the player hums: a note of the song, or as high as they look. */
   get tone(): Tone {
-    const { note } = this.song;
+    const { note } = this.song, step = this.lent(this.moment.up);
+    if (step !== null) return { step };
     return note === null ? { up: this.moment.up } : { note };
   }
 

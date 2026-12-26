@@ -1,6 +1,7 @@
 import { BufferAttribute, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, type Node, type PerspectiveCamera } from 'three/webgpu';
 import { attribute, cameraPosition, cameraViewMatrix, exp, Fn, mix, positionGeometry, sin, smoothstep, uniform, varyingProperty, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
+import type { Heirloom } from '../world/growth.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import { nightColour, shadeAt } from './night.ts';
 import { worldTime } from './worldTime.ts';
@@ -10,7 +11,7 @@ type Vec4 = Node<'vec4'>;
 const S = CONFIG.touch.seeds, P = CONFIG.planting, MOST = S.most;
 
 type Place = { x: number; y: number; z: number };
-export interface Seed extends Place { /** The plant that it would grow into. */ kind: string | null; colour: Color; lift: number; vx: number; vy: number; vz: number; age: number; life: number; phase: number; size: number; bright: boolean; /** Thrown, or lying on the ground. The wind doesn't take it. */ heavy: boolean }
+export interface Seed extends Place { /** It is the seed of one certain plant, which must not get lost. */ dear?: Heirloom; /** The plant that it would grow into. */ kind: string | null; colour: Color; lift: number; vx: number; vy: number; vz: number; age: number; life: number; phase: number; size: number; bright: boolean; /** Thrown, or lying on the ground. The wind doesn't take it. */ heavy: boolean }
 /** `kind`: what would grow from them. `colour`: their light at night. `rising`: they climb slowly into the sky instead of sinking. `large`: the seed of a tree. */
 export interface Release { kind?: string | null; colour?: Color; rising?: boolean; large?: boolean }
 /** What seeds need to know about the place they drift through. */
@@ -20,6 +21,8 @@ export interface Air { height(x: number, z: number): number; gust(x: number, z: 
 export class Seeds {
   readonly mesh: Mesh;
   private readonly all: Seed[] = [];
+  /** The seed of one certain plant has gone out, because nobody has picked it up. */
+  onFade: (what: Heirloom) => void = () => {};
   /** The seed in the player's hand. It fades in, and out again once it is gone. */
   private readonly hand = { kind: null as string | null, share: 0, size: 0, colour: new Color(), x: 0, y: 0, z: 0, /** Where it floats once it is there. */ rest: { x: 0, y: 0, z: 0 }, /** Where it was caught, and how much of the way from there lies behind it. */ from: { x: 0, y: 0, z: 0 }, way: 1, bright: 1 };
   private readonly at = new InstancedBufferAttribute(new Float32Array((MOST + 1) * 4), 4).setUsage(DynamicDrawUsage);
@@ -81,14 +84,24 @@ export class Seeds {
   }
 
   /** Puts a seed down for somebody. No wind takes it, and it waits for `seconds`. */
-  lay(at: Place, kind: string, colour: Color, seconds: number): void {
+  lay(at: Place, kind: string | null, colour: Color, seconds: number, size = P.flight.size, dear?: Heirloom): Seed {
+    const seed: Seed = { kind, dear, heavy: true, bright: true, colour, lift: 0, x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, age: 0, life: seconds, phase: 1.3, size };
     this.room();
-    this.all.push({ kind, heavy: true, bright: true, colour, lift: 0, x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, age: 0, life: seconds, phase: 1.3, size: P.flight.size });
+    this.all.push(seed);
+    return seed;
   }
+
+  /** Everything that is in the air or lies on the ground. */
+  get lying(): readonly Seed[] { return this.all; }
+
+  /** Seeds of certain plants that are in no hand and in no ground. */
+  get heirlooms(): Heirloom[] { return this.all.flatMap((s) => s.dear ?? []); }
 
   /** The oldest seed in the air makes room if there are too many. */
   private room(): void {
-    if (this.all.length >= MOST) this.all.splice(Math.max(0, this.all.findIndex((s) => !s.heavy)), 1);
+    if (this.all.length < MOST) return;
+    const light = this.all.findIndex((s) => !s.heavy);
+    this.all.splice(light >= 0 ? light : Math.max(0, this.all.findIndex((s) => !s.dear)), 1);
   }
 
   /** The seed leaves the hand, but not to the wind: whoever throws it moves it from now on. It can't be caught before it lies somewhere. */
@@ -179,7 +192,7 @@ export class Seeds {
       s.vx += (wx - s.vx) * k; s.vy += (wy - s.vy) * k; s.vz += (wz - s.vz) * k;
       s.x += s.vx * dt; s.y = Math.max(ground + 0.05, s.y + s.vy * dt); s.z += s.vz * dt;
     }
-    for (let i = all.length - 1; i >= 0; i--) if (all[i].age > all[i].life) all.splice(i, 1);
+    for (let i = all.length - 1; i >= 0; i--) if (all[i].age > all[i].life) { const [{ dear }] = all.splice(i, 1); if (dear) this.onFade(dear); }
     all.forEach((s, i) => {
       const seen = Math.min(1, Math.max(0, s.age / 0.4)) * Math.min(1, (s.life - s.age) / (s.heavy ? 0.8 : 3));
       this.at.setXYZW(i, s.x, s.y, s.z, seen);

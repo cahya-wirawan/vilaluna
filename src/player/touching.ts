@@ -8,7 +8,7 @@ import type { Touchable } from '../wildlife/newcomers.ts';
 import { railAt, relay, singingRoots, stirred } from '../world/answers.ts';
 import type { DeepReach } from '../world/deepAnswers.ts';
 import type { Plant } from '../world/forestPlan.ts';
-import { heir, type Refusal } from '../world/growth.ts';
+import { dear, heir, type Heirloom, type Refusal, type Sown, type Trait } from '../world/growth.ts';
 import type { World } from '../world/world.ts';
 import { Flight, type Below } from './flight.ts';
 
@@ -49,11 +49,19 @@ export class Touching {
   onRide: () => void = () => {};
   /** The kind of plant in the seed that the player carries. */
   carried: string | null = null;
+  /** What makes it the seed of one certain plant, if it is one. */
+  trait: Trait | null = null;
+  /** The seed of a certain plant has fallen where nobody can reach it. */
+  onAstray: (what: Heirloom) => void = () => {};
+  /** A hand lies on a plant of the player's own. */
+  onOwn: (plant: Plant) => void = () => {};
+  /** Seeds that the ground has closed over a moment ago. They are not among the planted ones yet. */
+  readonly rooting: Sown[] = [];
   private readonly world: World;
   private readonly self: Physical;
   private readonly later: { after: number; run: () => void }[] = [];
   /** Seeds that are in the air because they were thrown. */
-  private readonly thrown: { kind: string; seed: Seed; flight: Flight }[] = [];
+  private readonly thrown: { kind: string; trait: Trait | null; seed: Seed; flight: Flight }[] = [];
   /** Where the player looks, for a throw. */
   private view: { eye: Place; ahead: Place; solid: number } | null = null;
   /** The hand rests on something that the player has planted. */
@@ -149,7 +157,7 @@ export class Touching {
     this.rest = T.rest;
     const { at } = reach;
     let size = 0;
-    if ('plant' in reach && !this.carried && world.planting.owns(reach.plant)) this.holding = { plant: reach.plant, since: 0 };
+    if ('plant' in reach && !this.carried && world.planting.owns(reach.plant)) { this.holding = { plant: reach.plant, since: 0 }; this.onOwn(reach.plant); }
     switch (reach.kind) {
       case 'ride':
         this.reach = null;
@@ -179,7 +187,7 @@ export class Touching {
       case 'seed':
         this.toss();
         world.seeds.take(reach.seed);
-        this.carry(reach.seed.kind!, reach.seed);
+        this.carry(reach.seed.kind!, reach.seed, reach.seed.dear?.trait);
         this.onSeed(reach.seed.kind!, 'caught');
         break;
       case 'soil':
@@ -246,29 +254,32 @@ export class Touching {
   private isTree(kind: string): boolean { return /^(tree|lantern|sail)/.test(kind); }
 
   /** Puts a seed into the hand. `from`: where it was. */
-  carry(kind: string, from?: Place | Seed): void {
+  carry(kind: string, from?: Place | Seed, trait: Trait | null = null): void {
     this.carried = kind;
+    this.trait = trait;
     this.world.seeds.carry(kind, this.isTree(kind), from);
     this.wait = 0;
   }
 
-  /** The seed in the hand is forgotten. */
+  /** The seed in the hand is forgotten, and so is what has only just been put into the ground. */
   empty(): void {
-    this.carried = null;
+    this.carried = this.trait = null;
+    this.rooting.length = 0;
     this.world.seeds.carry(null);
     for (const { seed } of this.thrown.splice(0)) this.world.seeds.take(seed);
   }
 
   /** Throws the seed to where the player looks. */
   private toss(): void {
-    const { carried, view, world } = this;
+    const { carried, trait, view, world } = this;
     if (!carried || !view) return;
     // It would only drift about down there.
     if (world.submerged !== null) return this.onSeed(carried, 'kept');
     this.rest = T.rest;
-    this.carried = null;
+    this.carried = this.trait = null;
     const seed = world.seeds.toss();
-    this.thrown.push({ kind: carried, seed, flight: new Flight(seed, view.eye, view.ahead, view.solid, this.air) });
+    if (dear(trait)) seed.dear = { kind: carried, trait };
+    this.thrown.push({ kind: carried, trait, seed, flight: new Flight(seed, view.eye, view.ahead, view.solid, this.air) });
     this.onSeed(carried, 'thrown');
   }
 
@@ -281,14 +292,14 @@ export class Touching {
   fly(dt: number): void {
     const { thrown, world } = this;
     for (let i = thrown.length - 1; i >= 0 && dt > 0; i--) {
-      const { kind, seed, flight } = thrown[i], landing = flight.step(dt, this.air);
+      const { kind, trait, seed, flight } = thrown[i], landing = flight.step(dt, this.air);
       Object.assign(seed, flight.at);
       seed.size += (P.flight.size - seed.size) * (1 - Math.exp(-dt / 0.4));
       if (!landing) continue;
       thrown.splice(i, 1);
-      if (landing === 'lost') { world.seeds.take(seed); continue; }
-      const why = landing === 'water' ? 'water' : this.settle(kind, seed);
-      if (!why) { seed.life = seed.age + 0.8; continue; }
+      if (landing === 'lost') { world.seeds.take(seed); if (seed.dear) this.onAstray(seed.dear); continue; }
+      const why = landing === 'water' ? 'water' : this.settle(kind, seed, trait);
+      if (!why) { seed.life = seed.age + 0.8; seed.dear = undefined; continue; }
       Object.assign(seed, { kind, life: seed.age + P.flight.lies });
       if (why === 'water') world.water.splash(seed.x, seed.z, 0.9);
       else lightRings.begin(seed, seed.colour, 1.1, 0.35);
@@ -297,14 +308,14 @@ export class Touching {
   }
 
   /** Puts a thrown seed into the ground where it has come down, or just beside. If nothing works there, says why. */
-  private settle(kind: string, { x, y, z }: Place): Refusal | null {
+  private settle(kind: string, { x, y, z }: Place, trait: Trait | null): Refusal | null {
     const { world } = this, grows = (at: Place): Refusal | null => (Math.abs(at.y - world.garden.ground(at)) < 0.2 ? world.planting.refuse(kind, at) : 'bare'), first = grows({ x, y, z });
     if (first !== 'taken' && first !== null) return first;
-    if (!first) { this.root(kind, { x, y, z }); return null; }
+    if (!first) { this.root(kind, { x, y, z }, trait); return null; }
     for (const r of P.flight.around) for (let i = 0; i < 8; i++) {
       const a = i * Math.PI / 4 + r, at = { x: x + Math.sin(a) * r, y, z: z + Math.cos(a) * r }, ground = world.garden.ground(at);
       if (Math.abs(ground - y) > 0.4 || grows({ ...at, y: ground })) continue;
-      this.root(kind, { ...at, y: ground });
+      this.root(kind, { ...at, y: ground }, trait);
       return null;
     }
     return first;
@@ -319,19 +330,20 @@ export class Touching {
   }
 
   private plant(at: Place): void {
-    const { carried } = this;
+    const { carried, trait } = this;
     if (!carried) return;
-    this.carried = null;
+    this.carried = this.trait = null;
     this.world.seeds.carry(null);
-    this.root(carried, at);
+    this.root(carried, at, trait);
   }
 
   /** The ground closes over a seed, and a moment later it sprouts. */
-  private root(kind: string, at: Place): void {
-    const { world } = this, own = Math.random(), sown = { kind, x: at.x, y: world.garden.ground(at) - 0.01, z: at.z, yaw: Math.random() * 6.283, hue: Math.random() * 0.55, own, age: 0 };
+  private root(kind: string, at: Place, trait: Trait | null): void {
+    const { world } = this, own = Math.random(), sown: Sown = { kind, x: at.x, y: world.garden.ground(at) - 0.01, z: at.z, yaw: Math.random() * 6.283, hue: Math.random() * 0.55, own, age: 0, ...trait };
+    this.rooting.push(sown);
     world.floor.touch(at, world.night);
     lightRings.begin(at, world.hueAt(at, own), 2.6, 0.7);
-    this.later.push({ after: 0.7, run: () => { world.planting.plant(sown); this.onSound('sprout', at, 0); } });
+    this.later.push({ after: 0.7, run: () => { const i = this.rooting.indexOf(sown); if (i < 0) return; this.rooting.splice(i, 1); world.planting.plant(sown); this.onSound('sprout', at, 0); } });
     this.onSeed(kind, 'planted');
   }
 
@@ -342,11 +354,11 @@ export class Touching {
     const { plant } = h, { world } = this;
     if (!held || this.carried || Math.hypot(plant.x - eye.x, plant.z - eye.z) > T.reach.tree + 0.6 || !world.planting.owns(plant)) { this.holding = null; return; }
     if ((h.since += dt) < P.hold) return;
-    const at = { x: plant.x, y: plant.y + 0.25, z: plant.z }, kind = world.planting.takeBack(plant, dt);
+    const at = { x: plant.x, y: plant.y + 0.25, z: plant.z }, { trait = null } = world.planting.seedOf(plant) ?? {}, kind = world.planting.takeBack(plant, dt);
     if (!kind) return;
     this.holding = null;
     this.rest = T.rest;
-    this.carry(kind, at);
+    this.carry(kind, at, trait);
     this.onSound('back', at, 0);
     this.onSeed(kind, 'back');
   }

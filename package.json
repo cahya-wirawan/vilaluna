@@ -37,6 +37,7 @@
     "test:wonders": "node tools/test-wonders.ts",
     "test:journal": "node tools/test-journal.ts",
     "test:song": "node tools/test-song.ts",
+    "test:gift": "node tools/test-gift.ts",
     "test:guests": "node tools/run-parallel.ts tools/test-guests.ts 5"
   },
   "dependencies": {

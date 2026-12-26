@@ -1,14 +1,15 @@
 import { CONFIG } from '../config.ts';
 import type { Engine, Place } from './engine.ts';
 import type { Harmony } from './harmony.ts';
+import { secondsOf, startsOf, type Melody } from '../world/melody.ts';
 import { bell, bowl, harp, reed } from './instruments.ts';
 
 const A = CONFIG.audio.voice, H = CONFIG.hum;
 /** Where the nose resonates for a note. It follows the voice half of the way, so that low and high notes are about equally loud. */
 const noseOf = (f: number) => 290 * Math.sqrt(f / 262);
 
-/** What the player hums: one of the eight notes of a song, or as high as they look, in degrees. */
-export type Tone = { readonly note: number } | { readonly up: number };
+/** What the player hums: one of the eight notes of a song, a step of the scale, or as high as they look, in degrees. */
+export type Tone = { readonly note: number } | { readonly step: number } | { readonly up: number };
 
 /** What a hand can lie on, apart from animals. */
 export type Touched = 'tree' | 'lantern' | 'sail' | 'flower' | 'globe' | 'fern' | 'raft' | 'stone' | 'crystal' | 'water' | 'spring' | 'root' | 'ground' | 'sapling' | 'seed' | 'soil' | 'sprout' | 'back';
@@ -20,7 +21,7 @@ export class Voice {
   private readonly e: Engine;
   private readonly harmony: Harmony;
   private step = 2;
-  private note: { amp: GainNode; oscillators: OscillatorNode[]; chain: AudioNode[]; depth: GainNode; nose: BiquadFilterNode; f: number } | null = null;
+  private note: { amp: GainNode; oscillators: OscillatorNode[]; chain: AudioNode[]; depth: GainNode; nose: BiquadFilterNode; f: number; quick: boolean } | null = null;
   /** Where the look was when this hum began, and which note that was. */
   private from = { up: 0, step: 2 };
 
@@ -34,8 +35,8 @@ export class Voice {
    */
   begin(tone: Tone = { up: this.from.up }): void {
     this.end();
-    const { e } = this, t = e.now + 0.01, f = 'note' in tone ? this.harmony.note(tone.note) : this.choose(tone.up);
-    this.build(f, t);
+    const { e } = this, t = e.now + 0.01, quick = 'step' in tone, f = 'note' in tone ? this.harmony.note(tone.note) : quick ? this.remember(tone.step) : this.choose(tone.up);
+    this.build(f, t, quick);
   }
 
   private choose(up: number): number {
@@ -52,6 +53,7 @@ export class Voice {
     if (!note) return;
     let f: number;
     if ('note' in tone) f = this.harmony.note(tone.note);
+    else if ('step' in tone) { if (tone.step === this.step) return; f = this.remember(tone.step); }
     else {
       const wish = Math.min(9, Math.max(-3, this.from.step + (tone.up - this.from.up) / H.noteDeg)), next = this.harmony.settle(wish);
       // It holds on to a note until another one is clearly closer.
@@ -66,6 +68,30 @@ export class Voice {
     note.depth.gain.setTargetAtTime(f * 0.007, e.now, 0.3);
   }
 
+  /**
+   * A plant, or a seed, hums what it has been taught: softer than a person, with a grain of glass on each note. Notes without a
+   * silence between them are sung in one breath. What it returns lets it fall silent.
+   */
+  recall(melody: Melody, at: Place, loud = 1): () => void {
+    const { e, harmony } = this, t = e.now + 0.05, all = secondsOf(melody), starts = startsOf(melody), beat = CONFIG.gift.tune.beat, level = A.hum * loud * 2.1;
+    if (!melody.length) return () => {};
+    const out = e.place(at, 4, 0.9), whole = e.gain(1), amp = e.gain(0), soft = e.filter('lowpass', 1500, 0.5), nose = e.filter('bandpass', 420, 0.8), depth = e.gain(0), seconds = all + 2.6;
+    const first = harmony.pitch(melody[0].step), voices = (['triangle', 'sine'] as const).map((type, i) => { const o = e.tone(type, first, t, seconds, i ? [] : [amp, soft, nose, depth, whole, out]), g = e.gain([0.55, 0.45][i]); o.detune.value = i ? -5 : 4; o.connect(g); g.connect(nose); g.connect(soft); return o; });
+    const wave = e.tone('sine', 4.7, t, seconds);
+    wave.connect(depth);
+    for (const o of voices) depth.connect(o.frequency);
+    nose.connect(soft).connect(amp).connect(whole).connect(out).connect(e.bus.voice);
+    melody.forEach((n, i) => {
+      const from = t + starts[i], to = from + n.long * beat, f = harmony.pitch(n.step), breath = i === 0 || melody[i - 1].rest > 0;
+      for (const o of voices) if (breath) o.frequency.setValueAtTime(f, from); else o.frequency.setTargetAtTime(f, from, 0.05);
+      depth.gain.setTargetAtTime(f * 0.006, from + 0.2, 0.3);
+      if (breath) amp.gain.setTargetAtTime(level, from, 0.07);
+      if (n.rest > 0 || i === melody.length - 1) amp.gain.setTargetAtTime(0, to - 0.04, 0.16);
+      bell(e, whole, f * 2, from + 0.02, A.touch * loud * 0.22, 1.9, 0.2);
+    });
+    return () => { whole.gain.setTargetAtTime(0, e.now, 0.12); };
+  }
+
   private remember(step: number): number {
     this.step = step;
     this.motif.push(step);
@@ -73,10 +99,11 @@ export class Voice {
     return this.harmony.pitch(step);
   }
 
-  private build(f: number, t: number): void {
+  /** `quick`: it is there at once and ends soon, for notes that follow each other. */
+  private build(f: number, t: number, quick: boolean): void {
     const { e } = this, amp = e.gain(0), lips = e.filter('lowpass', 880, 0.6), nose = e.filter('bandpass', noseOf(f), 1.1), head = e.filter('bandpass', 1020, 5), body = e.gain(1.3), shine = e.gain(0.32), breath = e.gain(0.05);
     amp.gain.setValueAtTime(0, t);
-    amp.gain.linearRampToValueAtTime(A.hum, t + 0.28);
+    amp.gain.linearRampToValueAtTime(A.hum, t + (quick ? 0.08 : 0.28));
     const oscillators = (['sawtooth', 'triangle', 'sine'] as const).map((type, i) => {
       const o = new OscillatorNode(e.ctx, { type, frequency: f * 0.95 }), g = e.gain([0.4, 0.55, 0.3][i]);
       o.frequency.setValueAtTime(f * 0.95, t);
@@ -97,7 +124,7 @@ export class Voice {
     air.connect(breath).connect(nose);
     nose.connect(body).connect(lips); head.connect(shine).connect(lips);
     lips.connect(amp).connect(e.bus.voice);
-    this.note = { amp, oscillators: [...oscillators, wave, air as unknown as OscillatorNode], chain: [amp, lips, nose, head, body, shine, breath, depth], depth, nose, f };
+    this.note = { amp, oscillators: [...oscillators, wave, air as unknown as OscillatorNode], chain: [amp, lips, nose, head, body, shine, breath, depth], depth, nose, f, quick };
   }
 
   end(): void {
@@ -105,7 +132,7 @@ export class Voice {
     if (!n) return;
     this.note = null;
     n.amp.gain.cancelScheduledValues(e.now);
-    n.amp.gain.setTargetAtTime(0, e.now, 0.24);
+    n.amp.gain.setTargetAtTime(0, e.now, n.quick ? 0.09 : 0.24);
     n.oscillators.forEach((o) => o.stop(e.now + 1.8));
     n.oscillators[0].onended = () => n.chain.forEach((c) => c.disconnect());
   }

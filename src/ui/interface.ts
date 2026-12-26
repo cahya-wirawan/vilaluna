@@ -1,6 +1,7 @@
 import type { StatsSample } from '../core/stats.ts';
 import { keyName, settings, type Action } from '../core/settings.ts';
 import { el } from './dom.ts';
+import { GiftCard } from './giftCard.ts';
 import { GuidePanel } from './guidePanel.ts';
 import { SettingsPanel } from './settingsPanel.ts';
 
@@ -32,6 +33,10 @@ export class Interface {
   readonly settings = new SettingsPanel();
   /** What the guide says, and how to steer the walk. */
   readonly guide = new GuidePanel();
+  /** A seed for a friend: the tune, and the link. */
+  readonly gift = new GiftCard();
+  /** What has become of the link that someone has followed. */
+  private news = '';
   private readonly welcome = el('section', 'welcome open loading');
   private readonly stats = el('div', 'stats');
   private readonly veil = el('div', 'veil');
@@ -54,7 +59,7 @@ export class Interface {
     this.welcome.innerHTML = '<h1>Vilaluna</h1><p>' + LOADING + '</p><div class="progress"><i></i></div>';
     this.stats.hidden = true;
     this.notice.setAttribute('role', 'status');
-    root.append(this.veil, this.ring, this.stats, this.notice, this.guide.element, this.welcome, this.settings.element);
+    root.append(this.veil, this.ring, this.stats, this.notice, this.guide.element, this.gift.element, this.welcome, this.settings.element);
     this.settings.onClose = () => this.openSettings(false);
     settings.watch((s) => { root.classList.toggle('calm', s.reducedMotion); if (this.welcome.querySelector('dl')) this.drawKeys(); });
   }
@@ -62,6 +67,41 @@ export class Interface {
   progress(share: number): void {
     const bar = this.welcome.querySelector<HTMLElement>('.progress i');
     if (bar) bar.style.width = `${Math.round(share * 100)}%`;
+  }
+
+  /** Says what has become of a link to a gift, on the loading screen and on the welcome screen. Empty: nothing any more. */
+  arrival(text: string): void {
+    this.news = text;
+    this.welcome.querySelector('.gift')?.remove();
+    if (!text) return;
+    const line = el('p', 'gift');
+    line.textContent = text;
+    this.welcome.querySelector('h1')?.after(line);
+  }
+
+  /** This looks like a phone or a tablet, and the game needs keys and a mouse. Goes on if the visitor wants to try nevertheless. */
+  async small(gift: boolean): Promise<void> {
+    const { welcome } = this, before = welcome.innerHTML, copy = el('button'), go = el('button', 'quiet'), row = el('div', 'actions'), say = el('p');
+    welcome.innerHTML = '<h1>Vilaluna</h1>';
+    say.textContent = gift ? 'A friend has sent you a seed. To plant it, open this link on a computer with a keyboard and a mouse, or with a gamepad. The seed keeps in the link for as long as you like.' : 'This canyon is made for a computer with a keyboard and a mouse, or with a gamepad.';
+    for (const b of [copy, go]) b.type = 'button';
+    copy.textContent = 'Copy the link';
+    go.textContent = 'Load it anyway (70 MB)';
+    copy.addEventListener('click', () => void navigator.clipboard?.writeText(location.href).then(() => { copy.textContent = 'Copied'; }, () => {}));
+    row.append(copy, go);
+    welcome.append(say, row);
+    await new Promise<void>((done) => go.addEventListener('click', () => done(), { once: true }));
+    welcome.innerHTML = before;
+    this.arrival(this.news);
+  }
+
+  /** The same forest is open in another tab now. This one can only look on. */
+  elsewhere(): void {
+    this.settings.close();
+    this.welcome.innerHTML = '<h1>Vilaluna</h1><p>Your forest is open in another tab now. Whatever you plant and find is kept there.</p><div class="actions"><button type="button" class="enter">Go on here instead</button></div>';
+    this.welcome.querySelector('.enter')!.addEventListener('click', () => location.reload());
+    this.welcome.classList.remove('loading', 'aside');
+    this.welcome.classList.add('open');
   }
 
   /** Shown before the first entry, and again whenever the player frees the mouse. */
@@ -76,6 +116,7 @@ export class Interface {
         <label><input type="checkbox"> Hold this time</label>
       </div>
       <dl></dl>`;
+    this.arrival(this.news);
     this.drawKeys();
     this.welcome.classList.remove('loading');
     this.welcome.classList.add('open');
@@ -96,8 +137,8 @@ export class Interface {
     const keys = (a: Action) => settings.values.keys[a].map(keyName).join(' or ') || 'no key', first = (a: Action) => (settings.values.keys[a][0] ? keyName(settings.values.keys[a][0]) : '?');
     const rows: [string, string][] = [
       [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still. In deep water: slip under, and rise again'], ['Under water', 'swim where you look'], [keys('hum'), 'hum. Look up or down for higher and lower notes'], [settings.values.keys.touch.length ? `${keys('touch')} or left click` : 'Left click', 'touch what is close, catch, plant or throw a seed, climb on, get off'], [keys('photo'), 'photo mode'], [keys('journal'), 'field journal, and in photo mode: keep the picture there'],
-      [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],
-      ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, View for the journal, direction pad for time'],
+      [keys('give'), 'beside a plant of your own: give a seed of it to a friend'], [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],
+      ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, View for the journal, direction pad for time, and down for a gift'],
     ];
     this.welcome.querySelector('dl')!.replaceChildren(...rows.map(([key, what]) => { const row = el('div'), dt = el('dt'), dd = el('dd'); dt.textContent = key; dd.textContent = what; row.append(dt, dd); return row; }));
   }
@@ -175,8 +216,9 @@ export class Interface {
 
   /** The key, and for special things also what they do, until they have been touched once. */
   private lesson(kind: string): string {
-    const what = this.known.has(kind) && kind !== 'ride' ? undefined : PROMISES[kind], [key] = settings.values.keys.touch;
-    return [what || this.lessons > 0 ? (key ? `${keyName(key)} or click` : 'Click') : '', what ?? ''].filter(Boolean).join('  ');
+    const what = this.known.has(kind) && kind !== 'ride' ? undefined : PROMISES[kind], [key] = settings.values.keys.touch, [give] = settings.values.keys.give;
+    const line = [what || this.lessons > 0 ? (key ? `${keyName(key)} or click` : 'Click') : '', what ?? ''].filter(Boolean).join('  ');
+    return kind === 'own' && give && !this.known.has('give') ? `${line && `${line}\n`}${keyName(give)}  give a seed of it to a friend` : line;
   }
 
   /** Something was touched. */
@@ -205,7 +247,7 @@ export class Interface {
   /** The browser's graphics are slow to answer. If they are stuck, Safari cannot draw any text either, so the tab's title says it too. */
   waiting(on = true): void {
     document.title = on ? 'Graphics not answering: restart the browser?' : 'Vilaluna';
-    const line = this.welcome.querySelector('p');
+    const line = this.welcome.querySelector('p:not(.gift)');
     if (on && line) line.textContent = 'The graphics of this browser are slow to answer. If nothing happens for a minute, quit the browser completely and open it again.';
     else if (line) line.textContent = LOADING;
   }

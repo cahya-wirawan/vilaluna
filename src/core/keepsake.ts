@@ -1,7 +1,9 @@
 // What the forest remembers from one visit to the next. Kept in this browser only.
 import { storageKey } from './storage.ts';
 
-const KEY = storageKey('forest'), VERSION = 1;
+const KEY = storageKey('forest'), OPEN = storageKey('open'), VERSION = 1;
+/** Milliseconds in which a tab can still hand over what has happened in it, after another one has been opened. */
+const HANDOVER = 2000;
 
 export interface Kept {
   /** When this was written, in milliseconds. */
@@ -10,8 +12,11 @@ export interface Kept {
   sown: unknown;
   /** Who has come to live beside it, checked by `Guests.restore` before it is used. */
   guests: unknown;
-  /** Kind of the seed in the player's hand. */
+  /** Kind of the seed in the player's hand, and what makes it the seed of a certain plant, checked by `recallTrait` before it is used. */
   seed: string | null;
+  trait: unknown;
+  /** Seeds that friends have sent, checked by `Gifts.restore` before they are used. */
+  gifts: unknown;
   young: { trust: number };
   /** Names of the places that the player has found. */
   found: string[];
@@ -23,25 +28,43 @@ export interface Kept {
   days: { next: number; seen: string[] };
 }
 
-const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, young: { trust: 0 }, found: [], tune: null, song: null, days: { next: 0, seen: [] } });
+const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0 }, found: [], tune: null, song: null, days: { next: 0, seen: [] } });
 
 /** `off`: neither reads nor writes anything, for tests and measurements. */
 export class Keepsake {
   readonly first: Kept;
   /** While the guide walks, what happens is not the player's doing, and nothing of it is kept. */
   paused = false;
+  /** The same forest has been opened in another tab, which keeps it from now on. */
+  onAway: () => void = () => {};
   private readonly off: boolean;
   private readonly now: () => Kept;
   private since = 0;
+  private lost = false;
 
   constructor(off: boolean, now: () => Kept) {
     this.off = off;
     this.now = now;
     this.first = off ? nothing() : read();
     if (off) return;
+    addEventListener('storage', (e) => { if (e.key === OPEN) this.yield(); });
     // Phones and laptops close a page without another word, so write as soon as it is out of sight.
     addEventListener('pagehide', () => this.write());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.write(); });
+  }
+
+  /** The forest belongs to the tab that has opened it last. Two of them would undo what the other one has kept. */
+  private get mine(): boolean {
+    try { const open = localStorage.getItem(OPEN); return open === null || open === TOKEN; } catch { return true; }
+  }
+
+  private yield(): void {
+    if (this.lost || this.mine) return;
+    // The other tab is still loading, and reads what is written now. Someone who has slept through that has nothing to add.
+    const since = Date.now() - Number(localStorage.getItem(OPEN)?.split(' ')[0]);
+    if (since >= 0 && since < HANDOVER) this.save();
+    this.lost = true;
+    this.onAway();
   }
 
   /** Seconds since the last visit. */
@@ -56,10 +79,20 @@ export class Keepsake {
 
   write(): void {
     this.since = 0;
-    if (this.off || this.paused) return;
+    if (this.off) return;
+    if (!this.lost && !this.mine) this.yield();
+    if (!this.lost) this.save();
+  }
+
+  private save(): void {
+    if (this.paused) return;
     try { localStorage.setItem(KEY, JSON.stringify({ v: VERSION, ...this.now() })); } catch { /* private mode, or no space left: it lasts until the page closes */ }
   }
 }
+
+const TOKEN = `${Date.now()} ${Math.random().toString(36).slice(2)}`;
+/** Says to other tabs that the forest is open here now. Comes long before it is read, so that they can put away what they have. */
+export const claimForest = (): void => { try { localStorage.setItem(OPEN, TOKEN); } catch { /* nothing is kept, so there is nothing to share */ } };
 
 const read = (): Kept => {
   const empty = nothing();
@@ -68,7 +101,7 @@ const read = (): Kept => {
     if (!s || s.v !== VERSION) return empty;
     const trust = Number(s.young?.trust), next = Number(s.days?.next), strings = (v: unknown) => (Array.isArray(v) ? v.filter((f): f is string => typeof f === 'string').slice(0, 50) : []);
     return {
-      at: Number.isFinite(s.at) ? Math.min(Number(s.at), empty.at) : empty.at, sown: s.sown, guests: s.guests, seed: typeof s.seed === 'string' ? s.seed : null,
+      at: Number.isFinite(s.at) ? Math.min(Number(s.at), empty.at) : empty.at, sown: s.sown, guests: s.guests, seed: typeof s.seed === 'string' ? s.seed : null, trait: s.trait, gifts: s.gifts,
       young: { trust: Number.isFinite(trust) ? Math.min(1, Math.max(0, trust)) : 0 }, found: strings(s.found), tune: s.tune, song: s.song,
       days: { next: Number.isInteger(next) && next >= 0 && next < 1e6 ? next : 0, seen: strings(s.days?.seen) },
     };

@@ -1,8 +1,9 @@
 // What the player has planted: it sprouts, grows, joins the light and the animals of the forest, and can be taken back.
 import { CONFIG } from '../config.ts';
 import type { WaveTree } from '../rendering/lightWaves.ts';
-import { fullAge, fullScale, grown, refusal, type Refusal, type Soil, type Sown } from './growth.ts';
+import { fullAge, fullScale, grown, refusal, type Refusal, type Soil, type Sown, type Trait } from './growth.ts';
 import type { Flower, ForestPlan, Plant } from './forestPlan.ts';
+import type { Melody } from './melody.ts';
 import type { Standing } from './guests.ts';
 import type { PlantRow } from './plantField.ts';
 import type { Post } from './physics.ts';
@@ -109,6 +110,35 @@ export class Planting {
   }
 
   owns(plant: Plant): boolean { return this.find(plant) !== null; }
+
+  /** The one that somebody means who looks along `ahead`: close, and not far from the middle of the view. */
+  nearest(eye: Place, ahead: Place, within: number): Plant | null {
+    let best: Plant | null = null, least = Infinity;
+    for (const { plant: p } of this.all) {
+      const dx = p.x - eye.x, dy = p.y + Math.min(p.height * 0.6, 1.6) - eye.y, dz = p.z - eye.z, d = Math.hypot(dx, dy, dz) || 1, off = 1 - (dx * ahead.x + dy * ahead.y + dz * ahead.z) / d;
+      if (Math.hypot(dx, dz) < within && off < 0.5 && off + d * 0.08 < least) { least = off + d * 0.08; best = p; }
+    }
+    return best;
+  }
+
+  /** What makes a planted one this very plant, and the name of its kind. */
+  seedOf(plant: Plant): { kind: string; trait: Trait } | null {
+    const g = this.find(plant);
+    if (!g) return null;
+    const { kind, own, hue, melody, gift } = g.sown;
+    return { kind, trait: { own, hue, ...(melody && { melody }), ...(gift && { gift }) } };
+  }
+
+  /** Somebody has hummed a tune to it. */
+  teach(plant: Plant, melody: Melody): void {
+    const g = this.find(plant);
+    if (g) g.sown.melody = melody.length ? melody : undefined;
+  }
+
+  /** Those who know a tune, and are more than a sprout. */
+  get singers(): { plant: Plant; melody: Melody }[] {
+    return this.all.flatMap(({ plant, sown, tree, here }) => (sown.melody?.length && here === 1 && grown(sown.age, tree) > (tree ? 0.2 : 0.5) ? [{ plant, melody: sown.melody }] : []));
+  }
 
   /** While the hand stays on a plant of the player's own, it folds back into its seed. Returns the kind of that seed once it is done. */
   takeBack(plant: Plant, dt: number): string | null {

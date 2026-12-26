@@ -4,6 +4,7 @@ import type { World } from '../world/world.ts';
 import { caveDepth } from '../world/caveShape.ts';
 import type { DeepReach } from '../world/deepAnswers.ts';
 import type { Piece, Singer } from '../world/forestSong.ts';
+import type { Melody } from '../world/melody.ts';
 import { Cavern } from './cavern.ts';
 import { Creatures } from './creatures.ts';
 import { Depths } from './depths.ts';
@@ -104,6 +105,11 @@ export class Soundscape {
   /** The look goes up or down while the player hums. */
   lean(tone: Tone): void {
     if (this.engine) this.voice.lean(tone);
+  }
+
+  /** A plant or a seed hums the tune that it knows. What it returns lets it fall silent. */
+  recall(melody: Melody, at: Place, loud = 1): () => void {
+    return this.engine ? this.voice.recall(melody, at, loud) : () => {};
   }
 
   /** The song of the forest: the music steps back while somebody sings it. */

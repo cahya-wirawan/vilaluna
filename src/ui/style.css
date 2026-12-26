@@ -241,6 +241,39 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
 .veil.on { opacity: 1; transition: none; }
 .veil.on.slow { transition: opacity 0.45s ease; }
 
+/* A gift: the tune while it is hummed, then the link. */
+.welcome p.gift { margin: 14px 0 12px; padding: 11px 18px; border-left: 2px solid var(--amber); background: rgba(240, 180, 106, 0.13); color: var(--pearl); }
+.gift-card {
+  position: fixed;
+  right: clamp(14px, 2.4vw, 36px);
+  bottom: clamp(14px, 3.4vh, 36px);
+  width: min(420px, calc(100vw - 28px));
+  padding: 16px 20px 15px;
+  border-radius: 14px;
+  background: rgba(14, 32, 38, 0.82);
+  animation: said 0.5s ease;
+}
+.gift-card[hidden], .gift-card [hidden] { display: none; }
+.gift-card h2 { margin: 0; font: 400 25px / 1.15 var(--serif); }
+.gift-card .said { margin: 8px 0 0; font-size: 15px; line-height: 1.45; }
+.gift-card .score { display: block; width: 100%; height: auto; margin: 10px 0 2px; }
+.gift-card .score[hidden] { display: none; }
+.gift-card .score path { fill: var(--amber); opacity: 0.86; }
+.gift-card .score.sounding path { animation: heard var(--lasts) ease-out var(--at) backwards; }
+@keyframes heard { 0% { opacity: 0.3; } 20% { opacity: 1; fill: #fff3dc; } 100% { opacity: 0.86; } }
+.gift-card .keys-line { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 0; font-size: 14px; color: var(--haze); }
+.gift-card .keys-line:empty { margin: 0; }
+.gift-card kbd { display: inline-block; min-width: 29px; margin-right: 8px; padding: 4px 9px; border: 1px solid rgba(246, 236, 220, 0.4); border-radius: 7px; font: 13px / 1.3 var(--sans); text-align: center; color: var(--pearl); }
+.gift-card input { width: 100%; margin: 12px 0 0; padding: 9px 12px; border: 1px solid rgba(246, 236, 220, 0.28); border-radius: 8px; background: rgba(246, 236, 220, 0.07); color: var(--pearl); font: 14px var(--sans); text-overflow: ellipsis; }
+.gift-card input:focus-visible { outline: 2px solid var(--pearl); outline-offset: 2px; }
+.gift-card .actions { gap: 9px; margin-top: 11px; }
+.gift-card .actions button { padding: 8px 17px; font-size: 14.5px; }
+.gift-card .done { margin-left: auto; }
+.gift-card .small { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--haze); }
+.still .gift-card[data-stage='asks'], .still .gift-card[data-stage='hears'] { opacity: 1; }
+.photographing .gift-card { display: none; }
+.calm .gift-card, .calm .gift-card .score path { animation: none; }
+
 /* The guided walk. Its card stays in one corner, and the notes of the game move to the top. */
 .guide {
   position: fixed;
@@ -280,7 +313,7 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
 .guide .steer .take { margin-left: auto; }
 .guide .hint[hidden] { display: none; }
 .guide .hint { margin: 10px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--haze); }
-.guided .note { bottom: auto; top: clamp(18px, 4vh, 40px); }
+.guided .note, .note:has(~ .gift-card:not([hidden])) { bottom: auto; top: clamp(18px, 4vh, 40px); }
 .guided .stats { top: 14px; }
 .calm .guide .said.new { animation: none; }
 @keyframes said { from { opacity: 0; } to { opacity: 1; } }
