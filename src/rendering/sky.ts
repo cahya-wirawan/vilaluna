@@ -9,6 +9,7 @@ import { CONFIG } from '../config.ts';
 import { planetFrame } from '../world/planet.ts';
 import type { Atmosphere, Vec3 } from './atmosphere.ts';
 import type { FallingStars } from './fallingStars.ts';
+import { StormSky } from './stormSky.ts';
 import { reflectIn } from './reflection.ts';
 import { worldTime as time } from './worldTime.ts';
 import { hill } from './shared.ts';
@@ -27,11 +28,14 @@ export class Sky {
   private to!: PMREMNode;
   private readonly share = uniform(0);
   private readonly falling: FallingStars;
+  /** The clouds of a storm far away. */
+  readonly storm: StormSky;
 
   constructor(atmosphere: Atmosphere, noise: DataTexture, falling: FallingStars) {
     this.atmosphere = atmosphere;
     this.falling = falling;
     this.noise = noise;
+    this.storm = new StormSky(noise);
 
     const material = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
     material.colorNode = this.skyNode(true);
@@ -104,10 +108,11 @@ export class Sky {
       const veil = cover.mul(smoothstep(0.03, 0.3, dir.y)).mul(A.overcast.mul(0.36).add(C.opacity));
       const cloud = mix(A.horizon, mix(vec3(1, 0.95, 0.88), uniform(new Color(CONFIG.rain.nightClouds)) as unknown as Vec3, veiled), 0.55).mul(A.brightness).add(A.glow.mul(toSun.pow(5)).mul(0.9));
       colour.assign(mix(colour, cloud, veil));
+      if (withSun) colour.assign(this.storm.over(colour, dir, A.planetDirection as unknown as Vec3));
 
       // The disc shows through the rings, but not through the globe.
       if (withSun) colour.addAssign(A.glow.mul(smoothstep(0.99985, 0.99994, toSun)).mul(planet.a.oneMinus().mul(28)));
-      return colour;
+      return withSun ? A.overSky(colour, dir) : colour;
     })();
   }
 

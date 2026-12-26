@@ -11,10 +11,10 @@ export class SnailMesh {
   readonly crowd: Crowd;
   private readonly animals: readonly Snail[];
 
-  /** There is room for one more, which may come later. */
+  /** There is room for one more, which may come later, and for those that the rain brings. */
   constructor(animals: readonly Snail[], shading: AnimalShading) {
     this.animals = animals;
-    const S = CONFIG.wildlife.snails, material = createSnailMaterial(shading), near = S.lod * quality.lodScale, far = S.farthest * quality.lodScale, crowd = this.crowd = new Crowd('snails', animals.length + 1, [['iPlace', 4], ['iTurn', 4], ['iPose', 4], ['iLook', 4]]);
+    const S = CONFIG.wildlife.snails, material = createSnailMaterial(shading), near = S.lod * quality.lodScale, far = S.farthest * quality.lodScale, crowd = this.crowd = new Crowd('snails', animals.length + 1 + S.rain.count, [['iPlace', 4], ['iTurn', 4], ['iPose', 4], ['iLook', 4]]);
     crowd.add(snailGeometry(0), material, { shows: (s) => s.seen && s.distance < near });
     crowd.add(snailGeometry(1), material, { shows: (s) => s.seen && s.distance >= near && s.distance < far });
   }

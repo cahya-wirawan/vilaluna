@@ -9,12 +9,13 @@ import { recall, type Sown, type Trait } from '../world/growth.ts';
 import type { ForestSong } from '../world/forestSong.ts';
 import type { Tune } from '../world/stoneCircle.ts';
 import type { Guests } from '../world/guests.ts';
+import type { Weather } from '../world/weather.ts';
 import type { Wonders } from '../world/wonders.ts';
 import type { Game } from './guide.ts';
 
 interface Aside {
   at: number; sown: Sown[]; guests: Guests['kept']; seed: string | null; trait: Trait | null; gifts: Gifts['kept']; trust: number; found: string[]; tune: Tune | null; song: ForestSong['kept'];
-  hour: number; day: number; only: Wonders['only']; held: boolean; rain: number; wet: number; stats: boolean; lessons: () => void;
+  hour: number; day: number; only: Wonders['only']; sky: Weather['only']; held: boolean; rain: number; wet: number; stats: boolean; lessons: () => void;
   feet: { x: number; y: number; z: number }; look: { yaw: number; pitch: number }; aloft: boolean; /** Height of the eyes of someone who was in the water. */ dived: number | null;
 }
 
@@ -40,7 +41,7 @@ export class Shelter {
     this.journal.lend();
     this.aside = {
       at: performance.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, trust: young.trust, found: [...places.found], tune: cave.song.tune, song: singing.song.kept,
-      hour: clock.hour, day: clock.day, only: wonders.only, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
+      hour: clock.hour, day: clock.day, only: wonders.only, sky: weather.only, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
       feet: { ...player.body.position }, look: player.look, aloft: garden.aloft(player.body.position), dived: player.diving.state === 'under' ? player.diving.eye : null,
     };
     // Whoever is in the air comes back to the garden.
@@ -53,8 +54,8 @@ export class Shelter {
     cave.song.tune = null;
     singing.restore(null);
     young.renew(0, herd.all[0]);
-    // The guide shows rare days in a chapter of their own, and at no other time.
-    wonders.only = 'none';
+    // The guide shows rare days and the weather in chapters of their own, and at no other time.
+    wonders.only = weather.only = 'none';
   }
 
   /** `back`: also to the place and the hour at which the walk began. */
@@ -79,6 +80,7 @@ export class Shelter {
     clock.held = a.held;
     clock.day = a.day;
     wonders.only = a.only;
+    weather.only = a.sky;
     ui.toggleStats(a.stats);
     a.lessons();
     if (back) {

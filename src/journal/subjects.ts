@@ -5,6 +5,7 @@ import { quality } from '../core/quality.ts';
 import { Company } from '../wildlife/company.ts';
 import { reachOf } from '../wildlife/signs.ts';
 import { bellHeart } from '../world/deepPlan.ts';
+import { glowOf } from '../world/farStorm.ts';
 import type { World } from '../world/world.ts';
 import { PLANT_PAGES } from './pages.ts';
 import type { Around, Aloft, Scenery, Subject } from './sight.ts';
@@ -85,6 +86,11 @@ export class Subjects {
     }
     if (garden.within({ x: eye.x, y: eye.y - 1, z: eye.z })) around.push({ page: 'at-garden', weight: 0.4 });
     if (weather.rain > 0.4) around.push({ page: 'rain', weight: 0.45 });
+    if (weather.mist * (1 - weather.parted) > 0.45) around.push({ page: 'mist', weight: 0.5 });
+    if (weather.wind > 0.5) around.push({ page: 'wind', weight: 0.4 });
+    // The bow stands in the air, also in front of a wall that is some way off.
+    if (weather.bow > 0.4) for (let i = -2; i <= 2; i++) aloft.push({ page: 'rainbow', towards: atmosphere.onBow(i * 24), r: 0.2, least: 0, weight: W.rare, before: CONFIG.weather.bow.before });
+    for (const g of world.farStorm.glows) if (glowOf(g) > 0.25) aloft.push({ page: 'storm', towards: g, r: Math.max(0.2, g.wide), least: 0, weight: W.rare });
     const hidden = wonders.dark > 0.6;
     // The planet covers the sun then, and whoever turns the other way still sees what it does to the canyon.
     if (hidden) around.push({ page: 'eclipse', weight: 0.6 });

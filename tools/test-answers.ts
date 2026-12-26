@@ -82,7 +82,8 @@ for (const [way, speed] of [[rafts, CONFIG.player.walkSpeed], [[...rafts].revers
   let most = 0;
   for (let t = 0; t < 12; t += 0.1) {
     worldTime.value = 100 + t;
-    wind.update();
+    wind.update(0.1);
+    plain.update(0.1);
     places.forEach((d, i) => { const now = wind.gustAt(110 + d, 0), more = now - plain.gustAt(110 + d, 0); most = Math.max(most, now); if (more > peaks[i].more + 1e-3) peaks[i] = { more, t }; });
   }
   check(peaks.every((p, i) => p.more > 0.3 && Math.abs(p.t - places[i] / A.wind.speed) < 1), `a called gust arrives after ${peaks.map((p) => p.t.toFixed(1)).join(', ')} s at ${places.join(', ')} m, and adds ${peaks.map((p) => p.more.toFixed(2)).join(', ')}`);
@@ -94,6 +95,7 @@ for (const [way, speed] of [[rafts, CONFIG.player.walkSpeed], [[...rafts].revers
   let turns = 0, day = 0, dark = 0;
   for (let t = 0; t < 120; t += 0.1) {
     worldTime.value = from + t;
+    plain.update(0.1);
     for (const s of spots) {
       const now = plain.gustAt(s.x, s.z), step = now - s.last;
       if (Math.abs(step) > 0.01 && Math.sign(step) !== s.way) { turns++; s.way = Math.sign(step); }

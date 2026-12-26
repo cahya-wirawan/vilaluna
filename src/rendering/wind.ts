@@ -1,6 +1,6 @@
 import type { DataTexture, Node } from 'three/webgpu';
 import { Vector2, Vector4 } from 'three/webgpu';
-import { float, Fn, max, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { dot, float, Fn, If, max, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import { worldTime as time } from './worldTime.ts';
 import { each, hill, sharedArray, sharedCount, upTo } from './shared.ts';
@@ -8,7 +8,7 @@ import { each, hill, sharedArray, sharedCount, upTo } from './shared.ts';
 type Vec2 = Node<'vec2'>;
 type Vec3 = Node<'vec3'>;
 type Float = Node<'float'>;
-const W = CONFIG.forest.wind, C = CONFIG.answers.wind, CALLS = 2;
+const W = CONFIG.forest.wind, C = CONFIG.answers.wind, S = CONFIG.weather.wind, CALLS = 2;
 
 /** Reads one channel of a square tiling texture at a mip level, blended between texels, just as a shader does. 0..1. */
 const softened = (map: DataTexture, channel: number, level: number): ((u: number, v: number) => number) => {
@@ -32,6 +32,12 @@ const softened = (map: DataTexture, channel: number, level: number): ((u: number
  */
 export class Wind {
   readonly strength = uniform(W.strength);
+  /** What the breeze has on a usual day. People who like it calm have less of it. */
+  usual = W.strength;
+  /** How hard the wind with the seeds blows, 0..1. */
+  readonly blow = uniform(0);
+  /** Metres that the gusts have travelled so far. */
+  readonly travelled = uniform(0);
   /** 0 by day, 1 at night. The breeze drops after dark. */
   readonly night = uniform(0);
   private readonly hush = this.night.mul(W.atNight - 1).add(1) as unknown as Float;
@@ -61,18 +67,27 @@ export class Wind {
     this.update();
   }
 
-  update(): void {
+  /** `blow`: how much of the wind with the seeds there is. */
+  update(dt = 0, blow = this.blow.value): void {
+    this.blow.value = blow;
+    this.strength.value = this.usual * (1 + S.stronger * blow);
+    this.travelled.value += dt * W.gustSpeed * (1 + S.faster * blow);
     this.called.value = upTo(this.calls, (c) => time.value - c.z < C.reach / C.speed + C.seconds * 2);
   }
 
   /** 0 in still air, 1 in the heart of a gust. For use in vertex shaders. */
   gust(xz: Vec2): Float {
-    const drift = this.direction.mul(time.mul(W.gustSpeed / W.gustMetres));
+    const drift = this.direction.mul(this.travelled.div(W.gustMetres)), blow = this.blow;
     const wide = texture(this.noise, xz.div(W.gustMetres).sub(drift)).level(float(W.gustSoftness[0])).r;
     const fine = texture(this.noise, xz.div(W.gustMetres * 0.31).sub(drift.mul(2.2))).level(float(W.gustSoftness[1])).g;
-    const own = smoothstep(0.34, 0.74, wide.mul(0.68).add(fine.mul(0.32)));
+    const own = smoothstep(blow.mul(-0.12).add(0.34), blow.mul(-0.08).add(0.74), wide.mul(0.68).add(fine.mul(0.32)));
     return Fn(() => {
       const sum = own.mul(this.hush).toVar();
+      // The wind with the seeds rolls over the meadows in long waves, with fronts that are never quite straight.
+      If(blow.greaterThan(0.001), () => {
+        const along = dot(xz, this.direction).sub(this.travelled.mul(1.25)).div(S.wave.metres).add(wide.mul(S.wave.uneven));
+        sum.addAssign(smoothstep(-0.1, 1, sin(along.mul(6.283))).mul(blow).mul(S.wave.strength));
+      });
       each(this.called, (i) => {
         const c = this.callNodes.element(i) as unknown as Node<'vec4'>, d = xz.sub(c.xy).length().toVar(), late = time.sub(c.z).sub(d.div(C.speed)).toVar();
         sum.addAssign(late.lessThan(0).select(hill(late.div(0.5)), hill(late.div(C.seconds * 0.6))).mul(smoothstep(C.reach, C.reach * 0.4, d)).mul(c.w));
@@ -83,10 +98,10 @@ export class Wind {
 
   /** The same gust, worked out on the CPU, so that you hear the breeze you see. */
   gustAt(x: number, z: number): number {
-    const d = this.direction.value, t = time.value * (W.gustSpeed / W.gustMetres), k = W.gustMetres * 0.31;
+    const d = this.direction.value, gone = this.travelled.value, t = gone / W.gustMetres, k = W.gustMetres * 0.31, blow = this.blow.value, step = (a: number, b: number, v: number) => { const s = Math.min(1, Math.max(0, (v - a) / (b - a))); return s * s * (3 - 2 * s); };
     const wide = this.wide(x / W.gustMetres - d.x * t, z / W.gustMetres - d.y * t), fine = this.fine(x / k - d.x * t * 2.2, z / k - d.y * t * 2.2);
-    const s = Math.min(1, Math.max(0, (wide * 0.68 + fine * 0.32 - 0.34) / 0.4));
-    let sum = s * s * (3 - 2 * s) * (1 + (W.atNight - 1) * this.night.value);
+    let sum = step(0.34 - 0.12 * blow, 0.74 - 0.08 * blow, wide * 0.68 + fine * 0.32) * (1 + (W.atNight - 1) * this.night.value);
+    if (blow > 0.001) sum += step(-0.1, 1, Math.sin(((x * d.x + z * d.y - gone * 1.25) / S.wave.metres + wide * S.wave.uneven) * 6.283)) * blow * S.wave.strength;
     if (this.called.value) for (const c of this.calls) {
       const d = Math.hypot(x - c.x, z - c.y), late = time.value - c.z - d / C.speed, far = Math.min(1, Math.max(0, (C.reach - d) / (C.reach * 0.6)));
       sum += Math.exp(-((late / (late < 0 ? 0.5 : C.seconds * 0.6)) ** 2)) * far * far * (3 - 2 * far) * c.w;

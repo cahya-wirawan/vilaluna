@@ -11,7 +11,7 @@ const number = (name: string): number | undefined => {
   return Number.isFinite(v) ? v : undefined;
 };
 
-/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one) */
+/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one)  ?weather=mist|wind|storm (always that, while the hour allows it) */
 export const flags = {
   webgl: params.has('webgl'),
   bench: params.has('bench'),
@@ -24,6 +24,8 @@ export const flags = {
   tour: params.get('tour'),
   /** Every day, or every night, is this rare one. */
   wonder: params.get('wonder'),
+  /** Every day, or every night, brings this: mist, wind or storm. */
+  weather: params.get('weather'),
   tag: params.get('tag') ?? '',
 };
 

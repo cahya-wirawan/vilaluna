@@ -40,6 +40,7 @@ import type { Guest } from './world/guests.ts';
 import { World } from './world/world.ts';
 import { isWonder, type Wonder } from './world/wonders.ts';
 import { recallTune } from './world/caveSong.ts';
+import { isSight, isSky, type Sight } from './world/weather.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const root = document.querySelector<HTMLElement>('#ui')!;
@@ -59,9 +60,9 @@ const start = async (): Promise<void> => {
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
-  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, cave, stones, wonders } = world, { young, company } = world.wildlife;
+  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, cave, stones, wonders, weather } = world, { young, company } = world.wildlife;
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen] } })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust }, found: [...places.found], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen] } })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
   for (const sown of recall(keepsake.first.sown, planting.kinds, keepsake.away)) planting.plant(sown);
   /** Those who have come, or have built a nest, while nobody was there. */
   let news = guests.restore(keepsake.first.guests, keepsake.away);
@@ -70,7 +71,7 @@ const start = async (): Promise<void> => {
   cave.song.tune = recallTune(keepsake.first.tune);
   singing.restore(keepsake.first.song);
   world.clock.day = keepsake.first.days.next;
-  for (const kind of keepsake.first.days.seen) if (isWonder(kind)) wonders.seen.add(kind);
+  for (const kind of keepsake.first.days.seen) if (isWonder(kind)) wonders.seen.add(kind); else if (isSight(kind)) weather.seen.add(kind);
   wonders.only = isWonder(flags.wonder) ? flags.wonder : flags.bench ? 'none' : null;
   if (keepsake.first.seed && planting.kinds.some((k) => k.name === keepsake.first.seed)) touching.carry(keepsake.first.seed, undefined, recallTrait(keepsake.first.trait));
   gifts.restore(keepsake.first.gifts);
@@ -129,7 +130,7 @@ const start = async (): Promise<void> => {
   const photo = new PhotoMode({ camera, world, canvas, root, body: player.body });
   // The field journal: pictures from photo mode, each on a page of its own. What the player has found already has a title there.
   const journal = new Journal(new Store(flags.bench || flags.fresh)), fieldwork = new Fieldwork({ world, renderer, camera, photo, journal, body: player.body });
-  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page))), new Songbook(singing, keyOf));
+  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new Songbook(singing, keyOf));
   root.append(book.element);
   void journal.load();
   let sinceStats = 0, hurry = 0, rescues = 0, fov = camera.fov, exporting = false;
@@ -164,7 +165,7 @@ const start = async (): Promise<void> => {
     ui.note(clock.held ? `Holding this time: ${clock.name}` : 'Time moves on');
   }));
   input.on('rain', playing(() => {
-    const on = world.weather.toggle();
+    const on = weather.toggle();
     if (!guide.active) settings.change((v) => { v.weather = 'natural'; });
     ui.note(on ? 'Clouds are drawing in' : 'The rain moves on');
   }));
@@ -300,6 +301,8 @@ const start = async (): Promise<void> => {
       lightRings.begin(at, world.colourAt(at, 0.1), CONFIG.rings.hum.reach, CONFIG.rings.hum.strength);
     }
     world.wildlife.listen(hushed);
+    // Mist draws back from a voice.
+    weather.part();
   };
   humming.onEnd = () => sound.hum(false);
   // The guide has words of its own for it.
@@ -380,12 +383,21 @@ const start = async (): Promise<void> => {
   const RARE: Record<Wonder, string> = { eclipse: 'The planet hides the sun. For the forest it is night', stars: 'Stars are falling. Look up', bloom: 'Tonight every flower opens' };
   wonders.onBegin = (kind) => { if (kind === 'eclipse') sound.eclipse(false); };
   wonders.onEnd = (kind) => { if (kind === 'eclipse') sound.eclipse(true); };
+  /** The same for the weather, which comes much more often. */
+  const SKY: Record<Sight, string> = { mist: 'Mist fills the canyon. Hum, and it draws back from you', wind: 'A warm wind brings seeds from all over the canyon', storm: 'Far away there is a storm. Here it stays dry', rainbow: 'The rain has left a rainbow behind' };
+  weather.onBegin = (what) => { if (what === 'rainbow' && world.night < 0.5 && !cave.inside && !world.deep.inside) sound.rainbow(); };
+  // Its thunder takes a while to get here. Now and then the forest answers it with light.
+  world.farStorm.onThunder = (from) => sound.thunder(from, from.strength);
+  world.farStorm.onAnswer = (from) => {
+    const { x, z } = player.body.position, far = CONFIG.weather.storm.from;
+    if (world.night > 0.5) world.waves.begin({ x: x + from.x * far, z: z + from.z * far }, undefined, 0.7);
+  };
   /** Not while a menu is open or a picture is taken, and not to someone in the cave or in the deep, who can't see any of it. */
   const tell = () => {
-    const { now, seen } = wonders;
-    if (!now || seen.has(now) || guide.active || mode !== 'play' || cave.inside || world.deep.inside) return;
-    ui.note(RARE[now], 5);
-    seen.add(now);
+    if (guide.active || mode !== 'play' || cave.inside || world.deep.inside) return;
+    if (wonders.now && !wonders.seen.has(wonders.now)) { ui.note(RARE[wonders.now], 5); wonders.seen.add(wonders.now); }
+    else if (weather.now && !weather.seen.has(weather.now)) { ui.note(SKY[weather.now], 5); weather.seen.add(weather.now); }
+    else return;
     keepsake.write();
   };
   world.falling.onFall = (from, to, seconds, great) => {
@@ -476,6 +488,7 @@ const start = async (): Promise<void> => {
     cave.song.tune = null;
     singing.restore(null);
     wonders.seen.clear();
+    weather.seen.clear();
     keepsake.write();
     void journal.clear();
   };
@@ -515,12 +528,12 @@ const start = async (): Promise<void> => {
   input.on('qualityHigh', () => changeQuality('high', clock));
   settings.watch((v) => {
     sound.volume(v.volume);
-    world.weather.mode = flags.bench ? (flags.rain ? 'rain' : 'dry') : flags.rain ? 'rain' : v.weather;
-    world.wind.strength.value = CONFIG.forest.wind.strength * (v.reducedMotion ? 0.4 : 1);
+    weather.mode = flags.rain ? 'rain' : isSky(flags.weather) ? flags.weather : flags.bench ? 'dry' : v.weather;
+    world.wind.usual = CONFIG.forest.wind.strength * (v.reducedMotion ? 0.4 : 1);
     if (!flags.bench) resolution.enabled = v.dynamicResolution;
     if (!v.dynamicResolution && resolution.scale < 1) { resolution.scale = 1; resize(); }
   });
-  if (flags.rain) world.weather.rain = world.weather.wet = 1;
+  if (flags.rain) weather.rain = weather.wet = 1;
   if (flags.stats) ui.toggleStats(true);
   if (bench) ui.hideWelcome();
   else ui.showWelcome(false);

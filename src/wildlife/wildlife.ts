@@ -66,7 +66,7 @@ export class Wildlife {
     this.group.add(this.grazers.group, this.moths.mesh, this.fish.mesh, this.newcomers.group, this.company.group);
   }
 
-  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, presence: Presence, night: number, dt: number): void {
+  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, presence: Presence, night: number, dt: number, wet = 0): void {
     const v = Object.assign(this.visitor, presence);
     this.calm.update(dt, v.speed, v.sitting);
     v.calm = this.calm.value;
@@ -83,7 +83,7 @@ export class Wildlife {
     this.moths.update(dt, night, v.level === 'below' ? passer : v);
     this.moths.cull(camera, frustum, mirror);
     this.grazers.update(camera, frustum, mirror);
-    this.newcomers.update(camera, frustum, mirror, passer, above, night, dt);
+    this.newcomers.update(camera, frustum, mirror, passer, above, night, dt, wet);
     this.company.update(camera, frustum, passer, above, night, dt);
   }
 

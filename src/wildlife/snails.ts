@@ -32,6 +32,8 @@ export class Snail {
   readonly look = { x: 0, z: 0 };
   onSound: (what: SnailSound) => void = () => {};
   private readonly range: Range;
+  /** The ground it creeps over. */
+  get ground(): Range { return this.range; }
   private readonly rnd: () => number;
   private wait: number;
   private bend = 0;
@@ -57,11 +59,12 @@ export class Snail {
     this.wait = S.hideSeconds[0] + this.rnd() * (S.hideSeconds[1] - S.hideSeconds[0]);
   }
 
-  update(dt: number, visitor: Visitor, night: number): void {
+  /** `wet`: how wet everything is. They love it. */
+  update(dt: number, visitor: Visitor, night: number, wet = 0): void {
     const away = Math.hypot(visitor.x - this.x, visitor.y - this.y, visitor.z - this.z), near = away < 12;
-    const scared = near && ((visitor.speed > CONFIG.wildlife.calm.rushAbove && away < S.shyWithin) || (visitor.speed > 0.3 && away < S.tooClose + this.size * 0.5));
+    const scared = near && ((visitor.speed > CONFIG.wildlife.calm.rushAbove && away < S.shyWithin * (1 - 0.4 * wet)) || (visitor.speed > 0.3 && away < S.tooClose + this.size * 0.5));
     if (scared) this.hide('hide');
-    this.wait -= dt;
+    this.wait -= dt * (this.mood === 'creep' ? 1 : 1 + 1.5 * wet);
     if (this.mood === 'hide') {
       if (this.wait < 0) { this.mood = 'rest'; this.wait = 2.5 + this.rnd() * 3; this.onSound('peek'); }
     } else if (this.wait < 0) {
@@ -71,9 +74,9 @@ export class Snail {
     }
     this.tuck.follow(this.mood === 'hide' ? 1 : 0, this.mood === 'hide' ? 0.32 : 2.6, dt);
     this.flash = Math.max(0, this.flash - dt / 2.2);
-    this.lit += ((this.mood === 'hide' ? 0.5 : 1) - this.lit) * soon(dt, 0.8);
+    this.lit += ((this.mood === 'hide' ? 0.5 : 1 + 0.5 * wet) - this.lit) * soon(dt, 0.8);
     this.since += dt;
-    if (this.mood === 'creep' && this.tuck.value < 0.05) this.creep(dt);
+    if (this.mood === 'creep' && this.tuck.value < 0.05) this.creep(dt, 1 + (S.rain.livelier - 1) * wet);
     if (!near) { this.look.x *= 0.98; this.look.z *= 0.98; }
     else {
       // Eyes on whoever comes close.
@@ -93,8 +96,8 @@ export class Snail {
   private get least(): number { return Math.max(S.climb[0], (this.trunk?.low ?? 0) + 0.12); }
   private get most(): number { return Math.max(S.climb[1], this.least + 0.35); }
 
-  private creep(dt: number): void {
-    const step = S.speed * dt * (0.75 + 0.25 * Math.sin(this.way * 60)) * (this.size / S.size[1]) ** 0.5;
+  private creep(dt: number, pace: number): void {
+    const step = S.speed * pace * dt * (0.75 + 0.25 * Math.sin(this.way * 60)) * (this.size / S.size[1]) ** 0.5;
     this.way += step;
     if (this.trunk) {
       this.yaw = clamp(this.yaw + this.bend * dt * 0.4, -2.9, 2.9);
@@ -161,5 +164,5 @@ export class Snails {
   }
 
   /** `above`: the same visitor for those who live on the floating rock. */
-  update(dt: number, visitor: Visitor, night: number, above = visitor): void { for (const s of this.all) s.update(dt, s.aloft ? above : visitor, night); }
+  update(dt: number, visitor: Visitor, night: number, above = visitor, wet = 0): void { for (const s of this.all) s.update(dt, s.aloft ? above : visitor, night, wet); }
 }

@@ -11,9 +11,9 @@ type Vec4 = Node<'vec4'>;
 const S = CONFIG.touch.seeds, P = CONFIG.planting, MOST = S.most;
 
 type Place = { x: number; y: number; z: number };
-export interface Seed extends Place { /** It is the seed of one certain plant, which must not get lost. */ dear?: Heirloom; /** The plant that it would grow into. */ kind: string | null; colour: Color; lift: number; vx: number; vy: number; vz: number; age: number; life: number; phase: number; size: number; bright: boolean; /** Thrown, or lying on the ground. The wind doesn't take it. */ heavy: boolean }
+export interface Seed extends Place { /** It is the seed of one certain plant, which must not get lost. */ dear?: Heirloom; /** The plant that it would grow into. */ kind: string | null; colour: Color; lift: number; /** It sails over the ground at this height, with the wind that has brought it. 0: it sinks. */ skims?: number; vx: number; vy: number; vz: number; age: number; life: number; phase: number; size: number; bright: boolean; /** Thrown, or lying on the ground. The wind doesn't take it. */ heavy: boolean }
 /** `kind`: what would grow from them. `colour`: their light at night. `rising`: they climb slowly into the sky instead of sinking. `large`: the seed of a tree. */
-export interface Release { kind?: string | null; colour?: Color; rising?: boolean; large?: boolean }
+export interface Release { kind?: string | null; colour?: Color; rising?: boolean; large?: boolean; /** The wind has brought it from somewhere else. */ adrift?: boolean }
 /** What seeds need to know about the place they drift through. */
 export interface Air { height(x: number, z: number): number; gust(x: number, z: number): number; direction: { x: number; y: number }; strength: number }
 
@@ -70,15 +70,15 @@ export class Seeds {
   }
 
   /** Lets `count` seeds go from one place. The oldest make room if there are too many. */
-  release(at: Place, count: number, { kind = null, colour, rising = false, large = false }: Release = {}): void {
+  release(at: Place, count: number, { kind = null, colour, rising = false, large = false, adrift = false }: Release = {}): void {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * 6.283, out = large ? 0.12 : (rising ? 0.4 : 0.15) + 0.5 * Math.random();
       this.room();
       this.all.push({
-        kind, heavy: false, bright: rising || large,
-        colour: colour ?? (Math.random() > 0.7 ? this.warm : this.plain), lift: rising ? S.lift * (0.6 + 0.8 * Math.random()) : large ? 0.035 : 0,
-        x: at.x + Math.cos(a) * 0.07, y: at.y + 0.04 * Math.random(), z: at.z + Math.sin(a) * 0.07, vx: Math.cos(a) * out, vy: large ? 0.25 : 0.5 + 0.9 * Math.random(), vz: Math.sin(a) * out,
-        age: large ? 0 : -0.5 * Math.random(), life: (S.seconds[0] + (S.seconds[1] - S.seconds[0]) * Math.random()) * (large ? 1.6 : 1), phase: Math.random() * 6.283, size: large ? S.treeSize : S.size * (rising ? 1.9 : 1) * (0.7 + 0.6 * Math.random()),
+        kind, heavy: false, bright: rising || large || adrift,
+        colour: colour ?? (Math.random() > 0.7 ? this.warm : this.plain), lift: rising ? S.lift * (0.6 + 0.8 * Math.random()) : large ? 0.035 : 0, skims: adrift ? S.skim[0] + (S.skim[1] - S.skim[0]) * Math.random() : 0,
+        x: at.x + Math.cos(a) * 0.07, y: at.y + 0.04 * Math.random(), z: at.z + Math.sin(a) * 0.07, vx: Math.cos(a) * out, vy: adrift ? 0.1 * Math.random() : large ? 0.25 : 0.5 + 0.9 * Math.random(), vz: Math.sin(a) * out,
+        age: large ? 0 : -0.5 * Math.random(), life: (S.seconds[0] + (S.seconds[1] - S.seconds[0]) * Math.random()) * (large ? 1.6 : 1), phase: Math.random() * 6.283, size: large ? S.treeSize : S.size * (adrift ? 2.6 : rising ? 1.9 : 1) * (0.7 + 0.6 * Math.random()),
       });
     }
   }
@@ -187,16 +187,18 @@ export class Seeds {
       if (s.age < 0 || s.heavy) continue;
       const g = air.gust(s.x, s.z), t = s.age, ground = air.height(s.x, s.z), low = Math.max(0, 1 - (s.y - ground) / 0.6);
       // They follow the wind, each with little turns of its own; thrown up at first, then sinking slowly.
-      const wx = air.direction.x * (0.22 + 1.1 * g) * air.strength + Math.sin(t * 1.1 + s.phase) * 0.16, wz = air.direction.y * (0.22 + 1.1 * g) * air.strength + Math.cos(t * 0.9 + s.phase * 1.7) * 0.16;
+      // Around somebody who stands in its way the wind is weaker, and a hand can follow what it carries.
+      const lee = s.skims && eye ? Math.min(1, Math.max(0, (4.2 - Math.hypot(s.x - eye.position.x, s.z - eye.position.z)) / 2.6)) : 0, pace = (0.22 + 1.1 * g) * air.strength * (s.skims ? S.pace * (1 - S.lee * lee) : 1), wx = air.direction.x * pace + Math.sin(t * 1.1 + s.phase) * 0.16, wz = air.direction.y * pace + Math.cos(t * 0.9 + s.phase * 1.7) * 0.16;
       const wy = 0.34 * Math.exp(-t / 3.5) - 0.045 + s.lift + Math.sin(t * 0.8 + s.phase * 2.3) * 0.07 + g * 0.1 + low * 0.16, k = 1 - Math.exp(-dt / 0.55);
-      s.vx += (wx - s.vx) * k; s.vy += (wy - s.vy) * k; s.vz += (wz - s.vz) * k;
+      const vy = s.skims ? Math.max(-0.6, Math.min(0.6, (ground + s.skims * (1 + 0.25 * Math.sin(t * 0.55 + s.phase)) - s.y) * 0.8)) + Math.sin(t * 1.7 + s.phase * 2.3) * 0.06 : wy;
+      s.vx += (wx - s.vx) * k; s.vy += (vy - s.vy) * k; s.vz += (wz - s.vz) * k;
       s.x += s.vx * dt; s.y = Math.max(ground + 0.05, s.y + s.vy * dt); s.z += s.vz * dt;
     }
     for (let i = all.length - 1; i >= 0; i--) if (all[i].age > all[i].life) { const [{ dear }] = all.splice(i, 1); if (dear) this.onFade(dear); }
     all.forEach((s, i) => {
       const seen = Math.min(1, Math.max(0, s.age / 0.4)) * Math.min(1, (s.life - s.age) / (s.heavy ? 0.8 : 3));
       this.at.setXYZW(i, s.x, s.y, s.z, seen);
-      this.look.setXYZW(i, s.phase, s.size, s.bright ? 1 : 0, s.heavy ? 1 : 0);
+      this.look.setXYZW(i, s.phase, s.size, s.skims ? 2 : s.bright ? 1 : 0, s.heavy ? 1 : 0);
       this.tint.setXYZ(i, s.colour.r, s.colour.g, s.colour.b);
     });
     if (holds) {

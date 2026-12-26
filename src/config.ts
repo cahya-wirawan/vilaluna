@@ -824,6 +824,8 @@ export const CONFIG = {
     song: { grazers: 0.27, young: 0.1, striders: 0.17, ray: 0.2, found: 0.05, tree: 0.12, chord: 0.05, hush: 0.22 },
     /** Rare days and nights: one note of a falling star, the chords, and the strings when the sun comes back. */
     wonders: { star: 0.028, swell: 0.045, light: 0.085 },
+    /** Thunder far away, and the strings and the chord of a rainbow. In thick mist highs begin to fade at so many hertz, and there is more echo. */
+    weather: { thunder: 0.5, bow: 0.06, swell: 0.032, mist: { highs: 8200, echo: 0.3 } },
     /** The hidden cave: how long and how loud its echo is, how much of the outside is left deep inside, drops and crystals. */
     cave: { echo: 1.5, seconds: 5.5, outside: 0.1, music: 0.4, drop: 0.12, air: 0.05, crystal: 0.13 },
     /** Below the surface: where the sounds of the world above, the music and voices lose their highs in hertz, and what is left of the first two. `echo`: near the surface and far down. The rest is how loud things are. */
@@ -981,6 +983,8 @@ export const CONFIG = {
     bloom: 0.2,
     /** `lift`: metres per second at which the seeds of a drift-globe rise. */
     seeds: { most: 220, lift: 0.42, perFlower: 24, seconds: [11, 18], size: 0.024, glow: 1.7,
+      /** Those that the warm wind brings: metres above the ground, their share of the speed of the wind, and how much slower they are close to the visitor. */
+      skim: [0.6, 2], pace: 0.6, lee: 0.58,
       /** The one seed that a touched tree lets go: larger, brighter, and slower to sink. */
       treeSize: 0.05 },
     /** Animals: how calm the player must be for a grazer to lean in, and how long fish stay curious about rings in the water. */
@@ -988,6 +992,80 @@ export const CONFIG = {
     /** Metres by which its head comes closer than it would otherwise. */
     lean: 0.45,
     lureSeconds: 20,
+  },
+  /**
+   * Weather that a day brings by itself, besides the showers. Each kind comes once in three days and keeps away from the rare
+   * ones. The numbers of `hours` are where it begins, where it is all there, where it begins to go, and where it is gone.
+   */
+  weather: {
+    /** What the first six days of a new visitor bring. A night belongs to the day before it. */
+    first: [['wind'], ['mist', 'storm'], [], ['wind'], ['mist'], ['storm']] as ('mist' | 'wind' | 'storm')[][],
+    /** Mist that fills the canyon in the morning, until only crowns and floating rocks look out of it. Visits begin while it lifts. */
+    mist: {
+      hours: [4.3, 5.8, 8.3, 11.4],
+      /** Seconds it takes at least to come or to go. */
+      seconds: 9,
+      /** Density per metre at the height of the feet, metres over which it thins out, and how many metres it climbs while it lifts. */
+      density: 0.025, falloff: 7.5, climb: 9,
+      /** How much further it reaches up, and how much thinner it is, by the time it is gone. */
+      wider: 1.5,
+      /** It follows the ground below the visitor, in so many seconds. */
+      follow: 7,
+      /** Banks of it: metres from one to the next, how fast they drift, and how much thicker and thinner they are. */
+      bank: 74, drift: 1.1, uneven: 1.1,
+      /** Its own colour, and how much of that it has. The rest it takes from the sky. */
+      colour: '#d6f0e8', own: 0.84,
+      /** Share of the sun that it takes, how much more ground mist there is, and how much brighter sunbeams stand in it. */
+      sun: 0.42, ground: 0.9, beams: 1.3,
+      /** A hum makes it draw back: metres, and seconds to open, to stay open and to close. */
+      part: { metres: 36, open: 3, stay: 13, close: 11 },
+    },
+    /** A warm wind on some afternoons. It brings seeds from everywhere. */
+    wind: {
+      hours: [12.9, 13.7, 16.9, 17.8],
+      seconds: 6,
+      /** How much stronger the breeze is and how much faster gusts travel. At night it is mostly gone. */
+      stronger: 0.5, faster: 1, atNight: 0.25,
+      /** Long waves that roll over the meadows: metres from one to the next, and how strong they are. */
+      wave: { metres: 30, strength: 0.6, /** How far their fronts are from straight, in waves. More than this, and plants jerk as one passes. */ uneven: 0.3, /** How much brighter grass is where one bends it. */ sheen: 0.4 },
+      /** Seeds that can be caught: how many per second, how far upwind, to the side and up they set out, and the share that comes from another region. */
+      seeds: { rate: 4.6, ahead: [2.5, 12], aside: 6.5, high: [0.6, 2.2], foreign: 0.4 },
+      /** Tiny down in the air: how many, the box that they fill, their size, and their speed as a multiple of the wind. */
+      down: { count: 260, box: [30, 7], size: 0.013, pace: 1.35 },
+    },
+    /** A storm far away, on some nights. Light swells inside its clouds and fades again, never faster than a breath. */
+    storm: {
+      hours: [20.6, 21.9, 25.7, 26.9],
+      seconds: 10,
+      /** Seconds from one light to the next, and how long each one takes to swell and to fade. */
+      every: [7, 15], swell: [0.9, 1.6], fade: [2.2, 3.4],
+      /** Most of them are within so many degrees of where one looks. Their height and size in degrees. */
+      asideDeg: 48, heightDeg: [3, 11], wideDeg: [8, 15],
+      /** How high the clouds stand over the horizon, as sines: the lowest gaps and the tallest towers. In front of the planet they stay lower, by this share. */
+      top: [0.15, 0.47], shy: 0.6,
+      cloud: '#161d3d', rim: '#7d8fd0', edge: 0.3, light: '#c3bdff', glow: 1.05,
+      /** What one light does to the air in front of it, and to the light of the sky. */
+      air: 0.075, sky: 0.12,
+      /** How much of the sky above the canyon its clouds cover, compared with rain. */
+      over: 0.35,
+      /** Kilometres to the storm, for the time that the thunder takes. Every so many of them the trees answer. */
+      away: [1.1, 2.2], answer: 2,
+      /** Their light sets out so many metres toward the storm. */
+      from: 70,
+    },
+    /** What is left in the air after a shower. */
+    bow: {
+      seconds: 65,
+      /** Degrees from the point opposite the sun, how wide it is, and where the second, fainter one stands. */
+      radiusDeg: 42, wideDeg: 4.6, second: { radiusDeg: 52, wideDeg: 6, strength: 0.3 },
+      /** The sun never pushes it lower than this, so that the top of it can always be seen. */
+      lowestDeg: -26,
+      strength: 0.32, atNight: 0.8, inside: 0.04,
+      /** Metres of air that it takes for the bow to show in front of something. */
+      air: 55,
+      /** For the journal: rock that is closer than this hides it. */
+      before: 24,
+    },
   },
   rain: {
     /** Seconds without rain and with rain, when the weather is left to itself. */
@@ -1394,6 +1472,8 @@ export const CONFIG = {
       shyWithin: 2.8,
       tooClose: 0.34,
       hideSeconds: [3.2, 6.5],
+      /** While it is wet they rest less, creep faster and are less shy, and up to `count` of them come out wherever the visitor walks: from this wetness on, at `near` to `far` metres. Further than `hidden` nobody sees one come, nor behind their back (a cosine). */
+      rain: { livelier: 1.7, count: 6, from: 0.22, near: 3, far: 12, hidden: 24, behind: 0.15 },
       /** Light they leave on the ground: size in metres and strength. */
       trail: { radius: 0.24, strength: 0.42 },
       lod: 11,

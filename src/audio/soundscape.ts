@@ -14,6 +14,7 @@ import { Music, type Setting } from './music.ts';
 import { Nature } from './nature.ts';
 import { Singers } from './singers.ts';
 import { Voice, type Tone, type Touched } from './voice.ts';
+import { WeatherSounds } from './weather.ts';
 import { WonderSounds } from './wonders.ts';
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -33,6 +34,7 @@ export class Soundscape {
   private cavern!: Cavern;
   private depths!: Depths;
   private wonders!: WonderSounds;
+  private weather!: WeatherSounds;
   private singers: Singers | null = null;
   /** Pieces of the song of the forest that the player has sung. */
   known: () => readonly Piece[] = () => [];
@@ -71,6 +73,7 @@ export class Soundscape {
     deep.lanterns.onBeat = () => { const near = [...deep.lanterns.all].sort((a, b) => Math.hypot(a.x - this.ears.x, a.z - this.ears.z) - Math.hypot(b.x - this.ears.x, b.z - this.ears.z))[0]; this.depths.beat(near, deep.lanterns.together); };
     deep.whale.onSing = (seconds, why) => this.depths.song(seconds, why, () => deep.whale);
     this.wonders = new WonderSounds(e, harmony);
+    this.weather = new WeatherSounds(e, harmony);
     world.openNight.onOpen = (flower) => this.voice.flower(flower, 0.05, Math.floor(flower.individual * 8));
     world.cave.onSing = (at, voice, strength) => this.cavern.sing(at, voice, strength);
     world.onSplash = (at, strength) => this.nature.splash(at, strength);
@@ -173,6 +176,16 @@ export class Soundscape {
     else this.wonders.shade();
   }
 
+  /** Thunder, from very far away. `from`: a direction. */
+  thunder(from: { x: number; z: number }, strength: number): void {
+    if (this.engine) this.weather.thunder(from, strength);
+  }
+
+  /** A rainbow stands over the canyon. */
+  rainbow(): void {
+    if (this.engine) this.weather.bow();
+  }
+
   /** The whole cave wakes up. */
   swell(): void {
     if (this.engine) this.cavern.swell();
@@ -197,7 +210,7 @@ export class Soundscape {
     if ((this.wait -= dt) > 0) return;
     this.wait = 0.1;
 
-    const { hour } = world.clock, night = world.night, tree = CONFIG.world.heroTree, { rain } = world.weather;
+    const { hour } = world.clock, night = world.night, tree = CONFIG.world.heroTree, { rain, mist, parted } = world.weather;
     const { x, y, z } = h.feet, moor = smooth(26.6, 29.4, y) * smooth(70, 84, x), fen = smooth(-5, -9.5, y);
     let water = 1e9;
     for (const p of CONFIG.world.pools) water = Math.min(water, Math.max(0, Math.hypot(p.x - x, p.z - z) - Math.max(p.rx, p.rz)));
@@ -211,7 +224,7 @@ export class Soundscape {
     e.enclose(indoors, under, far);
     this.depths.tick(under, far, h.speed);
     this.depths.follow();
-    e.deepen(h.still);
+    e.deepen(h.still, mist * (1 - 0.7 * parted));
     this.cavern.tick(indoors);
     this.nature.tick({ ...h.eye, gust: world.wind.gustAt(x, z), rain, night, moor, fen, air: Math.min(1, h.flight / CONFIG.ride.gentle.speed) });
     this.creatures.tick(h.eye);

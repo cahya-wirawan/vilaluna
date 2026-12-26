@@ -132,6 +132,9 @@ export class LightWaves {
     this.onBegin();
   }
 
+  /** Waves that have begun so far. */
+  get count(): number { return this.started; }
+
   /** Seconds until a wave has left the whole forest. */
   get lifetime(): number {
     return this.longest / L.speed + L.lag + 3 * L.exhale;

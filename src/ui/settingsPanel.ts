@@ -110,7 +110,7 @@ export class SettingsPanel {
       part('Picture and weather',
         choice('Quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] as const, qualityName, (v) => this.onQuality(v)),
         toggle('Dynamic resolution', s.dynamicResolution, (v) => settings.change((x) => { x.dynamicResolution = v; }), 'Draws fewer pixels when frames run late'),
-        choice<WeatherMode>('Weather', [['natural', 'As it comes'], ['dry', 'Always dry'], ['rain', 'Always rain']] as const, s.weather, (v) => settings.change((x) => { x.weather = v; }))),
+        choice<WeatherMode>('Weather', [['natural', 'As it comes'], ['dry', 'Always clear'], ['rain', 'Always rain'], ['mist', 'Always misty'], ['wind', 'A warm wind'], ['storm', 'A far storm at night']] as const, s.weather, (v) => settings.change((x) => { x.weather = v; }))),
       forest,
       part('Keys', keys),
       reset,

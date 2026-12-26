@@ -1,6 +1,6 @@
 import { storageKey } from './storage.ts';
 import { CONFIG } from '../config.ts';
-import type { WeatherMode } from '../world/weather.ts';
+import { isMode, type WeatherMode } from '../world/weather.ts';
 
 const KEY = storageKey('settings');
 export type Action = keyof typeof CONFIG.input.keys;
@@ -42,7 +42,7 @@ const merge = (saved: Partial<Settings>): Settings => {
   s.reducedMotion = flag(saved.reducedMotion, s.reducedMotion);
   s.headBob = flag(saved.headBob, s.headBob);
   s.dynamicResolution = flag(saved.dynamicResolution, s.dynamicResolution);
-  if (saved.weather === 'dry' || saved.weather === 'rain') s.weather = saved.weather;
+  if (isMode(saved.weather)) s.weather = saved.weather;
   // A key that the game has only got lately must not take one that the player has given to something else.
   const taken = new Set(Object.values(saved.keys ?? {}).flat());
   for (const a of Object.keys(s.keys) as Action[]) { const k = saved.keys?.[a]; s.keys[a] = Array.isArray(k) ? k.filter((c) => typeof c === 'string').slice(0, 2) : s.keys[a].filter((c) => !taken.has(c)); }

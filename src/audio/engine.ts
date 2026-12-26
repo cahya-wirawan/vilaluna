@@ -81,11 +81,12 @@ export class Engine {
     this.to(this.hush.gain, on ? A.menuLevel : 1, 0.5);
   }
 
-  /** Stillness: highs recede, the ground grows, and the canyon answers from further away. */
-  deepen(still: number): void {
+  /** Stillness: highs recede, the ground grows, and the canyon answers from further away. `mist` takes a little of the highs too. */
+  deepen(still: number, mist = 0): void {
+    const M = A.weather.mist;
     this.to(this.shelf.gain, still * A.still.bassDb, 0.4);
-    this.to(this.veil.frequency, 19000 * (A.still.highs / 19000) ** still, 0.4);
-    this.to(this.echo.gain, A.echo.level * (1 + still * A.still.echo) * (1 - this.indoors), 0.4);
+    this.to(this.veil.frequency, 19000 * Math.min((A.still.highs / 19000) ** still, (M.highs / 19000) ** mist), 0.4);
+    this.to(this.echo.gain, A.echo.level * (1 + still * A.still.echo + mist * M.echo) * (1 - this.indoors), 0.4);
   }
 
   /**

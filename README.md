@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 17 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 18 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -60,6 +60,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **An old song:** five who live in the canyon each know a piece of it. Sit down with them and listen.
 - **A garden of your own:** plant a few seeds close together, go for a walk, and look at the ground when you come back.
 - **A gift for a friend:** a seed from your garden travels in a link, together with a tune that you hum.
+- **Weather:** mist on some mornings, a warm wind on some afternoons, a storm far away on some nights, and a rainbow after rain.
 - **Rare days and nights:** every few days, the sky or the forest does something it usually doesn't. Nothing announces it, so look up now and then.
 
 ### Under the water
@@ -69,6 +70,14 @@ Wade into one of the deep ponds of the Lowfen and press `C`. You slip under and 
 ![A dark blue whale with a pale crescent moon behind its eye and rows of small lights along its side](docs/images/deep.jpg)
 
 A well leads down to a hall below the roots of an old tree, where bells answer when you hum. Small fish circle anyone who hangs still. Beyond the hall lies open water, and somebody very large lives there. A narrow passage comes up in another pond.
+
+### The weather
+
+Most days bring something. Morning mist fills the canyon until only treetops and floating rocks show, and lifts before noon. A warm afternoon wind sends long waves through the grass and carries seeds that you can catch. Some nights, a storm glows far beyond the canyon walls. Its light comes and goes slowly, its thunder is soft, and it never comes closer.
+
+![Morning mist fills the canyon; trees, cliffs and floating rocks rise out of it below the ringed planet](docs/images/mist.jpg)
+
+Rain passes after one to three minutes and leaves a rainbow. You can start or stop it with `R`, or choose one kind of weather in the settings and keep it.
 
 ### The song of the forest
 
@@ -102,7 +111,7 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 47 pages for pictures, and a chapter for the song of the forest. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 51 pages for pictures, and a chapter for the song of the forest. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
@@ -128,7 +137,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 75 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 21 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 22 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -177,6 +186,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `time=22` | Starts at this hour, from 0 to 24 |
 | `hold` | Keeps the time of day where it is |
 | `rain` | Starts with rain |
+| `weather=mist`, `wind` or `storm` | Keeps this weather all the time. The storm still waits for the night |
 | `wonder=eclipse`, `stars` or `bloom` | Makes every day or night that rare one. The eclipse comes around noon, the other two late in the evening |
 | `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
 | `fresh` | Ignores your saved forest and journal, and doesn't change them |

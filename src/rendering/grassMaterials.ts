@@ -88,7 +88,8 @@ export const createGrassMaterial = (shading: PlantShading, o: Ring & { broad: nu
       // On the moor the plumes catch the light as a gust bends them, so waves run through the grass.
       vLook.assign(vec4(up, ground.a, r1, moor.mul(gust.mul(0.75).add(0.35))));
       vNight.assign(lightOn(shading, cell, touch.w as unknown as Float));
-      vTint.assign(greenOf(shading, cell));
+      // In the wind with the seeds, the pale undersides of the blades show where a wave bends them.
+      vTint.assign(greenOf(shading, cell).mul(gust.mul(wind.blow).mul(CONFIG.weather.wind.wave.sheen).add(1)));
       // At night some tufts carry a light in their tips. On the moor a gust wakes more of them. They come and go softly: a light that
       // is simply switched on and off looks like flicker once a whole meadow does it. On the night of the flowers most of them do.
       const holds = r1.mul(7.13).fract().sub(mix(0.8, 0.62, fen.max(lawn))).toVar(), open = flowering.open(xz, r3 as unknown as Float).toVar(), more = CONFIG.wonders.bloom, awake = step(0, holds).max(smoothstep(0, 0.4, holds.add(gust.mul(0.55))).mul(moor)).max(smoothstep(0, 0.1, holds.add(open.mul(more.tips))).mul(open)).mul(breathe(time as unknown as Float, r3 as unknown as Float)).mul(open.mul(more.tipGlow).add(1));

@@ -9,6 +9,7 @@ import type { Home, WaterLevel } from './range.ts';
 import { GreatRay } from './greatRay.ts';
 import { RayMesh } from './rayMesh.ts';
 import { Rays, type Breeze, type Crown } from './rays.ts';
+import { RainSnails } from './rainSnails.ts';
 import { SnailMesh } from './snailMesh.ts';
 import { Snail, Snails } from './snails.ts';
 import { StriderMesh } from './striderMesh.ts';
@@ -26,6 +27,7 @@ export class Newcomers {
   readonly group = new Group();
   readonly striders: Striders;
   readonly snails: Snails;
+  readonly rainSnails: RainSnails;
   readonly rays: Rays;
   /** Moved by whoever moves the player, before the camera follows. */
   readonly great = new GreatRay({ ...CONFIG.world.islands.rocks.find((r) => r.name === 'garden')! });
@@ -41,6 +43,7 @@ export class Newcomers {
     this.group.name = 'newcomers';
     this.striders = new Striders(land, level, obstacles, homes.striders);
     this.snails = new Snails(land, level, obstacles, trunks, homes.snails);
+    this.rainSnails = new RainSnails({ land, level, obstacles }, this);
     this.rays = new Rays(land, crowns, breeze, homes.rays);
     this.tumblers = new Tumblers(land, level, obstacles, breeze, homes.tumblers);
     this.striderMesh = new StriderMesh(this.striders.all, shading);
@@ -50,10 +53,11 @@ export class Newcomers {
     for (const m of [this.striderMesh, this.snailMesh, this.rayMesh, this.tumblerMesh]) this.group.add(m.crowd.group);
   }
 
-  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, visitor: Visitor, above: Visitor, night: number, dt: number): void {
+  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, visitor: Visitor, above: Visitor, night: number, dt: number, wet = 0): void {
     if (dt > 0) {
       this.striders.update(dt, visitor);
-      this.snails.update(dt, visitor, night, above);
+      this.rainSnails.update(dt, visitor, wet);
+      this.snails.update(dt, visitor, night, above, wet);
       this.rays.update(dt, visitor, this.great);
       this.tumblers.update(dt, visitor, above);
     }
@@ -66,6 +70,7 @@ export class Newcomers {
   /** A tree has been planted in the way, or is `gone` again. */
   block(trunk: { x: number; z: number; r: number }, gone: boolean): void {
     for (const { range } of [this.striders, this.snails, this.tumblers]) range.block(trunk, gone);
+    this.rainSnails.block(trunk, gone);
   }
 
   hear(visitor: Visitor, above: Visitor): void { this.striders.hear(visitor); this.rays.hear(visitor); this.tumblers.hear(visitor, above); }

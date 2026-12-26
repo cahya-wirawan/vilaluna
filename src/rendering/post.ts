@@ -17,6 +17,20 @@ type Vec3 = Node<'vec3'>;
 type Vec4 = Node<'vec4'>;
 type Float = Node<'float'>;
 const P = CONFIG.post, M = CONFIG.water.mist, HALF = 0.5;
+const BOW = CONFIG.weather.bow, RAD = Math.PI / 180;
+
+/** Colours of the bow for the cosine of the angle from its middle: violet inside, red outside. The second bow is the other way round. `sun`: the light it is made of, `pale`: the same without its colour. */
+const rainbow = (cosine: Float, sun: Vec3, pale: Vec3): Vec3 => {
+  const angle = cosine.clamp(-1, 1).acos().div(RAD).toVar();
+  const band = (radius: number, wide: number) => {
+    const x = angle.sub(radius).div(wide).toVar(), peak = (at: number, soft: number) => hill(x.sub(at).div(soft) as unknown as Float);
+    // The red in violet is no stronger than its blue, or an evening sun turns it into a second red bow.
+    return vec3(peak(0.33, 0.2).mul(sun.r).add(peak(-0.52, 0.13).mul(0.35).mul(sun.r.min(sun.b) as unknown as Float)), peak(0.05, 0.2).mul(0.9).mul(sun.g), peak(-0.3, 0.2).mul(sun.b));
+  };
+  const second = band(BOW.second.radiusDeg, -BOW.second.wideDeg).mul(BOW.second.strength);
+  // Inside the first bow the sky is a little brighter than outside. A low sun would dye the whole land there, so this light has no colour.
+  return band(BOW.radiusDeg, BOW.wideDeg).add(second).add(pale.mul(BOW.inside / BOW.strength).mul(smoothstep(BOW.radiusDeg + 0.5, BOW.radiusDeg - 2.5, angle))) as unknown as Vec3;
+};
 const buffer = { resolutionScale: HALF, type: HalfFloatType, depthBuffer: false, generateMipmaps: false };
 
 export interface PostSources {
@@ -171,6 +185,12 @@ export class Post {
         // A dark, bright-edged line where the water touches the lens.
         seen.mulAssign(hill(off.div(0.0032)).mul(0.55).oneMinus());
       });
+      // The bow stands in the air between here and there, so it shows against far cliffs as well as against the sky.
+      If(atmosphere.bow.greaterThan(0.001).and(atmosphere.under.lessThan(0.5)).and(atmosphere.enclosed.lessThan(0.5)), () => {
+        const ray = this.view.mul(vec4(point(at, float(1)), 0)).xyz.toVar(), long = ray.length().toVar(), away = depth.mul(long).toVar();
+        const sun = mix(atmosphere.lampColour.mul(0.32), atmosphere.horizon.mul(atmosphere.brightness), 0.35).toVar(), pale = vec3(dot(sun, vec3(0.3, 0.6, 0.1)));
+        seen.addAssign(rainbow(dot(ray.div(long), atmosphere.bowAxis) as unknown as Float, sun as unknown as Vec3, pale as unknown as Vec3).mul(atmosphere.bow).mul(exp(away.div(-BOW.air)).oneMinus().mul(smoothstep(5, 48, away))));
+      });
       return vec4(seen.add((glow as unknown as Vec4).rgb).mul(rim), 1);
     })();
   }
@@ -232,7 +252,7 @@ export class Post {
         const thick = land.b.max(span.mul(dir.y.abs()).mul(0.4)).toVar(), curls = smoothstep(0.34, 0.66, billow).mul(1.5).add(0.12);
         const layer = exp(above.max(0).div(thick).negate()).mul(land.b.div(thick)).mul(smoothstep(-2.4, -0.4, above)).toVar();
         const splash = exp(above.max(0).div(1.7).negate()).mul(land.a).mul(curls.mul(0.5).add(0.5)).mul(smoothstep(-1.5, 0, above));
-        const dense = layer.mul(land.g).mul(curls).mul(M.density).mul(atmosphere.mist).add(splash.mul(M.spray)).toVar();
+        const dense = layer.mul(land.g).mul(curls).mul(M.density).mul(atmosphere.mist).mul(atmosphere.beyond(t as unknown as Float)).add(splash.mul(M.spray)).toVar();
         const kept = exp(dense.mul(span).negate()).toVar(), part = through.mul(kept.oneMinus()).toVar(), sunny = lit(q, t.mul(cosine)).toVar();
         bright.addAssign(part.mul(sunny));
         dim.addAssign(part);
@@ -242,7 +262,7 @@ export class Post {
       } });
       // Sunlit air only stands out where part of the way lies in shade. In the open it is simply haze, and the deep
       // shadow of a floating rock stays dark.
-      const share = shaded.div(end).toVar(), shafts = beams.mul(M.shafts).mul(smoothstep(0.08, 0.6, share)).mul(smoothstep(0.55, 0.95, share).mul(0.6).oneMinus()).min(0.5);
+      const share = shaded.div(end).toVar(), shafts = beams.mul(M.shafts).mul(atmosphere.beams).mul(smoothstep(0.08, 0.6, share)).mul(smoothstep(0.55, 0.95, share).mul(0.6).oneMinus()).min(0.5);
       const result = vec4(bright.add(shafts).mul(phase), dim, open, through).toVar();
       // In the water: sunbeams below the wells and between the leaves on the ponds, and the light of the water itself.
       If(atmosphere.under.greaterThan(0.5), () => {

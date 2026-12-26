@@ -16,7 +16,7 @@ export interface Subject {
   weight?: number;
 }
 /** Something in the sky: a direction, and half of its size in radians. */
-export interface Aloft { page: string; towards: Point; r: number; least: number; weight?: number }
+export interface Aloft { page: string; towards: Point; r: number; least: number; weight?: number; /** It stands in front of whatever is further away than this. Most things in the sky are behind everything. */ before?: number }
 /** Something that is all around. */
 export interface Around { page: string; weight: number }
 
@@ -62,7 +62,7 @@ export const see = (v: View, { subjects, aloft, around }: Scenery, cast: Cast): 
   }
   for (const s of aloft) {
     const p = project(v, s.towards);
-    if (p) offer(s.page, p.x, p.y, Math.tan(Math.min(1.2, s.r)) / v.high, s.least, s.weight ?? 1, () => cast(v.eye, s.towards, J.far) === null);
+    if (p) offer(s.page, p.x, p.y, Math.tan(Math.min(1.2, s.r)) / v.high, s.least, s.weight ?? 1, () => cast(v.eye, s.towards, s.before ?? J.far) === null);
   }
   const found: Sight[] = around.map(({ page, weight }) => ({ page, score: weight }));
   for (const [page, all] of closest) {

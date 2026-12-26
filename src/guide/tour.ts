@@ -369,7 +369,42 @@ function* rain(g: Guide): Act {
   yield* g.say('And now it may stop.', 'rain');
   yield* g.wait(0.8);
   yield* g.tap('rain');
+  // It takes the clouds a few seconds to let the sun through.
+  g.look(() => { const d = g.game.world.atmosphere.onBow(0); return { yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(d.y) - 0.12 }; });
+  g.check('a rainbow', yield* g.until(() => weather.bow > 0.6, 16));
+  yield* g.say('When a shower ends, turn your back to the light: there is the rainbow. And on the wet ground, the snails come out.');
+  yield* g.wait(3);
+}
+
+function* skies(g: Guide): Act {
+  const { world } = g.game, { weather, farStorm, seedWind } = world, { heroTree } = CONFIG.world;
+  yield* g.scene({ ...LAND.lookout, yaw: -4, pitch: -2, hour: 7.3, sky: 'mist' });
+  yield* g.say('Some mornings bring mist. It fills the canyon, and lifts before noon.');
+  yield* g.wait(3.5);
+  yield* g.scene({ ...LAND.clearing, yaw: -30, pitch: 0, hour: 8.1, sky: 'mist' });
+  g.check('mist', weather.mist > 0.8);
+  yield* g.say('Hum, and it draws back from you for a while.', 'hum');
+  yield* g.wait(0.6);
+  yield* g.hold('hum', 2.4);
+  g.check('the mist draws back', yield* g.until(() => weather.parted > 0.95, 4));
   yield* g.wait(2.5);
+  yield* g.scene({ ...LAND.heath, yaw: -60, pitch: 0, hour: 14.8, sky: 'wind' });
+  const before = seedWind.total;
+  yield* g.say('Some afternoons bring a warm wind. It carries seeds from all over the canyon, and you can catch them.', 'touch');
+  yield* g.wait(3);
+  yield* catchSeed(g, () => g.wait(0.8));
+  g.check('the wind brings seeds', seedWind.total > before + 5);
+  g.check('catch one of them', g.game.touching.carried !== null);
+  yield* g.wait(1.5);
+  yield* g.scene({ ...LAND.lookout, yaw: 6, pitch: 4, hour: 22.8, sky: 'storm' });
+  yield* g.say('And on some nights there is a storm, far beyond the walls. It never comes closer.');
+  g.check('light in the clouds', yield* g.until(() => farStorm.light > 0.3, 12));
+  yield* g.wait(1);
+  yield* g.say('The thunder takes a while to get here. When it has passed, the trees answer with light of their own.');
+  const answered = world.waves.count;
+  g.check('the trees answer', yield* g.until(() => world.waves.count > answered, 24));
+  g.look({ x: heroTree.x, y: feet(g).y + 2, z: heroTree.z });
+  yield* g.wait(4);
 }
 
 function* bridge(g: Guide): Act {
@@ -886,7 +921,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'night', title: 'Nightfall', seconds: 41, run: nightfall },
   { name: 'still', title: 'Stillness, and a picture', seconds: 63, run: stillness },
   { name: 'young', title: 'The young grazer', seconds: 60, run: youngGrazer },
-  { name: 'rain', title: 'Rain', seconds: 25, run: rain },
+  { name: 'rain', title: 'Rain', seconds: 34, run: rain },
   { name: 'bridge', title: 'The bridge of roots', seconds: 33, run: bridge },
   { name: 'garden', title: 'The garden in the sky', seconds: 56, run: garden },
   { name: 'ride', title: 'The great sky ray', seconds: 76, run: ride },
@@ -898,6 +933,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'song', title: 'The song of the forest', seconds: 72, run: oldSong },
   { name: 'guests', title: 'Guests', seconds: 34, run: guestsInGarden },
   { name: 'gift', title: 'A gift for a friend', seconds: 60, run: aGift },
+  { name: 'weather', title: 'Mist, wind and a storm', seconds: 39, run: skies },
   { name: 'rare', title: 'Rare days', seconds: 51, run: rareDays },
   { name: 'yours', title: 'Make it yours', seconds: 41, run: yours },
 ];

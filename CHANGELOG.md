@@ -8,6 +8,19 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.2.0 (2026-12-26)
+
+The canyon has weather now. Your first visit still begins on a clear morning.
+
+### New
+
+- On some mornings, mist fills the canyon until only treetops and floating rocks show. It lifts before noon, and it seems to listen
+- On some afternoons, a warm wind rolls through the grass in long waves. It carries seeds from all over the canyon, and you can catch them
+- On some nights there's a storm far beyond the canyon walls: slow light inside the clouds, soft thunder, and a forest that answers. It never comes closer, and nothing flashes
+- After rain, a rainbow stands over the canyon for a while, and somebody small enjoys the wet ground
+- Four new pages in the field journal, and a new chapter in the guided walk
+- In the settings, you can choose one kind of weather and keep it
+
 ## 1.1.0 (2026-12-26)
 
 The forest is greener, from the ground under your feet to the far meadows.
