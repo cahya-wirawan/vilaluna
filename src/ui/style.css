@@ -98,6 +98,10 @@ button.quiet:hover { background: rgba(246, 236, 220, 0.12); border-color: var(--
 .welcome dl div { display: flex; gap: 8px; }
 .welcome dt { color: var(--pearl); }
 .welcome dd { margin: 0; }
+.welcome p.source { margin: 24px 0 0; font-size: 14px; }
+.welcome a { color: var(--pearl); text-decoration-color: rgba(246, 236, 220, 0.45); text-underline-offset: 3px; }
+.welcome a:hover { text-decoration-color: var(--amber); }
+.welcome a:focus-visible { outline: 2px solid var(--pearl); outline-offset: 3px; border-radius: 2px; }
 .welcome .problem { color: #ffc9b0; white-space: pre-wrap; }
 
 /* Settings sit beside the welcome text, so the canyon stays in view. */

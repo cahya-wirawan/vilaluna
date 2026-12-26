@@ -34,6 +34,9 @@ export interface QualityPreset {
 }
 
 export const CONFIG = {
+  /** Where the source code lives. The welcome screen links to it. */
+  repository: 'https://github.com/cahya-wirawan/vilaluna',
+
   world: {
     seed: 7341,
     spawn: { x: 1, z: 39.5, yawDeg: 9, pitchDeg: -5 },

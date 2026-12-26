@@ -1,3 +1,4 @@
+import { CONFIG } from '../config.ts';
 import type { StatsSample } from '../core/stats.ts';
 import { keyName, settings, type Action } from '../core/settings.ts';
 import { el } from './dom.ts';
@@ -115,7 +116,8 @@ export class Interface {
         <label>Time of day <input type="range" min="0" max="23.95" step="0.05"><output></output></label>
         <label><input type="checkbox"> Hold this time</label>
       </div>
-      <dl></dl>`;
+      <dl></dl>
+      <p class="source">Vilaluna is open source. <a href="${CONFIG.repository}" target="_blank" rel="noopener">See the code on GitHub</a></p>`;
     this.arrival(this.news);
     this.drawKeys();
     this.welcome.classList.remove('loading');
