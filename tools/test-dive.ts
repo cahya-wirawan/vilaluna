@@ -17,6 +17,7 @@ import { worldTime } from '../src/rendering/worldTime.ts';
 import { Glints, type Swimmer } from '../src/wildlife/glints.ts';
 import { Lanterns } from '../src/wildlife/lanterns.ts';
 import { Moonwhale } from '../src/wildlife/moonwhale.ts';
+import { carvedSpots } from '../src/world/carvedStones.ts';
 import { DeepAnswers } from '../src/world/deepAnswers.ts';
 import { bellHeart, type DeepPlan } from '../src/world/deepPlan.ts';
 import type { DeepPlants } from '../src/world/deepPlants.ts';
@@ -24,7 +25,7 @@ import { DEEP_LEVEL, deepDistance, inDeep } from '../src/world/deepShape.ts';
 import { random } from '../src/world/noise.ts';
 import { CharacterBody } from '../src/world/physics.ts';
 import { watercourse } from '../src/world/terrainShape.ts';
-import { physics } from './testWorld.ts';
+import { land, physics } from './testWorld.ts';
 
 const W = CONFIG.world, D = W.deep, S = CONFIG.diving, dt = 1 / 60;
 const [part, parts] = (process.argv[process.argv.indexOf('--part') + 1]?.match(/^\d+\/\d+$/)?.[0] ?? '1/1').split('/').map(Number);
@@ -147,7 +148,8 @@ if (mine()) {
 if (mine()) {
   // Closed rock: rays from many places in the water must meet a wall, except through the two ponds.
   const rnd = random(5);
-  let open = 0, rays = 0, wrong = 0;
+  const slab = carvedSpots((x, z) => land.height(x, z)).find((s) => s.name === 'deep')!;
+  let open = 0, rays = 0, wrong = 0, slabs = 0;
   physics.sunk = true;
   for (let n = 0; n < 400; n++) {
     const r = D.rooms[n % 3], p = at(r.x + (rnd() - 0.5) * r.rx * 1.6, r.y + (rnd() - 0.5) * r.ry * 1.2, r.z + (rnd() - 0.5) * r.rz * 1.6);
@@ -156,13 +158,15 @@ if (mine()) {
       const y = rnd() * 2 - 1, a = rnd() * 6.283, c = Math.sqrt(1 - y * y), d = at(Math.cos(a) * c, y, Math.sin(a) * c), far = physics.distance(p, d, 90);
       rays++;
       const end = at(p.x + d.x * (far ?? 90), p.y + d.y * (far ?? 90), p.z + d.z * (far ?? 90));
+      // The carved stone stands free in the hall, and may be in the way.
+      if (far !== null && Math.hypot(end.x - slab.x, end.z - slab.z) < slab.wide + 0.4 && end.y > slab.y - 0.3 && end.y < slab.y + slab.high + 0.3) { slabs++; continue; }
       if (end.y < D.seam && (far === null || Math.abs(deepDistance(end.x, end.y, end.z)) > 0.35)) open++;
       // From the hall and the blue one never sees up to the surface.
       if (r !== well && end.y > D.seam) wrong++;
     }
   }
   physics.sunk = false;
-  report(rays > 4000 && open === 0, `${rays} looks around all end on rock where it should be`);
+  report(rays > 4000 && open === 0 && slabs < rays * 0.05, `${rays} looks around all end on rock where it should be, ${slabs} of them on the carved stone`);
   report(wrong === 0, 'the surface can not be seen from the hall or the blue');
   report(inDeep(hall.x, -22, hall.z) && !inDeep(hall.x, -12, hall.z) && !inDeep(eye.x, DEEP_LEVEL - 0.5, eye.z), 'the game knows who is in the deep and who is only in a pond');
 }

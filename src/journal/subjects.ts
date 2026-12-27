@@ -6,6 +6,7 @@ import { Company } from '../wildlife/company.ts';
 import { reachOf } from '../wildlife/signs.ts';
 import { bellHeart } from '../world/deepPlan.ts';
 import { glowOf } from '../world/farStorm.ts';
+import { onRim } from '../world/rimPlan.ts';
 import type { World } from '../world/world.ts';
 import { PLANT_PAGES } from './pages.ts';
 import type { Around, Aloft, Scenery, Subject } from './sight.ts';
@@ -94,6 +95,9 @@ export class Subjects {
       if (p.kind !== 'tree' && wonders.bloom > 0.5) add('bloom', p, p.height * 0.5, r, 0.05, W.rare);
     }
     if (garden.within({ x: eye.x, y: eye.y - 1, z: eye.z })) around.push({ page: 'at-garden', weight: 0.4 });
+    // The ledge is only a piece of the wall for those who can't get there.
+    if (onRim({ x: eye.x, y: eye.y - 1, z: eye.z })) around.push({ page: 'at-rim', weight: 0.6 });
+    else if (world.rim.state === 'there') add('at-rim', { x: CONFIG.rim.x, y: CONFIG.rim.level, z: CONFIG.rim.z - 2 }, -1, 6, L.rim, W.place);
     if (weather.rain > 0.4) around.push({ page: 'rain', weight: 0.45 });
     if (weather.mist * (1 - weather.parted) > 0.45) around.push({ page: 'mist', weight: 0.5 });
     if (weather.wind > 0.5) around.push({ page: 'wind', weight: 0.4 });

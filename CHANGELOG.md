@@ -8,6 +8,17 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.5.0 (2026-12-27)
+
+Somebody lived in the canyon before you. They left pictures on a few old stones, and the pictures tell a small story without words.
+
+### New
+
+- Seven carved stones stand in the canyon, some of them in places where you'd hardly expect one. Most of the time they look like plain rock. Each waits for its own moment: one for rain, another for a voice
+- A new chapter in the field journal, "Carvings". It fills by itself when you see a picture. Until then, each page gives you a hint
+- When you know nearly all of the pictures, look up. There's a new place in the canyon, and no path leads to it
+- A new chapter in the guided walk shows one of the stones, and says no more than it has to
+
 ## 1.4.0 (2026-12-26)
 
 The animals have a day of their own now. They go to sleep, wake up, drink and look for shelter, whether you're there or not.

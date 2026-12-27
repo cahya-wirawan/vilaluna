@@ -7,7 +7,7 @@ const RAD = Math.PI / 180, n = (v: number) => String(Math.round(v * 10) / 10);
 export class Pen {
   bold = '';
   fine = '';
-  private light = false;
+  protected light = false;
   private x0 = 0;
   private y0 = 0;
   private size = 1;
@@ -18,7 +18,7 @@ export class Pen {
   /** From here on with the finer point, or no longer. */
   thin(on = true): this { this.light = on; return this; }
 
-  private put(d: string): void { if (this.light) this.fine += d; else this.bold += d; }
+  protected put(d: string): void { if (this.light) this.fine += d; else this.bold += d; }
   private p([x, y]: P): string { return `${n(this.x0 + x * this.size)} ${n(this.y0 + y * this.size)}`; }
 
   /** A smooth line through all the points. */

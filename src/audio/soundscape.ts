@@ -17,6 +17,8 @@ import { Voice, type Tone, type Touched } from './voice.ts';
 import { WeatherSounds } from './weather.ts';
 import { WonderSounds } from './wonders.ts';
 import type { Find, Why } from '../world/finds.ts';
+import type { CarvedStone } from '../world/carvedStones.ts';
+import { CarvingSounds } from './carvings.ts';
 import { FindSounds } from './finds.ts';
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -38,6 +40,7 @@ export class Soundscape {
   private wonders!: WonderSounds;
   private weather!: WeatherSounds;
   private finds!: FindSounds;
+  private carvings!: CarvingSounds;
   private singers: Singers | null = null;
   /** Pieces of the song of the forest that the player has sung. */
   known: () => readonly Piece[] = () => [];
@@ -78,6 +81,7 @@ export class Soundscape {
     this.wonders = new WonderSounds(e, harmony);
     this.weather = new WeatherSounds(e, harmony);
     this.finds = new FindSounds(e, harmony);
+    this.carvings = new CarvingSounds(e, harmony);
     world.openNight.onOpen = (flower) => this.voice.flower(flower, 0.05, Math.floor(flower.individual * 8));
     world.cave.onSing = (at, voice, strength) => this.cavern.sing(at, voice, strength);
     world.onSplash = (at, strength) => this.nature.splash(at, strength);
@@ -188,6 +192,17 @@ export class Soundscape {
   /** Something that the young grazer has shown wakes up, or answers. */
   find(find: Find, why: Why): void {
     if (this.engine) this.finds.answer(find, why);
+  }
+
+  /** The picture on a carved stone begins to show, or somebody sees it for the first time. */
+  carving(stone: CarvedStone, seen: boolean): void {
+    if (!this.engine) return;
+    if (seen) this.carvings.seen(stone); else this.carvings.show(stone);
+  }
+
+  /** The way up to the rim. */
+  way(what: 'comes' | 'lands' | 'step' | 'lamp', at: Place, index = 0): void {
+    if (this.engine) this.carvings.way(what, at, index);
   }
 
   /** A rainbow stands over the canyon. */

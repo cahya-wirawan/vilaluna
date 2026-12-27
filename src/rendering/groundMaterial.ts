@@ -24,6 +24,9 @@ type Vec3 = Node<'vec3'>;
 type Float = Node<'float'>;
 const G = CONFIG.ground;
 
+/** What a pixel of the ground has become. All of it can still be changed. */
+export interface GroundPixel { colour: Vec3; normal: Vec3; roughness: Float; light: Vec3; range: Float }
+
 /** Shared by every ground material, so rain can wet the whole world at once. */
 export const wetness = uniform(G.wetness);
 
@@ -44,8 +47,10 @@ export interface GroundShading {
  * 'island' is for floating rocks. Their masks mean sky, bushes, moisture and wood, and `drift` moves the small ones.
  * 'cave' is for the hidden cave. Its second mask says how open a place is, and `lamps` light it instead of the sun.
  * 'deep' is for the rock below the ponds of the fen, lit by `water`. Its masks mean sky, openness, growth and sand.
+ *
+ * `bare`: where nothing grows on the rock, 0..1, and time has worn it smooth. `finish` changes a pixel after all else is done.
  */
-export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, garden }: GroundShading, kind: 'terrain' | 'rock' | 'island' | 'cave' | 'deep', { drift, lamps, water }: { drift?: Drift; lamps?: CaveLight; water?: Underwater } = {}): MeshStandardNodeMaterial => {
+export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, garden }: GroundShading, kind: 'terrain' | 'rock' | 'island' | 'cave' | 'deep', { drift, lamps, water, bare, finish }: { drift?: Pick<Drift, 'position' | 'rest' | 'restNormal' | 'turn'>; lamps?: CaveLight; water?: Underwater; bare?: Float; finish?: (pixel: GroundPixel) => void } = {}): MeshStandardNodeMaterial => {
   const material = new SoftMaterial({ metalness: 0 });
   material.name = kind;
   const island = kind === 'island', cave = kind === 'cave', deep = kind === 'deep';
@@ -84,6 +89,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
     const moor = onMoor(p.x, p.y).toVar(), mossAmount = smoothstep(0.36, 0.62, wide.r.mul(0.5).add(mid.g.mul(0.3)).add(damp.mul(0.2)).add(G.mossCover).add(moor.mul(0.14)))
       .mul(worn.oneMinus().mul(0.85).add(0.15)).mul(crust.oneMinus()).max(leafage).max(lawn.mul(0.95)).max(wood.mul(n.y.max(0).mul(0.45).add(0.5))).mul(cave ? 0.3 : 1).toVar();
     if (deep) mossAmount.assign(smoothstep(0.34, 0.62, masks.b.add(mid.g.sub(0.5).mul(0.7))).mul(worn.oneMinus().mul(0.9).add(0.1)));
+    if (bare) mossAmount.mulAssign(bare.oneMinus());
     const gravelAmount = max(worn, smoothstep(0.6, 0.8, mid.b).mul(0.35)).mul(crust.mul(0.5).oneMinus()).toVar();
 
     // Slope decides rock or ground. Most pixels are clearly one or the other and skip half the work.
@@ -131,7 +137,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       const drips = (h: 'x' | 'z') => (texture(noise, vec2(p[h].div(13), p.y.div(58))).grad(vec2(stepX[h].div(13), stepX.y.div(58)), vec2(stepY[h].div(13), stepY.y.div(58))) as unknown as Node<'vec4'>).b;
       const streak = deep ? mix(drips('x'), drips('z'), alongX).toVar() : (texture(noise, drip.uv).grad(drip.dx, drip.dy) as unknown as Node<'vec4'>).b;
       const moss = (deep ? mix(albedoOf('moss', scaled(fromZ, m)), albedoOf('moss', scaled(fromX, m)), alongX) : over ? mix(albedoOf('moss', face), albedoOf('moss', scaled(fromTop, m)), over) : albedoOf('moss', face)).toVar();
-      const cling = smoothstep(0.56, 0.68, streak.mul(0.42).add(wide.g.mul(0.26)).add(mid.r.mul(0.2)).add(n.y.max(0).mul(0.34)).add(wood.mul(n.y.mul(0.3).add(0.12))).add(moss.a.sub(albedo.a).mul(0.16))).mul(deep ? mossAmount.mul(0.95) : G.cliffMoss).max(leafage).toVar();
+      const cling = smoothstep(0.56, 0.68, streak.mul(0.42).add(wide.g.mul(0.26)).add(mid.r.mul(0.2)).add(n.y.max(0).mul(0.34)).add(wood.mul(n.y.mul(0.3).add(0.12))).add(moss.a.sub(albedo.a).mul(0.16))).mul(deep ? mossAmount.mul(0.95) : bare ? bare.oneMinus().mul(G.cliffMoss) : G.cliffMoss).max(leafage).toVar();
       const leafy = mix(tint(deep ? CONFIG.deep.moss[0] : G.mossDeep), tint(deep ? CONFIG.deep.moss[1] : G.mossFresh), smoothstep(0.4, 0.66, mid.g.mul(0.5).add(streak.mul(0.5)).add(leafage.mul(0.1)))).mul(verdure);
       colour.assign(mix(colour, leafy.mul(luminance(moss.rgb)).mul(2.3), cling));
       surface.z.assign(mix(surface.z, 0.86, cling));
@@ -247,6 +253,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       const spots = texture(noise, p.xz.div(3.1).add(p.y.mul(0.13)));
       outLeafLight.addAssign(tint(G.rootGlowColour).mul(smoothstep(0.56, 0.8, spots.r.mul(0.5).add(mid.g.mul(0.2)).add(surface.w.mul(0.3)))).mul(luminance(colour).mul(3).min(1)).mul(wood).mul(n.y.max(0)).mul(atmosphere.daylight.oneMinus()).mul(G.rootGlow));
     }
+    finish?.({ colour, normal: outNormal as unknown as Vec3, roughness: outRoughness as unknown as Float, light: outLeafLight as unknown as Vec3, range });
     return vec4(colour, 1);
   })();
   material.normalNode = cameraViewMatrix.mul(vec4(outNormal, 0)).xyz.normalize();

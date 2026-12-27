@@ -16,9 +16,9 @@ import { obstaclesOf } from '../src/world/colliders.ts';
 import { Garden } from '../src/world/garden.ts';
 import { GUESTS, Guests, homeFor, type Guest, type Home, type Standing, type Stay, type Terrain, type Viewer } from '../src/world/guests.ts';
 import { random } from '../src/world/noise.ts';
-import { stoneBodies } from '../src/world/stoneCircle.ts';
+import { standing } from '../src/world/carvedStones.ts';
 import { watercourse } from '../src/world/terrainShape.ts';
-import { garden as gardenPlan, land, physics, plan, rocks, stones } from './testWorld.ts';
+import { garden as gardenPlan, land, physics, plan, rocks } from './testWorld.ts';
 
 const G = CONFIG.guests, B = CONFIG.wildlife.bloomtail, DT = 1 / 60;
 const [part, parts] = (process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '1/1').split('/').map(Number);
@@ -191,7 +191,7 @@ if (mine()) {
 }
 
 // ---------------------------------------------------------------- the real canyon
-const water = (x: number, z: number) => watercourse().surface(x, z)?.y ?? -Infinity, obstacles = [...obstaclesOf(plan, rocks), ...stoneBodies(stones)];
+const water = (x: number, z: number) => watercourse().surface(x, z)?.y ?? -Infinity, obstacles = [...obstaclesOf(plan, rocks), ...standing((x, z) => land.height(x, z))];
 const garden = new Garden(gardenPlan, land, physics, undefined as never), below: Storey = { ground: land, level: water, obstacles }, above = storeyAloft(garden, plan.kinds, () => -Infinity);
 const breeze = { direction: { value: new Vector2(0.8, 0.6) }, gustAt: () => 0.1 };
 const nobody = (): Visitor => ({ x: 400, y: 0, z: 400, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' });

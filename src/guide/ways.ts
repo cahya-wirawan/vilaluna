@@ -19,6 +19,8 @@ export const LAND = {
   heath: spot(128.4, 8.4), tarn: spot(125.6, -7.4),
   stones: spot(124.6, 41.4),
   fall: spot(-2.4, -5.2),
+  /** Toward the carved stone that waits for rain, and in front of it. */
+  slab: spot(16.8, -4.6), carving: spot(12.9, -4.9),
 };
 
 /** Up the bridge of roots: every sixth step of it, and into the garden. */
@@ -26,6 +28,9 @@ export const bridgeWay = (path: readonly (readonly number[])[]): Spot[] => [...p
 
 export const PADS: readonly Spot[] = pads.way.map(([x, z]) => spot(x, z));
 export const CAVE_WAY: readonly Spot[] = [cave.outside, spot(-9.2, -0.6), ...cave.path.map(([x, , z]) => spot(x, z)), spot(cave.halls[0].x - 1.6, cave.halls[0].z - 1.4)];
+/** The two crystals that the guide touches, and from there back to the middle of the hall, around the carved stone. */
+export const CRYSTALS = [spot(8, 11.9), spot(12, 15.1)] as const;
+export const CAVE_BACK: readonly Spot[] = [spot(11.1, 15.6), spot(10.2, 16.8), spot(cave.halls[0].x, cave.halls[0].z)];
 /** Below the ponds of the Lowfen: from the shore into the water, down the well, through the arch into the hall, and out into the blue. */
 export const DEEP = {
   shore: deep.outside, pond: spot(-15.3, -137.8),

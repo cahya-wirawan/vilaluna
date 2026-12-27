@@ -3,8 +3,8 @@
 
 import { FIND_TITLES, type FindName } from '../world/finds.ts';
 
-/** The song has a chapter of its own, which fills by singing instead of taking pictures: songbook.ts. */
-export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'sky' | 'secrets' | 'song';
+/** Two chapters fill in another way than with pictures: the carvings by being seen (carvingBook.ts), and the song by singing (songbook.ts). */
+export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'sky' | 'secrets' | 'carvings' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -16,7 +16,7 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'sky', title: 'Sky' }, { name: 'secrets', title: 'Secrets' }, { name: 'song', title: 'Song' },
+  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'sky', title: 'Sky' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
@@ -95,6 +95,9 @@ export const PAGES: readonly Page[] = [
   secret('bed', 'Straw, old down, and a hollow in the shape of somebody large. Those who sit down in it for a while can hear who it was: far away, they answer.', 'The moss-backed grazers have not always slept on the terraces. The young one has heard about it.'),
   secret('print', 'Rain has filled it, and small plants grow around its edge. Whoever it was walked through the Lowfen a very long time ago. No one who lives here now has feet like that.', 'One of the pools in the Lowfen is not very deep, and has toes.'),
   secret('breath', 'The moss rises and sinks, as slowly as the breath of someone who sleeps deeply. Hum beside it, and the next breath is a longer one. Nobody has ever dug here, and nobody should.', 'High up on the heath, in one certain place, lay your hand on the ground and wait. It moves.'),
+
+  // Where the story of the carved stones leads. The stones themselves stand in front of it.
+  page('carvings')('at-rim', 'Where they looked back', 'A ledge high up on the wall of the canyon, with a lamp for each of the pictures. From here you see all of it at once. They must have stood here for a while before they left.', 'This page belongs to a place, not to a stone. No path leads there. But who says that a path has to lie on the ground?'),
 ];
 
 const byName = new Map(PAGES.map((p) => [p.name, p]));

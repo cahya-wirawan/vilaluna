@@ -7,7 +7,7 @@ import type { ForestPlan } from '../src/world/forestPlan.ts';
 import { Land } from '../src/world/land.ts';
 import { random } from '../src/world/noise.ts';
 import { unpackMap } from '../src/world/packed.ts';
-import { stoneBodies, stoneSpots } from '../src/world/stoneCircle.ts';
+import { standing } from '../src/world/carvedStones.ts';
 import type { RockRow } from '../src/world/rocks.ts';
 import { watercourse } from '../src/world/terrainShape.ts';
 import { crownsOf, trunksOf } from '../src/wildlife/bark.ts';
@@ -29,7 +29,7 @@ const mine = () => { rnd = random(section * 97 + 5); return section++ % parts ==
 const land = new Land(await unpackMap(new Uint8Array(await readFile(ASSETS + 'field.bin')).buffer, CONFIG.forest.fieldSize)), plan = JSON.parse(await readFile(ASSETS + 'forest.json', 'utf8')) as ForestPlan, { rocks } = JSON.parse(await readFile(ASSETS + 'rocks.json', 'utf8')) as { rocks: RockRow[] };
 /** Without the one giant tree: there is none on the heath. */
 const crowns = crownsOf(plan).filter((c) => c.top - land.height(c.x, c.z) < 18);
-const obstacles = [...obstaclesOf(plan, rocks), ...stoneBodies(stoneSpots((x, z) => land.height(x, z)))], level = (x: number, z: number) => watercourse().surface(x, z)?.y ?? -Infinity;
+const obstacles = [...obstaclesOf(plan, rocks), ...standing((x, z) => land.height(x, z))], level = (x: number, z: number) => watercourse().surface(x, z)?.y ?? -Infinity;
 const homes: Homes = {};
 /** Wind that comes and goes. */
 let clock = 0, gusts = 1;

@@ -1,9 +1,11 @@
 // The field journal, without a browser: node tools/test-journal.ts
 import { CONFIG } from '../src/config.ts';
 import { CHAPTERS, pageOf, PAGES, PLANT_PAGES } from '../src/journal/pages.ts';
+import { CarvingBook, STONE_PAGES } from '../src/journal/carvingBook.ts';
 import { choose, see, type Cast, type Scenery, type Subject, type View } from '../src/journal/sight.ts';
 import { sketch, SKETCHED } from '../src/journal/sketches.ts';
 import { sound } from '../src/journal/store.ts';
+import { STORY, type CarvingName } from '../src/world/carvings.ts';
 import { FIND_TITLES, FINDS } from '../src/world/finds.ts';
 import { placesOf } from '../src/world/places.ts';
 import { raftSpots } from '../src/world/rafts.ts';
@@ -28,7 +30,7 @@ const J = CONFIG.journal, RAD = Math.PI / 180;
   check(missing.length === 0, `each of the ${species.size} species has a page, or is left out on purpose${missing.length ? `: ${missing.join()} is neither` : ''}`);
   check(Object.entries(PLANT_PAGES).every(([s, p]) => species.has(s) && (p === null || pageOf(p) !== undefined)), 'and there is no page for a plant that does not exist');
   const places = placesOf(garden, raftSpots(), { x: 0, z: 0 });
-  check(places.every((p) => pageOf(`at-${p.name}`)?.title === p.title) && PAGES.filter((p) => p.name.startsWith('at-')).length === places.length && PAGES.every((p) => !p.name.startsWith('at-') || p.chapter === (['at-deep', 'at-blue'].includes(p.name) ? 'deep' : 'places')), `all ${places.length} places have a page with the same title`);
+  check(places.every((p) => pageOf(`at-${p.name}`)?.title === p.title) && PAGES.filter((p) => p.name.startsWith('at-')).length === places.length && PAGES.every((p) => !p.name.startsWith('at-') || p.chapter === (['at-deep', 'at-blue'].includes(p.name) ? 'deep' : p.name === 'at-rim' ? 'carvings' : 'places')), `all ${places.length} places have a page with the same title`);
   check(FINDS.every((f) => pageOf(`find-${f}`)?.title === FIND_TITLES[f]) && PAGES.filter((p) => p.chapter === 'secrets').length === FINDS.length, `and so has each of the ${FINDS.length} things that only the young grazer knows`);
   check(['eclipse', 'stars', 'bloom'].every((w) => pageOf(w)?.chapter === 'sky'), 'so have the rare days and nights');
 }
@@ -37,6 +39,17 @@ const J = CONFIG.journal, RAD = Math.PI / 180;
   check(bad.length === 0, `all of them can be drawn, ${(size / 1024).toFixed(0)} KB of lines${bad.length ? `. Not: ${bad.join()}` : ''}`);
   const out = PAGES.filter((p) => { const n = [...sketch(p.name).matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].slice(1).map((m) => [Number(m[1]), Number(m[2])]); return n.filter(([x, y]) => x < -4 || x > 164 || y < -4 || y > 104).length > n.length * 0.02; }).map((p) => p.name);
   check(out.length === 0, `and stay on their paper${out.length ? `. Not: ${out.join()}` : ''}`);
+}
+{ // The chapter that fills by looking at stones
+  const known = new Set<CarvingName>(), book = new CarvingBook(known), blank = STONE_PAGES.map((p) => book.sketch(p.name)), marks = (s: string) => [...s.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].slice(1).map((m) => [Number(m[1]), Number(m[2])]);
+  check(STONE_PAGES.map((p) => p.name).join() === STORY.map((n) => `stone-${n}`).join() && STONE_PAGES.length + PAGES.filter((p) => p.chapter === 'carvings').length <= 9, 'each carved stone has a page, in the order of the story, and there is room for the place that they lead to');
+  check(STONE_PAGES.every((p) => p.text.length > 60 && p.text.length < 260 && p.hint.length > 20 && p.hint.length < 190 && !`${p.text}${p.hint}`.match(/[—·]|\s-\s|\s\s|[a-z]$/) && !p.hint.toLowerCase().includes(p.title.toLowerCase())), 'their texts are neither too short nor too long either, and no hint gives a title away');
+  check(STONE_PAGES.every((p) => book.words(p) === p.hint && !book.titled(p.name) && !book.done(p.name)) && new Set(blank).size === 7, 'before they are seen there are only hints, and seven different stones without a picture');
+  known.add('mist');
+  check(book.words(STONE_PAGES[1]) === STONE_PAGES[1].text && book.titled('stone-mist') && !book.titled('stone-rain') && book.advice('stone-mist') !== book.advice('stone-rain') && book.sketch('stone-mist') !== blank[1] && book.sketch('stone-rain') === blank[2], 'one that has been seen shows its picture, the others still don\'t');
+  for (const n of STORY) known.add(n);
+  const drawn = STONE_PAGES.map((p) => book.sketch(p.name)), all = [...blank, ...drawn];
+  check(all.every((s) => !s.includes('NaN') && !s.includes('undefined') && s.length > 700 && s.length < 40_000 && marks(s).every(([x, y]) => x > -4 && x < 164 && y > -4 && y < 104)), `all of them can be drawn and stay on their paper, ${(drawn.join('').length / 1024).toFixed(0)} KB`);
 }
 
 /** A camera that looks from a place at another one. */

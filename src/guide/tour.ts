@@ -13,7 +13,7 @@ import type { Spot } from '../wildlife/paths.ts';
 import { openLink } from '../gift/letter.ts';
 import type { Act, Chapter, Guide } from './guide.ts';
 import { bellHeart } from '../world/deepPlan.ts';
-import { bridgeWay, CAVE_WAY, DEEP, LAND, PADS, PLACES } from './ways.ts';
+import { bridgeWay, CAVE_BACK, CAVE_WAY, CRYSTALS, DEEP, LAND, PADS, PLACES } from './ways.ts';
 import { distanceTo, wrapAngle } from './steps.ts';
 
 type Place = { x: number; y: number; z: number };
@@ -638,9 +638,11 @@ function* windmoor(g: Guide): Act {
   g.look({ x: PLACES.tarn.x, y: CONFIG.world.pools.find((p) => p.name === 'tarn')!.level, z: PLACES.tarn.z });
   yield* g.wait(2);
   g.check('see the tarn', yield* g.found('tarn'));
-  const tumbler = newcomers.tumblers.all.slice().sort((a, b) => distanceTo(a, feet(g)) - distanceTo(b, feet(g)))[0];
+  const nearest = () => newcomers.tumblers.all.slice().sort((a, b) => distanceTo(a, feet(g)) - distanceTo(b, feet(g)))[0];
   yield* g.say('Tumblers live here too. When they are startled, they curl up and roll away.');
-  yield* g.approach(tumbler, 5, { pace: 0.8, near: 0.6 });
+  yield* g.approach(nearest(), 5, { pace: 0.8, near: 0.6 });
+  // The first one may have done just that.
+  const tumbler = nearest();
   g.look(() => ({ x: tumbler.x, y: tumbler.y + 0.25, z: tumbler.z }));
   yield* g.wait(3.5);
   g.check('meet a tumbler', distanceTo(tumbler, feet(g)) < 14);
@@ -683,9 +685,9 @@ function* hiddenCave(g: Guide): Act {
   yield* g.aim({ x: hall.x + 2, y: 10, z: hall.z + 2 }, 0.1);
   yield* g.wait(2.6);
   yield* g.say('Touch a crystal, or a few of them. When you stop, the cave plays it back to you.', 'touch');
-  const by = (x: number, z: number) => voices.map((v, i) => ({ i, d: Math.hypot(v.x - x, v.z - z) })).sort((a, b) => a.d - b.d)[0].i;
+  const by = ({ x, z }: Spot) => voices.map((v, i) => ({ i, d: Math.hypot(v.x - x, v.z - z) })).sort((a, b) => a.d - b.d)[0].i;
   // Two that stand on this side of the hall. The first one gets a small rhythm, which comes back from the walls.
-  for (const [i, beats] of [[by(8, 11.9), [0.75, 0.6]], [by(12, 15.1), []]] as [number, number[]][]) {
+  for (const [i, beats] of [[by(CRYSTALS[0]), [0.75, 0.6]], [by(CRYSTALS[1]), []]] as [number, number[]][]) {
     const c = crystal(i), f = feet(g), d = distanceTo(f, c), near = 1.75;
     yield* g.walk([{ x: c.x + ((f.x - c.x) / d) * near, z: c.z + ((f.z - c.z) / d) * near }]);
     const before = g.count('crystal');
@@ -696,7 +698,7 @@ function* hiddenCave(g: Guide): Act {
     g.check('the cave echoes', yield* g.until(() => cave.song.singing, 3.4));
     yield* g.wait(2.2);
   }
-  yield* g.walk([{ x: hall.x, z: hall.z }], { look: { x: hall.x + 5, y: 7.4, z: hall.z + 3 } });
+  yield* g.walk(CAVE_BACK, { look: { x: hall.x + 5, y: 7.4, z: hall.z + 3 } });
   yield* g.say('Hum, and they sing the melody of the stones.', 'hum');
   yield* g.hold('hum', 2.4);
   yield* g.until(() => cave.lively > 0.25, 26);
@@ -803,6 +805,22 @@ function* guestsInGarden(g: Guide): Act {
   yield* g.wait(2);
 }
 
+/** One of the carved stones. That there are more of them is all that the guide says about it. */
+function* oldStone(g: Guide): Act {
+  const { weather, carved } = g.game.world, stone = carved.of('rain');
+  yield* g.scene({ ...LAND.slab, yaw: Math.atan2(LAND.slab.x - stone.x, LAND.slab.z - stone.z) / RAD, pitch: -4, hour: 15.4, ready: () => { weather.wet = 0.12; } });
+  g.look({ x: stone.x, y: stone.y + stone.mid, z: stone.z });
+  yield* g.say('A stone like many others, one would think. But somebody lived here before you.');
+  yield* g.walk([LAND.carving], { pace: 0.7, look: { x: stone.x, y: stone.y + stone.mid, z: stone.z } });
+  yield* g.say('They have left a few pictures, and each of them waits for its own moment. This one waits for rain.', 'rain');
+  yield* g.wait(0.8);
+  yield* g.tap('rain');
+  g.check('the picture shows', yield* g.until(() => stone.shown > 0.95, 26));
+  yield* g.wait(3);
+  yield* g.say('What you have seen stays in your journal. The other stones wait for something else, and nobody will tell you where they are.');
+  yield* g.wait(3);
+}
+
 function* rareDays(g: Guide): Act {
   const { world, touching } = g.game, { wonders, falling, planting, guests } = world, { heroTree } = CONFIG.world;
   yield* g.scene({ ...LAND.lookout, yaw: 10, pitch: 3, hour: 11.15, rare: 'eclipse', ready: () => { planting.clear(); guests.restore(null); } });
@@ -862,9 +880,11 @@ function* yours(g: Guide): Act {
   yield* g.say('A gamepad works as well: the sticks walk and look, A hums, X touches, B sits, Y takes a picture, and down on the cross gives a seed away.');
   yield* g.wait(3);
   yield* g.say('What you plant, who lives there, who trusts you, and what you have found is kept in this browser. It will be there when you come back.');
-  if (g.whole) g.check(`all places seen: ${world.places.found.size} of ${world.places.all.length}`, world.places.found.size === world.places.all.length);
+  // There is one place that nobody is led to.
+  const open = world.places.all.filter((p) => p.name !== 'rim');
+  if (g.whole) g.check(`all places seen: ${world.places.found.size} of ${open.length}`, open.every((p) => world.places.found.has(p.name)));
   yield* g.wait(3);
-  yield* g.say('That was all of it. The canyon is yours now.');
+  yield* g.say('That was nearly all of it. The rest is for you to find. The canyon is yours now.');
   yield* g.silence();
   yield* g.wait(1.5);
 }
@@ -1025,6 +1045,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'guests', title: 'Guests', seconds: 34, run: guestsInGarden },
   { name: 'gift', title: 'A gift for a friend', seconds: 60, run: aGift },
   { name: 'weather', title: 'Mist, wind and a storm', seconds: 39, run: skies },
+  { name: 'carving', title: 'An old stone', seconds: 36, run: oldStone },
   { name: 'rare', title: 'Rare days', seconds: 51, run: rareDays },
   { name: 'yours', title: 'Make it yours', seconds: 41, run: yours },
 ];

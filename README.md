@@ -57,6 +57,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **The world under the water:** two ponds of the Lowfen are much deeper than they look.
 - **The Windmoor:** a windy heath with sail trees, tumblers and a circle of singing stones.
 - **A hidden cave:** it's behind one of the waterfalls.
+- **Old stones:** somebody lived here before you and left pictures. They only show when the moment is right.
 - **An old song:** five who live in the canyon each know a piece of it. Sit down with them and listen.
 - **A garden of your own:** plant a few seeds close together, go for a walk, and look at the ground when you come back.
 - **A gift for a friend:** a seed from your garden travels in a link, together with a tune that you hum.
@@ -96,6 +97,14 @@ The grazers, the mist-striders, the great sky ray, the singing stones and the cr
 
 Once you know all five pieces, sit down below the great fan tree at night and sing them to it. The whole canyon answers, and the tree wears your song every night from then on. The journal writes down each piece that you have heard, and plays it back to you.
 
+### Somebody was here before
+
+Here and there in the canyon stands an old stone. Most of the time it looks like any other rock. But at the right moment, when it's wet from rain, for example, a picture begins to show on it. Look at it for a moment, and the journal keeps the picture for you.
+
+![An old stone in the rain, with a carved picture that glows softly: large and small figures below a single leaf](docs/images/carved.jpg)
+
+Each picture is one scene of a small story without words. Every stone waits for something else, and the empty pages of the journal give you a hint. You can see them in any order, and nothing is lost if you walk past one. When you know nearly all of them, look up now and then.
+
 ### What the young grazer knows
 
 Once the young grazer is your friend, it sometimes runs ahead, stops and looks back at you. Follow it, and it leads you to one of seven small places that only it knows. Try your hand there, or your voice, or just sit down with it. If you'd rather go elsewhere, it comes back to you, and shows you the place another time.
@@ -128,13 +137,13 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 64 pages for pictures, and a chapter for the song of the forest. Empty ones show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 65 pages for pictures, a chapter that fills when you find old stones at the right moment, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
 ### Seeds and time
 
-Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
 
 ## Browsers and speed
 
@@ -154,7 +163,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 75 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 24 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 26 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -205,6 +214,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `rain` | Starts with rain |
 | `weather=mist`, `wind` or `storm` | Keeps this weather all the time. The storm still waits for the night |
 | `wonder=eclipse`, `stars` or `bloom` | Makes every day or night that rare one. The eclipse comes around noon, the other two late in the evening |
+| `stone=rain`, `mist`, `song`, `arrival`, `tree`, `deep` or `farewell` | Starts in front of one of the old stones, just before its picture shows. This gives the story away |
 | `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
 | `fresh` | Ignores your saved forest and journal, and doesn't change them |
 | `webgl` | Uses WebGL 2 instead of WebGPU |

@@ -6,6 +6,7 @@ import { inDeep } from './deepShape.ts';
 import type { TreeRow } from './islands.ts';
 import type { Land } from './land.ts';
 import type { Physics } from './physics.ts';
+import { onRim } from './rimPlan.ts';
 
 /** Written by tools/bake-islands.ts. */
 export interface GardenPlan {
@@ -30,6 +31,8 @@ export class Garden {
   private readonly land: Land;
   private readonly physics: Physics;
   private readonly map: GardenMap;
+  /** Whether somebody is on the ledge of the canyon wall, or on the way up to it. */
+  rim: (at: Place) => boolean = onRim;
 
   constructor(plan: GardenPlan, land: Land, physics: Physics, map: GardenMap) {
     this.plan = plan; this.land = land; this.physics = physics; this.map = map;
@@ -41,9 +44,9 @@ export class Garden {
     return y > plan.level - 1.2 && Math.hypot(x - plan.x, z - plan.z) < plan.radius;
   }
 
-  /** Whether someone stands on the bridge or in the garden, and not on the land. */
+  /** Whether someone stands on the bridge, in the garden or high on the canyon wall, and not on the land. */
   aloft({ x, y, z }: Place): boolean {
-    return y > this.land.height(x, z) + 1 && y < this.plan.level + 4 && (this.within({ x, y, z }) || this.onBridge(x, y, z));
+    return this.rim({ x, y, z }) || y > this.land.height(x, z) + 1 && y < this.plan.level + 4 && (this.within({ x, y, z }) || this.onBridge(x, y, z));
   }
 
   private onBridge(x: number, y: number, z: number): boolean {
@@ -75,7 +78,7 @@ export class Garden {
     if (this.below(at)) return this.physics.groundHeight(at.x, at.z, at.y + 0.6) ?? at.y;
     if (this.within(at)) return this.height(at.x, at.z);
     const land = this.land.height(at.x, at.z);
-    return at.y > land + 1 && this.onBridge(at.x, at.y, at.z) ? this.physics.groundHeight(at.x, at.z, at.y + 0.6, true) ?? land : land;
+    return at.y > land + 1 && (this.onBridge(at.x, at.y, at.z) || this.rim(at)) ? this.physics.groundHeight(at.x, at.z, at.y + 0.6, true) ?? land : land;
   }
 
   /** Grass follows the camera, and there is only one lawn. It grows up here while someone looks at it. */

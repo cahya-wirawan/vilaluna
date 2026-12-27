@@ -1,14 +1,15 @@
 // The field journal to look at: a large leaf that opens along its midrib. On its left half are the pages of a chapter, on the
 // right one of them. By day it is a green leaf, after dark the drawings on it make their own light. Most chapters are filled with
-// pictures, and the last one with the song of the forest.
+// pictures, one with what the carved stones have shown, and the last one with the song of the forest.
 import { keyOf } from '../core/settings.ts';
 import { el } from '../ui/dom.ts';
 import type { Journal, Kept } from './journal.ts';
-import { CHAPTERS, PAGES, pageOf, type Chapter, type Page } from './pages.ts';
+import { CHAPTERS, PAGES, type Chapter, type Page } from './pages.ts';
 import { sketch } from './sketches.ts';
-import { SONG_PAGES, type Songbook } from './songbook.ts';
+import { STONE_PAGES, type CarvingBook } from './carvingBook.ts';
+import { SONG_PAGES, type OwnPages, type Songbook } from './songbook.ts';
 
-const COLUMNS = 3, ALL: readonly Page[] = [...PAGES, ...SONG_PAGES];
+const COLUMNS = 3, EVERY = [...STONE_PAGES, ...PAGES, ...SONG_PAGES], ALL: readonly Page[] = CHAPTERS.flatMap((c) => EVERY.filter((p) => p.chapter === c.name));
 
 /** The leaf, on 1000 by 640: its scalloped edge, and a vein to every notch in it. Between the midrib and the edge the veins fade, so that nothing runs through the words. */
 const LEAF = (() => {
@@ -40,6 +41,8 @@ export class Book {
   /** The title of an empty page is there already if the reader knows what it is about. */
   private readonly known: (page: string) => boolean;
   private readonly songs: Songbook;
+  /** Chapters that fill in their own way. */
+  private readonly own: readonly OwnPages[];
   private readonly tabs = el('div', 'tabs');
   private readonly plates = el('div', 'plates');
   private readonly page = el('article', 'page');
@@ -52,10 +55,11 @@ export class Book {
   /** Buttons of the gamepad that are down. */
   private down = new Set<number>();
 
-  constructor(journal: Journal, known: (page: string) => boolean, songs: Songbook) {
+  constructor(journal: Journal, known: (page: string) => boolean, songs: Songbook, stones: CarvingBook) {
     this.journal = journal;
     this.known = known;
     this.songs = songs;
+    this.own = [stones, songs];
     this.element.hidden = true;
     this.element.setAttribute('role', 'dialog');
     this.element.setAttribute('aria-modal', 'true');
@@ -92,7 +96,7 @@ export class Book {
   /** `night`: by the light that it is read in. `at`: the page to begin with. */
   open(night: boolean, at?: string, quiet = false): void {
     this.quiet = quiet;
-    this.at = (at && (pageOf(at) ?? SONG_PAGES.find((p) => p.name === at))) || this.at;
+    this.at = ALL.find((p) => p.name === at) ?? this.at;
     this.element.classList.toggle('night', night);
     this.element.hidden = false;
     this.down = new Set(Array.from({ length: 17 }, (_, i) => i)); // what is pressed now has opened it
@@ -145,9 +149,11 @@ export class Book {
     if (!this.quiet) this.plates.querySelector<HTMLElement>('.now')?.focus({ preventScroll: true });
   }
 
-  private titled(p: Page): boolean { return this.songs.holds(p.name) ? this.songs.titled(p.name) : this.journal.has(p.name) || this.known(p.name); }
+  private ownerOf(p: Page): OwnPages | undefined { return this.own.find((o) => o.holds(p.name)); }
 
-  private sketch(p: Page): string { return this.songs.holds(p.name) ? this.songs.sketch(p.name) : sketch(p.name); }
+  private titled(p: Page): boolean { return this.ownerOf(p)?.titled(p.name) ?? (this.journal.has(p.name) || this.known(p.name)); }
+
+  private sketch(p: Page): string { return this.ownerOf(p)?.sketch(p.name) ?? sketch(p.name); }
 
   /** Plays the piece on this page while its notes light up, or stops. */
   sing(on: boolean): void {
@@ -165,10 +171,10 @@ export class Book {
     this.element.dataset.chapter = chapter satisfies Chapter;
     for (const tab of this.tabs.children as HTMLCollectionOf<HTMLElement>) tab.setAttribute('aria-selected', String(tab.dataset.chapter === chapter));
     this.plates.replaceChildren(...ALL.filter((p) => p.chapter === chapter).map((p) => {
-      const plate = el('button', 'plate'), kept = this.journal.get(p.name);
+      const plate = el('button', 'plate'), kept = this.journal.get(p.name), owner = this.ownerOf(p);
       plate.type = 'button';
       plate.dataset.page = p.name;
-      plate.setAttribute('aria-label', kept || (this.songs.holds(p.name) && this.songs.done(p.name)) ? p.title : this.titled(p) ? `${p.title}. Still ${this.songs.holds(p.name) ? 'to be sung' : 'empty'}` : 'An empty page');
+      plate.setAttribute('aria-label', kept || owner?.done(p.name) ? p.title : this.titled(p) ? `${p.title}. Still ${owner?.still ?? 'empty'}` : 'An empty page');
       const sheet = el('span', 'sheet', kept ? '' : this.sketch(p)), name = el('span', 'name');
       if (kept) sheet.append(this.picture(kept));
       name.textContent = this.titled(p) ? p.title : '';
@@ -189,7 +195,7 @@ export class Book {
 
   /** The page on the right. */
   private show(): void {
-    const { at, songs } = this, song = songs.holds(at.name), kept = this.journal.get(at.name), words = (tag: 'h3' | 'p', text: string, name = '') => { const e = el(tag, name); e.textContent = text; return e; };
+    const { at, songs } = this, owner = this.ownerOf(at), kept = this.journal.get(at.name), words = (tag: 'h3' | 'p', text: string, name = '') => { const e = el(tag, name); e.textContent = text; return e; };
     for (const plate of this.plates.children as HTMLCollectionOf<HTMLElement>) {
       const now = plate.dataset.page === at.name;
       plate.classList.toggle('now', now);
@@ -200,7 +206,7 @@ export class Book {
     if (kept) plate.append(this.picture(kept));
     if (this.titled(at)) rows.push(words('h3', at.title));
     if (kept) rows.push(words('p', at.text), words('p', `${kept.time.charAt(0).toUpperCase()}${kept.time.slice(1)} ${kept.where}, ${new Date(kept.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`, 'when'));
-    else rows.push(words('p', song ? songs.words(at) : at.hint), words('p', song ? songs.advice(at.name) : this.advice(), 'when'));
+    else rows.push(words('p', owner ? owner.words(at) : at.hint), words('p', owner ? owner.advice(at.name) : this.advice(), 'when'));
     close.type = 'button';
     close.textContent = 'Close';
     close.addEventListener('click', () => this.onClose());
@@ -213,7 +219,7 @@ export class Book {
       foot.append(save);
     }
     this.listen = null;
-    if (song && songs.sounds(at.name)) {
+    if (owner === songs && songs.sounds(at.name)) {
       if (songs.audible) {
         const listen = this.listen = el('button', 'quiet');
         listen.type = 'button';

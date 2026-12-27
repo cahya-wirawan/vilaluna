@@ -656,6 +656,79 @@ export const CONFIG = {
       petal: '#ff9fb4', throat: '#fff1c9', wood: '#6b5a44', water: '#0d2b2a',
     },
   },
+  /** A ledge high on the canyon wall, behind the place where visits begin, and the stones that lead up to it once the other pictures are known. */
+  rim: {
+    /** Middle of the ledge, half its size, and the height of its ground. Its back is sunk into the wall. */
+    x: 10.5, z: 79.4, halfX: 8.7, halfZ: 7.3, level: 47.45,
+    /** Where the canyon wall comes furthest out behind the ledge: x and z, from one end to the other. */
+    wall: [[-0.5, 82], [1, 82.4], [3, 83.8], [5, 85.4], [7, 86.4], [9, 86.6], [11, 86.1], [13, 86.1], [15, 85.4], [17, 84.7], [19, 84.7], [21, 85.2]] as [number, number][],
+    /** The way up, seen from above, from the first stone to the edge of the ledge. */
+    way: [[43.2, 55.4], [39.2, 60.2], [32, 63.2], [22, 63.9], [15, 65.8], [11.4, 69.4], [10.8, 74]] as [number, number][],
+    /** Width of the way, and how much higher one stone lies than the one before, in metres. */
+    width: 1.9, rise: 0.42,
+    /** Until then the stones hover in front of the wall: how high above their place, and how much of it differs from stone to stone. */
+    asleep: { up: 23, spread: 6, low: 1.5, bob: 0.22 },
+    /** They begin once somebody who knows the other pictures comes this close to the first one, in metres, and wait for so many seconds. */
+    wakes: { within: 62, after: 2.5 },
+    /** Seconds from one stone to the next, and how long each is on its way. */
+    comes: { every: 0.17, takes: 5.5 },
+    /** Seconds that the sign on a stone goes on shining once a foot has left it. */
+    shines: 2.6,
+    /** How brightly the signs glow at night while nobody is there. */
+    glows: 0.3,
+    /** Lights on stalks that they have left standing around the ledge, one for each picture: degrees around its middle (0 is +X, 90 is +Z), and heights. */
+    lamps: { at: [-158, -128, -101, -52, -24, 6, 196], height: [1.75, 2.15], colour: '#ffb45e', glow: 2.6, rest: 0.2, stays: 14 },
+    /** Plants on the ledge: kind, degrees, share of the way to its edge, size. */
+    plants: [['bell0', 28, 0.8, 1], ['bell0', 38, 0.72, 0.85], ['bell0', 158, 0.78, 1.05], ['bell0', 148, 0.7, 0.8], ['fern0', 45, 0.86, 1.1], ['fern0', 142, 0.88, 1.15], ['fern1', 168, 0.86, 0.9], ['fern1', 18, 0.88, 0.9], ['fern0', -12, 0.88, 0.8], ['fern1', -146, 0.9, 0.7]] as [string, number, number, number][],
+  },
+  /** Stones with pictures of somebody who lived here before. They look like any other rock until the right moment comes. */
+  carved: {
+    /**
+     * Where each of them stands, and which way its picture looks in degrees: 0 is +Z, 90 is +X, where the sun is. Then its size in
+     * metres: half the width, half the thickness and the height above the ground, how far it leans back and to the side in radians, and
+     * the picture: its side, and how high its middle is. `skew`: how much further its top reaches to one side.
+     */
+    at: {
+      mist: { x: 3, z: -110, yawDeg: 68, wide: 1.5, thick: 0.6, high: 2.55, lean: 0.12, roll: -0.045, skew: 0.3, side: 1.9, mid: 1.3 },
+      rain: { x: 9, z: -6.5, yawDeg: 72, wide: 1.72, thick: 0.74, high: 2.4, lean: 0.08, roll: 0.03, skew: -0.24, side: 2.05, mid: 1.24 },
+      song: { x: 132.5, z: -6, yawDeg: 66, wide: 1.4, thick: 0.56, high: 2.95, lean: 0.07, roll: 0.05, skew: 0.42, side: 1.85, mid: 1.42 },
+      arrival: { x: -7.5, z: 50.5, yawDeg: 76, wide: 1.64, thick: 0.62, high: 2.36, lean: 0.24, roll: -0.04, skew: 0.2, side: 1.8, mid: 1.24 },
+      tree: { x: 8.8, z: 14.6, yawDeg: -8, wide: 1.4, thick: 0.5, high: 2.35, lean: 0.06, roll: 0.03, skew: -0.2, side: 1.8, mid: 1.24 },
+      deep: { x: -6.5, z: -107, yawDeg: 158, wide: 1.76, thick: 0.66, high: 2.5, lean: 0.14, roll: 0.03, skew: 0.16, side: 1.82, mid: 1.28 },
+      farewell: { x: 9.2, z: 82.4, yawDeg: 180, wide: 1.6, thick: 0.62, high: 2.5, lean: 0.08, roll: -0.03, skew: -0.3, side: 1.95, mid: 1.3 },
+    },
+    /** How deep they stand in the ground, in metres. */
+    sunk: 0.62,
+    /** A height below the ponds of the fen that lies in open water, wherever the one down there may stand. */
+    water: -23,
+    /** How wet the stones, and how thick the mist must be before a picture begins to show, and until all of it does. */
+    wet: [0.2, 0.6],
+    mist: [0.3, 0.7],
+    /** Seconds in which a picture comes, and in which it goes. */
+    comes: 7,
+    goes: 14,
+    /** The one that waits for a voice: how close somebody must hum, in metres, how many seconds the light takes to draw the picture, and how long that stays. */
+    hum: { within: 9, draws: 8, stays: 18 },
+    /**
+     * The one under the open sky waits for a falling star, whose light stays in it for a while. If somebody waits beside it on a dry night,
+     * a star falls for them: how close, after how many seconds, and how long until the next one.
+     */
+    star: { flashes: 2.2, stays: 26, wish: { within: 7, after: 12, rest: 150 } },
+    /** The one in the cave gathers the songs of the crystals: how much of each, how many seconds until all is gone again, and how much it takes. */
+    crystals: { each: 0.24, leaks: 26, shows: [0.22, 0.9] },
+    /** The one in the deep waits for somebody who is still: how close, in metres, and the seconds in which small lights gather and scatter. */
+    still: { within: 6.5, gathers: 8, scatters: 15 },
+    /** The last one waits for the low sun: the hours in which its light comes and goes. */
+    evening: { comes: [16.6, 17.5], goes: [19.1, 19.7] },
+    /** Somebody has seen it: from this close, in metres, with the picture this close to the middle of the view (a cosine), after so many seconds. */
+    seen: { within: 7.5, ahead: 0.8, seconds: 1.4 },
+    /** They are drawn up to this far away, in metres. */
+    farthest: 110,
+    /** How deep the lines are: as good as gone, and once the picture shows. The first number after somebody has seen it. */
+    relief: { hidden: 0.12, known: 0.62, shown: 1.15, last: 0.5 },
+    colours: { lime: '#ece4cc', ochre: '#f0a63c', dew: '#cdeeff', lantern: '#ffcf82', star: '#cfdcff', plankton: '#5ff0d8', gold: '#ffc25a' },
+    glow: { dew: 0.55, lantern: 1.4, song: 0.8, ochre: 0.3, star: 0.8, crystals: 0.75, plankton: 0.8, gold: 0.9 },
+  },
   stillness: {
     eyeHeight: 0.95,
     /** Seconds to sit down, to settle completely, and to come back. */
@@ -861,6 +934,8 @@ export const CONFIG = {
     weather: { thunder: 0.5, bow: 0.06, swell: 0.032, mist: { highs: 8200, echo: 0.3 } },
     /** What the young grazer has shown: how loud each of them is. */
     finds: { moths: 0.06, grove: 0.075, star: 0.07, flower: 0.055, bed: 0.11, print: 0.085, breath: 0.075 },
+    /** Carved stones: how loud a picture is as it comes, and once somebody has seen it. Then the stones of the way up to the rim as they set out, arrive and carry somebody, and the lamps up there. */
+    carved: { comes: 0.06, seen: 0.075, way: { comes: 0.07, lands: 0.034, step: 0.05, lamp: 0.055 } },
     /** The hidden cave: how long and how loud its echo is, how much of the outside is left deep inside, drops and crystals. */
     cave: { echo: 1.5, seconds: 5.5, outside: 0.1, music: 0.4, drop: 0.12, air: 0.05, crystal: 0.13 },
     /** Below the surface: where the sounds of the world above, the music and voices lose their highs in hertz, and what is left of the first two. `echo`: near the surface and far down. The rest is how loud things are. */
@@ -902,7 +977,7 @@ export const CONFIG = {
       trace: 0.16, cocoons: 0.16, pearls: 0.09, bowl: 0.16, bloomtail: 0.12, leafhouse: 0.18,
       whale: 0.3, drifter: 0.16, glint: 0.045, waterbell: 0.17, anemone: 0.17, shelf: 0.16, weed: 0.45,
       secret: 0.24,
-      hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, stones: 0.4, tarn: 0.4, planet: 0.25,
+      hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, stones: 0.4, tarn: 0.4, rim: 0.15, planet: 0.25,
     },
   },
   /** Humming: what the player's voice does to the plants around. The voice itself is in `audio`. */

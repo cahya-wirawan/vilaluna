@@ -1,5 +1,5 @@
 // What stands on a page of the journal until a picture takes its place: a sketch from memory, 160 wide and 100 high.
-import { Pen, type P } from './pen.ts';
+import { Pen, type P } from '../core/pen.ts';
 
 const grazer = (p: Pen, head = 1): Pen => {
   const h = (x: number, y: number): P => [122 + (x - 122) * head, 24 + (y - 24) * head];
@@ -395,6 +395,16 @@ const DRAW: Record<string, (p: Pen) => Pen> = {
     planet(p.thin(false), 112, 20, 11);
     p.thin().line([60, 72], [80, 74], [98, 72]).line([88, 79], [108, 81], [122, 78]);
     return p.rings(66, 78, 9, 2).thin(false).grass(26, 70, 5, 26).grass(140, 78, 4, 22).grass(36, 88, 4, 16).thin().line([112, 66], [110, 70]).line([116, 66], [118, 70]);
+  },
+
+  'at-rim': (p) => {
+    // The wall, the ledge with its lamps, and the stones that lead up to it.
+    p.line([160, 4], [140, 8], [128, 20], [122, 34]).line([92, 42], [104, 39], [122, 37], [142, 39], [158, 37]).line([92, 42], [96, 49], [106, 53], [112, 62], [124, 68], [128, 82], [140, 90], [144, 99]);
+    for (const [x, y, k] of [[101, 40, 0.8], [113, 38, 1], [130, 38, 0.9], [145, 39, 1.1]]) p.line([x, y], [x - 0.6 * k, y - 9 * k], [x + 1.6 * k, y - 13 * k], [x + 5 * k, y - 13.4 * k], [x + 6.4 * k, y - 10.6 * k]).fan(x + 6.4 * k, y - 11.6 * k, 270, 4 * k, 110, 1);
+    [[6, 92, 9], [20, 87, 8.4], [33, 81, 7.8], [45, 74.4, 7.2], [56, 67.6, 6.6], [66, 60.6, 6], [75, 53.8, 5.4], [83.6, 47.4, 5]].forEach(([x, y, w]) => p.line([x - w * 0.7, y], [x, y - w * 0.17], [x + w * 0.7, y], [x + w * 0.4, y + w * 0.36], [x - w * 0.3, y + w * 0.42], [x - w * 0.7, y]));
+    planet(p, 34, 26, 12);
+    p.thin().line([116, 45], [128, 48], [140, 46], [154, 49]).line([118, 58], [132, 60], [150, 57]).line([134, 74], [146, 72], [157, 75]).line([134, 12], [146, 16], [158, 14]).line([4, 56], [18, 52], [30, 55], [44, 50]).line([62, 14], [70, 11], [77, 14]).line([82, 22], [88, 20], [93, 22]);
+    return p.thin(false).grass(120, 37, 3, 5).grass(153, 38, 4, 6).grass(12, 99, 4, 6);
   },
 
   // Deep

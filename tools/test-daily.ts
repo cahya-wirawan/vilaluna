@@ -8,7 +8,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../src/config.ts';
 import { bridgeFoot, obstaclesOf } from '../src/world/colliders.ts';
 import { random } from '../src/world/noise.ts';
-import { stoneBodies } from '../src/world/stoneCircle.ts';
+import { standing } from '../src/world/carvedStones.ts';
 import { watercourse } from '../src/world/terrainShape.ts';
 import { rootsOf } from '../src/wildlife/bark.ts';
 import { Beds, bushesOf, canopiesOf, type Canopy } from '../src/wildlife/beds.ts';
@@ -19,7 +19,7 @@ import { Herd } from '../src/wildlife/grazers.ts';
 import { EVERYWHERE, Paths, type Spot } from '../src/wildlife/paths.ts';
 import { Striders } from '../src/wildlife/striders.ts';
 import { NeckWatch } from './neckWatch.ts';
-import { garden, land, plan, rocks, stones } from './testWorld.ts';
+import { garden, land, plan, rocks } from './testWorld.ts';
 
 const [part, parts] = (process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '1/1').split('/').map(Number);
 let failed = 0, section = 0;
@@ -27,7 +27,7 @@ const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fai
 const mine = () => section++ % parts === part - 1;
 
 const DT = 1 / 60, D = CONFIG.wildlife.daily, G = CONFIG.wildlife.grazers, apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
-const height = (x: number, z: number) => land.height(x, z), obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, height), ...stoneBodies(stones)], paths = new Paths(land, obstacles), small = new Paths(land, obstacles, EVERYWHERE);
+const height = (x: number, z: number) => land.height(x, z), obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, height), ...standing((x, z) => land.height(x, z))], paths = new Paths(land, obstacles), small = new Paths(land, obstacles, EVERYWHERE);
 const level = (x: number, z: number) => watercourse().surface(x, z)?.y ?? -Infinity, { heroTree } = CONFIG.world;
 /** The wood of the great tree, as far as `rootsOf` asks for it. */
 const forest = await (async () => {

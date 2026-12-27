@@ -40,11 +40,13 @@ export class Cave {
   adapted = 0;
   private readonly awake = uniform(0);
   private readonly flow = uniform(0);
-  private readonly light: CaveLight;
+  readonly light: CaveLight;
   private readonly entry: Mesh[];
   private readonly rest = new Group();
   private readonly lamps: { voices: number[]; pool: number; root: number; bend: number };
   private awakeFor = 0;
+  /** How much the crystals have sung so far. */
+  sung = 0;
   private started = false;
 
   constructor(gltf: GLTF, plan: CavePlan, ground: GroundShading, water: WaterShading) {
@@ -95,6 +97,7 @@ export class Cave {
       bend: light.add(bx, bf + 1.9, bz, C.bend, 7),
     };
     this.song.onSing = (voice, strength, why) => {
+      this.sung += strength;
       const s = light.states[voice], at = heart(plan.voices[voice]);
       s.y = worldTime.value;
       s.z = strength;
@@ -106,6 +109,17 @@ export class Cave {
       lightRings.begin({ x: SHAPE.halls[0].x, y: 6, z: SHAPE.halls[0].z }, new Color(C.root), 24, 1.2);
       this.onAwake();
     };
+  }
+
+  /** Something else that stands in the hall. */
+  add(mesh: Mesh): void {
+    this.rest.add(mesh);
+  }
+
+  /** One more lamp. Returns how to set its brightness. */
+  lamp({ x, y, z }: Place, colour: string, reach: number): (level: number) => void {
+    const i = this.light.add(x, y, z, colour, reach);
+    return (level) => this.light.set(i, level);
   }
 
   /** How awake the whole cave is, 0..1. */

@@ -3,7 +3,7 @@
 import { CONFIG } from '../config.ts';
 import { pieceAt, SINGERS, type ForestSong, type Singer } from '../world/forestSong.ts';
 import type { Page } from './pages.ts';
-import { Pen, type P } from './pen.ts';
+import { Pen, type P } from '../core/pen.ts';
 
 const page = (singer: Singer | 'whole', title: string, text: string, hint: string): Page => ({ name: `song-${singer}`, chapter: 'song', title, text, hint });
 /** In the order in which the pieces are sung. */
@@ -51,6 +51,23 @@ const notation = (parts: { at: number; state: 'no' | 'heard' | 'sung' }[]): stri
   return `<svg class="sketch song${whole ? ' whole' : ''}" viewBox="0 0 160 100" aria-hidden="true"><path class="fine" d="${vine.fine}"/><path d="${vine.bold}"/>${starts.join('')}</svg>`;
 };
 
+/** Pages that fill in another way than with pictures from photo mode. */
+export interface OwnPages {
+  /** This page is one of them. */
+  holds(name: string): boolean;
+  /** Its title may be read. */
+  titled(name: string): boolean;
+  /** The player has done what the page is about. */
+  done(name: string): boolean;
+  /** What stands on it now, as an SVG image. */
+  sketch(name: string): string;
+  words(p: Page): string;
+  /** What there is to do, or what has been done. */
+  advice(name: string): string;
+  /** What is left to do as long as it is empty, for screen readers. */
+  readonly still: string;
+}
+
 /** What the songbook needs from the game. */
 export interface Choir {
   readonly song: ForestSong;
@@ -64,7 +81,8 @@ export interface Choir {
 /** Seconds between the button and the first note. */
 export const BREATH = 0.35;
 
-export class Songbook {
+export class Songbook implements OwnPages {
+  readonly still = 'to be sung';
   private readonly choir: Choir;
   /** What is written on the key for something, if there is one. */
   private readonly key: (what: 'sit' | 'hum') => string | null;

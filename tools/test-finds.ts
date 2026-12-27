@@ -4,7 +4,7 @@ import { CONFIG } from '../src/config.ts';
 import { Finds, FINDS, FIND_TITLES, type Find, type Why } from '../src/world/finds.ts';
 import { shapeFinds } from '../src/world/findShapes.ts';
 import { bridgeFoot, obstaclesOf } from '../src/world/colliders.ts';
-import { stoneBodies } from '../src/world/stoneCircle.ts';
+import { standing } from '../src/world/carvedStones.ts';
 import { placesOf } from '../src/world/places.ts';
 import { raftSpots } from '../src/world/rafts.ts';
 import { roaming, watercourse } from '../src/world/terrainShape.ts';
@@ -12,13 +12,13 @@ import type { Visitor } from '../src/wildlife/calm.ts';
 import { isVisit, maturity, opened, recallWorn } from '../src/wildlife/childhood.ts';
 import { Herd } from '../src/wildlife/grazers.ts';
 import { EVERYWHERE, ON_FOOT, Paths, type Spot } from '../src/wildlife/paths.ts';
-import { garden, land, plan, rocks, stones } from './testWorld.ts';
+import { garden, land, plan, rocks } from './testWorld.ts';
 
 const [part, parts] = (process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '1/1').split('/').map(Number), DT = 1 / 60, F = CONFIG.finds, Y = CONFIG.wildlife.grazers.young;
 let failed = 0;
 const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fail'}  ${text}`); if (!ok) failed++; };
 const height = (x: number, z: number) => land.height(x, z), apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
-const obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, height), ...stoneBodies(stones)], terraces = new Paths(land, obstacles), wide = new Paths(land, obstacles, EVERYWHERE), feet = new Paths(land, obstacles, ON_FOOT);
+const obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, height), ...standing((x, z) => land.height(x, z))], terraces = new Paths(land, obstacles), wide = new Paths(land, obstacles, EVERYWHERE), feet = new Paths(land, obstacles, ON_FOOT);
 const someone = (x: number, z: number, more: Partial<Visitor> = {}): Visitor => ({ x, y: height(x, z), z, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land', ...more });
 const stories: [name: string, run: () => void][] = [];
 

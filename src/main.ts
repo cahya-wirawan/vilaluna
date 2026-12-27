@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Timer, Vector2, Vector3 } from 'three/webgpu';
+import { Color, PerspectiveCamera, Timer, Vector2, Vector3 } from 'three/webgpu';
 import { Soundscape } from './audio/soundscape.ts';
 import { CONFIG } from './config.ts';
 import { createBench } from './core/bench.ts';
@@ -15,6 +15,7 @@ import { Guide } from './guide/guide.ts';
 import { Shelter } from './guide/shelter.ts';
 import { TOUR } from './guide/tour.ts';
 import { Book } from './journal/book.ts';
+import { CarvingBook } from './journal/carvingBook.ts';
 import { Songbook } from './journal/songbook.ts';
 import { Fieldwork } from './journal/fieldwork.ts';
 import { Journal } from './journal/journal.ts';
@@ -36,6 +37,8 @@ import { ARRIVALS } from './ui/giftCard.ts';
 import { Interface } from './ui/interface.ts';
 import { isVisit, maturity, recallWorn } from './wildlife/childhood.ts';
 import type { Presence } from './wildlife/wildlife.ts';
+import { CARVING_TITLES, isCarving, STORY } from './world/carvings.ts';
+import { SETTINGS } from './world/carvedStones.ts';
 import { heir, nameOf, NAMES, recall, recallTrait, REFUSALS } from './world/growth.ts';
 import type { Guest } from './world/guests.ts';
 import { World } from './world/world.ts';
@@ -61,9 +64,9 @@ const start = async (): Promise<void> => {
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
-  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather } = world, { young, company } = world.wildlife;
+  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, carved, rim } = world, { young, company } = world.wildlife;
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen] } })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen] }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' } })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
   for (const sown of recall(keepsake.first.sown, planting.kinds, keepsake.away)) planting.plant(sown);
   /** Those who have come, or have built a nest, while nobody was there. */
   let news = guests.restore(keepsake.first.guests, keepsake.away);
@@ -84,6 +87,8 @@ const start = async (): Promise<void> => {
   wonders.only = isWonder(flags.wonder) ? flags.wonder : flags.bench ? 'none' : null;
   if (keepsake.first.seed && planting.kinds.some((k) => k.name === keepsake.first.seed)) touching.carry(keepsake.first.seed, undefined, recallTrait(keepsake.first.trait));
   gifts.restore(keepsake.first.gifts);
+  carved.restore(keepsake.first.carved.seen);
+  if (keepsake.first.carved.way) rim.open();
   const stats = new Stats(renderer), resolution = new DynamicResolution(), timer = new Timer(), size = new Vector2();
   timer.connect(document);
   world.clock.held = flags.hold || flags.bench;
@@ -139,13 +144,15 @@ const start = async (): Promise<void> => {
   const photo = new PhotoMode({ camera, world, canvas, root, body: player.body });
   // The field journal: pictures from photo mode, each on a page of its own. What the player has found already has a title there.
   const journal = new Journal(new Store(flags.bench || flags.fresh)), fieldwork = new Fieldwork({ world, renderer, camera, photo, journal, body: player.body });
-  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page.startsWith('find-') ? finds.all.some((f) => page === `find-${f.name}` && finds.known.has(f.name)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new Songbook(singing, keyOf));
+  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page.startsWith('find-') ? finds.all.some((f) => page === `find-${f.name}` && finds.known.has(f.name)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new Songbook(singing, keyOf), new CarvingBook(carved.known));
   root.append(book.element);
   void journal.load();
   let sinceStats = 0, hurry = 0, rescues = 0, fov = camera.fov, exporting = false;
   /** menu: the welcome screen is open. photo: time stands still and the camera is free. book: the journal is open. gift: the link to a gift is on the screen. */
   let mode: 'menu' | 'play' | 'photo' | 'book' | 'gift' = 'menu', entered = false;
 
+  /** What begins only once somebody is there to see it. */
+  let arrive = () => {};
   const enter = async () => {
     mode = 'play';
     entered = true;
@@ -153,6 +160,7 @@ const start = async (): Promise<void> => {
     ui.hideWelcome();
     sound.start();
     sound.menu(false);
+    arrive();
     await input.lock();
   };
   const openMenu = (returning: boolean) => {
@@ -311,6 +319,8 @@ const start = async (): Promise<void> => {
     }
     world.wildlife.listen(hushed);
     finds.hear(world.wildlife.visitor);
+    carved.hear(world.wildlife.visitor);
+    rim.hear(at);
     // Mist draws back from a voice.
     weather.part();
   };
@@ -448,6 +458,30 @@ const start = async (): Promise<void> => {
     if (finds.known.size === 1 && !guide.active) setTimeout(() => { if (mode === 'play') ui.note('It is yours now. It wakes when you hum beside it, or lay a hand on it', 6); }, 7000);
     keepsake.write();
   };
+  // Pictures of somebody who lived here before. The first one says so, the others only have a title.
+  carved.onShow = (stone) => { if (Math.hypot(stone.x - player.body.position.x, stone.z - player.body.position.z) < 30) sound.carving(stone, false); };
+  carved.onSeen = (stone) => {
+    sound.carving(stone, true);
+    if (stone.name === 'farewell') rim.feast();
+    keepsake.write();
+    if (mode !== 'play' || guide.active) return;
+    last = `stone-${stone.name}`;
+    ui.note(CARVING_TITLES[stone.name], 5);
+    const later = (text: string) => setTimeout(() => { if (mode === 'play' && !guide.active) ui.note(text, 7); }, 6500);
+    if (carved.whole) later('That was their whole story. A light burns up here for each of its pictures');
+    else if (carved.left === 0 && rim.state === 'asleep') later('High above the place where your visits begin, something has begun to stir');
+    else if (carved.known.size === 1) later('Somebody lived here before you. The stone keeps this for the right moment');
+  };
+  // The way up to the ledge on the canyon wall. Nobody has to look for a door: its stones hover up there all the time.
+  rim.onComes = () => {
+    sound.way('comes', rim.steps[0]);
+    keepsake.write();
+    if (mode === 'play' && !guide.active) ui.note('The stones in the sky are coming down', 5);
+  };
+  rim.onLands = (step, i) => { sound.way('lands', step, i); lightRings.begin(step, world.colourAt(step, 0.2), 1.6, 0.4); };
+  rim.onStep = (step, i) => sound.way('step', step, i);
+  rim.onLamp = (lamp, i) => { sound.way('lamp', lamp, i); lightRings.begin({ ...lamp, y: CONFIG.rim.level + 0.1 }, new Color(CONFIG.rim.lamps.colour), 3.2, 0.5); };
+  rim.onLift = (y) => player.body.stand(y);
   let shut = false;
   finds.onAnswer = (find, why) => {
     const at = { x: find.x, y: find.y + 0.05, z: find.z }, dark = world.night > 0.5, own = world.colourAt(at, 0.4);
@@ -510,6 +544,7 @@ const start = async (): Promise<void> => {
       young.friend ? `The young grazer is your friend.${finds.known.size ? ` It has shown you ${finds.known.size === finds.all.length ? 'everything it knows' : finds.known.size === 1 ? 'one of its secrets' : `${finds.known.size} of its secrets`}.` : ''}${young.worn.length ? ` It carries ${young.worn.length === 1 ? 'a flower' : `${young.worn.length} flowers`} from you.` : ''}` : young.trust > 0.12 && 'The young grazer has begun to trust you.',
       shared.size === 5 ? 'You can sing the whole song of the forest.' : shared.size && `You can sing ${shared.size} of the 5 pieces of the old song.`,
       gifts.waiting && `${gifts.waiting === 1 ? 'A seed from a friend waits' : `${gifts.waiting} seeds from friends wait`} to be planted.`,
+      carved.known.size && (carved.whole ? 'You know the whole story of those who lived here before you.' : `You have seen ${carved.known.size === 1 ? 'one picture' : `${carved.known.size} pictures`} of those who lived here before you.`),
       journal.count && `Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.`,
     ].filter(Boolean).join(' ');
     return said || (heard.size ? 'The canyon knows what you have found and heard.' : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : null);
@@ -531,6 +566,10 @@ const start = async (): Promise<void> => {
     singing.restore(null);
     wonders.seen.clear();
     weather.seen.clear();
+    carved.restore([]);
+    // The stones go back up into the sky. Whoever is up there then stands where all visits begin.
+    if (rim.holds(player.body.position)) player.home();
+    rim.close();
     keepsake.write();
     void journal.clear();
   };
@@ -576,6 +615,19 @@ const start = async (): Promise<void> => {
     if (!v.dynamicResolution && resolution.scale < 1) { resolution.scale = 1; resize(); }
   });
   if (flags.rain) weather.rain = weather.wet = 1;
+  // In front of a carved stone, just before its moment comes.
+  if (isCarving(flags.stone)) {
+    const s = carved.of(flags.stone), a = s.yaw + 0.12, setting = SETTINGS[s.name], far = setting === 'land' ? 4.6 : 4.1, x = s.x + Math.sin(a) * far, z = s.z + Math.cos(a) * far, yaw = (a * 180) / Math.PI;
+    if (setting === 'deep') player.plunge(x, s.y + 1.5, z, yaw, -4);
+    else player.place(x, z, yaw, -3, setting === 'rim', setting === 'cave' ? s.y + 2.6 : undefined);
+    if (setting === 'rim') { carved.restore(STORY.slice(0, -1)); rim.open(); }
+    if (flags.time === undefined) clock.set({ rain: 11, mist: 6, song: 21.5, arrival: 22, tree: 12, deep: 12, farewell: 16.6 }[s.name]);
+    weather.only = wonders.only = 'none';
+    weather.settle();
+    // A little damp already, so that nobody waits for long.
+    if (s.name === 'rain') weather.wet = 0.12;
+    arrive = () => { arrive = () => {}; if (s.name === 'rain') weather.toggle(); if (s.name === 'mist') weather.only = 'mist'; };
+  }
   if (flags.stats) ui.toggleStats(true);
   if (bench) ui.hideWelcome();
   else ui.showWelcome(false);

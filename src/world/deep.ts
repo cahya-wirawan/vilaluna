@@ -44,7 +44,7 @@ export class Deep {
   hidden = false;
   /** How much the eyes have got used to the dark, 0..1. */
   adapted = 0;
-  private readonly water: Underwater;
+  readonly water: Underwater;
   private readonly physics: Physics;
   /** The two mouths can be seen from the shore. Everything else only from the water. */
   private readonly mouths = new Group();
@@ -96,6 +96,11 @@ export class Deep {
     this.soft = this.lanterns.all.map((l) => ({ x: l.x, y: l.y, z: l.z, colour: deepColour(l.own * 3.9 + 0.1), level: 0, reach: D.reach * 0.8 }));
     this.whaleLight = { x: 0, y: 0, z: 0, colour: new Color(D.whale.light[0]), level: 0, reach: D.reach, dull: true };
     this.glows.push(...this.bells, ...this.soft, this.whaleLight, this.patch, { x: half[0], y: half[1], z: half[2], colour: new Color('#ffb870'), level: 0.3, reach: 9, dull: true });
+  }
+
+  /** Something else that stands down there. */
+  add(mesh: Mesh): void {
+    this.rest.add(mesh);
   }
 
   /** The rock, for walls that hold. */

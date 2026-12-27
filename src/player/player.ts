@@ -37,8 +37,7 @@ export class Player {
     this.diving = new Diving(this.body, physics, water);
     this.camera = camera;
     camera.rotation.order = 'YXZ';
-    const s = CONFIG.world.spawn;
-    this.place(s.x, s.z, s.yawDeg, s.pitchDeg);
+    this.home();
   }
 
   /** `aloft`: onto the garden or the bridge, where they lie above the land. `from`: onto the first ground below this height, for the cave. */
@@ -49,6 +48,12 @@ export class Player {
     this.pitch = this.viewPitch = pitchDeg * RAD;
     this.eye = this.body.position.y + CONFIG.player.eyeHeight;
     this.apply();
+  }
+
+  /** Stands where every visit begins. */
+  home(): void {
+    const { x, z, yawDeg, pitchDeg } = CONFIG.world.spawn;
+    this.place(x, z, yawDeg, pitchDeg);
   }
 
   /** Stands on the ground again, with the view as it is. */

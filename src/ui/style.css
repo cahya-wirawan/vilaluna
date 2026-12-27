@@ -392,6 +392,7 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
 .journal.night[data-chapter='places'] { --mark: #8fb4ff; }
 .journal.night[data-chapter='sky'] { --mark: #e79bff; }
 .journal.night[data-chapter='secrets'] { --mark: #ffa9b8; }
+.journal.night[data-chapter='carvings'] { --mark: #ffb870; }
 .journal.night[data-chapter='song'] { --mark: #ffcf8a; }
 
 .leaf {
@@ -412,7 +413,7 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
 
 .contents { overflow: auto; display: flex; flex-direction: column; padding: clamp(30px, 6vh, 56px) clamp(28px, 3.4vw, 50px) clamp(24px, 5vh, 46px) clamp(36px, 4.8vw, 76px); }
 .contents h2 { margin: 0; font: 400 clamp(26px, 4.4vh, 38px) / 1.1 var(--serif); }
-.tabs { display: flex; flex-wrap: wrap; gap: 4px clamp(9px, 0.95vw, 20px); margin: clamp(8px, 1.6vh, 16px) 0 clamp(10px, 2vh, 20px); }
+.tabs { display: grid; grid-template-columns: repeat(5, auto); justify-content: start; justify-items: start; gap: 2px clamp(12px, 1.5vw, 30px); margin: clamp(8px, 1.6vh, 16px) 0 clamp(10px, 2vh, 20px); }
 button.tab { padding: 5px 1px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--soft); font: clamp(14px, 1.08vw, 16px) var(--sans); }
 button.tab:hover { border-color: var(--edge); background: none; color: var(--pen); }
 button.tab[aria-selected='true'] { border-color: var(--mark); color: var(--pen); }
@@ -430,6 +431,15 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 .sketch { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
 .sketch .fine { stroke-width: 0.7; }
 .night .sketch { stroke: var(--mark); filter: drop-shadow(0 0 2.5px var(--mark)); }
+/* The carved stones: a rubbing of the picture, as wide as it is cut. What shines in it has a colour. */
+.sketch.rubbing, .sheet.large .sketch.rubbing { opacity: 0.88; stroke-width: 1.1; }
+.sketch.rubbing .fine, .sheet.large .sketch.rubbing .fine { stroke-width: 0.66; }
+.rubbing .stone { fill: color-mix(in srgb, var(--pen) 7%, transparent); stroke: color-mix(in srgb, var(--pen) 45%, transparent); stroke-width: 0.7; }
+.rubbing .area { fill: color-mix(in srgb, var(--pen) 24%, transparent); stroke: none; }
+.rubbing .light { stroke: #b85a00; }
+.night .rubbing .light { stroke: #fff2cf; }
+.night .rubbing .area { fill: color-mix(in srgb, var(--mark) 26%, transparent); }
+.night .rubbing .stone { stroke: color-mix(in srgb, var(--mark) 45%, transparent); fill: color-mix(in srgb, var(--mark) 6%, transparent); }
 /* The song: a note that has been sung is open and wears the colour of its singer. While it sounds, it lights up. */
 .sketch.song { opacity: 0.85; }
 .sheet.large .sketch.song { opacity: 0.95; }

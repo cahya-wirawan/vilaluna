@@ -8,6 +8,8 @@ const LAND = 1, ALOFT = 2, UNSEEN = 4, EDGE = 8, AFLOAT = 16, ALL = 0xffff;
 const belongs = (kind: number) => (kind << 16) | ALL, asks = (kinds: number) => (ALL << 16) | kinds;
 
 export interface Post { grow(radius: number): void; remove(): void }
+/** A part of the collision world, for those who want to take it away again. */
+export type Solid = RAPIER.Collider;
 export interface CollisionMesh { positions: Float32Array; indices: Uint32Array }
 
 export class Physics {
@@ -25,14 +27,14 @@ export class Physics {
   }
 
   /** `aloft`: ground above other ground, on a floating rock or a bridge. `afloat`: it holds up whoever stands on it, but not those who dive. */
-  addTerrain(mesh: CollisionMesh, aloft = false, afloat = false): void {
-    this.world.createCollider(RAPIER.ColliderDesc.trimesh(mesh.positions, mesh.indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setCollisionGroups(belongs(afloat ? AFLOAT : aloft ? ALOFT : LAND)));
+  addTerrain(mesh: CollisionMesh, aloft = false, afloat = false): Solid {
+    return this.world.createCollider(RAPIER.ColliderDesc.trimesh(mesh.positions, mesh.indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setCollisionGroups(belongs(afloat ? AFLOAT : aloft ? ALOFT : LAND)));
   }
 
   /** An upright, invisible wall from one point to another. It lies to the right of the way from the first to the second, or to the left. */
-  addWall(ax: number, az: number, bx: number, bz: number, low: number, high: number, right: boolean): void {
+  addWall(ax: number, az: number, bx: number, bz: number, low: number, high: number, right: boolean): Solid {
     const dx = bx - ax, dz = bz - az, length = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx), thick = 0.2, side = right ? 1 : -1;
-    this.world.createCollider(RAPIER.ColliderDesc.cuboid(length / 2 + 0.08, (high - low) / 2, thick)
+    return this.world.createCollider(RAPIER.ColliderDesc.cuboid(length / 2 + 0.08, (high - low) / 2, thick)
       .setTranslation((ax + bx) / 2 - (dz / length) * thick * side, (low + high) / 2, (az + bz) / 2 + (dx / length) * thick * side)
       .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
       .setCollisionGroups(belongs(UNSEEN)));
@@ -54,14 +56,14 @@ export class Physics {
       .setCollisionGroups(belongs(aloft ? ALOFT : LAND)));
   }
 
-  /** Tall invisible walls along the edge of the walkable area. Nobody can fall into the canyon. */
-  addBoundary(): void {
+  /** Tall invisible walls along the edge of the walkable area. Nobody can fall into the canyon. `top`: how high they reach at a place. */
+  addBoundary(top: (x: number, z: number) => number = () => 90): void {
     for (const [ax, az, bx, bz] of boundaryOutline()) {
       const dx = bx - ax, dz = bz - az, length = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx);
-      const thickness = 0.6;
+      const thickness = 0.6, high = top((ax + bx) / 2, (az + bz) / 2);
       this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(length / 2 + 0.3, 60, thickness)
-          .setTranslation((ax + bx) / 2 + (dz / length) * thickness, 30, (az + bz) / 2 - (dx / length) * thickness)
+        RAPIER.ColliderDesc.cuboid(length / 2 + 0.3, (high + 30) / 2, thickness)
+          .setTranslation((ax + bx) / 2 + (dz / length) * thickness, (high - 30) / 2, (az + bz) / 2 - (dx / length) * thickness)
           .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
           .setCollisionGroups(belongs(EDGE)),
       );
@@ -73,6 +75,12 @@ export class Physics {
     const collider = this.world.createCollider(RAPIER.ColliderDesc.capsule(1.5, radius).setTranslation(x, y + 1.5, z).setCollisionGroups(belongs(aloft ? ALOFT : LAND)));
     this.commit();
     return { grow: (r) => { collider.setRadius(r); this.commit(); }, remove: () => { this.world.removeCollider(collider, false); this.commit(); } };
+  }
+
+  /** Takes away what has been added before. */
+  remove(solids: readonly Solid[]): void {
+    for (const s of solids) this.world.removeCollider(s, false);
+    this.commit();
   }
 
   /** Makes newly added static colliders visible to queries. */

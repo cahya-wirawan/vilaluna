@@ -14,6 +14,9 @@ import { unpackMap } from '../src/world/packed.ts';
 import { Physics, type CollisionMesh } from '../src/world/physics.ts';
 import { addRafts } from '../src/world/rafts.ts';
 import type { RockRow } from '../src/world/rocks.ts';
+import { addCarved, carvedSpots } from '../src/world/carvedStones.ts';
+import { DataUtils } from 'three/webgpu';
+import { addRim, boundaryTop, raiseRim } from '../src/world/rimPlan.ts';
 import { addStones, stoneSpots } from '../src/world/stoneCircle.ts';
 
 const ASSETS = new URL('../public/assets/', import.meta.url).pathname;
@@ -57,8 +60,13 @@ addTrunks(physics, { ...plan, plants: gardenPlants(plan, garden) }, true);
 addGarden(physics, garden);
 addPoolFloors(physics);
 addRafts(physics);
-export const land = new Land(await unpackMap(new Uint8Array(await readFile(ASSETS + 'field.bin')).buffer, CONFIG.forest.fieldSize));
+/** The map of the land, with the ledge in it. */
+export const field = await unpackMap(new Uint8Array(await readFile(ASSETS + 'field.bin')).buffer, CONFIG.forest.fieldSize);
+raiseRim(new Uint16Array(field), (v) => DataUtils.toHalfFloat(v));
+export const land = new Land(field);
 export const stones = stoneSpots((x, z) => land.height(x, z));
 addStones(physics, stones);
-physics.addBoundary();
+addCarved(physics, carvedSpots((x, z) => land.height(x, z)));
+addRim(physics);
+physics.addBoundary(boundaryTop);
 physics.commit();
