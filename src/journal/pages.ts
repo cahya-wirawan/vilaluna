@@ -2,9 +2,10 @@
 // something that can be photographed in subjects.ts.
 
 import { FIND_TITLES, type FindName } from '../world/finds.ts';
+import { SKY_TITLES, type SkyName } from '../world/skyPlan.ts';
 
 /** Two chapters fill in another way than with pictures: the carvings by being seen (carvingBook.ts), and the song by singing (songbook.ts). */
-export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'crown' | 'sky' | 'secrets' | 'carvings' | 'song';
+export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'crown' | 'rocks' | 'sky' | 'secrets' | 'carvings' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -16,11 +17,12 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'crown', title: 'Crown' }, { name: 'sky', title: 'Sky' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
+  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'crown', title: 'Crown' }, { name: 'rocks', title: 'Rocks' }, { name: 'sky', title: 'Sky' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
 const animal = page('animals'), habit = page('habits'), plant = page('plants'), guest = page('guests'), place = page('places'), deep = page('deep'), high = page('crown'), sky = page('sky');
+const rock = (name: SkyName, text: string, hint: string): Page => page('rocks')(`rock-${name}`, SKY_TITLES[name], text, hint);
 const secret = (name: FindName, text: string, hint: string): Page => page('secrets')(`find-${name}`, FIND_TITLES[name], text, hint);
 
 export const PAGES: readonly Page[] = [
@@ -83,7 +85,16 @@ export const PAGES: readonly Page[] = [
   high('parasol', 'Parasol leaf', 'It stands at the very top and pulls at its own stalk. Whoever takes it along is carried wherever they look, and always set down softly. Hum, and it rises. Another one soon grows in its place.', 'At the top of the great tree stand a few leaves that would rather be somewhere else. Take one of them by the hand.'),
   high('sailkin', 'Sailkin', 'It sits on the rim of a leaf until it feels like being somewhere else. Then it spreads out between its paws, and sails. It is glad of company in the air, and turns over for those who hum.', 'Two long ears look over the rim of a leaf, high up in the great tree. If you ever fly past, they won\'t stay behind.'),
   high('noddling', 'Noddling', 'Six of them share one bough, and all day long each is asleep on the shoulder of the next. Hum, and they answer one after the other, and the last is always a little late. At night they sing without being asked.', 'Halfway up the great tree and a little further, you can sit down beside somebody round. Beside several, in fact.'),
-  high('at-rock', 'Where nobody walks', 'No root and no bridge leads here. The moss has never felt a foot, and is as deep as a bed. The rocks nearby look close enough for one more leap, and the canyon below is as quiet as a picture of itself.', 'Most of the rocks in the sky have no root, no path and no bridge. The wind goes there every day. It might take you along.'),
+
+  page('rocks')('at-rock', 'Where nobody walks', 'No root and no bridge leads here. The moss has never felt a foot, and is as deep as a bed. The rocks nearby look close enough for one more leap, and the canyon below is as quiet as a picture of itself.', 'Most of the rocks in the sky have no root, no path and no bridge. The wind goes there every day. It might take you along.'),
+  rock('harp', 'Two boughs have grown together, and eleven strings of light hang between them. The wind plays whenever it feels like it. Walk along it, and you play as well. Hum, and it runs through all its strings to find your note.', 'On breezy evenings somebody up there seems to practise scales. Nobody sits at the instrument.'),
+  rock('nest', 'Woven from straw, with down inside. Three young sailkins look over its edge, and practise falling slowly. One of the old ones drops by now and then, and pretends not to be worried.', 'Somebody has to teach the small ones how to sail. Their school lies higher than the tops of the trees.'),
+  rock('pool', 'The water is not deep, but the stars in it are, and they shine at noon as well. It carries everyone who walks on it, and each step leaves a ring. Touch it, and some of them join hands and become a picture.', 'On the largest of the rocks lies a piece of the night that did not leave in the morning.'),
+  rock('lily', 'Their leaves hold on to the rock, and their flowers hold on to nothing. They hang in the air on thin threads and glow from within. They have never grown anywhere else, but a seed would not mind moving.', 'On the highest rock of all, something flowers without leaning on the ground.'),
+  rock('sleepers', 'Its leaves have wings. They hang below the twigs, fast asleep. Hum, and the whole crown takes off and circles above the bare boughs, like a fire that does not burn. Then each of them goes home to its own twig.', 'A small tree on one of the rocks loses all its leaves when it hears a song, and gets them back.'),
+  rock('seat', 'Moss with a back to lean on, and a view of everything. Sit there until you are quite still. Then clouds rise out of the canyon, up to just below your feet, and stay for as long as you do.', 'The smallest of the rocks is just large enough for one person who has time.'),
+  rock('cups', 'Seven cups wind around a stalk, each a little lower than the last. They gather what the air gives them. Tip the one at the top, and it pours into the next, and so on down to the moss. In the rain they do it by themselves.', 'Water comes down up there as well, in very small steps. It rings.'),
+  rock('vent', 'Warm air comes out of it, slowly, as from someone who sleeps. Hum, and the next breath is a deep one. Whoever stands on it then, with a parasol leaf in hand, is lifted higher than by any other wind.', 'Above one of the rocks the air trembles, as it does over something warm. Listen to it before you step on it.'),
 
   sky('planet', 'The ringed planet', 'It never rises and never sets. It hangs over the same end of the canyon, day and night, and the light on its face is the only clock it needs.', 'You can hardly miss it. It is the largest thing in the sky.'),
   sky('rain', 'Soft rain', 'It comes without wind and leaves without noise. The ground turns dark, mist stands up from the water, and everything smells of green.', 'It comes by itself, and it can be called.'),
@@ -112,6 +123,6 @@ export const pageOf = (name: string): Page | undefined => byName.get(name);
 
 /** The page of a kind of plant. Small pads, great pads and hanging vines have none of their own. */
 export const PLANT_PAGES: Readonly<Record<string, string | null>> = {
-  tree: 'fantree', lantern: 'lantern', sail: 'sail', globe: 'globe', bell: 'bell', fern: 'fern', reed: 'reed', cushion: 'cushion', rush: 'rush', step: 'step', parasol: 'parasol',
+  tree: 'fantree', lantern: 'lantern', sail: 'sail', globe: 'globe', bell: 'bell', fern: 'fern', reed: 'reed', cushion: 'cushion', rush: 'rush', lily: 'rock-lily', step: 'step', parasol: 'parasol',
   hero: 'at-tree', elder: 'at-elder', raft: 'at-pads', pads: null, vine: null,
 };

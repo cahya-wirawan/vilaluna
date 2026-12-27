@@ -13,6 +13,7 @@ import type { Plant } from '../world/forestPlan.ts';
 import { dear, heir, type Heirloom, type Refusal, type Sown, type Trait } from '../world/growth.ts';
 import { asLight } from '../world/handLamp.ts';
 import type { OldLamp } from '../world/lamps.ts';
+import type { SkyReach, SkySecret } from '../world/skyRocks.ts';
 import type { World } from '../world/world.ts';
 import { Flight, type Below } from './flight.ts';
 
@@ -29,6 +30,8 @@ export type Reach =
   | { kind: 'stone' | 'crystal'; at: Place; index: number }
   /** Something that the young grazer has shown. */
   | { kind: 'find'; at: Place; find: Find }
+  /** What waits on one of the floating rocks. */
+  | { kind: 'sky'; at: Place; sky: SkyReach }
   /** One of the old lamps, a small one up on the ledge, or the one that somebody may carry. */
   | { kind: 'lamp'; at: Place; lamp: OldLamp }
   | { kind: 'ember' | 'handlamp'; at: Place }
@@ -46,7 +49,7 @@ export type LampNews = 'cold' | 'answers' | 'lights' | 'trades' | 'dips' | 'take
 export type AnswerSound = (kind: 'lantern' | 'globe' | 'root' | 'spring', at: Place, share: number) => void;
 
 const T = CONFIG.touch, A = CONFIG.answers, P = CONFIG.planting;
-const TREES: Record<string, 'lantern' | 'sail'> = { lantern: 'lantern', elder: 'lantern', sail: 'sail' }, SMALL: Record<string, 'flower' | 'globe' | 'raft' | 'step'> = { bell: 'flower', globe: 'globe', raft: 'raft', step: 'step' };
+const TREES: Record<string, 'lantern' | 'sail'> = { lantern: 'lantern', elder: 'lantern', sail: 'sail' }, SMALL: Record<string, 'flower' | 'globe' | 'raft' | 'step'> = { bell: 'flower', lily: 'flower', globe: 'globe', raft: 'raft', step: 'step' };
 
 export class Touching {
   /** What the hand would touch now. */
@@ -68,6 +71,8 @@ export class Touching {
   trait: Trait | null = null;
   /** The seed of a certain plant has fallen where nobody can reach it. */
   onAstray: (what: Heirloom) => void = () => {};
+  /** A hand lies on what waits on one of the floating rocks. */
+  onSky: (secret: SkySecret) => void = () => {};
   /** Something about a lamp. */
   onLamp: (what: LampNews, at: Place) => void = () => {};
   /** A hand lies on a plant of the player's own. */
@@ -146,6 +151,8 @@ export class Touching {
     if (lamp) return lamp;
     const found = world.finds.find(eye, ahead, solid);
     if (found && found.far < water + 0.3) return { kind: 'find', at: on(found.far), find: found.find };
+    const sky = world.skyRocks.find(eye, ahead, solid);
+    if (sky) return { kind: 'sky', at: sky.at, sky };
     if (this.carried && solid < Math.min(R.ground, water)) {
       const at = on(solid);
       if (Math.abs(at.y - world.garden.ground(at)) < 0.16) {
@@ -204,6 +211,7 @@ export class Touching {
       case 'water': case 'spring': return world.colourAt(at, 0.9);
       case 'surface': case 'root': return world.colourAt(at, 0.1);
       case 'find': return world.colourAt(at, 0.4);
+      case 'sky': return new Color(CONFIG.skyRocks.own[reach.sky.secret.name]);
       case 'ember': return new Color(CONFIG.lamps.colour);
       case 'whale': case 'drifter': case 'waterbell': case 'anemone': case 'shelf': case 'weed': case 'sap': return world.deep.answers.colourOf(reach);
       default: return null;
@@ -293,6 +301,10 @@ export class Touching {
         break;
       case 'find':
         world.finds.touch(reach.find);
+        break;
+      case 'sky':
+        world.skyRocks.touch(reach.sky);
+        this.onSky(reach.sky.secret);
         break;
       case 'stone':
         world.stones.round.touch(reach.index);

@@ -46,7 +46,7 @@ import type { Presence } from './wildlife/wildlife.ts';
 import { CARVING_TITLES, isCarving, STORY } from './world/carvings.ts';
 import { SETTINGS } from './world/carvedStones.ts';
 import { alike } from './world/handLamp.ts';
-import { heir, nameOf, NAMES, recall, recallTrait, REFUSALS } from './world/growth.ts';
+import { heir, nameOf, NAMES, SCARCE, recall, recallTrait, REFUSALS } from './world/growth.ts';
 import type { Guest } from './world/guests.ts';
 import { World } from './world/world.ts';
 import { isWonder, type Wonder } from './world/wonders.ts';
@@ -70,14 +70,15 @@ const start = async (): Promise<void> => {
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
-  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, carved, rim, lamps } = world, { young, company } = world.wildlife, lantern = new Lantern(world, player, camera);
+  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, carved, rim, lamps, skyRocks } = world, { young, company } = world.wildlife, lantern = new Lantern(world, player, camera);
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen] }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen] }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, rocks: [...skyRocks.known] })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
   for (const sown of recall(keepsake.first.sown, planting.kinds, keepsake.away)) planting.plant(sown);
   /** Those who have come, or have built a nest, while nobody was there. */
   let news = guests.restore(keepsake.first.guests, keepsake.away);
   young.trust = keepsake.first.young.trust;
   finds.restore(keepsake.first.shown);
+  skyRocks.restore(keepsake.first.rocks);
   // Whoever has made friends before this was counted has been back at least once.
   young.visits = keepsake.first.young.visits ?? (young.friend ? 1 : 0);
   young.worn.push(...recallWorn(keepsake.first.young.worn, keepsake.away, (kind) => planting.kinds.some((k) => k.name === kind)));
@@ -120,7 +121,7 @@ const start = async (): Promise<void> => {
   renderer.onDeviceLost = (info) => { console.warn('graphics lost', info); keepsake.write(); void renderer.setAnimationLoop(null); ui.lost(); };
 
   const post = new Post(renderer, world.scene, camera, world), ahead = new Vector3();
-  player.body.soft = { [Symbol.iterator]: () => (world.garden.apart(player.body.position) ? [][Symbol.iterator]() : world.wildlife.bodies()) };
+  player.body.soft = { [Symbol.iterator]: () => (world.garden.apart(player.body.position) ? world.skyRocks.bodies(player.body.position)[Symbol.iterator]() : world.wildlife.bodies()) };
   player.body.afloat = { [Symbol.iterator]: () => (world.deep.inside ? world.deep.whale.balls() : [][Symbol.iterator]()) };
   const presence = (): Presence => ({ ...player.body.position, eye: player.eyes.height, yaw: player.eyes.yaw, speed: player.speed, sitting: player.stillness.sitting, level: riding.active ? 'aloft' : world.garden.below(player.body.position) ? 'below' : gliding.active || world.garden.aloft(player.body.position) ? 'aloft' : 'land', flies: riding.active || gliding.active, lamp: lantern.shows });
   world.update(camera, presence());
@@ -159,7 +160,7 @@ const start = async (): Promise<void> => {
   const photo = new PhotoMode({ camera, world, canvas, root, body: player.body });
   // The field journal: pictures from photo mode, each on a page of its own. What the player has found already has a title there.
   const journal = new Journal(new Store(flags.bench || flags.fresh)), fieldwork = new Fieldwork({ world, renderer, camera, photo, journal, body: player.body });
-  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page.startsWith('find-') ? finds.all.some((f) => page === `find-${f.name}` && finds.known.has(f.name)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new Songbook(singing, keyOf), new CarvingBook(carved.known, lamps));
+  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page.startsWith('rock-') ? skyRocks.all.some((s) => page === `rock-${s.name}` && skyRocks.known.has(s.name)) : page.startsWith('find-') ? finds.all.some((f) => page === `find-${f.name}` && finds.known.has(f.name)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new Songbook(singing, keyOf), new CarvingBook(carved.known, lamps));
   root.append(book.element);
   void journal.load();
   /** Seconds that the canyon has been there without trouble. */
@@ -358,6 +359,7 @@ const start = async (): Promise<void> => {
     }
     world.wildlife.listen(hushed);
     finds.hear(world.wildlife.visitor);
+    skyRocks.hear(world.wildlife.visitor);
     carved.hear(world.wildlife.visitor);
     rim.hear(at);
     lamps.hear(world.wildlife.visitor);
@@ -374,6 +376,7 @@ const start = async (): Promise<void> => {
   swimming.onSay = (text, seconds) => { if (mode === 'play' && !guide.active) ui.note(text, seconds); };
   touching.onSound = (kind, at, size) => {
     sound.touch(kind, at, size);
+    if (kind === 'sky') return guide.touched(kind); // each of them has words of its own, see below
     if (kind !== 'handlamp' || lamps.hand.own) ui.touched(kind); // too early is not learned
     guide.touched(kind);
     if (kind === 'sprout') keepsake.write();
@@ -603,6 +606,39 @@ const start = async (): Promise<void> => {
     beckons = -1;
     ui.note(rim.holds(player.body.position) ? 'A lamp flower leans beside the stone, and has begun to glow' : 'Up on the ledge, beside the last stone, something has begun to glow', 7);
   };
+  // The floating rocks that no way leads to. Each of them keeps something, and says so with a title.
+  skyRocks.onFound = (secret) => {
+    sound.skyRock(secret);
+    if (guide.active) return;
+    keepsake.write();
+    if (mode !== 'play') return;
+    last = `rock-${secret.name}`;
+    ui.note(secret.title, 5);
+    if (skyRocks.whole) teach('rocks', 'Now you know what all eight floating rocks keep. At night, a light goes from one to the next', 8, 6.5);
+    else if (skyRocks.known.size === 1) teach('rock', 'Each of the eight floating rocks keeps something of its own. At night, a pale light stands on those that you don\'t know yet', 8, 6.5);
+    else if (secret.name === 'lily') teach('lily', 'They grow nowhere else. A seed from up here would feel at home in green ground below', 7, 6.5);
+  };
+  skyRocks.onAnswer = (secret, why) => {
+    const { name } = secret, own = new Color(CONFIG.skyRocks.own[name]);
+    sound.skyRock(secret, why);
+    if (name !== 'pool' && why !== 'sit' && why !== 'rain') lightRings.begin({ x: secret.x, y: secret.y + 0.1, z: secret.z }, own, name === 'lily' ? 6 : 4, 0.45 * (0.35 + 0.65 * world.dark));
+    if (name === 'nest') world.wildlife.treetop.nestlings.hear(world.wildlife.visitor);
+    // Whoever stirs the stars down there moves one up there as well.
+    if (name === 'pool' && world.night > 0.5) setTimeout(() => world.falling.begin(player.eyes.yaw), 2600);
+    if (name === 'seat' && why === 'sit') teach('sea', 'The clouds are rising', 4.5, 1);
+    if (name === 'vent' && why !== 'rain' && gliding.own) teach('vent', 'Its breath is strong enough to carry you', 5, 0.4);
+  };
+  skyRocks.onCarry = () => { if (gliding.own && !gliding.active && !riding.active && (mode === 'play')) gliding.launch(player.eyes.yaw); };
+  touching.onSky = ({ name, x, y, z }) => {
+    ui.touched(`sky-${name}`);
+    guide.touched(`sky-${name}`);
+    if (name !== 'seat') return;
+    // They sit down on the moss, with its back behind them.
+    ui.blink();
+    player.place(x, z + 0.12, CONFIG.skyRocks.sea.yaw, CONFIG.skyRocks.sea.pitch, true, y + 1.5);
+    still.set(true);
+  };
+  world.wildlife.treetop.nestlings.onCome = () => teach('nestlings', 'Three young sailkins look at you from the edge of their nest', 5);
   let shut = false;
   finds.onAnswer = (find, why) => {
     const at = { x: find.x, y: find.y + 0.05, z: find.z }, dark = world.night > 0.5, own = world.colourAt(at, 0.4);
@@ -630,7 +666,7 @@ const start = async (): Promise<void> => {
   };
   company.lodgers.bloomtail.onGift = (at) => {
     // Something that does not grow here yet, if there is any such thing.
-    const all = Object.keys(NAMES).map((n) => heir(n, Math.random())!), grown = new Set(planting.standing.map((p) => p.species)), fresh = all.filter((k) => !grown.has(k.replace(/\d+$/, ''))), list = fresh.length ? fresh : all;
+    const all = Object.keys(NAMES).map((n) => heir(n, Math.random())!).filter((k) => !SCARCE.includes(k)), grown = new Set(planting.standing.map((p) => p.species)), fresh = all.filter((k) => !grown.has(k.replace(/\d+$/, ''))), list = fresh.length ? fresh : all;
     world.seeds.lay({ ...at, y: world.garden.ground(at) + 0.07 }, list[Math.floor(Math.random() * list.length)], world.hueAt(at, 0.2), CONFIG.wildlife.bloomtail.gift.waits);
     lightRings.begin(at, world.hueAt(at, 0.2), 0.8, 0.35);
     if (mode === 'play' && !guide.active) ui.note('It has brought you a seed', 4);
@@ -668,6 +704,7 @@ const start = async (): Promise<void> => {
       carved.known.size && (carved.whole ? 'You know the whole story of those who lived here before you.' : `You have seen ${carved.known.size === 1 ? 'one picture' : `${carved.known.size} pictures`} of those who lived here before you.`),
       lamps.hand.own && 'You carry a lamp flower.',
       gliding.own && 'You have a parasol leaf that carries you through the air.',
+      skyRocks.known.size && (skyRocks.whole ? 'You know what all eight floating rocks keep.' : `You know what ${skyRocks.known.size === 1 ? 'one of the floating rocks keeps' : `${skyRocks.known.size} of the floating rocks keep`}.`),
       lamps.burning && (lamps.whole ? 'All of the old lamp flowers are awake.' : `${lamps.burning === 1 ? 'One of the old lamp flowers is' : `${lamps.burning} of the old lamp flowers are`} awake.`),
       journal.count && `Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.`,
     ].filter(Boolean).join(' ');
@@ -696,6 +733,7 @@ const start = async (): Promise<void> => {
     if (rim.holds(player.body.position) || world.onRock(player.body.position)) player.home();
     rim.close();
     lamps.restore(null);
+    skyRocks.restore([]);
     learned.clear();
     // Whoever is in the air gets down first.
     if (gliding.active) player.home();
@@ -843,6 +881,7 @@ const start = async (): Promise<void> => {
     else if (touching.adorns) ui.reach('moss');
     else if (reach.kind === 'lamp') ui.reach(!lamps.hand.out ? 'lamp' : reach.lamp.lit ? (alike(reach.lamp.goal, lamps.hand.goal) ? 'lamp' : 'lamp-lit') : 'lamp-dark');
     else if (reach.kind === 'handlamp' && !lamps.hand.ready) ui.reach('lamp');
+    else if (reach.kind === 'sky') ui.reach(`sky-${reach.sky.secret.name}`);
     else ui.reach(reach.kind === 'parasol' && gliding.own ? 'aboard' : 'plant' in reach && !touching.carried && planting.owns(reach.plant) ? 'own' : reach.kind);
     if (hands.touch) controls.update({
       mode: guide.active || (mode !== 'play' && mode !== 'photo') ? 'away' : mode, water: player.diving.active ? 'under' : player.diving.offers ? 'deep' : 'none', sitting: still.sitting, lamp: lamps.hand.own, lampOut: lamps.hand.out, leaf: gliding.own, flying: gliding.active,

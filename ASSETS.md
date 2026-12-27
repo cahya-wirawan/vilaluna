@@ -27,6 +27,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 | Garden on a floating rock with its spring, and the root bridge that leads up to it | `tools/gardenShape.ts`, `tools/islandShapes.ts`, `src/world/garden.ts`, `src/rendering/gardenMap.ts` |
 | Trees, leaves, ferns, reeds, bell flowers, hanging vines | `tools/plants.ts`, `tools/bake-forest.ts` |
 | The way up into the crown of the great fan tree, and the parasol leaves at its top | `src/world/crownPlan.ts`, `tools/heroTree.ts`, `tools/plants.ts`, `tools/membranes.ts` |
+| What waits on the eight floating rocks, the clouds below them, and the cloud lilies | `src/world/skyPlan.ts`, `src/world/skyShapes.ts`, `src/world/skyMesh.ts`, `src/rendering/skyMaterials.ts`, `src/rendering/atmosphere.ts`, `tools/membranes.ts` |
 | Lantern-caps, moon pads, bead rushes (Lowfen); sail trees, drift-globes, cushions (Windmoor) | `tools/membranes.ts`, `src/rendering/skinMaterial.ts` |
 | Great floating pads across the Lowfen's eye pond | `src/world/rafts.ts`, `tools/bake-forest.ts` |
 | Circle of eight singing stones on the Windmoor | `src/world/stoneCircle.ts`, `src/world/singingStones.ts`, `src/rendering/stoneMaterial.ts` |

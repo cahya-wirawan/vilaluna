@@ -453,6 +453,8 @@ export const CONFIG = {
       /** How far a gust fills a sail, in metres, and how far a pad sinks under something that passes. */
       billow: 0.55,
       dip: 0.12,
+      /** How far the blossoms of cloud lilies rise when somebody hums, in metres. */
+      floats: 0.42,
     },
     grass: {
       /** Rings around the player: how far they reach in metres, how far apart their tufts stand, and how much broader their blades are. */
@@ -661,6 +663,55 @@ export const CONFIG = {
       soil: '#3a3d24', mud: '#33402a', moss: '#5c8a3a', deep: '#2c5228', straw: '#b9b873', down: '#ffe6bd', amber: '#ff9a2e', wing: '#ffcf8f', rose: '#ff8f9d', mint: '#8dffd0',
       petal: '#ff9fb4', throat: '#fff1c9', wood: '#6b5a44', water: '#0d2b2a',
     },
+  },
+  /** What waits on the eight floating rocks that no way leads to. Only somebody with a parasol leaf gets there. */
+  skyRocks: {
+    /** The rock (its place in the list of rocks), where on it: x and z from its middle, and how wide: half of it. All in metres. */
+    at: {
+      harp: [3, 10, -1, 2], nest: [1, 1.25, 1.25, 1], pool: [0, 0.25, 4.5, 1.7], lily: [2, -0.5, 0, 1.7],
+      sleepers: [4, 0.5, -0.5, 1.4], seat: [5, -0.5, 0, 0.95], cups: [6, 0.75, -0.75, 1.1], vent: [7, -0.25, -0.75, 1.05],
+    } as Record<'harp' | 'nest' | 'pool' | 'lily' | 'sleepers' | 'seat' | 'cups' | 'vent', [rock: number, x: number, z: number, r: number]>,
+    /** Height of the part of each that a hand or a picture is meant for, and how large that part is. */
+    high: { harp: 1.8, nest: 0.3, pool: 0.05, lily: 1.1, sleepers: 2.1, seat: 0.4, cups: 1.2, vent: 0.25 },
+    size: { harp: 1.9, nest: 0.75, pool: 1.3, lily: 1.4, sleepers: 1.4, seat: 0.9, cups: 1, vent: 0.7 },
+    /** Somebody has found one when they stand this close to its edge, in metres, for a moment (seconds). */
+    notice: { within: 2.8, seconds: 0.5 },
+    /** Seconds that each stays awake after a hand or a hum, and seconds to wake up and to fall asleep. */
+    awake: { harp: 6, nest: 0, pool: 17, lily: 0, sleepers: 15, seat: 0, cups: 9, vent: 15 },
+    wakes: 1.8, sleeps: 6,
+    /** How far a hand reaches, and how far away a hum is heard. */
+    reach: 3, hears: 9,
+    /** No bush of the rock grows this close to one, besides its own width. */
+    keep: 0.55,
+    /** Drawn up to this far away, moss and other small things only up to `detail`, and with a shadow up to `shadow`. */
+    farthest: 110, detail: 34, shadow: 16,
+    /** The scan of the moss is darker than the moss of the rocks: how much brighter it is drawn on the secrets. */
+    mossBright: 3.2,
+    /** Strings: how many, half of the width that they take up, seconds until one is still again, how hard the wind plucks, and how often per second in a strong breeze. */
+    harp: { strings: 11, half: 1.12, fades: 1.5, wind: 0.42, often: 0.9, hum: 0.11 },
+    /** The pool: how high its water stands above the highest ground around, how wide it and its bank are, and how long one ring takes to cross it. */
+    pool: { above: 0.05, water: 1.18, bank: 1.62, /** Where the ground falls away, the moss reaches further out: no steeper than this, and no further. */ steep: 0.58, farthest: 3.5, ring: 3.2, /** Pictures in the stars. */ figures: 4 },
+    /** Where the lilies stand: x and z from the middle, and their size. */
+    lilies: [[0, 0.1, 1.12], [0.75, -0.5, 0.95], [-0.7, 0.55, 1], [-0.55, -0.75, 0.88], [0.9, 0.7, 0.9], [0.1, 1.25, 0.82], [-1.35, -0.1, 0.8], [0.2, -1.4, 0.84], [1.55, 0.1, 0.78]] as [number, number, number][],
+    moths: { count: 82, /** How far they lift off when a hand lies on the trunk. */ hand: 0.3, high: 2.3 },
+    /** Clouds rise for somebody who sits still: how close, after so many seconds, how many seconds they take to come and to go, how far below the seat they stay, and how thick they are. */
+    sea: { /** Where somebody looks who has sat down there, in degrees. */ yaw: 160, pitch: -7, within: 1.7, after: 2.5, comes: 16, goes: 9, below: 9.5, falloff: 4.5, density: 0.045,
+      /** Their hills: how wide the large and the small ones are, how high, how fast they drift in m/s, how dark it is between them, how bright the side towards the light is. `warm`: how much of the evening they take on. At night: light of the planet from above, and of the forest from below. */
+      cloud: { wide: [230, 120] as [number, number], high: 7, drift: 1.1, deep: 0.42, lit: 0.8, warm: 0.5, night: 0.1, through: 0.07 } },
+    /** The cups: how many, seconds from one to the next, how long one stays tipped, how far it tips (radians), and seconds until dew has filled it again. */
+    cups: { count: 7, every: 0.62, stays: 1.5, tips: 1.12, fills: 24, /** In the rain they run over by themselves, once in so many seconds. */ rain: 15 },
+    /** The ground that breathes: seconds from one breath to the next, how fast its air rises in m/s, usually and after a hand or a hum, how far around, and how high. */
+    vent: { seconds: 9, lifts: 2.3, deep: 5.4, beside: 4.2, high: 46, /** Whoever stands on it then, with a leaf of their own, is carried up after so many seconds. */ carries: 1.3, on: 1.15, /** It stays below their leaf for so many seconds, wherever they fly, up to this far away. */ along: { seconds: 7, far: 60 } },
+    /** Air that climbs along the flanks of the rocks: how fast, how far out from them, how far below their middle it begins, and how far above their top it ends. */
+    flank: { up: 2.35, beside: 7, below: 30, above: 5 },
+    /** At night each rock has a light. Those that somebody knows glow in their own colour, the others wait, paler. Size in metres, brightness, and seconds of one slow swell. Closer than `near` they fade. */
+    lights: { /** Metres above the ground. */ above: 3.4, size: [0.8, 1.25], bright: [0.72, 1.25], breath: [8.5, 13], near: [22, 48], /** Once all are known, light goes round from one to the next: seconds between two rounds, and from rock to rock. */ round: 80, step: 1.5 },
+    colours: {
+      moss: '#5c8a3a', deep: '#264d28', wood: '#5d5a3f', root: '#7d8a55', string: '#d8ffe6', straw: '#b9b873', down: '#ffe6bd', water: '#050d1a', leaf: '#3f8a35', pale: '#8fc060',
+      cup: '#5fae5a', rim: '#ffd9a0', mint: '#8dffd0', gold: '#ffc46b', rose: '#ff9fb4', blue: '#8fc4ff', violet: '#c3a6ff', ember: '#ff9a4a',
+    },
+    /** The light of each at night. */
+    own: { harp: '#8dffd0', nest: '#ffcf6e', pool: '#a9c8ff', lily: '#ffb3dc', sleepers: '#ffc46b', seat: '#dff3ff', cups: '#7fe8ff', vent: '#ff9a4a' },
   },
   /** A ledge high on the canyon wall, behind the place where visits begin, and the stones that lead up to it once the other pictures are known. */
   rim: {
@@ -1054,6 +1105,8 @@ export const CONFIG = {
     weather: { thunder: 0.5, bow: 0.06, swell: 0.032, mist: { highs: 8200, echo: 0.3 } },
     /** What the young grazer has shown: how loud each of them is. */
     finds: { moths: 0.06, grove: 0.075, star: 0.07, flower: 0.055, bed: 0.11, print: 0.085, breath: 0.075 },
+    /** What waits on the floating rocks. */
+    skyRocks: { string: 0.085, wind: 0.06, step: 0.06, star: 0.05, moths: 0.05, cup: 0.075, tip: 0.05, breath: 0.12, puff: 0.05, sea: 0.045, peep: 0.04, round: 0.05 },
     /** Lamps: how loud each of these things is. */
     lamps: { wakes: 0.06, answers: 0.035, runs: 0.08, trades: 0.045, dips: 0.045, taken: 0.07, hand: 0.03, cold: 0.03 },
     /** Carved stones: how loud a picture is as it comes, and once somebody has seen it. Then the stones of the way up to the rim as they set out, arrive and carry somebody, and the lamps up there. */
@@ -1096,6 +1149,7 @@ export const CONFIG = {
     /** The least share of the picture's height that each has to fill. */
     least: {
       moth: 0.07, grazer: 0.25, young: 0.2, fish: 0.1, strider: 0.28, snail: 0.11, ray: 0.1, tumbler: 0.12, great: 0.18,
+      rock: 0.22, 'rock-lily': 0.2,
       asleep: 0.24, drinking: 0.22, sheltered: 0.22, shaking: 0.2, tucked: 0.26, nose: 0.13,
       fantree: 0.6, lantern: 0.6, sail: 0.55, globe: 0.4, bell: 0.24, fern: 0.32, reed: 0.36, cushion: 0.24, rush: 0.36,
       trace: 0.16, cocoons: 0.16, pearls: 0.09, bowl: 0.16, bloomtail: 0.12, leafhouse: 0.18,
@@ -1220,7 +1274,7 @@ export const CONFIG = {
     /** Warm air rises above pools and falls: how fast, how far around, and how high above the water. The wind of an afternoon carries as well. */
     warm: { up: 1.9, beside: 5, high: 34, wind: 0.55 },
     /** Nothing lifts any more above these heights. */
-    ceiling: [50, 59],
+    ceiling: [60, 69],
     /** Taking off: seconds, and metres per second up and ahead. */
     off: { seconds: 0.95, up: 1.5, ahead: 3.2 },
     /** Setting down on purpose: how fast it goes ahead and down. */
@@ -1948,6 +2002,16 @@ export const CONFIG = {
       nightGlow: 0.75,
       leaf: '#79c95c', deep: '#1f7a4a', rim: '#ffcf6e', fur: '#f1e3c4', back: '#3d8f72', glow: '#8dffcf',
     },
+    /** Three young sailkins in a nest on a floating rock, and the one that looks after them. */
+    nestlings: {
+      size: [0.48, 0.58], nurse: 1.08,
+      /** They come out to somebody this close who is at least so calm for so many seconds, and sit down so far in front of them. */
+      comes: 4.4, calm: 0.42, after: 3.2, beside: 1.05,
+      /** From how far away they look at people, and seconds from one leap or stretch to the next. */
+      sees: 11, every: [4, 13],
+      /** How the older one circles around the rock: metres from the nest, above it, metres per second, and seconds to come down. */
+      circle: { r: 8.5, up: 3.2, speed: 3.6, lands: 3.4 },
+    },
     /** Round, downy ones that sit in a row on their bough. They sleep by day. */
     noddlings: {
       size: 0.39,
@@ -2150,6 +2214,9 @@ export const CONFIG = {
       { name: 'garden', x: -41, z: -4, yawDeg: -28, pitchDeg: -8, aloft: true },
       { name: 'crown-rest', x: 12.68, z: 8.24, yawDeg: -17, pitchDeg: -6, aloft: true },
       { name: 'crown-top', x: 10.9, z: 16.4, yawDeg: 25, pitchDeg: -14, aloft: true },
+      { name: 'rock-pool', x: -67.4, z: -100.4, yawDeg: -70, pitchDeg: -12, aloft: true },
+      { name: 'rock-lily', x: -52.6, z: -162.2, yawDeg: -104, pitchDeg: -10, aloft: true },
+      { name: 'rock-seat', x: 23.7, z: -160, yawDeg: 160, pitchDeg: -7, aloft: true },
       { name: 'deep-pond', x: -9.2, z: -147.8, yawDeg: 149, pitchDeg: -14 },
       { name: 'well-up', x: -15, y: -23, z: -135.5, yawDeg: 30, pitchDeg: 60 },
       { name: 'deep-hall', x: -7, y: -22, z: -108, yawDeg: 20, pitchDeg: -4 },

@@ -90,6 +90,7 @@ export class Subjects {
     if (i >= 0 && i < all * 4 && Math.hypot(moths![i] - at.x, moths![i + 1] - at.y, moths![i + 2] - at.z) < 0.2) add('nose', at, 0, 0.4, L.nose, W.secret);
     // What is still hidden can't be in a picture. What is awake may be larger than what lies there asleep.
     for (const f of world.finds.all) if (world.finds.known.has(f.name)) add(`find-${f.name}`, f, CONFIG.finds.high[f.name] * (f.name === 'flower' ? 1 : 0.5) + (f.name === 'moths' ? 0.5 * f.stir : 0), f.name === 'flower' ? 0.3 : f.r * 0.8, L.secret, W.secret);
+    for (const s of world.skyRocks.all) if (s.name !== 'lily' && Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z) < 45) add(`rock-${s.name}`, s, CONFIG.skyRocks.high[s.name] * 0.7, CONFIG.skyRocks.size[s.name], L.rock, W.secret);
     // Plants that are far away can't fill enough of a picture, also when it is zoomed in.
     for (const list of [world.trees, world.plants]) for (const p of list) {
       const page = PLANT_PAGES[p.species];

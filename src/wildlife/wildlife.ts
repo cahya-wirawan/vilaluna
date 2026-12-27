@@ -10,6 +10,7 @@ import type { Land } from '../world/land.ts';
 import { random } from '../world/noise.ts';
 import type { Standing } from '../world/guests.ts';
 import type { RockRow } from '../world/rocks.ts';
+import type { SkySpot } from '../world/skyPlan.ts';
 import { roaming } from '../world/terrainShape.ts';
 import { Calm, type Visitor } from './calm.ts';
 import { Company, type Storey } from './company.ts';
@@ -61,7 +62,7 @@ export class Wildlife {
   private thunder = 0;
   readonly noseMoth = new NoseMoth(random(CONFIG.world.seed + 37));
 
-  constructor(gltf: GLTF, land: Land, plan: ForestPlan, rocks: RockRow[], field: DataTexture, shading: AnimalShading & { garden: GardenMap }, level: WaterLevel, forest: GLTF, garden: GardenPlan, stones: { x: number; z: number; r: number }[], lodging: { aloft: Storey; plants: () => readonly Standing[] }, tree: { foot: { x: number; y: number; z: number }; floor: (at: { x: number; y: number; z: number }) => number }) {
+  constructor(gltf: GLTF, land: Land, plan: ForestPlan, rocks: RockRow[], field: DataTexture, shading: AnimalShading & { garden: GardenMap }, level: WaterLevel, forest: GLTF, garden: GardenPlan, stones: { x: number; z: number; r: number }[], lodging: { aloft: Storey; plants: () => readonly Standing[] }, tree: { foot: { x: number; y: number; z: number }; floor: (at: { x: number; y: number; z: number }) => number; nest: SkySpot }) {
     this.group.name = 'wildlife';
     const obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, (x, z) => land.height(x, z)), ...stones];
     this.land = land;
@@ -77,7 +78,7 @@ export class Wildlife {
     this.moths = new Moths(land, garden, haunts(land, plan, garden), field, shading);
     this.newcomers = new Newcomers({ land, level, obstacles, trunks: (home, most) => trunksOf(plan, forest, home, most), crowns: crownsOf(plan), breeze: shading.wind }, shading);
     this.company = new Company({ newcomers: this.newcomers, moths: this.moths, breeze: shading.wind, land: { ground: land, level, obstacles }, ...lodging }, shading);
-    this.treetop = new Treetop(tree.foot, tree.floor, shading);
+    this.treetop = new Treetop(tree.foot, tree.floor, tree.nest, shading);
     this.group.add(this.treetop.group, this.grazers.group, this.moths.mesh, this.fish.mesh, this.newcomers.group, this.company.group);
   }
 

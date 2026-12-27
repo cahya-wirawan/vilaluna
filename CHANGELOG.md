@@ -8,6 +8,25 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.9.0 (2026-12-27)
+
+The eight floating rocks that you can only reach through the air now have something waiting on them.
+
+### New
+
+- Each of the eight rocks keeps one thing of its own, which exists nowhere else in the canyon. Some want to be touched, some listen when you hum, and one is a good place to sit
+- At night, a pale light stands on every rock that you don't know yet, so you can choose the next one from the ground
+- On one of them grows a flower that has never grown anywhere else. Its seeds would feel at home in your garden
+- The trees on the floating rocks answer when you touch them
+- A new chapter in the field journal, "Rocks", with eight new pages
+- A new chapter in the guided walk
+
+### Better
+
+- Warm air climbs along the sides of the floating rocks, so your leaf can reach even the highest
+- On phones and tablets, the hints read more naturally: "Tap to climb on"
+- From far away, the hidden cave no longer shines through the mist
+
 ## 1.8.0 (2026-12-27)
 
 The great fan tree has a way up, and at the top something waits that carries you through the air.

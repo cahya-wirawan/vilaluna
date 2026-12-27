@@ -14,14 +14,14 @@ export interface ForestPlan {
 /** Everything with a trunk counts as a tree: it stands in the way, answers a hand with its sap and passes light on at night. */
 export const isTree = (kind: ForestPlan['kinds'][number]): boolean => kind.trunk > 0;
 /** Small plants that open, and let seeds go. */
-const blooms = (name: string) => /^(bell|globe)/.test(name);
+const blooms = (name: string) => /^(bell|globe|lily)/.test(name);
 
 /** The trees that pass light on at night, hero tree first. */
 export const waveTrees = (plan: ForestPlan): WaveTree[] => plan.kinds.flatMap((k, kind) => !isTree(k) ? [] : [{ ...k, kind }]).flatMap(({ height, radius, kind }) =>
   plan.plants.filter((r) => r[9] === kind).map((r, i) => ({ x: r[0], y: r[1], z: r[2], height: height * r[4], radius: radius * r[4], random: individual(i) })));
 
 export interface Flower { x: number; y: number; z: number; individual: number }
-/** Bell flowers and drift-globes, which answer when someone hums. `y` is the height of the blossoms. */
+/** Bell flowers, drift-globes and cloud lilies, which answer when someone hums. `y` is the height of the blossoms. */
 export const flowersOf = (plan: ForestPlan): Flower[] => plan.kinds.flatMap(({ name, height }, kind) =>
   !blooms(name) ? [] : plan.plants.filter((r) => r[9] === kind).map((r, i) => ({ x: r[0], y: r[1] + height * r[4], z: r[2], individual: individual(i) })));
 

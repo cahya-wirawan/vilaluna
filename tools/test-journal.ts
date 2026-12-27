@@ -32,7 +32,7 @@ const J = CONFIG.journal, RAD = Math.PI / 180;
   check(missing.length === 0, `each of the ${species.size} species has a page, or is left out on purpose${missing.length ? `: ${missing.join()} is neither` : ''}`);
   check(Object.entries(PLANT_PAGES).every(([s, p]) => species.has(s) && (p === null || pageOf(p) !== undefined)), 'and there is no page for a plant that does not exist');
   const places = placesOf(garden, raftSpots(), { x: 0, z: 0 }, { tree: crownRoot(plan), onRock: () => false });
-  check(places.every((p) => pageOf(`at-${p.name}`)?.title === p.title) && PAGES.filter((p) => p.name.startsWith('at-')).length === places.length && PAGES.every((p) => !p.name.startsWith('at-') || p.chapter === (['at-deep', 'at-blue'].includes(p.name) ? 'deep' : p.name === 'at-rim' ? 'carvings' : ['at-crown', 'at-rock'].includes(p.name) ? 'crown' : 'places')), `all ${places.length} places have a page with the same title`);
+  check(places.every((p) => pageOf(`at-${p.name}`)?.title === p.title) && PAGES.filter((p) => p.name.startsWith('at-')).length === places.length && PAGES.every((p) => !p.name.startsWith('at-') || p.chapter === (['at-deep', 'at-blue'].includes(p.name) ? 'deep' : p.name === 'at-rim' ? 'carvings' : p.name === 'at-crown' ? 'crown' : p.name === 'at-rock' ? 'rocks' : 'places')), `all ${places.length} places have a page with the same title`);
   check(FINDS.every((f) => pageOf(`find-${f}`)?.title === FIND_TITLES[f]) && PAGES.filter((p) => p.chapter === 'secrets').length === FINDS.length, `and so has each of the ${FINDS.length} things that only the young grazer knows`);
   check(['eclipse', 'stars', 'bloom'].every((w) => pageOf(w)?.chapter === 'sky'), 'so have the rare days and nights');
 }

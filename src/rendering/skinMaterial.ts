@@ -47,6 +47,10 @@ export const createSkinMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     const lift = moved.y.sub(it.place.y).div(it.height).max(0), way = it.individual.mul(6.283);
     moved.addAssign(vec3(cos(way), 0, sin(way)).mul(touchLight.swing(it.place.xz)).mul(small.oneMinus()).mul(lift.mul(lift).add(sway.x.mul(0.8))).mul(CONFIG.answers.lanterns.swing).mul(it.scale));
 
+    // Blossoms of cloud lilies float on their threads, and rise when somebody hums.
+    const light = sway.w.mul(2.5).mul(step(sway.w, 0.45)).toVar(), hover = sin(time.mul(0.62).add(it.individual.mul(31)).add(sway.y.mul(6))).mul(0.045).add(open.min(1.2).mul(K.floats));
+    moved.y.addAssign(light.mul(hover).mul(it.scale));
+
     vNormal.assign(n);
     const tint = attr('aTint', 'vec4').toVar(), warm = mix(vec3(0.82, 0.98, 1.12), vec3(1.16, 1.03, 0.78), it.hue);
     vTint.assign(vec4(tint.xyz.mul(tint.xyz).mul(warm).mul(it.individual.mul(0.3).add(0.86)), tint.w));

@@ -25,7 +25,7 @@ export interface Heirloom { kind: string; trait: Trait }
 export const dear = (trait: Trait | null | undefined): trait is Trait => Boolean(trait && (trait.gift || trait.melody?.length));
 
 /** The plants that grow from the seeds of others. The hero tree and the elder of the fen have seeds of their smaller kin. */
-const HEIRS: Record<string, string> = { hero: 'tree2', elder: 'lantern0', lantern: 'lantern0', sail: 'sail0', globe: 'globe0', cushion: 'cushion0', rush: 'rush0' };
+const HEIRS: Record<string, string> = { hero: 'tree2', elder: 'lantern0', lantern: 'lantern0', sail: 'sail0', globe: 'globe0', cushion: 'cushion0', rush: 'rush0', lily: 'lily0' };
 /** The kind that a seed of this plant carries, or null if it has none. `name` with or without the number of its variant. */
 export const heir = (name: string, own = 0): string | null => {
   const species = name.replace(/\d+$/, '');
@@ -34,8 +34,11 @@ export const heir = (name: string, own = 0): string | null => {
   return species === 'fern' || species === 'reed' ? `${species}${own < 0.5 ? 0 : 1}` : species === 'bell' ? 'bell0' : null;
 };
 
+/** This one grows on a single rock in the sky. Neither the wind nor an animal brings its seed. */
+export const SCARCE: readonly string[] = ['lily0'];
+
 /** What people would call it. */
-export const NAMES: Record<string, string> = { tree: 'a fan tree', lantern: 'a lantern tree', sail: 'a sail tree', globe: 'a drift-globe', bell: 'a bell flower', fern: 'a fern', reed: 'a reed', cushion: 'cushion moss', rush: 'a bead rush' };
+export const NAMES: Record<string, string> = { tree: 'a fan tree', lantern: 'a lantern tree', sail: 'a sail tree', globe: 'a drift-globe', bell: 'a bell flower', fern: 'a fern', reed: 'a reed', cushion: 'cushion moss', rush: 'a bead rush', lily: 'a cloud lily' };
 export const nameOf = (kind: string): string => NAMES[kind.replace(/\d+$/, '')] ?? 'a plant';
 
 /** Share of its full height at an age in seconds: a sprout within moments, then ever more slowly. */

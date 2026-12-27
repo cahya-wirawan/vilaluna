@@ -11,6 +11,7 @@ import { createLeafMaterial, type PlantShading } from '../rendering/plantMateria
 import { reflectIn } from '../rendering/reflection.ts';
 import { castIn } from '../rendering/sun.ts';
 import { plainGeometry, worldPositions } from './geometry.ts';
+import type { SkySpot } from './skyPlan.ts';
 
 type StoneRow = [x: number, y: number, z: number, size: number, yaw: number, shape: number, phase: number, bob: number, riseSeconds: number, turnSeconds: number];
 /** A tree on a crown, out of reach. `kind` is the name of a kind in the forest's plan. */
@@ -106,7 +107,8 @@ export class Islands {
   private readonly leaves: Bundle;
   private readonly sphere = new Sphere();
 
-  constructor(shapes: GLTF, foliage: GLTF, plan: IslandPlan, shading: PlantShading) {
+  /** `clear`: places where no bushes grow. */
+  constructor(shapes: GLTF, foliage: GLTF, plan: IslandPlan, shading: PlantShading, clear: readonly SkySpot[] = []) {
     this.group.name = 'islands';
     const body = new Pile(), shade = new Pile(), bush = new Pile();
     shapes.scene.updateMatrixWorld(true);
@@ -133,7 +135,7 @@ export class Islands {
       for (const l of [2, 1, 0]) lods[l] = levels[l] ? solid(levels[l]!, 0) : lods[l + 1]; // rocks out of reach have no finest level
       const dark = find<Mesh>(shapes, `island_${i}_shade`), position = dark ? worldPositions(dark) : [], n = position.length / 3; // none if its shadow never reaches anyone
       const cast = dark ? shade.add({ position: { size: 3, values: position }, normal: { size: 3, values: new Float32Array(n * 3).map((_, k) => (k % 3 === 1 ? 1 : 0)) }, aItem: { size: 1, values: new Float32Array(n) } }, dark.geometry.getIndex()!.array) : null;
-      const [near, far] = ['near', 'far'].map((set) => { const points = find<Points>(foliage, `leaves_${i}_${set}`); return points ? addLeaves(bush, points, set === 'near' ? NEAR_RIBS : 2) : null; });
+      const [near, far] = ['near', 'far'].map((set) => { const points = find<Points>(foliage, `leaves_${i}_${set}`); return points ? addLeaves(bush, points, set === 'near' ? NEAR_RIBS : 2, clear.filter((s) => s.rock === i)) : null; });
       // Leaves are shuffled, so the first part of the near ones is a thinner crown of the same leaves.
       const thinner = near ? { start: near.start, count: Math.floor((near.count * CONFIG.lod.islandLeaves) / (NEAR_RIBS * 3)) * NEAR_RIBS * 3 } : far!;
       this.items.push({ centre: new Vector3(x, y, z), radius, size, lods, shade: cast, leaves: far ? [near ?? far, thinner, far] : [], level: -1, stone: false });
@@ -206,13 +208,14 @@ const fan = (ribs: number): [number, number][] => {
   return [[0, 0.1], ...Array.from({ length: ribs + 1 }, (_, i): [number, number] => { const a = ((i / ribs) * 2 - 1) * wide; return [Math.sin(a) * size, 0.14 + Math.cos(a) * size]; })];
 };
 
-const addLeaves = (pile: Pile, points: Points, ribs: number): Range => {
-  const g = points.geometry, count = g.getAttribute('position').count, outline = fan(ribs), n = outline.length, at = worldPositions(points as unknown as Mesh);
+const addLeaves = (pile: Pile, points: Points, ribs: number, clear: readonly SkySpot[]): Range => {
+  const g = points.geometry, foot = g.getAttribute('_root'), kept = Array.from({ length: g.getAttribute('position').count }, (_, i) => i).filter((i) => clear.every((s) => Math.hypot(foot.getX(i) - s.x, foot.getZ(i) - s.z) > s.r + CONFIG.skyRocks.keep || foot.getY(i) < s.y - 3)), count = kept.length, outline = fan(ribs), n = outline.length, at = worldPositions(points as unknown as Mesh);
   const facing = g.getAttribute('normal'), stem = g.getAttribute('_stem'), leaf = g.getAttribute('_leaf'), root = g.getAttribute('_root');
   const list = (size: number) => ({ size, values: new Float32Array(count * n * size) });
   const out = { position: list(3), normal: list(3), aStem: list(4), aLeaf: list(4), aFan: list(2), iPlace: list(4), iForm: list(4) }, index = new Uint32Array(count * ribs * 3);
-  for (let i = 0, v = 0; i < count; i++) {
-    for (let r = 0; r < ribs; r++) index.set([i * n, i * n + r + 2, i * n + r + 1], (i * ribs + r) * 3);
+  for (let o = 0, v = 0; o < count; o++) {
+    const i = kept[o];
+    for (let r = 0; r < ribs; r++) index.set([o * n, o * n + r + 2, o * n + r + 1], (o * ribs + r) * 3);
     for (let k = 0; k < n; k++, v++) {
       out.position.values.set([at[i * 3] - root.getX(i), at[i * 3 + 1] - root.getY(i), at[i * 3 + 2] - root.getZ(i)], v * 3); // from the foot of the bush
       out.normal.values.set([facing.getX(i), facing.getY(i), facing.getZ(i)], v * 3);

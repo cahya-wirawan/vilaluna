@@ -13,6 +13,7 @@ import type { Spot } from '../wildlife/paths.ts';
 import { openLink } from '../gift/letter.ts';
 import type { Act, Chapter, Guide } from './guide.ts';
 import { bellHeart } from '../world/deepPlan.ts';
+import type { SkyName } from '../world/skyPlan.ts';
 import { bridgeWay, CAVE_BACK, CAVE_WAY, climb, CRYSTALS, DEEP, FLIGHT, LAND, PADS, PLACES } from './ways.ts';
 import { distanceTo, wrapAngle } from './steps.ts';
 
@@ -516,6 +517,52 @@ function* aLeaf(g: Guide): Act {
   g.check('land softly', yield* g.until(() => gliding.state === 'ground', 14));
   yield* g.aim(aside(g, 0, 4), 0.1);
   yield* g.wait(1.5);
+}
+
+// ---------------------------------------------------------------- where no way leads to
+
+function* skyRocks(g: Guide): Act {
+  const { world, player } = g.game, { gliding } = player, { skyRocks: rocks } = world, R = CONFIG.skyRocks, { heroTree } = CONFIG.world;
+  /** In front of one of them, `far` from its middle, on the side that lies `side` degrees from where it looks to. */
+  const before = (name: SkyName, far: number, side: number) => { const s = rocks.of(name), a = side * RAD; return { x: s.x + Math.sin(a) * far, z: s.z + Math.cos(a) * far, yaw: side, aloft: true, from: s.y + 2.6 }; };
+  const harp = rocks.of('harp'), tree = rocks.of('sleepers'), vent = rocks.of('vent'), string = rocks.harp.strings[6], high = (s: Place, up: number): Place => ({ x: s.x, y: s.y + up, z: s.z });
+  yield* g.scene({ ...before('harp', 4.6, 14), pitch: 3, hour: 10.2 });
+  g.look(high(harp, R.high.harp));
+  yield* g.say('No way leads to the other floating rocks, but a leaf does. There are eight of them, and each keeps something of its own.');
+  yield* g.wait(1.6);
+  yield* g.walk([{ x: harp.x + (string.foot[0] + string.top[0]) / 2 + 0.3, z: harp.z + 1.5 }], { look: high(harp, R.high.harp) });
+  yield* g.say('This one is a harp. The wind plays it, and so can you.', 'touch');
+  yield* g.touch('sky', { x: harp.x + (string.foot[0] + string.top[0]) / 2, y: harp.y + (string.foot[1] + string.top[1]) / 2, z: harp.z }, { which: (r) => r.kind === 'sky' && r.sky.secret.name === 'harp' });
+  g.check('the string swings', harp.parts.some((swing) => swing > 0.3));
+  yield* g.wait(1.4);
+  yield* g.say('Hum, and all of its strings answer.', 'hum');
+  yield* g.wait(0.4);
+  yield* g.hold('hum', 1.4);
+  g.check('all strings answer', yield* g.until(() => harp.parts.filter((swing) => swing > 0.12).length >= R.harp.strings - 2, 4));
+  yield* g.wait(1.6);
+  yield* g.scene({ ...before('sleepers', 4.4, 30), pitch: 8, hour: 10.6 });
+  g.look(high(tree, R.high.sleepers + 0.3));
+  yield* g.say('The leaves of this small tree are asleep. A hum wakes them.', 'hum');
+  yield* g.wait(1);
+  yield* g.hold('hum', 1.4);
+  g.check('the leaves take off', yield* g.until(() => tree.stir > 0.9, 4));
+  g.look(high(tree, R.high.sleepers + 1));
+  yield* g.wait(4.4);
+  yield* g.scene({ ...before('vent', 2.6, 140), pitch: -10, hour: 11 });
+  gliding.own = true;
+  g.look(high(vent, 0.2));
+  yield* g.say('And this one breathes. Stand on it with your leaf, and hum.', 'hum');
+  yield* g.wait(1);
+  yield* g.walk([{ x: vent.x + 0.15, z: vent.z - 0.1 }]);
+  g.look({ yaw: Math.atan2(vent.x - heroTree.x, vent.z - heroTree.z), pitch: -0.05 });
+  yield* g.wait(0.6);
+  yield* g.hold('hum', 1.2);
+  if (!g.check('its breath carries', yield* g.until(() => gliding.active, 6))) return;
+  yield* g.until(() => feet(g).y > vent.y + 9, 8);
+  g.check(`far up above the rock (${(feet(g).y - vent.y).toFixed(0)} m)`, feet(g).y > vent.y + 9);
+  yield* g.say('What the others keep, you can find out for yourself. At night, a pale light stands on those that you don\'t know yet.');
+  g.look({ yaw: Math.atan2(vent.x - heroTree.x, vent.z - heroTree.z), pitch: -0.16 });
+  yield* g.wait(4);
 }
 
 // ---------------------------------------------------------------- up to the garden, and into the air
@@ -1150,6 +1197,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'family', title: 'The family asleep', seconds: 55, run: familyAsleep },
   { name: 'crown', title: 'Up into the crown', seconds: 44, run: intoCrown },
   { name: 'leaf', title: 'A leaf that flies', seconds: 53, run: aLeaf },
+  { name: 'rocks', title: 'Where nobody walks', seconds: 39, run: skyRocks },
   { name: 'rain', title: 'Rain', seconds: 34, run: rain },
   { name: 'bridge', title: 'The bridge of roots', seconds: 33, run: bridge },
   { name: 'garden', title: 'The garden in the sky', seconds: 56, run: garden },

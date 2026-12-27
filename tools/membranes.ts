@@ -349,3 +349,41 @@ export const growParasol = (seed: () => Rnd): SkinPlant => ({
     if (level < 2) b.bulb([top[0], top[1] + 0.22, top[2]], 0.06, 0.075, level ? 5 : 9, level ? 3 : 6, () => ({ tint: CROWN.heart, glow: 0.95, thin: 0.8 }), free(1));
   }),
 });
+
+// ---------------------------------------------------------------- the floating rocks
+
+const SKY = { deep: hex('#1d5a3a'), leaf: hex('#3f9448'), pale: hex('#a9dd88'), thread: hex('#bfe6b4'), petal: hex('#ffeaf5'), blush: hex('#ff9fd2'), throat: hex('#ffe08f') };
+
+/**
+ * A cloud lily: round leaves on the ground, and blossoms so light that they float above it, each tied to its plant by a thread. They
+ * rise when somebody hums. How far a point rises is told by a `dip` below one half: 0.4 for the blossoms, less along their threads.
+ */
+export const growLily = (seed: () => Rnd): SkinPlant => ({
+  height: 1.75, radius: 0.62, trunk: 0,
+  levels: levels(seed, (b, level, rnd) => {
+    const turn = rnd() * 6, leaves = [8, 6, 4][level];
+    for (let k = 0; k < leaves; k++) {
+      const a = turn + k * 2.39996, far = 0.16 + 0.036 * k, R = mix(0.2, 0.13, k / 8), up = 0.05 + 0.02 * ((k * 5) % 4), lean = 0.32, x = Math.cos(a), z = Math.sin(a), c: V3 = [x * far, up, z * far];
+      // A round leaf with a slit towards the middle, a little hollow.
+      const at = (u: number, v: number): V3 => { const w = (u - 0.5) * TAU * 0.93, r = R * v * (1 + 0.04 * Math.cos(w * 9) * v), p = Math.cos(w) * r, q = Math.sin(w) * r; return [c[0] + x * p - z * q, c[1] + lean * p + 0.05 * v * v * (1 + 0.3 * Math.sin(w * 3)), c[2] + z * p + x * q]; };
+      b.sheet([12, 7, 4][level], [3, 2, 1][level], at, (u, v) => ({ tint: blend(blend(SKY.deep, SKY.leaf, smooth(0, 0.7, v)), SKY.pale, smooth(0.82, 1, v) * 0.7), glow: 0.08 + 0.2 * smooth(0.85, 1, v), thin: 0.8, rib: u * 9, edge: v ** 1.3, ao: 0.6 + 0.4 * v }), (_u, v) => ({ flex: 0.05 * v }));
+    }
+    const count = [3, 3, 2][level];
+    for (let g = 0; g < count; g++) {
+      const a = turn + g * 2.2 + rnd() * 0.5, L = [1.5, 1.14, 0.8][g] * (0.95 + 0.1 * rnd()), drift = 0.1 + 0.12 * g, size = [1, 0.82, 0.64][g], phase = (g * 0.37 + 0.12) % 1, ox = Math.cos(a) * drift, oz = Math.sin(a) * drift;
+      const at = (t: number): V3 => [ox * t * t + 0.03 * Math.sin(t * 7 + g), 0.05 + L * t, oz * t * t + 0.03 * Math.cos(t * 6 + g)], free = (t: number): Move => ({ flex: 0.5 * t ** 1.3, phase, dip: 0.4 * t }), top = at(1);
+      b.thread(curve([8, 4, 2][level], at), [0.008, 0.013, 0.026][level], (t) => ({ tint: blend(SKY.leaf, SKY.thread, t), thin: 0.6, glow: 0.12 + 0.3 * t }), free, level === 0);
+      const up = free(1), lean: V3 = norm([Math.cos(a) * 0.22, 1, Math.sin(a) * 0.22]), x = norm(cross([0.2, 0.1, 1], lean)), z = cross(lean, x), point = (r: number, h: number, w: number): V3 => add(add(add(top, x, Math.cos(w) * r * size), z, Math.sin(w) * r * size), lean, h * size);
+      if (level === 2) { b.sheet(7, 1, (u, v) => point(0.03 + 0.24 * v, 0.02 + 0.13 * v, u * TAU), (_u, v) => ({ tint: blend(SKY.throat, blend(SKY.petal, SKY.blush, 0.4), smooth(0, 0.6, v)), glow: 0.75 - 0.4 * v, thin: 1, rib: 0.5, edge: v }), () => up); continue; }
+      // Two rings of petals, the outer ones nearly flat, the inner ones a cup.
+      for (const [petals, long, rise, wide, twist] of level ? [[6, 0.27, 0.1, 0.62, 0], [4, 0.17, 0.17, 0.7, 0.5]] : [[8, 0.28, 0.09, 0.5, 0], [6, 0.21, 0.16, 0.56, 0.4], [4, 0.13, 0.17, 0.7, 0.9]]) for (let k = 0; k < petals; k++) {
+        const w0 = twist + (k / petals) * TAU;
+        b.sheet(level ? 2 : 4, level ? 2 : 5, (u, v) => { const s = u * 2 - 1, round = Math.sin(Math.PI * mix(0.12, 0.93, v)) ** 0.75, r = 0.018 + long * v; return point(r * (1 - 0.06 * s * s), 0.012 + rise * v ** 1.6 + 0.045 * s * s * round, w0 + (s * wide * round * 0.62) / Math.max(0.35, v + 0.12)); },
+          (u, v) => ({ tint: blend(SKY.throat, blend(SKY.petal, SKY.blush, 0.25 + 0.6 * smooth(0.45, 1, v)), smooth(0.02, 0.32, v)), glow: 0.62 - 0.3 * v, thin: 1, rib: (u - 0.5) * 3, edge: v, ao: 0.75 + 0.25 * v }), () => up);
+      }
+      b.bulb(add(top, lean, 0.045 * size), 0.026 * size, 0.034 * size, level ? 5 : 8, level ? 3 : 5, () => ({ tint: SKY.throat, glow: 1, thin: 0.8 }), up);
+      // What hangs below it, fine as hair.
+      for (let k = 0; k < (level ? 3 : 6); k++) { const w = k * 1.9 + g, l = (0.18 + 0.16 * ((k * 0.618) % 1)) * size; b.thread(curve(level ? 1 : 3, (t) => add(point(0.03 + 0.05 * t, -0.01, w), [0, 1, 0], -l * t)), level ? 0.008 : 0.005, (t) => ({ tint: blend(SKY.petal, SKY.blush, t), thin: 0.9, glow: 0.3 + 0.5 * t }), (t) => ({ flex: 0.5 + 0.2 * t, phase: (phase + k * 0.1) % 1, dip: 0.4 * (1 - 0.12 * t) }), false); }
+    }
+  }),
+});

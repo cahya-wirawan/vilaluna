@@ -23,6 +23,7 @@ const PROMISES: Record<string, string> = {
   lantern: 'wake the lanterns', sail: 'call the wind', globe: 'let its seeds rise', stone: 'wake the stone', crystal: 'let it sing', root: 'let the roots sing', spring: 'pour light into the spring',
   'lamp-dark': 'wake it with your light', 'lamp-lit': 'trade your colour for its colour', handlamp: 'take the lamp flower',
   parasol: 'take the leaf along', aboard: 'sail away', step: 'let it ring',
+  'sky-harp': 'pluck the string', 'sky-nest': 'hold out your hand', 'sky-pool': 'stir the stars', 'sky-sleepers': 'wake them softly', 'sky-seat': 'sit down here', 'sky-cups': 'tip the cup', 'sky-vent': 'ask for a deep breath',
   waterbell: 'let it ring', drifter: 'light it up', whale: 'lay a hand on it',
 };
 
@@ -245,7 +246,7 @@ export class Interface {
   /** The key, and for special things also what they do, until they have been touched once. */
   private lesson(kind: string): string {
     const what = this.known.has(kind) && kind !== 'ride' ? undefined : PROMISES[kind], [key] = settings.values.keys.touch, [give] = settings.values.keys.give;
-    const line = [what || this.lessons > 0 ? byHand(kind === 'own' ? 'Keep your finger on it' : 'Tap', key ? `${keyName(key)} or click` : 'Click') : '', kind === 'own' && what ? byHand('to take it back', what) : what ?? ''].filter(Boolean).join(byHand(' ', '  '));
+    const line = [what || this.lessons > 0 ? byHand(kind === 'own' ? 'Keep your finger on it' : what ? 'Tap to' : 'Tap', key ? `${keyName(key)} or click` : 'Click') : '', kind === 'own' && what ? byHand('to take it back', what) : what ?? ''].filter(Boolean).join(byHand(' ', '  '));
     return kind === 'own' && (give || hands.touch) && !this.known.has('give') ? `${line && `${line}\n`}${byHand('Give sends a seed of it to a friend', `${give ? keyName(give) : ''}  give a seed of it to a friend`)}` : line;
   }
 

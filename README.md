@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 23 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 24 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -75,6 +75,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **The terraces:** the great fan tree, pools and waterfalls, and the grazers. They walk away from people in a hurry. Sit still, and the young one may come to see who you are. Once it trusts you, it has [something to show you](#what-the-young-grazer-knows).
 - **The crown of the great fan tree:** a way of broad leaves winds up around the trunk. At the top, something waits for the wind, [and for you](#up-the-great-tree-and-down-on-a-leaf).
 - **The floating garden:** follow the bridge of roots. A great sky ray circles out there. Sit still or hum, and it comes to the edge and lets you ride around the whole canyon.
+- **Eight floating rocks:** nobody has ever walked there, and each keeps [something of its own](#the-eight-floating-rocks).
 - **The Lowfen:** a wetland with lantern trees, floating pads that ring under your feet, and long-legged mist-striders.
 - **The world under the water:** two ponds of the Lowfen are much deeper than they look.
 - **The Windmoor:** a windy heath with sail trees, tumblers and a circle of singing stones.
@@ -96,7 +97,15 @@ Beside the roots of the great fan tree, a broad leaf lies close to the ground, a
 
 A few parasol leaves grow on the landing at the top. Take one, and it's yours. Press `Q`, and it carries you wherever you look. Look down to go faster, and up to slow down. Your voice lifts you when the ground isn't far below, and the air rises above pools and waterfalls, and everywhere on a windy afternoon. `Q` also brings you down again, and you always land softly.
 
-The leaf opens anywhere under the open sky, and by itself if you step off something high. With a little patience, you can reach the floating rocks where nobody has ever walked.
+The leaf opens anywhere under the open sky, and by itself if you step off something high. Warm air climbs along the sides of the floating rocks, so with a little patience you can reach even the highest.
+
+### The eight floating rocks
+
+Eight of the rocks above the canyon have no bridge and no path. Only the leaf takes you there. Each keeps one thing that exists nowhere else, and one of them is a harp of roots. The wind plays it, and so do you when you touch a string or walk along it.
+
+![A harp of living roots with pale strings stands on a green floating rock, with the ringed planet behind it](docs/images/harp.jpg)
+
+The other seven are for you to find. Touch what you see there, hum to it, or sit down. At night, a pale light stands on every rock that you don't know yet, so you can choose the next one from the ground.
 
 ### Under the water
 
@@ -174,19 +183,19 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 71 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 79 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
 ### Seeds and time
 
-Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, your leaf, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, your leaf, what you've found on the floating rocks, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
 
 ## Browsers and speed
 
 The game uses WebGPU, and WebGL 2 where WebGPU isn't available.
 
-On a Mac with an M2 Pro, in Chrome at 1920 × 1080 and Medium quality, it runs at 60 frames per second in all 22 test views. If it's slow on your computer, press `1` for Low quality. High quality is meant for strong graphics chips.
+On a Mac with an M2 Pro, in Chrome at 1920 × 1080 and Medium quality, it runs at 60 frames per second in all 27 test views. If it's slow on your computer, press `1` for Low quality. High quality is meant for strong graphics chips.
 
 Phones start with a fourth level, Light, and tablets with Low. Light has a lower resolution, shadows only close by, and about a quarter fewer triangles than Low. You can change the level in the settings.
 
@@ -202,7 +211,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 75 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 31 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 32 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 

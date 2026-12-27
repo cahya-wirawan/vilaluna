@@ -21,7 +21,9 @@ import { waitsAt } from '../src/world/handLamp.ts';
 import { Lamps, lampSpots } from '../src/world/lamps.ts';
 import { DataUtils } from 'three/webgpu';
 import { addRim, boundaryTop, raiseRim, rimHeight } from '../src/world/rimPlan.ts';
+import { addSkyRocks, SKY_ROCKS, skySpots } from '../src/world/skyPlan.ts';
 import { addStones, stoneSpots } from '../src/world/stoneCircle.ts';
+import { flanksOf } from '../src/world/warmAir.ts';
 
 const ASSETS = new URL('../public/assets/', import.meta.url).pathname;
 await MeshoptDecoder.ready;
@@ -63,10 +65,14 @@ export const islands = JSON.parse(await readFile(ASSETS + 'islands.json', 'utf8'
 export const { garden } = islands;
 addTrunks(physics, { ...plan, plants: gardenPlants(plan, garden) }, true);
 addGarden(physics, garden);
-{
-  const nodes = (await io.read(ASSETS + 'islands.glb')).getRoot().listNodes();
-  addIslands(physics, plan, islands, (i) => solid(nodes.find((n) => n.getName() === `island_${i}_lod1`)!));
-}
+const isles = (await io.read(ASSETS + 'islands.glb')).getRoot().listNodes();
+/** What rock `i` looks like. Level 1 is the one that people stand on. */
+export const isle = (i: number, level = 1): CollisionMesh => solid(isles.find((n) => n.getName() === `island_${i}_lod${level}`)!);
+addIslands(physics, plan, islands, isle);
+/** What waits on the eight rocks that no way leads to, and the air that climbs along them. */
+export const spots = skySpots(islands, (i) => isle(i, 0));
+export const flanks = flanksOf(islands, SKY_ROCKS.length, isle);
+addSkyRocks(physics, spots);
 addPoolFloors(physics);
 addRafts(physics);
 /** The map of the land, with the ledge in it. */

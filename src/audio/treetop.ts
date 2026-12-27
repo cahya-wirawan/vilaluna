@@ -1,7 +1,8 @@
 // Voices from the crown of the great fan tree: quick, bright trills of the sailkins and their wings, and the round of the noddlings.
 import { CONFIG } from '../config.ts';
 import type { Noddling, NoddlingSound } from '../wildlife/noddlings.ts';
-import type { Sailkin, SailkinSound } from '../wildlife/sailkins.ts';
+import type { NestlingSound } from '../wildlife/nestlings.ts';
+import type { SailkinSound } from '../wildlife/sailkins.ts';
 import type { Treetop as Life } from '../wildlife/treetop.ts';
 import type { Engine, Place } from './engine.ts';
 import type { Harmony } from './harmony.ts';
@@ -17,6 +18,7 @@ export class Treetop {
   constructor(e: Engine, harmony: Harmony, life: Life) {
     this.e = e; this.harmony = harmony;
     for (const s of life.sailkins.all) s.onSound = (what) => this.sailkin(s, what);
+    life.nestlings.onSound = (who, what) => (what === 'wings' || what === 'purr' ? this.sailkin(who, what) : this.peep(who, what));
     for (const n of life.noddlings.all) n.onSound = (what, step) => this.noddling(n, what, step);
   }
 
@@ -30,7 +32,20 @@ export class Treetop {
     return panner;
   }
 
-  private sailkin(s: Sailkin, what: SailkinSound): void {
+  /** Young ones have thin, high voices that slide up. If somebody hums, they try to sing the same note. */
+  private peep(s: Place & { size: number }, what: NestlingSound): void {
+    const { e, harmony } = this, loud = CONFIG.audio.skyRocks.peep;
+    if (this.away(s) > 26) return;
+    const out = this.carry(s, 1.8, 2), many = what === 'answer' ? 1 : Math.random() < 0.5 ? 2 : 3, base = 24 + Math.round((0.6 - s.size) * 40);
+    for (let i = 0; i < many; i++) {
+      const at = e.now + 0.02 + (what === 'answer' ? Math.random() * 0.5 : i * any(0.13, 0.19)), f = harmony.pitch(harmony.settle(base + (what === 'answer' ? 2 : i))), long = what === 'answer' ? 0.42 : 0.07, amp = e.envelope(at, loud * (0.7 + 0.3 * Math.random()), 0.01, long), o = e.tone('sine', f, at, long * 3 + 0.2), over = e.gain(0.1), high = e.tone('triangle', f * 2, at, long * 2 + 0.1);
+      o.frequency.setValueAtTime(f * 0.86, at);
+      o.frequency.exponentialRampToValueAtTime(f, at + 0.05);
+      o.connect(amp); high.connect(over).connect(amp); amp.connect(out);
+    }
+  }
+
+  private sailkin(s: Place & { size: number }, what: SailkinSound): void {
     const { e, harmony } = this;
     if (this.away(s) > 45) return;
     const t = e.now + 0.02, top = 18 + Math.round((1.2 - s.size) * 16);

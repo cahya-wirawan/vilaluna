@@ -1,6 +1,6 @@
 import { Color, type CompressedArrayTexture, type MeshStandardNodeMaterial, type DataTexture, type Node } from 'three/webgpu';
 import {
-  attribute, cameraPosition, cameraViewMatrix, dFdx, dFdy, dot, float, Fn, If, int, max, mix, normalWorldGeometry, positionWorld,
+  attribute, cameraPosition, cameraViewMatrix, dFdx, dFdy, dot, float, Fn, If, int, max, mix, normalWorldGeometry, output, positionWorld,
   property, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4, select,
 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
@@ -265,6 +265,8 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
   material.emissiveNode = outLeafLight;
   if (cave || deep) {
     material.fog = false; // no mist from the canyon gets in here
+    // Seen from far away, its entrance lies in the mist like everything around it, or it would show through a bank of it.
+    if (cave) material.outputNode = mix(output, atmosphere.fogNode(), smoothstep(30, 70, positionWorld.sub(cameraPosition).length()).mul(atmosphere.enclosed.oneMinus()));
     const sky = varying(attribute('color', 'vec4')) as unknown as Node<'vec4'>;
     const lit = deep ? smoothstep(CONFIG.world.deep.seam - 2.6, CONFIG.world.deep.seam, positionWorld.y) : smoothstep(0.03, 0.2, sky.r);
     material.receivedShadowNode = ((shadow: Float) => shadow.mul(lit)) as never; // and no sun, once the forest is no longer drawn

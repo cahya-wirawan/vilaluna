@@ -18,7 +18,7 @@ const TAU = Math.PI * 2;
  * aPart: material, along, across, shade. aMore: chance, two numbers that depend on the material, and how far it rises with the
  * breath of the ground, or -1 for the flower.
  */
-class Plot extends Sculpture {
+export class Plot extends Sculpture {
   readonly base: number[] = [];
   anchor: Point = [0, 0, 0];
   delay = 0;

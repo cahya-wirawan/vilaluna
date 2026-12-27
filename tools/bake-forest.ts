@@ -16,7 +16,7 @@ import { raftSpots } from '../src/world/rafts.ts';
 import { stoneSpots } from '../src/world/stoneCircle.ts';
 import { GroundMap } from './groundMap.ts';
 import { heroTree, pad } from './heroTree.ts';
-import { growCushion, growElder, growGlobe, growLantern, growPads, growRaft, growParasol, growRush, growSail, growStep, type SkinPlant } from './membranes.ts';
+import { growCushion, growElder, growGlobe, growLantern, growLily, growPads, growRaft, growParasol, growRush, growSail, growStep, type SkinPlant } from './membranes.ts';
 import { growBell, growFern, growReed, growTree, growVine, meshWood, type Plant, type Strand, type TreeSpec } from './plants.ts';
 
 const W = CONFIG.world, F = CONFIG.forest;
@@ -85,6 +85,8 @@ const skins: { name: string; plant: SkinPlant }[] = [
   { name: 'step0', plant: growStep(() => seeded(91), true) },
   { name: 'step1', plant: growStep(() => seeded(92), false) },
   { name: 'parasol0', plant: growParasol(() => seeded(93)) },
+  // They grow on one of the floating rocks (src/world/skyPlan.ts), and in gardens. New kinds come last.
+  { name: 'lily0', plant: growLily(() => seeded(94)) },
 ];
 const names = [...kinds.map((k) => k.name), ...skins.map((k) => k.name)];
 /** Whether a kind has a trunk, or gives way easily. */
