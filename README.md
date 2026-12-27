@@ -35,6 +35,7 @@ The sound starts when you enter. Headphones are worth it.
 | `C` or `Space` | Sit down and be still; any step stands you up again. In deep water, slip under; hold it down there to rise |
 | `H` or right click | Hum; hold it, and look up or down for higher and lower notes |
 | `E` or left click | Touch what is close, catch, plant or throw a seed, climb on, get off |
+| `F` | Take out your lamp flower or put it away, once you have found one |
 | `G` | Give a seed of your own plant to a friend |
 | `P` | Photo mode |
 | `J` | Open the field journal; in photo mode, keep the picture in it |
@@ -45,7 +46,7 @@ The sound starts when you enter. Headphones are worth it.
 | `F3` or `` ` `` | Statistics |
 | `Esc` | Free the mouse and open the menu |
 
-With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, slips under water and rises again, `Y` opens photo mode, `View` opens the journal or keeps a picture in it, left and right on the direction pad change the time, and down gives a seed away.
+With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, slips under water and rises again, `Y` opens photo mode, `View` opens the journal or keeps a picture in it, left and right on the direction pad change the time, and down gives a seed away. The right shoulder button takes out the lamp flower.
 
 You can change all keys in the settings, along with the volumes, walking speed, mouse and gamepad sensitivity, field of view, reduced motion and weather.
 
@@ -58,6 +59,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **The Windmoor:** a windy heath with sail trees, tumblers and a circle of singing stones.
 - **A hidden cave:** it's behind one of the waterfalls.
 - **Old stones:** somebody lived here before you and left pictures. They only show when the moment is right.
+- **Lamp flowers:** buds on bent stems that sleep in a few places in the canyon. Each would like to hear a voice.
 - **An old song:** five who live in the canyon each know a piece of it. Sit down with them and listen.
 - **A garden of your own:** plant a few seeds close together, go for a walk, and look at the ground when you come back.
 - **A gift for a friend:** a seed from your garden travels in a link, together with a tune that you hum.
@@ -105,6 +107,10 @@ Here and there in the canyon stands an old stone. Most of the time it looks like
 
 Each picture is one scene of a small story without words. Every stone waits for something else, and the empty pages of the journal give you a hint. You can see them in any order, and nothing is lost if you walk past one. When you know nearly all of them, look up now and then.
 
+The people in the pictures never built a lamp. They had flowers that glow at night, and nine of these still stand in the canyon, asleep, with their petals closed. Hum beside one, and it opens. From then on it glows every night, and the last page of the chapter shows you on a small map which ones are awake.
+
+Those who know the whole story find a lamp flower to carry. Its light is small and warm, moths gather around it, and it makes walking at night much more pleasant. Touch something that glows in the dark, and your flower takes on its colour. When you meet one of the old ones, the two can trade.
+
 ### What the young grazer knows
 
 Once the young grazer is your friend, it sometimes runs ahead, stops and looks back at you. Follow it, and it leads you to one of seven small places that only it knows. Try your hand there, or your voice, or just sit down with it. If you'd rather go elsewhere, it comes back to you, and shows you the place another time.
@@ -137,7 +143,7 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 65 pages for pictures, a chapter that fills when you find old stones at the right moment, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 65 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
@@ -163,7 +169,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 75 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 26 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 27 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -215,6 +221,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `weather=mist`, `wind` or `storm` | Keeps this weather all the time. The storm still waits for the night |
 | `wonder=eclipse`, `stars` or `bloom` | Makes every day or night that rare one. The eclipse comes around noon, the other two late in the evening |
 | `stone=rain`, `mist`, `song`, `arrival`, `tree`, `deep` or `farewell` | Starts in front of one of the old stones, just before its picture shows. This gives the story away |
+| `lamp` | You have a lamp flower from the start |
 | `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
 | `fresh` | Ignores your saved forest and journal, and doesn't change them |
 | `webgl` | Uses WebGL 2 instead of WebGPU |

@@ -106,6 +106,8 @@ export class YoungGrazer extends Grazer {
     this.moodFor += dt;
     for (const k of Object.keys(this.rests) as (keyof typeof this.rests)[]) this.rests[k] -= dt;
     this.called -= dt;
+    // A friend with a lamp in the dark: that is as good as a call.
+    if (this.friend && (visitor.lamp ?? 0) > 0.3 && visitor.level === 'land' && apart(this.walker, visitor) < Y.lamp) this.called = Math.max(this.called, 2);
     if (this.heeding && (this.heeding.left -= dt) < 0) this.heeding = null;
     for (const f of this.worn) f.age += dt;
     const w = this.walker, away = visitor.level !== 'land' ? Infinity : apart(w, visitor);

@@ -6,7 +6,7 @@ import { obstaclesOf } from '../src/world/colliders.ts';
 import type { ForestPlan } from '../src/world/forestPlan.ts';
 import { unpackMap } from '../src/world/packed.ts';
 import { Land } from '../src/world/land.ts';
-import { standing } from '../src/world/carvedStones.ts';
+import { upright } from '../src/world/lamps.ts';
 import type { RockRow } from '../src/world/rocks.ts';
 import { Calm, type Visitor } from '../src/wildlife/calm.ts';
 import type { Grazer } from '../src/wildlife/grazer.ts';
@@ -24,7 +24,7 @@ const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fai
 const land = new Land(await unpackMap(new Uint8Array(await readFile(ASSETS + 'field.bin')).buffer, CONFIG.forest.fieldSize)), plan = JSON.parse(await readFile(ASSETS + 'forest.json', 'utf8')) as ForestPlan, { rocks } = JSON.parse(await readFile(ASSETS + 'rocks.json', 'utf8')) as { rocks: RockRow[] };
 /** Milliseconds that this thread has worked. Other programs, and other parts of the test beside it, don't count. */
 const worked = () => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000; };
-const obstacles: Obstacle[] = [...obstaclesOf(plan, rocks), ...standing((x, z) => land.height(x, z))], before = worked(), paths = new Paths(land, obstacles), built = worked() - before;
+const obstacles: Obstacle[] = [...obstaclesOf(plan, rocks), ...upright((x, z) => land.height(x, z))], before = worked(), paths = new Paths(land, obstacles), built = worked() - before;
 
 const DT = 1 / 60, calm = new Calm();
 const visitor: Visitor = { x: 1, y: land.height(1, 39.5), z: 39.5, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' };

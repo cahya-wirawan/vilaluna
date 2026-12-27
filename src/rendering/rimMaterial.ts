@@ -4,6 +4,7 @@ import { CONFIG } from '../config.ts';
 import { attr, type Float, type Vec2, type Vec3, type Vec4 } from './creatureNodes.ts';
 import type { Drift } from './drift.ts';
 import { createGroundMaterial, type GroundShading } from './groundMaterial.ts';
+import { bellLight } from './lampMaterial.ts';
 import { sharedArray } from './shared.ts';
 import { worldTime } from './worldTime.ts';
 
@@ -44,12 +45,12 @@ export const createRimMaterial = (shading: GroundShading, signs: DataTexture, st
         const breath = sin(worldTime.mul(0.6).add(sign.z.mul(1.7))).mul(0.12).add(0.88), dark = atmosphere.stars.mul(0.55).add(0.45);
         light.addAssign(amber.mul(cut.mul(fine.r.mul(0.8).add(0.6)).mul(1.1).add(halo.mul(0.12))).add(colour.mul(amber).mul(sign.w.oneMinus()).mul(normal.y.mul(-0.5).add(0.62)).mul(1.15)).mul(bright).mul(breath).mul(dark).mul(1.25));
       }).Else(() => {
-        // A stalk of old wood, and a bell of something thin that holds a light.
+        // A green stalk, and a flower with thin petals that holds a light.
         const bell = sign.y, glow = tint(R.lamps.colour), flicker = sin(worldTime.mul(0.7).add(sign.z.mul(2.3))).mul(0.08).add(0.92).toVar();
-        const wood = vec3(0.17, 0.125, 0.075).mul(sin(rest.y.mul(46)).mul(0.14).add(1)), petal = mix(vec3(0.42, 0.2, 0.055), vec3(0.62, 0.42, 0.2), sign.w);
-        colour.assign(mix(wood, petal, bell));
+        const green = vec3(0.075, 0.15, 0.05).mul(sin(rest.y.mul(46)).mul(0.1).add(1)), petal = mix(vec3(0.6, 0.62, 0.48), glow.mul(0.62).add(0.08), smoothstep(0.1, 0.9, sign.x).mul(0.75));
+        colour.assign(mix(green, petal.mul(bright.mul(-0.85).add(1)), bell));
         roughness.assign(mix(float(0.8), float(0.5), bell));
-        light.assign(glow.mul(bell).mul(sign.w.mul(0.75).add(0.3)).mul(bright).mul(flicker).mul(R.lamps.glow).add(glow.mul(bell.oneMinus()).mul(smoothstep(0.82, 1, sign.x)).mul(bright).mul(0.12)));
+        light.assign(bellLight(glow, sign.x as unknown as Float, sign.w as unknown as Float, float(0) as unknown as Float).mul(bell).mul(bright).mul(flicker).mul(R.lamps.glow).add(glow.mul(bell.oneMinus()).mul(smoothstep(0.82, 1, sign.x)).mul(bright).mul(0.12)));
       });
     },
   });

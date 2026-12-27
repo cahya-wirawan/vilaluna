@@ -821,6 +821,45 @@ function* oldStone(g: Guide): Act {
   yield* g.wait(3);
 }
 
+/** One of the old lamp flowers, and what one can do with one of one's own. The guide only lends it. */
+function* oldLamp(g: Guide): Act {
+  const { lamps } = g.game.world, { hand } = lamps, lamp = lamps.of('start'), glow = () => lamp.heart;
+  yield* g.scene({ ...LAND.dusk, yaw: Math.atan2(LAND.dusk.x - lamp.x, LAND.dusk.z - lamp.z) / RAD, pitch: 2, hour: 22.3, ready: () => lamps.restore(null) });
+  g.look(glow);
+  yield* g.say('Those who lived here before never built a lamp. They had flowers that glow at night. This one has been asleep for a very long time.');
+  yield* g.walk([LAND.lamp], { pace: 0.7, look: glow });
+  yield* g.say('It has not forgotten what a voice is.', 'hum');
+  yield* g.silence();
+  yield* g.hold('hum', 1.6);
+  g.check('a lamp flower wakes', lamp.lit);
+  yield* g.wait(2.6);
+  yield* g.say('It opens. From now on it glows every night, and one can see it from far away.');
+  yield* g.wait(1.6);
+  hand.restore(true, false, null);
+  yield* g.say('One day you may find one that you can carry. Until then, take mine.', 'lamp');
+  yield* g.wait(0.9);
+  yield* g.tap('lamp');
+  g.check('a lamp flower in the hand', yield* g.until(() => hand.raised > 0.9, 2));
+  const flower = closest(g, lamp, (p) => p.species === 'bell');
+  if (flower) {
+    yield* g.say('Touch something that glows, and it takes on that colour.', 'touch');
+    yield* g.approach(heart(flower), 1.3, { pace: 0.7 });
+    const dips = g.count('lamp-dips');
+    yield* g.touch('flower', heart(flower));
+    g.check('it takes a colour', g.count('lamp-dips') > dips);
+    yield* g.wait(2.2);
+  }
+  yield* g.say('And when you meet another one, you can trade: your colour for its colour.', 'touch');
+  yield* g.walk([LAND.lamp], { pace: 0.7, look: glow });
+  yield* g.silence();
+  const before = lamp.goal.getHex();
+  yield* g.touch('lamp', glow);
+  g.check('two colours change places', lamp.goal.getHex() !== before);
+  yield* g.wait(3.4);
+  yield* g.say('More of them stand in the canyon. Who knows how long they have been waiting.');
+  yield* g.wait(2);
+}
+
 function* rareDays(g: Guide): Act {
   const { world, touching } = g.game, { wonders, falling, planting, guests } = world, { heroTree } = CONFIG.world;
   yield* g.scene({ ...LAND.lookout, yaw: 10, pitch: 3, hour: 11.15, rare: 'eclipse', ready: () => { planting.clear(); guests.restore(null); } });
@@ -1046,6 +1085,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'gift', title: 'A gift for a friend', seconds: 60, run: aGift },
   { name: 'weather', title: 'Mist, wind and a storm', seconds: 39, run: skies },
   { name: 'carving', title: 'An old stone', seconds: 36, run: oldStone },
+  { name: 'lamp', title: 'The lamp flower', seconds: 54, run: oldLamp },
   { name: 'rare', title: 'Rare days', seconds: 51, run: rareDays },
   { name: 'yours', title: 'Make it yours', seconds: 41, run: yours },
 ];

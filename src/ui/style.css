@@ -440,6 +440,13 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 .night .rubbing .light { stroke: #fff2cf; }
 .night .rubbing .area { fill: color-mix(in srgb, var(--mark) 26%, transparent); }
 .night .rubbing .stone { stroke: color-mix(in srgb, var(--mark) 45%, transparent); fill: color-mix(in srgb, var(--mark) 6%, transparent); }
+/* Their lamps: a map with those that burn, each in the colour of its light. */
+.sketch.lights { opacity: 0.8; }
+.sheet.large .sketch.lights { opacity: 0.9; stroke-width: 0.8; }
+.burning { fill: var(--own); stroke: color-mix(in srgb, var(--own) 45%, #3a2408); stroke-width: 0.7; }
+.burning .halo { opacity: 0.34; stroke: none; }
+.night .burning { fill: color-mix(in srgb, var(--own) 82%, #fff); stroke: none; filter: drop-shadow(0 0 3px var(--own)); }
+.night .burning .halo { fill: var(--own); opacity: 0.2; }
 /* The song: a note that has been sung is open and wears the colour of its singer. While it sounds, it lights up. */
 .sketch.song { opacity: 0.85; }
 .sheet.large .sketch.song { opacity: 0.95; }

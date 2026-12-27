@@ -88,16 +88,31 @@ export class DeepAnswers {
 
   /** `from`: the eyes of whoever does it. */
   touch({ kind, at, index }: DeepReach, from: Place): void {
-    const { plan } = this, ring = (own: number, reach: number, strength = 0.6) => lightRings.begin(at, deepColour(own), reach, strength);
+    const ring = (reach: number, strength = 0.6) => lightRings.begin(at, this.colourOf({ kind, index }), reach, strength);
     switch (kind) {
-      case 'whale': this.whale.touched(); lightRings.begin(at, new Color(CONFIG.deep.whale.light[0]), 3.4, 0.6); break;
-      case 'drifter': { const l = this.lanterns.all[index]; l.nudge(from); ring(l.own * 3.9 + 0.1, 4.5, 0.55); break; }
-      case 'waterbell': this.ring(index, 1); ring(plan.bells[index][6] * 2.7, index < plan.voices ? 6 : 2.6); break;
-      case 'anemone': this.shut[index] = worldTime.value + A.shut; ring(plan.anemones[index][7] * 4.1 + 0.35, 1.6, 0.5); break;
-      case 'shelf': ring(plan.fans[index][6] * 3.3, 3.2); break;
-      case 'weed': ring(plan.weeds[index][6] * 0.5, 2.4, 0.45); break;
-      case 'sap': lightRings.begin(at, new Color('#ffb35c'), 7, 0.75); break;
-      case 'sand': ring(0.12, 2.6, 0.5); this.onStir(at);
+      case 'whale': this.whale.touched(); ring(3.4); break;
+      case 'drifter': this.lanterns.all[index].nudge(from); ring(4.5, 0.55); break;
+      case 'waterbell': this.ring(index, 1); ring(index < this.plan.voices ? 6 : 2.6); break;
+      case 'anemone': this.shut[index] = worldTime.value + A.shut; ring(1.6, 0.5); break;
+      case 'shelf': ring(3.2); break;
+      case 'weed': ring(2.4, 0.45); break;
+      case 'sap': ring(7, 0.75); break;
+      case 'sand': ring(2.6, 0.5); this.onStir(at);
+    }
+  }
+
+  /** The colour of its light. */
+  colourOf({ kind, index }: Pick<DeepReach, 'kind' | 'index'>): Color {
+    const { plan } = this;
+    switch (kind) {
+      case 'whale': return new Color(CONFIG.deep.whale.light[0]);
+      case 'drifter': return deepColour(this.lanterns.all[index].own * 3.9 + 0.1);
+      case 'waterbell': return deepColour(plan.bells[index][6] * 2.7);
+      case 'anemone': return deepColour(plan.anemones[index][7] * 4.1 + 0.35);
+      case 'shelf': return deepColour(plan.fans[index][6] * 3.3);
+      case 'weed': return deepColour(plan.weeds[index][6] * 0.5);
+      case 'sap': return new Color('#ffb35c');
+      case 'sand': return deepColour(0.12);
     }
   }
 

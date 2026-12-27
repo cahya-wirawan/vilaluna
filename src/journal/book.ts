@@ -7,9 +7,10 @@ import type { Journal, Kept } from './journal.ts';
 import { CHAPTERS, PAGES, type Chapter, type Page } from './pages.ts';
 import { sketch } from './sketches.ts';
 import { STONE_PAGES, type CarvingBook } from './carvingBook.ts';
+import { LAMP_PAGE } from './lampPage.ts';
 import { SONG_PAGES, type OwnPages, type Songbook } from './songbook.ts';
 
-const COLUMNS = 3, EVERY = [...STONE_PAGES, ...PAGES, ...SONG_PAGES], ALL: readonly Page[] = CHAPTERS.flatMap((c) => EVERY.filter((p) => p.chapter === c.name));
+const COLUMNS = 3, EVERY = [...STONE_PAGES, ...PAGES, LAMP_PAGE, ...SONG_PAGES], ALL: readonly Page[] = CHAPTERS.flatMap((c) => EVERY.filter((p) => p.chapter === c.name));
 
 /** The leaf, on 1000 by 640: its scalloped edge, and a vein to every notch in it. Between the midrib and the edge the veins fade, so that nothing runs through the words. */
 const LEAF = (() => {

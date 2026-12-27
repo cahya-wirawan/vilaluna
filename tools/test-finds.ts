@@ -4,7 +4,7 @@ import { CONFIG } from '../src/config.ts';
 import { Finds, FINDS, FIND_TITLES, type Find, type Why } from '../src/world/finds.ts';
 import { shapeFinds } from '../src/world/findShapes.ts';
 import { bridgeFoot, obstaclesOf } from '../src/world/colliders.ts';
-import { standing } from '../src/world/carvedStones.ts';
+import { upright } from '../src/world/lamps.ts';
 import { placesOf } from '../src/world/places.ts';
 import { raftSpots } from '../src/world/rafts.ts';
 import { roaming, watercourse } from '../src/world/terrainShape.ts';
@@ -18,7 +18,7 @@ const [part, parts] = (process.argv.includes('--part') ? process.argv[process.ar
 let failed = 0;
 const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fail'}  ${text}`); if (!ok) failed++; };
 const height = (x: number, z: number) => land.height(x, z), apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
-const obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, height), ...standing((x, z) => land.height(x, z))], terraces = new Paths(land, obstacles), wide = new Paths(land, obstacles, EVERYWHERE), feet = new Paths(land, obstacles, ON_FOOT);
+const obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, height), ...upright((x, z) => land.height(x, z))], terraces = new Paths(land, obstacles), wide = new Paths(land, obstacles, EVERYWHERE), feet = new Paths(land, obstacles, ON_FOOT);
 const someone = (x: number, z: number, more: Partial<Visitor> = {}): Visitor => ({ x, y: height(x, z), z, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land', ...more });
 const stories: [name: string, run: () => void][] = [];
 

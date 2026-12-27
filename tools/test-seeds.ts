@@ -18,7 +18,7 @@ import { Herd } from '../src/wildlife/grazers.ts';
 import type { Touchable } from '../src/wildlife/newcomers.ts';
 import { EVERYWHERE, Paths } from '../src/wildlife/paths.ts';
 import type { YoungGrazer } from '../src/wildlife/youngGrazer.ts';
-import { garden as gardenPlan, land, physics, plan, trees } from './testWorld.ts';
+import { freshLamps, garden as gardenPlan, land, physics, plan, trees } from './testWorld.ts';
 
 type Place = { x: number; y: number; z: number };
 const P = CONFIG.planting, F = P.flight, DT = 1 / 60, EYE = CONFIG.player.eyeHeight, RAD = Math.PI / 180, BELL = heir('bell')!;
@@ -46,7 +46,7 @@ const world = {
     plant: (s: Sown) => { sown.push(s); }, owns: () => false,
   },
   plantsNear: () => [], stones: { at: () => -1 }, trees: [], cave: { inside: false }, finds: new Finds((x, z) => land.height(x, z)),
-  wildlife: { hit: () => animal, touch: () => true, young: null as never as YoungGrazer },
+  wildlife: { hit: () => animal, touch: () => true, young: null as never as YoungGrazer }, lamps: freshLamps(), rim: { reachLamp: () => null },
 };
 const touching = new Touching(world as unknown as World, undefined);
 const air = { height: (x: number, z: number) => land.height(x, z), gust: () => 0.5, direction: { x: 0.8, y: 0.6 }, strength: 1 };
@@ -205,6 +205,10 @@ const toss = (feet: Place, yaw: number, pitch: number, kind = BELL): Throw | nul
   animal = { who: { touched: () => true }, distance: 1.2 };
   touchIt();
   check(!touching.adorns && touching.carried === BELL, 'other animals get no seeds');
+  animal = null;
+  world.lamps.hand.restore(true, true, '#5fe0ff');
+  const place = { x: -2, y: land.height(-2, 26), z: 26 }, thrown = [0, 1, 2, 3, 4, 5].map((i) => toss(place, i, -0.25)).filter((t) => t !== null);
+  check(thrown.length > 2 && thrown.every((t) => t.leap < (F.fastest + 8) * DT) && world.lamps.hand.out && world.lamps.hand.goal.getHexString() === '5fe0ff', `a seed can be thrown with a lamp flower in the other hand (${thrown.length} times)`);
 }
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);

@@ -193,8 +193,8 @@ export class Moths {
         this.waits[i] = M.stay[0] + this.rnd() * (M.stay[1] - M.stay[0]);
         this.goals[i] = this.choose(f, night, visitor);
       }
-      const g = (i === HOSTED && this.settled) || this.goals[i], visits = i === near && visitor.calm > 0.4;
-      const x = visits ? visitor.x + fx * 3.4 : g.x, z = visits ? visitor.z + fz * 3.4 : g.z, y = visits ? (visitor.level === 'aloft' ? visitor.y : this.land.height(x, z)) + 1.7 : g.y, r = visits ? 2.4 : g.r;
+      const g = (i === HOSTED && this.settled) || this.goals[i], shines = (visitor.lamp ?? 0) > 0.3, visits = i === near && (visitor.calm > 0.4 || shines), out = shines ? 1.9 : 3.4;
+      const x = visits ? visitor.x + fx * out : g.x, z = visits ? visitor.z + fz * out : g.z, y = visits ? (visitor.level === 'aloft' ? visitor.y : this.land.height(x, z)) + 1.7 : g.y, r = visits ? (shines ? 1.7 : 2.4) : g.r;
       const dx = x - f.x, dy = y - f.y, dz = z - f.z, d = Math.hypot(dx, dy, dz), step = Math.min(d, M.speed * 0.6 * dt, d * soft);
       if (d > 0.01) { f.x += (dx / d) * step; f.y += (dy / d) * step; f.z += (dz / d) * step; }
       // On the way, never lead them through a cliff, and around the rock that carries the garden instead of through it.
@@ -205,7 +205,8 @@ export class Moths {
     });
     this.dt.value = dt;
     this.clock.value += dt;
-    this.eye.value.set(visitor.x, visitor.y + visitor.eye, visitor.z, visitor.calm);
+    // A lamp in the dark is as good as stillness.
+    this.eye.value.set(visitor.x, visitor.y + visitor.eye, visitor.z, Math.max(visitor.calm, (visitor.lamp ?? 0) * M.lamp));
     this.ahead.value.set(fx, 0, fz);
     this.alarm.value = visitor.alarm;
   }

@@ -677,9 +677,59 @@ export const CONFIG = {
     /** How brightly the signs glow at night while nobody is there. */
     glows: 0.3,
     /** Lights on stalks that they have left standing around the ledge, one for each picture: degrees around its middle (0 is +X, 90 is +Z), and heights. */
-    lamps: { at: [-158, -128, -101, -52, -24, 6, 196], height: [1.75, 2.15], colour: '#ffb45e', glow: 2.6, rest: 0.2, stays: 14 },
+    lamps: { at: [-158, -128, -101, -52, -24, 6, 196], height: [0.85, 1.1], bow: 0.22, bell: 0.66, thick: 0.7, colour: '#ffb45e', glow: 2.6, rest: 0.2, stays: 14 },
     /** Plants on the ledge: kind, degrees, share of the way to its edge, size. */
     plants: [['bell0', 28, 0.8, 1], ['bell0', 38, 0.72, 0.85], ['bell0', 158, 0.78, 1.05], ['bell0', 148, 0.7, 0.8], ['fern0', 45, 0.86, 1.1], ['fern0', 142, 0.88, 1.15], ['fern1', 168, 0.86, 0.9], ['fern1', 18, 0.88, 0.9], ['fern0', -12, 0.88, 0.8], ['fern1', -146, 0.9, 0.7]] as [string, number, number, number][],
+  },
+  /** The lamp flowers of those who lived here before: the old ones that still stand in the canyon, asleep, and the one that somebody may carry. They glow at night. */
+  lamps: {
+    /** Where the old ones stand. All of them can be seen from the ledge. */
+    at: {
+      start: { x: 9, z: 37.5 }, left: { x: -48, z: 14 }, pool: { x: -3.5, z: -12 }, lower: { x: 4.5, z: -52.5 }, heath: { x: 118, z: 12 },
+      elder: { x: 13.5, z: -107.5 }, west: { x: -51.5, z: -113 }, bay: { x: 74.5, z: -99.5 }, far: { x: -32.5, z: -186 },
+    },
+    /** Heights in metres, how far their tops bend over, and how much larger their bells are than those on the ledge. */
+    height: [1.25, 1.5], bow: 0.29, bell: 0.92, thick: 0.86,
+    /** The light that all of them had once. A colour that comes from something else gets this much white, and it has to be this dark for that. */
+    colour: '#ffb45e', white: 0.14, dips: 0.35,
+    /** How bright a bell is, and how much of that is left in the middle of the day. */
+    glow: 1.9, byDay: 0.07,
+    /** One wakes when somebody hums this close, in metres. Seconds until it burns, until it burns down, and until its colour has changed. */
+    hears: 6.5, wakes: 3.2, fades: 2.5, turns: 2.4,
+    /** It flares up when somebody hums to it again, or trades light with it: how much, and for how many seconds. */
+    flare: 0.7, flares: 3,
+    /** The light that falls on everything around: how far it reaches in metres, how strong it is, and where the ones too far away to matter fade out. */
+    light: { reach: 13, strength: 13, soft: 5, fades: [130, 190] },
+    /** The same for the small lamps on the ledge. */
+    ledge: { reach: 6.5, strength: 3.4 },
+    /** From far away each of them is a point of light: its size in metres, how much that grows with each metre of distance, and the distances over which it takes over from the bell. */
+    star: { size: 0.9, grows: 0.017, from: [16, 46], bright: 1.9 },
+    /** Moths like to be near one that burns: how high, and how far around. */
+    moths: { up: 1.7, r: 2 },
+    /** How far a hand reaches, in metres, and how close to the stalk or the bell one has to look. */
+    reach: 2.7, close: [0.2, 0.34],
+    /** Once all of them burn, light runs from one to the next: metres per second. */
+    feast: 26,
+    /** The one to carry. */
+    hand: {
+      high: 1.36, /** This much of its stalk is in the ground where it stands. Nobody sees the end of it in the hand. */ sunk: 0.34, bow: 0.2, bell: 0.42, thick: 0.38, /** How much its stalk wavers, as a share of what the old ones do. */ wild: 0.8, /** Nothing closer than this many metres gets blurred while somebody holds it. */ sharp: 1.5,
+      /** Where its bell is, seen from the eyes: to the right, down and ahead. On a narrow screen it comes closer to the middle: this share of the way to the edge. And how the stalk leans: ahead and to the left, in radians. */
+      hold: [0.5, -0.17, 0.98], edge: 0.66, lean: [0.05, 0.12], turnDeg: 208,
+      /** How much of a look up or down it follows, how late it follows a turn in seconds, and how far behind it may fall in radians. */
+      follows: 0.42, late: 0.085, behind: 0.3,
+      /** Seconds to take it out, and how far down it is before that. */
+      seconds: 0.75, below: 0.95,
+      /** The bell swings: length of the thread in metres, how soon it comes to rest, and the most it swings, in radians. */
+      swing: { long: 0.42, calms: 1.5, most: 0.42, step: 0.5 },
+      light: { reach: 11, strength: 9.5 },
+      glow: 1.25, /** How much brighter while its owner hums. */ hum: 0.45,
+      /** How far beside somebody it stands while they take a picture, in metres. */
+      beside: 0.55,
+      /** Where it leans until somebody takes it: seen from the last stone, to the side and in front of it, in metres, how far it leans, and which way its bell hangs. */
+      waits: { side: -1.7, before: 1, lean: -0.08, turnDeg: 80 },
+      /** Fish come to its light at night: seconds from one call to the next, and how close to the water in metres. */
+      fish: { every: 7, within: 3.5 },
+    },
   },
   /** Stones with pictures of somebody who lived here before. They look like any other rock until the right moment comes. */
   carved: {
@@ -766,6 +816,8 @@ export const CONFIG = {
       hum: ['KeyH'],
       /** Touches whatever is close and in the middle of the view. */
       touch: ['KeyE'],
+      /** Takes the lamp out, or puts it away, for those who have one. */
+      lamp: ['KeyF'],
       /** Beside a plant of the player's own: gives a seed of it to a friend. */
       give: ['KeyG'],
       photo: ['KeyP'],
@@ -934,6 +986,8 @@ export const CONFIG = {
     weather: { thunder: 0.5, bow: 0.06, swell: 0.032, mist: { highs: 8200, echo: 0.3 } },
     /** What the young grazer has shown: how loud each of them is. */
     finds: { moths: 0.06, grove: 0.075, star: 0.07, flower: 0.055, bed: 0.11, print: 0.085, breath: 0.075 },
+    /** Lamps: how loud each of these things is. */
+    lamps: { wakes: 0.06, answers: 0.035, runs: 0.08, trades: 0.045, dips: 0.045, taken: 0.07, hand: 0.03, cold: 0.03 },
     /** Carved stones: how loud a picture is as it comes, and once somebody has seen it. Then the stones of the way up to the rim as they set out, arrive and carry somebody, and the lamps up there. */
     carved: { comes: 0.06, seen: 0.075, way: { comes: 0.07, lands: 0.034, step: 0.05, lamp: 0.055 } },
     /** The hidden cave: how long and how loud its echo is, how much of the outside is left deep inside, drops and crystals. */
@@ -1478,10 +1532,11 @@ export const CONFIG = {
         calm: 0.42,
         within: 26,
         distance: [8, 1.8],
-        /** Within these distances it hides from haste, notices a hum, and comes to a friend who hums. */
+        /** Within these distances it hides from haste, notices a hum, comes to a friend who hums, and to one with a lamp in the dark. */
         hides: 9,
         hears: 26,
         comes: 70,
+        lamp: 15,
         /** Walking along: how near it stays, and when it has lost sight of you. */
         beside: [2.1, 3.9],
         lost: 46,
@@ -1573,6 +1628,8 @@ export const CONFIG = {
       stay: [26, 55],
       /** Share of the moths that come to look at someone who sits still. */
       curious: 0.3,
+      /** How much a lamp in the dark draws them, compared with somebody who has been still for long. */
+      lamp: 0.85,
       /** Now and then one of them sits down on the nose of a sleeping grazer: from how far it comes, how many seconds it stays, and how many pass until the next one. */
       visits: { within: 36, stays: [13, 24], every: [30, 65] },
       farthest: 75,

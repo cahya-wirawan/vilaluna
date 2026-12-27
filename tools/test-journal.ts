@@ -2,6 +2,7 @@
 import { CONFIG } from '../src/config.ts';
 import { CHAPTERS, pageOf, PAGES, PLANT_PAGES } from '../src/journal/pages.ts';
 import { CarvingBook, STONE_PAGES } from '../src/journal/carvingBook.ts';
+import { LAMP_PAGE } from '../src/journal/lampPage.ts';
 import { choose, see, type Cast, type Scenery, type Subject, type View } from '../src/journal/sight.ts';
 import { sketch, SKETCHED } from '../src/journal/sketches.ts';
 import { sound } from '../src/journal/store.ts';
@@ -9,7 +10,7 @@ import { STORY, type CarvingName } from '../src/world/carvings.ts';
 import { FIND_TITLES, FINDS } from '../src/world/finds.ts';
 import { placesOf } from '../src/world/places.ts';
 import { raftSpots } from '../src/world/rafts.ts';
-import { garden, physics, plan } from './testWorld.ts';
+import { freshLamps, garden, physics, plan } from './testWorld.ts';
 
 let failed = 0;
 const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fail'}  ${text}`); if (!ok) failed++; };
@@ -41,8 +42,8 @@ const J = CONFIG.journal, RAD = Math.PI / 180;
   check(out.length === 0, `and stay on their paper${out.length ? `. Not: ${out.join()}` : ''}`);
 }
 { // The chapter that fills by looking at stones
-  const known = new Set<CarvingName>(), book = new CarvingBook(known), blank = STONE_PAGES.map((p) => book.sketch(p.name)), marks = (s: string) => [...s.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].slice(1).map((m) => [Number(m[1]), Number(m[2])]);
-  check(STONE_PAGES.map((p) => p.name).join() === STORY.map((n) => `stone-${n}`).join() && STONE_PAGES.length + PAGES.filter((p) => p.chapter === 'carvings').length <= 9, 'each carved stone has a page, in the order of the story, and there is room for the place that they lead to');
+  const known = new Set<CarvingName>(), lamps = freshLamps(), book = new CarvingBook(known, lamps), blank = STONE_PAGES.map((p) => book.sketch(p.name)), marks = (s: string) => [...s.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].slice(1).map((m) => [Number(m[1]), Number(m[2])]);
+  check(STONE_PAGES.map((p) => p.name).join() === STORY.map((n) => `stone-${n}`).join() && STONE_PAGES.length + PAGES.filter((p) => p.chapter === 'carvings').length + 1 <= 9, 'each carved stone has a page, in the order of the story, and there is room for the place that they lead to, and for the lamps');
   check(STONE_PAGES.every((p) => p.text.length > 60 && p.text.length < 260 && p.hint.length > 20 && p.hint.length < 190 && !`${p.text}${p.hint}`.match(/[—·]|\s-\s|\s\s|[a-z]$/) && !p.hint.toLowerCase().includes(p.title.toLowerCase())), 'their texts are neither too short nor too long either, and no hint gives a title away');
   check(STONE_PAGES.every((p) => book.words(p) === p.hint && !book.titled(p.name) && !book.done(p.name)) && new Set(blank).size === 7, 'before they are seen there are only hints, and seven different stones without a picture');
   known.add('mist');
@@ -50,6 +51,25 @@ const J = CONFIG.journal, RAD = Math.PI / 180;
   for (const n of STORY) known.add(n);
   const drawn = STONE_PAGES.map((p) => book.sketch(p.name)), all = [...blank, ...drawn];
   check(all.every((s) => !s.includes('NaN') && !s.includes('undefined') && s.length > 700 && s.length < 40_000 && marks(s).every(([x, y]) => x > -4 && x < 164 && y > -4 && y < 104)), `all of them can be drawn and stay on their paper, ${(drawn.join('').length / 1024).toFixed(0)} KB`);
+}
+
+{ // The page about their lamps
+  const lamps = freshLamps(), book = new CarvingBook(new Set(), lamps), { name, title, text, hint } = LAMP_PAGE, draw = () => book.sketch(name), blank = draw(), spots = (s: string) => [...s.matchAll(/cx="(-?[\d.]+)" cy="(-?[\d.]+)" r="2\.3"/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  check(text.length > 60 && text.length < 260 && hint.length > 20 && hint.length < 220 && !`${text}${hint}`.match(/[—·]|\s-\s|\s\s|[a-z]$/) && !hint.toLowerCase().includes('lamp'), 'the page about the lamp flowers has a text, and a hint that does not say what it is');
+  check(book.holds(name) && !book.titled(name) && book.words(LAMP_PAGE) === hint && !blank.includes('burning') && [...STONE_PAGES, ...PAGES].every((p) => p.name !== name && p.title !== title), 'as long as all of them sleep there is a bud on it, without a light');
+  lamps.of('start').lit = true;
+  const one = draw();
+  lamps.of('heath').lit = true;
+  lamps.of('heath').goal.set('#6cffcf');
+  const two = draw(), [first, second] = spots(two);
+  check(book.titled(name) && book.words(LAMP_PAGE) === text && spots(one).length === 1 && spots(two).length === 2 && two.includes('#6cffcf') && !one.includes('#6cffcf'), 'every one that is awake is on the map, in its colour');
+  check(second[0] > first[0] + 20 && second[1] < first[1], `the map is not mirrored: the one on the heath is to the right, and a little farther ahead (${second.join()} from ${first.join()})`);
+  lamps.hand.restore(true, true, '#ff8ad0');
+  const own = draw(), advice = book.advice(name);
+  for (const l of lamps.old) l.lit = true;
+  const all = draw();
+  check(own.includes('#ff8ad0') && !two.includes('#ff8ad0') && spots(all).length === 9 && spots(all).every(([x, y]) => x > 58 && x < 156 && y > 3 && y < 97) && book.advice(name) !== advice, 'the one in the hand is beside it, and in the end there are nine');
+  check([blank, one, all].every((s) => !s.includes('NaN') && !s.includes('undefined') && s.length > 700 && s.length < 40_000), `all of it can be drawn, ${(all.length / 1024).toFixed(0)} KB`);
 }
 
 /** A camera that looks from a place at another one. */

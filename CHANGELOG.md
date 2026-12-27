@@ -8,6 +8,23 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.6.0 (2026-12-27)
+
+Those who lived here before never built a lamp. They had flowers that glow at night, and some of them are still there.
+
+### New
+
+- Nine old lamp flowers sleep in the canyon with their petals closed. Hum beside one, and it opens. From then on it glows every night
+- Do you know the whole story of the carved stones? Then look around once more in the place where it ends. `F` takes out what you find there, and puts it away again
+- It gives you a light of your own at night. It takes on the colour of what you touch in the dark, and it can trade colours with the old flowers
+- Moths come to the light. So does the young grazer, if it knows you
+- The last page of the chapter "Carvings" in the field journal becomes a small map of the canyon. It shows which flowers are awake, each in its colour
+- A new chapter in the guided walk
+
+### Changed
+
+- The small lamps in the last place of the story are flowers too, and two texts in the journal say so
+
 ## 1.5.0 (2026-12-27)
 
 Somebody lived in the canyon before you. They left pictures on a few old stones, and the pictures tell a small story without words.

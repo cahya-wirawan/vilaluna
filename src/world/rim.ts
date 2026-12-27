@@ -3,6 +3,7 @@
 import { CONFIG } from '../config.ts';
 import type { Visitor } from '../wildlife/calm.ts';
 import { STORY, type CarvingName } from './carvings.ts';
+import { lampAlong, lightOf, stemOf } from './lampShape.ts';
 import type { Physics, Solid } from './physics.ts';
 import { addRimWay, onRim, onRimWay, rimLamps, rimSteps, rimWay, stepUnder, type RimStep } from './rimPlan.ts';
 
@@ -103,6 +104,16 @@ export class Rim {
   /** Somebody hums. */
   hear(at: Place): void {
     if (onRim(at) && this.stirred > R.lamps.stays) this.stirred = 0;
+  }
+
+  /** The middle of the burning lamp that a hand would reach, or null. */
+  reachLamp(eye: Place, ahead: Place, solid: number): Place | null {
+    for (const [i, l] of this.lamps.entries()) {
+      if (this.light[i] < 0.05 || Math.hypot(l.x - eye.x, l.z - eye.z) > CONFIG.lamps.reach + 0.6) continue;
+      const heart = lightOf(l), far = lampAlong({ stem: stemOf(l), heart, bell: l.bell }, eye, ahead, CONFIG.lamps.reach);
+      if (far !== null && far < solid + 0.4) return heart;
+    }
+    return null;
   }
 
   /** All lamps light up, one after another. */

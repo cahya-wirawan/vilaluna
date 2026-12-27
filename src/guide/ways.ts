@@ -21,6 +21,8 @@ export const LAND = {
   fall: spot(-2.4, -5.2),
   /** Toward the carved stone that waits for rain, and in front of it. */
   slab: spot(16.8, -4.6), carving: spot(12.9, -4.9),
+  /** Where one sees the first of the old lamp flowers, and beside it. */
+  dusk: spot(3.2, 38.6), lamp: spot(6.9, 38.3),
 };
 
 /** Up the bridge of roots: every sixth step of it, and into the garden. */

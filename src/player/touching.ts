@@ -1,4 +1,5 @@
 // The touch key: finds what is under the hand, and lets it answer.
+import { Color } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
 import { lightRings } from '../rendering/lightRings.ts';
 import { touchField } from '../rendering/touchField.ts';
@@ -10,6 +11,8 @@ import type { DeepReach } from '../world/deepAnswers.ts';
 import type { Find } from '../world/finds.ts';
 import type { Plant } from '../world/forestPlan.ts';
 import { dear, heir, type Heirloom, type Refusal, type Sown, type Trait } from '../world/growth.ts';
+import { asLight } from '../world/handLamp.ts';
+import type { OldLamp } from '../world/lamps.ts';
 import type { World } from '../world/world.ts';
 import { Flight, type Below } from './flight.ts';
 
@@ -24,6 +27,9 @@ export type Reach =
   | { kind: 'stone' | 'crystal'; at: Place; index: number }
   /** Something that the young grazer has shown. */
   | { kind: 'find'; at: Place; find: Find }
+  /** One of the old lamps, a small one up on the ledge, or the one that somebody may carry. */
+  | { kind: 'lamp'; at: Place; lamp: OldLamp }
+  | { kind: 'ember' | 'handlamp'; at: Place }
   /** The great sky ray waits at the edge. */
   | { kind: 'ride'; at: Place }
   /** Something in the world below the fen. */
@@ -32,6 +38,8 @@ export type Reach =
   | { kind: 'water' | 'surface' | 'spring' | 'root' | 'ground'; at: Place };
 /** `size`: the height of a tree in metres, or how far along its row a pad lies (0..1). */
 export type TouchSound = (kind: Reach['kind'] | 'sprout' | 'back', at: Place, size: number) => void;
+/** What a hand does with a lamp. cold: it is dark, and stays so. dips: the one in the hand takes the colour of something that glows. early: nobody may take it yet. */
+export type LampNews = 'cold' | 'answers' | 'lights' | 'trades' | 'dips' | 'taken' | 'early';
 /** Something further away answers. `share`: 0..1, how high its note is. */
 export type AnswerSound = (kind: 'lantern' | 'globe' | 'root' | 'spring', at: Place, share: number) => void;
 
@@ -56,6 +64,8 @@ export class Touching {
   trait: Trait | null = null;
   /** The seed of a certain plant has fallen where nobody can reach it. */
   onAstray: (what: Heirloom) => void = () => {};
+  /** Something about a lamp. */
+  onLamp: (what: LampNews, at: Place) => void = () => {};
   /** A hand lies on a plant of the player's own. */
   onOwn: (plant: Plant) => void = () => {};
   /** Seeds that the ground has closed over a moment ago. They are not among the planted ones yet. */
@@ -106,6 +116,8 @@ export class Touching {
     const seed = world.seeds.near(eye, ahead, Math.min(P.reach, solid + 0.1, water)), drifting: Reach | null = seed && seed.kind !== this.carried ? { kind: 'seed', at: seed, seed } : null;
     let poor: Reach | null = null;
     if (!this.carried && drifting) return drifting;
+    const lamp = this.lampAt(eye, ahead, solid);
+    if (lamp) return lamp;
     const found = world.finds.find(eye, ahead, solid);
     if (found && found.far < water + 0.3) return { kind: 'find', at: on(found.far), find: found.find };
     if (this.carried && solid < Math.min(R.ground, water)) {
@@ -147,6 +159,31 @@ export class Touching {
     return solid < R.ground && Math.abs(at.y - land) < 0.16 ? { kind: 'ground', at } : null;
   }
 
+  private lampAt(eye: Place, ahead: Place, solid: number): Reach | null {
+    const { lamps, rim } = this.world, on = (d: number): Place => ({ x: eye.x + ahead.x * d, y: eye.y + ahead.y * d, z: eye.z + ahead.z * d }), waits = lamps.hand.find(eye, ahead);
+    if (waits !== null && waits < solid + 0.4) return { kind: 'handlamp', at: on(waits) };
+    const old = lamps.find(eye, ahead, solid);
+    if (old) return { kind: 'lamp', at: { ...old.lamp.heart }, lamp: old.lamp };
+    const small = rim.reachLamp(eye, ahead, solid);
+    return small && { kind: 'ember', at: small };
+  }
+
+  /** The light of whatever lies under the hand, or null if it has none of its own. */
+  private glowOf(reach: Reach): Color | null {
+    const { world } = this, { at } = reach;
+    if ('plant' in reach) return world.hueAt(reach.plant, reach.plant.individual);
+    switch (reach.kind) {
+      case 'crystal': return new Color(CONFIG.cave.colours[reach.index % CONFIG.cave.colours.length]);
+      case 'stone': return world.stones.colours[reach.index];
+      case 'water': case 'spring': return world.colourAt(at, 0.9);
+      case 'surface': case 'root': return world.colourAt(at, 0.1);
+      case 'find': return world.colourAt(at, 0.4);
+      case 'ember': return new Color(CONFIG.lamps.colour);
+      case 'whale': case 'drifter': case 'waterbell': case 'anemone': case 'shelf': case 'weed': case 'sap': return world.deep.answers.colourOf(reach);
+      default: return null;
+    }
+  }
+
   /** The same below the surface of a pool, which lies at `level`. */
   private below(eye: Place, ahead: Place, solid: number, level: number): Reach | null {
     const up = ahead.y > 0.05 ? (level - eye.y) / ahead.y : Infinity, near = this.world.deep.inside ? this.world.deep.answers.find(eye, ahead, solid) : null;
@@ -163,7 +200,22 @@ export class Touching {
     const { at } = reach;
     let size = 0;
     if ('plant' in reach && !this.carried && world.planting.owns(reach.plant)) { this.holding = { plant: reach.plant, since: 0 }; this.onOwn(reach.plant); }
+    // A lamp in the other hand takes on the colour of what glows here.
+    const { hand } = world.lamps, glow = hand.out && (world.dark > CONFIG.lamps.dips || reach.kind === 'ember') ? this.glowOf(reach) : null;
+    if (glow && hand.dip(reach.kind === 'ember' ? glow : asLight(glow))) this.onLamp('dips', at);
     switch (reach.kind) {
+      case 'lamp':
+        this.onLamp(world.lamps.touch(reach.lamp), at);
+        break;
+      case 'handlamp':
+        if (!hand.ready) { this.onLamp('early', at); break; }
+        hand.take();
+        this.reach = null;
+        this.onLamp('taken', at);
+        break;
+      case 'ember':
+        world.rim.hear({ ...at, y: CONFIG.rim.level });
+        break;
       case 'ride':
         this.reach = null;
         this.onRide();

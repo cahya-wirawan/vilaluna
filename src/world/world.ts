@@ -16,6 +16,7 @@ import { Motes } from '../rendering/motes.ts';
 import { Rain } from '../rendering/rain.ts';
 import { Seeds, type Air } from '../rendering/seeds.ts';
 import { FallingStars } from '../rendering/fallingStars.ts';
+import { createLampGlow } from '../rendering/lampLight.ts';
 import { lightRings } from '../rendering/lightRings.ts';
 import { SongLights } from '../rendering/songLights.ts';
 import { nightColour, shadeAt } from '../rendering/night.ts';
@@ -33,7 +34,10 @@ import { heir } from './growth.ts';
 import { OpenNight } from './openNight.ts';
 import { Places, placesOf } from './places.ts';
 import { CarvedMesh } from './carvedMesh.ts';
-import { addCarved, carvedBodies, carvedSpots, CarvedStones, standing } from './carvedStones.ts';
+import { addCarved, carvedBodies, carvedSpots, CarvedStones } from './carvedStones.ts';
+import { waitsAt } from './handLamp.ts';
+import { LampMesh } from './lampMesh.ts';
+import { Lamps, lampBodies, lampSpots, upright } from './lamps.ts';
 import { Finds } from './finds.ts';
 import { FindMesh } from './findMesh.ts';
 import { Planting } from './planting.ts';
@@ -61,7 +65,7 @@ import { addStones, stoneSpots } from './stoneCircle.ts';
 import { Terrain } from './terrain.ts';
 import { Rim } from './rim.ts';
 import { RimMesh } from './rimMesh.ts';
-import { addRim, boundaryTop, raiseRim, rimPlants } from './rimPlan.ts';
+import { addRim, boundaryTop, raiseRim, rimHeight, rimPlants } from './rimPlan.ts';
 import { addCave, addDeep, addGarden, addPoolFloors, addTrunks, gardenPlants } from './colliders.ts';
 import { Water, type FallRow } from './water.ts';
 import { Wonders } from './wonders.ts';
@@ -170,6 +174,12 @@ export class World {
   /** The way up to the ledge on the canyon wall, which they lead to. */
   readonly rim: Rim;
   private readonly rimMesh: RimMesh;
+  /** The old lamps in the canyon, and the one that somebody may carry. */
+  readonly lamps: Lamps;
+  private readonly lampMesh: LampMesh;
+  /** Moths come to those that burn. */
+  private readonly haunted = new Map<string, () => void>();
+  private fishing = 0;
   private fallen = 0;
   private sung = 0;
   readonly trees: Plant[];
@@ -221,8 +231,11 @@ export class World {
     this.rim = new Rim(physics, (x, z) => this.land.height(x, z));
     this.rimMesh = new RimMesh(this.rim, ground, land0);
     this.garden.rim = (at) => this.rim.holds(at);
+    this.lamps = new Lamps(lampSpots((x, z) => this.land.height(x, z)), waitsAt(this.carved.of('farewell'), rimHeight));
+    this.lampMesh = new LampMesh(this.lamps, this.rim, noise, atmosphere);
+    this.scene.add(createLampGlow());
     this.carved.onWish = () => this.falling.begin(this.wildlife.visitor.yaw);
-    this.wildlife = new Wildlife(assets.grazer, this.land, assets.plan, assets.rockRows.rocks, field, { ...ground, wind: this.wind }, (x, z) => this.water.levelAt(x, z), assets.forest, garden, standing((x, z) => this.land.height(x, z)), { aloft: storeyAloft(this.garden, plan.kinds, (x, z) => this.water.levelAt(x, z, garden.level)), plants: () => this.planting.standing });
+    this.wildlife = new Wildlife(assets.grazer, this.land, assets.plan, assets.rockRows.rocks, field, { ...ground, wind: this.wind }, (x, z) => this.water.levelAt(x, z), assets.forest, garden, upright((x, z) => this.land.height(x, z)), { aloft: storeyAloft(this.garden, plan.kinds, (x, z) => this.water.levelAt(x, z, garden.level)), plants: () => this.planting.standing });
     this.wildlife.shoal.onSplash = (x, y, z, strength) => { this.water.burst(x, y, z, strength); this.onSplash({ x, y, z }, strength); };
     const { striders } = this.wildlife.newcomers;
     striders.onRipple = (x, z, strength) => this.water.splash(x, z, strength);
@@ -249,7 +262,7 @@ export class World {
     this.wildlife.young.onScrape = (name, share) => this.finds.scrape(name, share);
     this.planting = new Planting({
       kinds: plan.kinds, fields: this.forest.fields, trees: this.trees, plants: this.plants, flowers: this.flowers, waves,
-      keep: [{ x: spawn.x, z: spawn.z, r: 3 }, { x: stones.x, z: stones.z, r: stones.radius + 1.2 }, ...foot, ...this.finds.all.map((f) => ({ x: f.x, z: f.z, r: f.r + CONFIG.finds.keep, all: true })), ...carvedBodies(this.carved.all).map((b) => ({ ...b, r: b.r + 0.9 }))],
+      keep: [{ x: spawn.x, z: spawn.z, r: 3 }, { x: stones.x, z: stones.z, r: stones.radius + 1.2 }, ...foot, ...this.finds.all.map((f) => ({ x: f.x, z: f.z, r: f.r + CONFIG.finds.keep, all: true })), ...carvedBodies(this.carved.all).map((b) => ({ ...b, r: b.r + 0.9 })), ...lampBodies(this.lamps.old).map((b) => ({ ...b, r: b.r + 0.5 }))],
       below: (at) => this.garden.ground(at),
       green: (at) => (this.garden.below(at) ? 0 : this.garden.within(at) ? this.garden.green(at.x, at.z) : this.garden.aloft(at) ? 0 : land.fertility(at.x, at.z)),
       aloft: (at) => this.garden.aloft({ ...at, y: at.y + 0.1 }),
@@ -273,12 +286,13 @@ export class World {
     addStones(physics, this.stones.spots);
     addCarved(physics, this.carved.all);
     addRim(physics);
+    for (const l of this.lamps.old) physics.addPost(l.x, l.y, l.z, 0.07, false);
     physics.addBoundary(boundaryTop);
     physics.commit();
     this.scene.fogNode = this.atmosphere.fogNode();
     this.outdoors.name = 'outdoors';
-    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.findMesh.mesh, this.rain.mesh, this.songLights.far);
-    this.scene.add(this.outdoors, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
+    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.rain.mesh, this.songLights.far);
+    this.scene.add(this.outdoors, this.lampMesh.hand, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
     // The last one is the darkness of an eclipse.
     this.sky.bakeDay(renderer, this.scene, keyHours.length + 1, (i) => (i < keyHours.length ? this.lightFor(keyHours[i]) : this.lightFor(12.5, { low: 1, sunlight: 0, dark: 1 })));
     this.lightFor(this.clock.hour);
@@ -524,6 +538,7 @@ export class World {
     if (dt > 0) this.remember(dt);
     this.carvedMesh.update(camera, this.frustum);
     this.rimMesh.update(camera, this.frustum);
+    this.lampMesh.update(camera, this.frustum, mirror, { dark: this.dark, night: this.night, now: worldTime.value, wind: this.wind.blow.value, thick: Math.min(1, this.weather.mist * (1 - this.weather.parted) + this.weather.rain * 0.7), hidden: !this.outdoors.visible });
     this.floor.update(feet, this.deep.inside ? Infinity : this.water.depthAt(feet), this.dark, dt);
     this.seeds.update(dt, this.night, this.air, dt > 0 ? camera : null);
   }
@@ -537,6 +552,20 @@ export class World {
     this.sung = cave.sung;
     carved.update(dt, visitor, { wet: weather.wet, mist: weather.mist, rain: weather.rain, hour: clock.hour, night });
     rim.update(dt, visitor, { left: carved.left, night, known: carved.known });
+    const { lamps } = this, { hand } = lamps, { moths, shoal } = this.wildlife;
+    // It is theirs until somebody knows their whole story.
+    hand.ready = carved.whole;
+    lamps.update(dt);
+    for (const l of lamps.old) {
+      const free = this.haunted.get(l.name), M = CONFIG.lamps.moths;
+      if (l.lit && !free) this.haunted.set(l.name, moths.welcome({ x: l.x, y: l.y + M.up, z: l.z, r: M.r, tree: true }));
+      else if (!l.lit && free) { free(); this.haunted.delete(l.name); }
+    }
+    // Fish come to a light above the water.
+    if (!hand.out || this.dark < 0.4 || (this.fishing -= dt) > 0) return;
+    const { every, within } = CONFIG.lamps.hand.fish, { heart } = hand, level = this.water.levelAt(heart.x, heart.z, heart.y);
+    if (heart.y - level < within && shoal.lure(heart.x, heart.z)) this.fishing = every;
+    else this.fishing = 0.5;
   }
 
   /** Deep in the cave nothing of the forest can be seen, so neither it nor its shadows are drawn. */

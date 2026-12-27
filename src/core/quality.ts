@@ -11,7 +11,7 @@ const number = (name: string): number | undefined => {
   return Number.isFinite(v) ? v : undefined;
 };
 
-/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one)  ?weather=mist|wind|storm (always that, while the hour allows it)  ?stone=arrival|mist|rain|tree|song|deep|farewell (begins at that carved stone, just before it shows its picture) */
+/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one)  ?weather=mist|wind|storm (always that, while the hour allows it)  ?stone=arrival|mist|rain|tree|song|deep|farewell (begins at that carved stone, just before it shows its picture)  ?lamp (one has a lamp from the start) */
 export const flags = {
   webgl: params.has('webgl'),
   bench: params.has('bench'),
@@ -28,6 +28,8 @@ export const flags = {
   weather: params.get('weather'),
   /** The game begins in front of this carved stone. */
   stone: params.get('stone'),
+  /** The player has a lamp of their own from the start. */
+  lamp: params.has('lamp'),
   tag: params.get('tag') ?? '',
 };
 

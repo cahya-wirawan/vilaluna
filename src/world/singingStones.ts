@@ -19,7 +19,7 @@ export class SingingStones {
   onSing: (at: { x: number; y: number; z: number }, step: number, first: boolean, note: number | null) => void = () => {};
   /** How awake each stone is (0..1), when it last sang, when the light last came by, and its shade. */
   private readonly states: Vector4[];
-  private readonly colours: Color[];
+  readonly colours: Color[];
 
   constructor(spots: readonly StoneSpot[], shading: GroundShading) {
     this.spots = spots;

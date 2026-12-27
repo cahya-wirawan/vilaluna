@@ -20,6 +20,7 @@ const clockText = (hour: number): string => {
 const PROMISES: Record<string, string> = {
   ride: 'climb on', seed: 'catch the seed', soil: 'plant it here', moss: 'plant it in its moss', find: 'wake it', own: 'hold to take it back',
   lantern: 'wake the lanterns', sail: 'call the wind', globe: 'let its seeds rise', stone: 'wake the stone', crystal: 'let it sing', root: 'let the roots sing', spring: 'pour light into the spring',
+  'lamp-dark': 'wake it with your light', 'lamp-lit': 'trade your colour for its colour', handlamp: 'take the lamp flower',
   waterbell: 'let it ring', drifter: 'light it up', whale: 'lay a hand on it',
 };
 
@@ -140,8 +141,8 @@ export class Interface {
     const keys = (a: Action) => settings.values.keys[a].map(keyName).join(' or ') || 'no key', first = (a: Action) => (settings.values.keys[a][0] ? keyName(settings.values.keys[a][0]) : '?');
     const rows: [string, string][] = [
       [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still. In deep water: slip under, and rise again'], ['Under water', 'swim where you look'], [settings.values.keys.hum.length ? `${keys('hum')} or right click` : 'Right click', 'hold to hum. Look up or down for higher and lower notes'], [settings.values.keys.touch.length ? `${keys('touch')} or left click` : 'Left click', 'touch what is close, catch, plant or throw a seed, climb on, get off'], [keys('photo'), 'photo mode'], [keys('journal'), 'field journal, and in photo mode: keep the picture there'],
-      [keys('give'), 'beside a plant of your own: give a seed of it to a friend'], [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],
-      ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, View for the journal, direction pad for time, and down for a gift'],
+      [keys('lamp'), 'a lamp flower of your own, once you have found one'], [keys('give'), 'beside a plant of your own: give a seed of it to a friend'], [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],
+      ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, View for the journal, right shoulder for the lamp flower, direction pad for time, and down for a gift'],
     ];
     this.welcome.querySelector('dl')!.replaceChildren(...rows.map(([key, what]) => { const row = el('div'), dt = el('dt'), dd = el('dd'); dt.textContent = key; dd.textContent = what; row.append(dt, dd); return row; }));
   }

@@ -174,7 +174,7 @@ export const rimPlants = (): (number | string)[][] => {
 };
 
 /** The lights on their stalks. */
-export const rimLamps = (): (Place & { high: number; lean: number })[] => {
-  const rnd = random(SEED + 13), { at, height } = R.lamps;
-  return at.map((deg) => { const { x, z } = rimAt((deg * Math.PI) / 180, 0.86); return { x, y: rimHeight(x, z), z, high: height[0] + (height[1] - height[0]) * rnd(), lean: rnd() * 6.283 }; });
+export const rimLamps = (): (Place & { high: number; lean: number; bow: number; bell: number; thick: number })[] => {
+  const rnd = random(SEED + 13), { at, height, bow, bell, thick } = R.lamps;
+  return at.map((deg) => { const { x, z } = rimAt((deg * Math.PI) / 180, 0.86); return { x, y: rimHeight(x, z), z, high: height[0] + (height[1] - height[0]) * rnd(), lean: rnd() * 6.283, bow, bell, thick }; });
 };

@@ -13,13 +13,13 @@ import { inDeep } from '../src/world/deepShape.ts';
 import { CharacterBody } from '../src/world/physics.ts';
 import { placesOf } from '../src/world/places.ts';
 import { raftSpots } from '../src/world/rafts.ts';
-import { standing } from '../src/world/carvedStones.ts';
+import { upright } from '../src/world/lamps.ts';
 import { cave, garden, land, physics, plan, rocks } from './testWorld.ts';
 
 let failures = 0;
 const report = (ok: boolean, text: string) => { if (!ok) failures++; console.log(`${ok ? 'pass' : 'FAIL'}  ${text}`); };
 const dt = 1 / 60, { walkSpeed, briskSpeed } = CONFIG.player;
-const paths = new Paths(land, [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, (x, z) => land.height(x, z)), ...standing((x, z) => land.height(x, z))], ON_FOOT);
+const paths = new Paths(land, [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, (x, z) => land.height(x, z)), ...upright((x, z) => land.height(x, z))], ON_FOOT);
 /** Every place on the way, to see which of the places in the canyon it passes. */
 const been: { x: number; y: number; z: number }[] = [];
 
@@ -42,7 +42,7 @@ const walk = (body: CharacterBody, points: readonly Spot[], speed: number, near 
 const legs: [string, keyof typeof LAND, keyof typeof LAND, boolean][] = [
   ['to the overlook', 'lookout', 'overlook', false], ['down to the great tree', 'overlook', 'clearing', true], ['to the flowers', 'clearing', 'flowers', false], ['to the bells', 'moss', 'bells', false], ['over the moss', 'bells', 'clearing', false],
   ['along the great pool', 'shore', 'pool', false], ['to the foot of the spring', 'pool', 'foot', false], ['along the brook', 'stream', 'brook', false], ['to the bridge', 'brook', 'root', false],
-  ['to the old stone', 'slab', 'carving', false], ['away from the elder', 'fen', 'view', false], ['to the striders', 'view', 'striders', false], ['to the tarn', 'heath', 'tarn', true],
+  ['to the old stone', 'slab', 'carving', false], ['to the old lamp', 'dusk', 'lamp', false], ['away from the elder', 'fen', 'view', false], ['to the striders', 'view', 'striders', false], ['to the tarn', 'heath', 'tarn', true],
 ];
 for (const [name, from, to, brisk] of legs) {
   const a = LAND[from], b = LAND[to], body = new CharacterBody(physics);

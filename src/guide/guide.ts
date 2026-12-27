@@ -193,12 +193,13 @@ export class Guide implements Pilot {
 
   /** Puts away whatever a chapter has opened. */
   private quit(): void {
-    const { photo, book, ui, singing, gifts, giving } = this.game;
+    const { photo, book, ui, singing, gifts, giving, world } = this.game;
     this.act = null;
     singing.song.asleep = true; // it has a chapter of its own
     if (book.isOpen) book.onClose();
     giving.cancel();
     gifts.clear(); // those of the player are set aside
+    world.lamps.hand.restore(false, false, null); // so is their lamp, and this one was only lent
     this.gaze = null;
     this.spin.yaw = this.spin.pitch = 0;
     photo.close();

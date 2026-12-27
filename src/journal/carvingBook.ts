@@ -3,6 +3,7 @@
 // over the stone and rubbed it with a piece of coal.
 import { Pen, type P } from '../core/pen.ts';
 import { carving, CARVING_TITLES, STORY, type CarvingName } from '../world/carvings.ts';
+import { LampPage, type LampView } from './lampPage.ts';
 import type { Page } from './pages.ts';
 import type { OwnPages } from './songbook.ts';
 
@@ -10,7 +11,7 @@ const page = (name: CarvingName, text: string, hint: string): Page => ({ name: `
 /** In the order of the story. */
 export const STONE_PAGES: readonly Page[] = [
   page('arrival', 'They came down from the sky, each in a seed of light. One has just opened, and the people in it look around. Somebody with moss on their back is there already, and stays where they are.', 'Not far from where your visits begin, a flat stone leans back, as if it were looking up. Keep it company on a clear night, until something falls.'),
-  page('mist', 'A mist-strider goes ahead, and they follow with their lamps, the smallest at the end. It knew every way through the ponds. They had nothing to give for it but a little light.', 'In the Lowfen stands a stone that nobody would look at twice. Go to see it when you can hardly see it.'),
+  page('mist', 'A mist-strider goes ahead, and they follow with their glowing flowers, the smallest at the end. It knew every way through the ponds. They had nothing to give for it but a little light.', 'In the Lowfen stands a stone that nobody would look at twice. Go to see it when you can hardly see it.'),
   page('rain', 'It rains, and there is room below a single leaf for everybody: a large one with a meadow on its back, a small one, and two in cloaks. Nobody seems to mind that it goes on for a while.', 'On the terraces, a broad gray stone looks like any other. Dry stones keep things to themselves.'),
   page('tree', 'They plant something that is hardly taller than they are. In the rock below, its roots have found the crystals already. Go outside and look what has become of it.', 'Behind the falling water, a smooth stone listens to the crystals. One voice is not enough for it. It would like to hear several.'),
   page('song', 'One of them sings, and the great tree answers with all its lights. So this is how the song began. The others still know their pieces of it, long after the first voice has gone.', 'Out on the heath, far from the ring, a tall stone stands by itself. It has waited a long time for a voice.'),
@@ -96,22 +97,24 @@ const rubbing = (name: CarvingName, i: number): string => {
   return `<svg class="sketch rubbing" viewBox="0 0 160 100" aria-hidden="true"><path class="stone" d="${edge.bold}"/><path class="area" d="${areas.map((a) => `${d(a)}Z`).join('')}"/><path class="fine" d="${lines(false, true)}"/><path d="${lines(false, false)}"/><path class="fine light" d="${lines(true, true)}"/><path class="light" d="${lines(true, false)}"/></svg>`;
 };
 
-/** `known`: the stones that somebody has seen. */
+/** `known`: the stones that somebody has seen. The last page of the chapter is about the flowers that they carried. */
 export class CarvingBook implements OwnPages {
   readonly still = 'to be seen';
   private readonly known: ReadonlySet<CarvingName>;
+  private readonly lamps: LampPage;
   private readonly drawn = new Map<string, string>();
 
-  constructor(known: ReadonlySet<CarvingName>) { this.known = known; }
+  constructor(known: ReadonlySet<CarvingName>, lamps: LampView) { this.known = known; this.lamps = new LampPage(lamps); }
 
-  holds(name: string): boolean { return name.startsWith('stone-'); }
+  holds(name: string): boolean { return name.startsWith('stone-') || this.lamps.holds(name); }
 
   /** Nothing is said about a stone before somebody has seen its picture. */
   titled(name: string): boolean { return this.done(name); }
 
-  done(name: string): boolean { return this.known.has(nameOf(name)); }
+  done(name: string): boolean { return this.lamps.holds(name) ? this.lamps.done : this.known.has(nameOf(name)); }
 
   sketch(name: string): string {
+    if (this.lamps.holds(name)) return this.lamps.sketch();
     const own = nameOf(name), i = STORY.indexOf(own), key = `${name}${this.done(name)}`;
     let svg = this.drawn.get(key);
     if (!svg) {
@@ -122,7 +125,7 @@ export class CarvingBook implements OwnPages {
     return svg;
   }
 
-  words(p: Page): string { return this.done(p.name) ? p.text : p.hint; }
+  words(p: Page): string { return this.lamps.holds(p.name) ? this.lamps.words : this.done(p.name) ? p.text : p.hint; }
 
-  advice(name: string): string { return this.done(name) ? AGAIN[nameOf(name)] : 'This page fills by itself. You only have to be there at the right moment.'; }
+  advice(name: string): string { return this.lamps.holds(name) ? this.lamps.advice : this.done(name) ? AGAIN[nameOf(name)] : 'This page fills by itself. You only have to be there at the right moment.'; }
 }

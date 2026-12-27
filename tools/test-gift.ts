@@ -18,7 +18,7 @@ import { Garden } from '../src/world/garden.ts';
 import { Ear, noteAt, recallMelody, secondsOf, startsOf, type Melody, type Note } from '../src/world/melody.ts';
 import { watercourse } from '../src/world/terrainShape.ts';
 import type { World } from '../src/world/world.ts';
-import { garden as gardenPlan, land, physics, plan } from './testWorld.ts';
+import { freshLamps, garden as gardenPlan, land, physics, plan } from './testWorld.ts';
 
 const T = CONFIG.gift.tune, PAGE = 'https://example.org/forest/';
 let failed = 0, seed = 11;
@@ -126,7 +126,7 @@ const fine = (g: Gift) => (KINDS as readonly string[]).includes(g.kind) && g.own
   const make = () => {
     const seeds = new Seeds({} as never), world = {
       physics, garden, seeds, land, night: 0, dark: 0, submerged: null, deep: { inside: false }, water: { levelAt: (x: number, z: number) => watercourse().surface(x, z)?.y ?? -Infinity, splash: () => {} },
-      floor: { touch: () => {} }, hueAt: () => new Color(1, 1, 1), plantsNear: () => [], stones: { at: () => -1 }, trees: [], cave: { inside: false }, finds: new Finds((x, z) => land.height(x, z)), wildlife: { hit: () => null },
+      floor: { touch: () => {} }, hueAt: () => new Color(1, 1, 1), plantsNear: () => [], stones: { at: () => -1 }, trees: [], cave: { inside: false }, finds: new Finds((x, z) => land.height(x, z)), wildlife: { hit: () => null }, lamps: freshLamps(), rim: { reachLamp: () => null },
       planting: { kinds: plan.kinds, singers: [], refuse: (_: string, at: { x: number; z: number }) => (land.fertility(at.x, at.z) < CONFIG.planting.soil ? 'bare' : null), plant: (s: Sown) => { planted.push(s); }, owns: () => false },
     } as unknown as World;
     const sound = { hush: () => {}, recall: (m: Melody) => { sung.push(m.length); return () => {}; } } as unknown as Soundscape, touching = new Touching(world, undefined), gifts = new Gifts(world, sound);

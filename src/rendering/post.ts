@@ -62,6 +62,8 @@ export class Post {
   private readonly clock = uniform(0);
   /** Distance to whatever the player looks at. */
   private readonly focus = uniform(20);
+  /** Whatever is closer than this many metres stays sharp: the lamp in the hand. */
+  readonly held = uniform(0);
   /** Strength of the lens blur. Photo mode changes it. */
   readonly blur = uniform(1);
   /** 0 awake, 1 completely still: the edges of the picture sink into shade. */
@@ -125,7 +127,7 @@ export class Post {
     // How far out of focus a point is, 0 to 1. Real lenses follow the difference of inverse distances.
     const blurOf = (d: Float) => {
       const off = float(1).div(this.focus).sub(float(1).div(d.max(0.12))).toVar();
-      return smoothstep(0.02, 1, off.abs().mul(P.focus.range).mul(this.blur)).mul(step(0, off).mul(P.focus.far - P.focus.near).add(P.focus.near));
+      return smoothstep(0.02, 1, off.abs().mul(P.focus.range).mul(this.blur)).mul(step(0, off).mul(P.focus.far - P.focus.near).add(P.focus.near)).mul(step(this.held, d));
     };
     const small = rtt(Fn(() => vec4((scene as unknown as { sample(q: Vec2): Vec4 }).sample(at).rgb.min(24), blurOf(depthAt(at))))(), null, null, { ...buffer, minFilter: LinearFilter, magFilter: LinearFilter } as never);
     const smallAt = (q: Vec2) => (small as unknown as { sample(q: Vec2): Vec4 }).sample(q);

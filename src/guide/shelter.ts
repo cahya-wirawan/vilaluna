@@ -9,13 +9,14 @@ import { recall, type Sown, type Trait } from '../world/growth.ts';
 import type { ForestSong } from '../world/forestSong.ts';
 import type { Tune } from '../world/stoneCircle.ts';
 import type { Guests } from '../world/guests.ts';
+import type { Lamps } from '../world/lamps.ts';
 import type { Weather } from '../world/weather.ts';
 import type { Wonders } from '../world/wonders.ts';
 import { maturity, type Worn } from '../wildlife/childhood.ts';
 import type { Game } from './guide.ts';
 
 interface Aside {
-  at: number; sown: Sown[]; guests: Guests['kept']; seed: string | null; trait: Trait | null; gifts: Gifts['kept']; trust: number; visits: number; worn: Worn[]; found: string[]; shown: string[]; tune: Tune | null; song: ForestSong['kept']; carved: string[]; way: boolean;
+  at: number; sown: Sown[]; guests: Guests['kept']; seed: string | null; trait: Trait | null; gifts: Gifts['kept']; trust: number; visits: number; worn: Worn[]; found: string[]; shown: string[]; tune: Tune | null; song: ForestSong['kept']; carved: string[]; way: boolean; lamps: Lamps['all'];
   hour: number; day: number; only: Wonders['only']; sky: Weather['only']; held: boolean; rain: number; wet: number; stats: boolean; lessons: () => void;
   feet: { x: number; y: number; z: number }; look: { yaw: number; pitch: number }; aloft: boolean; /** Height of the eyes of someone who was in the water. */ dived: number | null;
 }
@@ -35,13 +36,13 @@ export class Shelter {
   /** Begins with a forest that knows nobody. */
   open(): void {
     if (this.aside) return;
-    const { world, touching, ui, player, riding, singing, gifts, giving } = this.game, { planting, guests, places, finds, cave, clock, weather, garden, wonders, carved, rim } = world, { young, herd } = world.wildlife;
+    const { world, touching, ui, player, riding, singing, gifts, giving } = this.game, { planting, guests, places, finds, cave, clock, weather, garden, wonders, carved, rim, lamps } = world, { young, herd } = world.wildlife;
     giving.cancel();
     this.keepsake.write();
     this.keepsake.paused = true;
     this.journal.lend();
     this.aside = {
-      at: performance.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, trust: young.trust, visits: young.visits, worn: young.worn.splice(0), found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, carved: [...carved.known], way: rim.state !== 'asleep',
+      at: performance.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, trust: young.trust, visits: young.visits, worn: young.worn.splice(0), found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, carved: [...carved.known], way: rim.state !== 'asleep', lamps: lamps.all,
       hour: clock.hour, day: clock.day, only: wonders.only, sky: weather.only, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
       feet: { ...player.body.position }, look: player.look, aloft: garden.aloft(player.body.position), dived: player.diving.state === 'under' ? player.diving.eye : null,
     };
@@ -59,6 +60,7 @@ export class Shelter {
     carved.restore([]);
     carved.lent = true;
     rim.close();
+    lamps.restore(null);
     young.visits = 0;
     young.grow(0);
     young.renew(0, herd.all[0]);
@@ -71,7 +73,7 @@ export class Shelter {
     const { aside: a } = this;
     if (!a) return;
     this.aside = null;
-    const { world, touching, riding, singing, player, ui, gifts } = this.game, { planting, guests, places, finds, cave, clock, weather, wonders, carved, rim } = world, { young, herd } = world.wildlife;
+    const { world, touching, riding, singing, player, ui, gifts } = this.game, { planting, guests, places, finds, cave, clock, weather, wonders, carved, rim, lamps } = world, { young, herd } = world.wildlife;
     const away = (performance.now() - a.at) / 1000;
     planting.clear();
     for (const sown of recall(a.sown, planting.kinds, away)) planting.plant(sown);
@@ -89,6 +91,7 @@ export class Shelter {
     carved.lent = false;
     rim.close();
     if (a.way) rim.open();
+    lamps.restore(a.lamps);
     young.visits = a.visits;
     for (const w of a.worn) w.age += away;
     young.worn.splice(0, Infinity, ...a.worn);

@@ -97,7 +97,7 @@ export const PAGES: readonly Page[] = [
   secret('breath', 'The moss rises and sinks, as slowly as the breath of someone who sleeps deeply. Hum beside it, and the next breath is a longer one. Nobody has ever dug here, and nobody should.', 'High up on the heath, in one certain place, lay your hand on the ground and wait. It moves.'),
 
   // Where the story of the carved stones leads. The stones themselves stand in front of it.
-  page('carvings')('at-rim', 'Where they looked back', 'A ledge high up on the wall of the canyon, with a lamp for each of the pictures. From here you see all of it at once. They must have stood here for a while before they left.', 'This page belongs to a place, not to a stone. No path leads there. But who says that a path has to lie on the ground?'),
+  page('carvings')('at-rim', 'Where they looked back', 'A ledge high up on the wall of the canyon, with a small flower for each of the pictures, and all of them glow at night. From here you see all of it at once. They must have stood here for a while before they left.', 'This page belongs to a place, not to a stone. No path leads there. But who says that a path has to lie on the ground?'),
 ];
 
 const byName = new Map(PAGES.map((p) => [p.name, p]));

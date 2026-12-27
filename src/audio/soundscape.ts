@@ -20,6 +20,7 @@ import type { Find, Why } from '../world/finds.ts';
 import type { CarvedStone } from '../world/carvedStones.ts';
 import { CarvingSounds } from './carvings.ts';
 import { FindSounds } from './finds.ts';
+import { LampSounds, type LampSound } from './lamps.ts';
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export interface Volumes { master: number; music: number; nature: number; animals: number }
@@ -41,6 +42,7 @@ export class Soundscape {
   private weather!: WeatherSounds;
   private finds!: FindSounds;
   private carvings!: CarvingSounds;
+  private lamps!: LampSounds;
   private singers: Singers | null = null;
   /** Pieces of the song of the forest that the player has sung. */
   known: () => readonly Piece[] = () => [];
@@ -82,6 +84,7 @@ export class Soundscape {
     this.weather = new WeatherSounds(e, harmony);
     this.finds = new FindSounds(e, harmony);
     this.carvings = new CarvingSounds(e, harmony);
+    this.lamps = new LampSounds(e, harmony);
     world.openNight.onOpen = (flower) => this.voice.flower(flower, 0.05, Math.floor(flower.individual * 8));
     world.cave.onSing = (at, voice, strength) => this.cavern.sing(at, voice, strength);
     world.onSplash = (at, strength) => this.nature.splash(at, strength);
@@ -152,9 +155,9 @@ export class Soundscape {
     if (this.engine) this.voice.flower(at, seconds, index);
   }
 
-  /** The touch key. Animals and hidden places have voices of their own. */
-  touch(kind: 'animal' | 'ride' | 'find' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
-    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find') return;
+  /** The touch key. Animals, lamps and hidden places have voices of their own. */
+  touch(kind: 'animal' | 'ride' | 'find' | 'lamp' | 'ember' | 'handlamp' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
+    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp') return;
     if (kind === 'surface' || kind === 'whale' || kind === 'drifter' || kind === 'waterbell' || kind === 'anemone' || kind === 'shelf' || kind === 'weed' || kind === 'sap' || kind === 'sand') return this.depths.touch(kind, at);
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
@@ -203,6 +206,11 @@ export class Soundscape {
   /** The way up to the rim. */
   way(what: 'comes' | 'lands' | 'step' | 'lamp', at: Place, index = 0): void {
     if (this.engine) this.carvings.way(what, at, index);
+  }
+
+  /** Something about a lamp. `index`: which of them, while light runs from one to the next. */
+  lamp(what: LampSound, at: Place, index = 0): void {
+    if (this.engine) this.lamps.play(what, at, index);
   }
 
   /** A rainbow stands over the canyon. */

@@ -17,6 +17,8 @@ export interface Visitor {
   sitting: boolean;
   /** Where in the canyon they are: on the land, in the garden or on its bridge, or in the hidden cave. Only the first is within reach of the animals below. */
   level: 'land' | 'aloft' | 'below';
+  /** How much the lamp in their hand shows in the dark, 0..1. */
+  lamp?: number;
 }
 
 /** Stillness builds slowly and is spent quickly. Sitting down lets it grow all the way. */

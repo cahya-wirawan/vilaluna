@@ -5,6 +5,7 @@ import { dot, exp, float, Fn, If, mix, smoothstep, texture, uniform, vec2, vec3 
 import { CONFIG } from '../config.ts';
 import { DEEP_LEVEL, mouthRadius } from '../world/deepShape.ts';
 import type { Atmosphere } from './atmosphere.ts';
+import { lampLight } from './lampLight.ts';
 import { Lamps } from './lamps.ts';
 
 type Vec2 = Node<'vec2'>;
@@ -132,6 +133,7 @@ export class Underwater {
       const faces = dot(n, to.normalize()).mul(0.5).add(0.5);
       sum.addAssign(albedo.mul(this.tint(p)).mul(faces.mul(faces).mul(1.25).add(0.14)).mul(this.haze(p).mul(this.glow).mul(D.fill)));
       sum.addAssign(this.lamps.at(p, n, v, albedo, gloss).mul(D.light));
+      sum.addAssign(lampLight.on(p, n, albedo)); // what somebody carries down there
       return sum;
     })() as unknown as Vec3;
   }

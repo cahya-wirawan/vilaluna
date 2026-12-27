@@ -8,7 +8,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../src/config.ts';
 import { bridgeFoot, obstaclesOf } from '../src/world/colliders.ts';
 import { random } from '../src/world/noise.ts';
-import { standing } from '../src/world/carvedStones.ts';
+import { upright } from '../src/world/lamps.ts';
 import { watercourse } from '../src/world/terrainShape.ts';
 import { rootsOf } from '../src/wildlife/bark.ts';
 import { Beds, bushesOf, canopiesOf, type Canopy } from '../src/wildlife/beds.ts';
@@ -27,7 +27,7 @@ const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fai
 const mine = () => section++ % parts === part - 1;
 
 const DT = 1 / 60, D = CONFIG.wildlife.daily, G = CONFIG.wildlife.grazers, apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
-const height = (x: number, z: number) => land.height(x, z), obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, height), ...standing((x, z) => land.height(x, z))], paths = new Paths(land, obstacles), small = new Paths(land, obstacles, EVERYWHERE);
+const height = (x: number, z: number) => land.height(x, z), obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, height), ...upright((x, z) => land.height(x, z))], paths = new Paths(land, obstacles), small = new Paths(land, obstacles, EVERYWHERE);
 const level = (x: number, z: number) => watercourse().surface(x, z)?.y ?? -Infinity, { heroTree } = CONFIG.world;
 /** The wood of the great tree, as far as `rootsOf` asks for it. */
 const forest = await (async () => {

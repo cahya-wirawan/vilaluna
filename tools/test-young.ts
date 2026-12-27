@@ -7,7 +7,7 @@ import type { ForestPlan } from '../src/world/forestPlan.ts';
 import type { GardenPlan } from '../src/world/garden.ts';
 import { unpackMap } from '../src/world/packed.ts';
 import { Land } from '../src/world/land.ts';
-import { standing } from '../src/world/carvedStones.ts';
+import { upright } from '../src/world/lamps.ts';
 import type { RockRow } from '../src/world/rocks.ts';
 import { Calm, type Visitor } from '../src/wildlife/calm.ts';
 import { Herd } from '../src/wildlife/grazers.ts';
@@ -24,7 +24,7 @@ const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'fai
 const json = async <T>(file: string) => JSON.parse(await readFile(ASSETS + file, 'utf8')) as T;
 
 const land = new Land(await unpackMap(new Uint8Array(await readFile(ASSETS + 'field.bin')).buffer, CONFIG.forest.fieldSize)), plan = await json<ForestPlan>('forest.json'), { rocks } = await json<{ rocks: RockRow[] }>('rocks.json'), { garden } = await json<{ garden: GardenPlan }>('islands.json');
-const obstacles: Obstacle[] = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, (x, z) => land.height(x, z)), ...standing((x, z) => land.height(x, z))], terraces = new Paths(land, obstacles), wide = new Paths(land, obstacles, EVERYWHERE);
+const obstacles: Obstacle[] = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, (x, z) => land.height(x, z)), ...upright((x, z) => land.height(x, z))], terraces = new Paths(land, obstacles), wide = new Paths(land, obstacles, EVERYWHERE);
 
 /** Whether something sticks in the ground, a boulder or a trunk. Obstacles are listed a little wider than they are. */
 const stuck = (p: Vector3) => land.height(p.x, p.z) - p.y > 0.05 || obstacles.some((o: Obstacle) => p.y < (o.top ?? Infinity) - 0.1 && Math.abs(p.x - o.x) < o.r && Math.hypot(p.x - o.x, p.z - o.z) < o.r - 0.15);

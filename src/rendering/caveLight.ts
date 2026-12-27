@@ -1,6 +1,7 @@
 import { Color, Vector3, Vector4, type Node } from 'three/webgpu';
 import { Fn, int, smoothstep, step, uniform, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
+import { lampLight } from './lampLight.ts';
 import { Lamps } from './lamps.ts';
 import { sharedArray } from './shared.ts';
 import { worldTime } from './worldTime.ts';
@@ -64,7 +65,8 @@ export class CaveLight {
 
   /** What a point on wet rock sends to the eye: `n` its normal, `v` the way to the eye. */
   at(p: Vec3, n: Vec3, v: Vec3, colour: Vec3, gloss: Float): Vec3 {
-    return Fn(() => this.lamps.at(p, n, v, colour, gloss).mul(C.light).add(colour.mul((this.fill as unknown as Vec3).mul(n.y.mul(0.2).add(0.8)))))() as unknown as Vec3;
+    // What people carry shines here as well. The renderer's own lights don't get this far, see groundMaterial.ts.
+    return Fn(() => this.lamps.at(p, n, v, colour, gloss).mul(C.light).add(lampLight.on(p, n, colour)).add(colour.mul((this.fill as unknown as Vec3).mul(n.y.mul(0.2).add(0.8)))))() as unknown as Vec3;
   }
 }
 

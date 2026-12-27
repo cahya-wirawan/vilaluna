@@ -31,9 +31,11 @@ export interface Kept {
   days: { next: number; seen: string[] };
   /** Names of the carved stones whose picture the player has seen, checked by `CarvedStones.restore`, and whether the stones of the way up to the rim have come down. */
   carved: { seen: string[]; way: boolean };
+  /** The player's own lamp: whether they have it, whether they hold it, and its colour, checked by `HandLamp.restore`. And the old lamps that burn, each with its colour, checked by `Lamps.restore`. */
+  lamps: { own: boolean; out: boolean; colour: unknown; lit: unknown };
 }
 
-const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [] }, carved: { seen: [], way: false } });
+const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [] }, carved: { seen: [], way: false }, lamps: { own: false, out: false, colour: null, lit: null } });
 
 /** `off`: neither reads nor writes anything, for tests and measurements. */
 export class Keepsake {
@@ -110,6 +112,7 @@ const read = (): Kept => {
       young: { trust: Number.isFinite(trust) ? Math.min(1, Math.max(0, trust)) : 0, visits: Number.isInteger(visits) && visits! >= 0 ? Math.min(visits!, 1e4) : null, worn: s.young?.worn }, found: strings(s.found), shown: strings(s.shown), tune: s.tune, song: s.song,
       days: { next: Number.isInteger(next) && next >= 0 && next < 1e6 ? next : 0, seen: strings(s.days?.seen) },
       carved: { seen: strings(s.carved?.seen), way: s.carved?.way === true },
+      lamps: { own: s.lamps?.own === true, out: s.lamps?.out === true, colour: s.lamps?.colour, lit: s.lamps?.lit },
     };
   } catch { return empty; }
 };

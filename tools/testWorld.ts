@@ -15,8 +15,10 @@ import { Physics, type CollisionMesh } from '../src/world/physics.ts';
 import { addRafts } from '../src/world/rafts.ts';
 import type { RockRow } from '../src/world/rocks.ts';
 import { addCarved, carvedSpots } from '../src/world/carvedStones.ts';
+import { waitsAt } from '../src/world/handLamp.ts';
+import { Lamps, lampSpots } from '../src/world/lamps.ts';
 import { DataUtils } from 'three/webgpu';
-import { addRim, boundaryTop, raiseRim } from '../src/world/rimPlan.ts';
+import { addRim, boundaryTop, raiseRim, rimHeight } from '../src/world/rimPlan.ts';
 import { addStones, stoneSpots } from '../src/world/stoneCircle.ts';
 
 const ASSETS = new URL('../public/assets/', import.meta.url).pathname;
@@ -68,5 +70,9 @@ export const stones = stoneSpots((x, z) => land.height(x, z));
 addStones(physics, stones);
 addCarved(physics, carvedSpots((x, z) => land.height(x, z)));
 addRim(physics);
+const farewell = carvedSpots((x, z) => land.height(x, z)).find((s) => s.name === 'farewell')!;
+/** The old lamps, all of them dark, and the one that waits on the ledge. */
+export const freshLamps = (): Lamps => new Lamps(lampSpots((x, z) => land.height(x, z)), waitsAt(farewell, rimHeight));
+for (const l of freshLamps().old) physics.addPost(l.x, l.y, l.z, 0.07, false);
 physics.addBoundary(boundaryTop);
 physics.commit();
