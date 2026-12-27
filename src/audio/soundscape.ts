@@ -1,3 +1,5 @@
+import { handheld } from '../core/device.ts';
+import { Pulse } from './pulse.ts';
 import { CONFIG } from '../config.ts';
 import { watercourse } from '../world/terrainShape.ts';
 import type { World } from '../world/world.ts';
@@ -46,6 +48,10 @@ export class Soundscape {
   private singers: Singers | null = null;
   /** Pieces of the song of the forest that the player has sung. */
   known: () => readonly Piece[] = () => [];
+  private pulse: Pulse | null = null;
+  /** Behind a menu, and while somebody sings. */
+  private behind = false;
+  private hushed = false;
   private wait = 0;
   private stride = 0;
   private ears: Place = { x: 0, y: 0, z: 0 };
@@ -57,26 +63,33 @@ export class Soundscape {
 
   /** Must run inside a click, or the browser keeps it silent. */
   start(): void {
-    if (this.ctx) { this.wake(); return; }
-    this.ctx = new AudioContext({ latencyHint: 'playback' });
-    this.build(this.ctx);
-    this.wake();
-    document.addEventListener('visibilitychange', () => (document.hidden ? void this.ctx?.suspend().catch(() => {}) : this.wake()));
-    // A phone takes the sound away for a call or an alarm, and may only give it
-    // back when the screen is touched. A finger counts when it is lifted.
-    for (const kind of ['pointerup', 'touchend', 'keydown']) addEventListener(kind, () => this.wake(), { capture: true, passive: true });
+    if (this.pulse) return this.pulse.touch();
+    this.begin();
+    const pulse = this.pulse = new Pulse(() => this.ctx!, () => this.begin(), handheld);
+    document.addEventListener('visibilitychange', () => (document.hidden ? pulse.leave() : pulse.back()));
+    // A finger counts when it is lifted.
+    for (const kind of ['pointerup', 'touchend', 'keydown']) addEventListener(kind, () => pulse.touch(), { capture: true, passive: true });
   }
 
-  /** The browser can refuse, and then the next touch asks again. */
-  private wake(): void {
-    if (this.ctx && this.ctx.state !== 'running' && !document.hidden) void this.ctx.resume().catch(() => {});
+  /** The first sound, or a new one in place of one that fell silent. What was hummed last stays in the music. */
+  private begin(): void {
+    const old = this.ctx, motif = old ? [...this.voice.motif] : [];
+    if (old) void old.close().catch(() => {});
+    this.ctx = new AudioContext({ latencyHint: 'playback' });
+    this.build(this.ctx, motif);
+    if (old) {
+      this.engine!.rise(this.behind);
+      this.music.hush(this.hushed);
+    }
+    void this.ctx.resume().catch(() => {});
   }
 
   /** Separate from `start`, so that tests can render the sound faster than time. */
-  build(ctx: BaseAudioContext): Engine {
+  build(ctx: BaseAudioContext, motif: readonly number[] = []): Engine {
     const { world } = this, e = new Engine(ctx), harmony = new Harmony();
     this.engine = e;
     this.voice = new Voice(e, harmony);
+    this.voice.motif.push(...motif);
     this.nature = new Nature(e, harmony, world.water.falls, watercourse(), world.land, world.garden);
     this.creatures = new Creatures(e, harmony, world.wildlife, this.voice.motif);
     this.music = new Music(e, harmony, this.voice.motif, () => this.known());
@@ -114,6 +127,7 @@ export class Soundscape {
 
   /** Quieter while a menu is open. */
   menu(open: boolean): void {
+    this.behind = open;
     this.engine?.duck(open);
   }
 
@@ -136,6 +150,7 @@ export class Soundscape {
 
   /** The song of the forest: the music steps back while somebody sings it. */
   hush(on: boolean): void {
+    this.hushed = on;
     if (this.engine) this.music.hush(on);
   }
 
@@ -239,6 +254,7 @@ export class Soundscape {
   }
 
   update(h: Hearing, dt: number): void {
+    this.pulse?.tick(performance.now() / 1000);
     const e = this.engine, { world } = this;
     if (!e || dt <= 0) return;
     e.listen(h.eye, h.ahead);

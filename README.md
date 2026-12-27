@@ -178,7 +178,7 @@ On a Mac with an M2 Pro, in Chrome at 1920 × 1080 and Medium quality, it runs a
 
 Phones start with a fourth level, Light, and tablets with Low. Light has a lower resolution, shadows only close by, and about a quarter fewer triangles than Low. You can change the level in the settings.
 
-It was developed in Chrome on macOS. In Safari, only an early state has been tried so far. It has not been tested on Windows or with a physical gamepad yet. Phones and tablets have only been simulated in Chrome so far, with real touch events but on the graphics chip of a Mac.
+It was developed in Chrome on macOS. In Safari, only an early state has been tried so far. It has not been tested on Windows or with a physical gamepad yet. Phones and tablets have mostly been simulated so far, in Chrome and in Safari on Apple's iPhone simulator. On a real phone, there has only been a first short try.
 
 ## For developers
 
@@ -190,7 +190,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 75 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 28 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 29 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 

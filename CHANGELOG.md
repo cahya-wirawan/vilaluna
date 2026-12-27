@@ -8,6 +8,13 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.7.1 (2026-12-27)
+
+### Better
+
+- On some phones, the sound stayed away after a visit to another app. Now the first touch after you come back starts it anew. If it stops while you play, the game notices and wakes it up
+- A finger that rests on a button no longer marks its text
+
 ## 1.7.0 (2026-12-27)
 
 You can now take the canyon with you: Vilaluna runs on phones and tablets.

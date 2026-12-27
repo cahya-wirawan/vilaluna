@@ -994,6 +994,12 @@ export const CONFIG = {
     /** Overall level at full volume, and the share that is left behind a menu. */
     loudness: 1.6,
     menuLevel: 0.3,
+    /**
+     * The sound of a phone can stop although it seems to run. In seconds: how long its clock may stand still, how long the sound is
+     * stopped then to wake it up, and after how long the next touch builds it anew. `shakes`: how often it is stopped. `rise`: how
+     * slowly a new one comes up.
+     */
+    pulse: { patience: 0.7, pause: 0.25, broken: 1.5, shakes: 2, rise: 0.5 },
     /** Volumes before the player changes them. */
     volume: { master: 0.8, music: 0.7, nature: 0.8, animals: 0.8 },
     echo: { level: 1.1, seconds: 4.6 },

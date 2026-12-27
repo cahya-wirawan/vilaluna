@@ -498,6 +498,9 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 }
 .touch { display: none; }
 .fingers .touch:not([data-mode='away']) { display: block; }
+/* A finger that rests on a button or a card must not mark its text. What is meant to be copied can still be marked. */
+.fingers button, .fingers .welcome, .fingers .guide, .fingers .photo, .fingers .gift-card, .fingers .journal { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.fingers input { -webkit-user-select: text; user-select: text; }
 .touch, .touch * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .thumb, .corner, .touch .heaven, .fly { position: fixed; transition: opacity 0.8s ease; }
 

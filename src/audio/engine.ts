@@ -4,6 +4,9 @@ const A = CONFIG.audio;
 export type Bus = 'music' | 'nature' | 'animals' | 'voice' | 'cave' | 'deep';
 export type Place = { x: number; y: number; z: number };
 
+/** Noises and echoes take a moment to make, so a second desk uses the ones of the first. */
+let kept: { sampleRate: number; noise: Record<'white' | 'pink' | 'brown', AudioBuffer>; canyon: AudioBuffer; cavern: AudioBuffer } | null = null;
+
 /** The mixing desk: six buses, a shared canyon echo, another one for the cave, and a limiter at the end. All sound is made here, nothing is loaded. */
 export class Engine {
   readonly ctx: BaseAudioContext;
@@ -24,7 +27,9 @@ export class Engine {
 
   constructor(ctx: BaseAudioContext) {
     this.ctx = ctx;
-    this.noise = { white: loop(ctx, 'white', 5), pink: loop(ctx, 'pink', 7), brown: loop(ctx, 'brown', 9) };
+    const { sampleRate } = ctx;
+    if (kept?.sampleRate !== sampleRate) kept = { sampleRate, noise: { white: loop(ctx, 'white', 5), pink: loop(ctx, 'pink', 7), brown: loop(ctx, 'brown', 9) }, canyon: canyon(ctx, A.echo.seconds), cavern: cavern(ctx, A.cave.seconds) };
+    this.noise = kept.noise;
     const gain = (v: number) => new GainNode(ctx, { gain: v });
     this.master = gain(1);
     this.hush = gain(1);
@@ -34,9 +39,9 @@ export class Engine {
     this.shelf.connect(this.hush).connect(this.master).connect(limiter).connect(ctx.destination);
 
     this.echo = gain(A.echo.level);
-    const input = gain(1), hall = new ConvolverNode(ctx, { buffer: canyon(ctx, A.echo.seconds) });
+    const input = gain(1), hall = new ConvolverNode(ctx, { buffer: kept.canyon });
     input.connect(hall).connect(this.echo).connect(this.shelf);
-    const rock = gain(1), dome = new ConvolverNode(ctx, { buffer: cavern(ctx, A.cave.seconds) });
+    const rock = gain(1), dome = new ConvolverNode(ctx, { buffer: kept.cavern });
     this.cave = { echo: gain(0), door: new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 19000, Q: 0.3 }), outside: gain(1), music: gain(1) };
     rock.connect(dome).connect(this.cave.echo).connect(this.shelf);
     this.cave.door.connect(this.cave.outside).connect(this.veil);
@@ -74,6 +79,12 @@ export class Engine {
     this.to(this.fader.animals.gain, v.animals * v.animals, 0.05);
     this.to(this.fader.cave.gain, v.nature * v.nature, 0.05);
     this.to(this.fader.deep.gain, v.animals * v.animals, 0.05);
+  }
+
+  /** A new desk takes over from one that fell silent, and comes up slowly. */
+  rise(behind: boolean): void {
+    this.hush.gain.value = 0;
+    this.to(this.hush.gain, behind ? A.menuLevel : 1, A.pulse.rise);
   }
 
   /** Softer behind menus. */
