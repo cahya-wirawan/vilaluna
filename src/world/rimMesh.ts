@@ -3,7 +3,8 @@ import { Box3, BufferAttribute, DataTexture, Group, LinearFilter, LinearMipmapLi
 import type { GroundShading } from '../rendering/groundMaterial.ts';
 import { createRimMaterial, type RimStates } from '../rendering/rimMaterial.ts';
 import { castIn } from '../rendering/sun.ts';
-import { carve, CELL } from './carvingMap.ts';
+import { quality } from '../core/quality.ts';
+import { carve } from './carvingMap.ts';
 import { signs } from './carvings.ts';
 import { staticGeometry } from './geometry.ts';
 import { addLamp, Skin } from './lampShape.ts';
@@ -61,9 +62,9 @@ export class RimMesh {
 
 /** The four signs, on one square. */
 const signMap = (): DataTexture => {
-  const data = new Uint8Array(CELL * CELL * 4);
-  carve(signs(), data, 0, CELL);
-  const t = new DataTexture(data, CELL, CELL, RGBAFormat);
+  const cell = quality.carving, data = new Uint8Array(cell * cell * 4);
+  carve(signs(), data, 0, cell, cell);
+  const t = new DataTexture(data, cell, cell, RGBAFormat);
   t.magFilter = LinearFilter;
   t.minFilter = LinearMipmapLinearFilter;
   t.generateMipmaps = true;

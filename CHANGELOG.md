@@ -8,6 +8,14 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.9.1 (2026-12-27)
+
+### Better
+
+- On some iPhones, the canyon didn't load any more because it needed too much memory. Phones and tablets now need a good deal less, and the picture looks the same
+- If a phone still runs out of memory, the game says so and offers to try again, with the lightest picture
+- The grazers have a skin of their own. Before, theirs was made from the picture of a cliff
+
 ## 1.9.0 (2026-12-27)
 
 The eight floating rocks that you can only reach through the air now have something waiting on them.

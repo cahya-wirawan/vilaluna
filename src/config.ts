@@ -37,6 +37,10 @@ export interface QualityPreset {
   plainLand: boolean;
   /** Share of the leaves on a tree. The fewer, the larger each of them is. */
   leaves: number;
+  /** Side of the images of the sky that light everything, in pixels. There is one for each time of day, six sides each: 256 takes 52 MB in all, 64 takes 3. */
+  skyLight: number;
+  /** Side of the drawing on a carved stone, in pixels. */
+  carving: number;
 }
 
 export const CONFIG = {
@@ -2162,10 +2166,10 @@ export const CONFIG = {
     default: 'medium' as QualityName,
     presets: {
       /** For phones: a small screen forgives simpler plants, and a warm phone forgives nothing. */
-      light: { maxPixels: 1100 * 510, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 46, skipMips: 1, anisotropy: 2, lodScale: 0.42, refraction: false, reflection: 0, occlusionSamples: 4, mistSteps: 5, focusBlur: false, bloomScale: 0.25, moths: 36, rainDrops: 360, triangles: 420_000, plainLand: true, leaves: 0.5 },
-      low: { maxPixels: 1280 * 720, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 80, skipMips: 1, anisotropy: 2, lodScale: 0.7, refraction: false, reflection: 0, occlusionSamples: 5, mistSteps: 7, focusBlur: false, bloomScale: 0.25, moths: 56, rainDrops: 600, triangles: 1_500_000, plainLand: false, leaves: 1 },
-      medium: { maxPixels: 1920 * 1080, msaa: true, shadowMapSize: 2048, shadowCascades: 3, shadowDistance: 118, skipMips: 0, anisotropy: 4, lodScale: 0.8, refraction: true, reflection: 0.4, occlusionSamples: 8, mistSteps: 9, focusBlur: true, bloomScale: 0.25, moths: 96, rainDrops: 1400, triangles: 1_500_000, plainLand: false, leaves: 1 },
-      high: { maxPixels: 2560 * 1440, msaa: true, shadowMapSize: 3072, shadowCascades: 3, shadowDistance: 190, skipMips: 0, anisotropy: 8, lodScale: 1.5, refraction: true, reflection: 0.55, occlusionSamples: 14, mistSteps: 20, focusBlur: true, bloomScale: 0.5, moths: 160, rainDrops: 2600, triangles: Infinity, plainLand: false, leaves: 1 },
+      light: { maxPixels: 1100 * 510, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 46, skipMips: 1, anisotropy: 2, lodScale: 0.42, refraction: false, reflection: 0, occlusionSamples: 4, mistSteps: 5, focusBlur: false, bloomScale: 0.25, moths: 36, rainDrops: 360, triangles: 420_000, plainLand: true, leaves: 0.5, skyLight: 64, carving: 256 },
+      low: { maxPixels: 1280 * 720, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 80, skipMips: 1, anisotropy: 2, lodScale: 0.7, refraction: false, reflection: 0, occlusionSamples: 5, mistSteps: 7, focusBlur: false, bloomScale: 0.25, moths: 56, rainDrops: 600, triangles: 1_500_000, plainLand: false, leaves: 1, skyLight: 128, carving: 256 },
+      medium: { maxPixels: 1920 * 1080, msaa: true, shadowMapSize: 2048, shadowCascades: 3, shadowDistance: 118, skipMips: 0, anisotropy: 4, lodScale: 0.8, refraction: true, reflection: 0.4, occlusionSamples: 8, mistSteps: 9, focusBlur: true, bloomScale: 0.25, moths: 96, rainDrops: 1400, triangles: 1_500_000, plainLand: false, leaves: 1, skyLight: 256, carving: 512 },
+      high: { maxPixels: 2560 * 1440, msaa: true, shadowMapSize: 3072, shadowCascades: 3, shadowDistance: 190, skipMips: 0, anisotropy: 8, lodScale: 1.5, refraction: true, reflection: 0.55, occlusionSamples: 14, mistSteps: 20, focusBlur: true, bloomScale: 0.5, moths: 160, rainDrops: 2600, triangles: Infinity, plainLand: false, leaves: 1, skyLight: 256, carving: 512 },
     } satisfies Record<QualityName, QualityPreset>,
   },
 

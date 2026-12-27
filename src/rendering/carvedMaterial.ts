@@ -1,7 +1,7 @@
 import type { DataTexture, MeshStandardNodeMaterial, Vector4 } from 'three/webgpu';
 import { float, int, mix, positionWorld, sin, smoothstep, step, texture, varying, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
-import { CELL } from '../world/carvingMap.ts';
+import { quality } from '../core/quality.ts';
 import { SETTINGS, type CarvedSpot } from '../world/carvedStones.ts';
 import type { CaveLight } from './caveLight.ts';
 import { attr, colour as tint, type Float, type Vec4 } from './creatureNodes.ts';
@@ -28,7 +28,7 @@ export const createCarvedMaterial = (shading: GroundShading, map: DataTexture, s
     lamps, water,
     bare: at.w.mul(0.92) as Float,
     finish: ({ colour, normal, roughness, light, range }) => {
-      const state = (list.element(int(at.z.add(0.5))) as unknown as Vec4).toVar(), face = at.w.toVar(), px = 1.6 / CELL;
+      const state = (list.element(int(at.z.add(0.5))) as unknown as Vec4).toVar(), face = at.w.toVar(), px = 1.6 / quality.carving;
       const u = at.x.mul(count).fract(), grain = texture(noise, vec2(u, at.y).mul(1.3).add(at.z.mul(0.31))).toVar(), fine = texture(noise, vec2(u, at.y).mul(7)).toVar(), chip = texture(noise, vec2(u, at.y).mul(2.6).add(0.4)).toVar();
       // A hand has cut these lines, and time has gnawed at them: they waver, and are now wider and now narrower.
       const hand = chip.xy.sub(0.5).mul(0.011).toVar(), ragged = fine.a.sub(0.5).mul(0.13).add(chip.b.sub(0.5).mul(0.1)).toVar(), read = (du: number, dv: number) => texture(map, vec2(at.x.add(hand.x.add(du * px).div(count)), at.y.add(hand.y).add(dv * px))) as unknown as Vec4;

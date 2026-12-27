@@ -1,11 +1,12 @@
 // The carved stones as one sees them.
 import { Box3, BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, RGBAFormat, Sphere, Vector4, type Frustum, type PerspectiveCamera } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
+import { quality } from '../core/quality.ts';
 import { createCarvedMaterial } from '../rendering/carvedMaterial.ts';
 import type { GroundShading } from '../rendering/groundMaterial.ts';
 import { castIn } from '../rendering/sun.ts';
 import { AROUND, chips, RINGS, SETTINGS, stonePoints, type CarvedSpot, type CarvedStone, type CarvedStones, type Setting } from './carvedStones.ts';
-import { carve, CELL } from './carvingMap.ts';
+import { carve } from './carvingMap.ts';
 import { carving } from './carvings.ts';
 import type { Cave } from './cave.ts';
 import type { Deep, Glow } from './deep.ts';
@@ -66,9 +67,9 @@ export class CarvedMesh {
 
 /** All pictures side by side. */
 const draw = (spots: readonly CarvedSpot[]): DataTexture => {
-  const wide = CELL * spots.length, data = new Uint8Array(wide * CELL * 4);
-  spots.forEach((s, i) => carve(carving(s.name), data, i * CELL * 4, wide));
-  const t = new DataTexture(data, wide, CELL, RGBAFormat);
+  const cell = quality.carving, wide = cell * spots.length, data = new Uint8Array(wide * cell * 4);
+  spots.forEach((s, i) => carve(carving(s.name), data, i * cell * 4, wide, cell));
+  const t = new DataTexture(data, wide, cell, RGBAFormat);
   t.magFilter = LinearFilter;
   t.minFilter = LinearMipmapLinearFilter;
   t.generateMipmaps = true;

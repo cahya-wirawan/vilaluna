@@ -6,6 +6,7 @@ import {
   cross, dot, exp, float, Fn, fwidth, hash, If, mix, normalize, pmremTexture, positionLocal, sin, smoothstep, sqrt, step, texture, uint, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
+import { quality } from '../core/quality.ts';
 import { planetFrame } from '../world/planet.ts';
 import type { Atmosphere, Vec3 } from './atmosphere.ts';
 import type { FallingStars } from './fallingStars.ts';
@@ -62,10 +63,12 @@ export class Sky {
    * During play, materials mix the two nearest ones, so the light never jumps and nothing is baked.
    */
   bakeDay(renderer: WebGPURenderer, scene: Scene, count: number, show: (entry: number) => void): void {
-    const generator = new PMREMGenerator(renderer);
+    const generator = new PMREMGenerator(renderer), size = quality.skyLight;
+    // Three.js 0.188 makes none below 256, although nothing in it depends on that. Should this inner part change, they are 256 again.
+    if (size < 256) (generator as unknown as { _setSize(): void; _cubeSize: number })._setSize = function () { this._cubeSize = size; };
     for (let i = 0; i < count; i++) {
       show(i);
-      this.lights.push(generator.fromScene(this.bakeScene, 0.02, 0.1, 100).texture);
+      this.lights.push(generator.fromScene(this.bakeScene, 0.02, 0.1, 100, { size }).texture);
     }
     generator.dispose();
     this.from = pmremTexture(this.lights[0]) as unknown as PMREMNode;

@@ -16,11 +16,11 @@ export interface GroundTextures {
   surface: CompressedArrayTexture;
 }
 
-/** Joins same-sized compressed textures into one array, optionally leaving out the largest mips. */
+/** Joins same-sized compressed textures into one array. */
 const stack = (list: CompressedTexture[], srgb: boolean): CompressedArrayTexture => {
-  const first = list[0], skip = quality.skipMips;
-  const levels = first.mipmaps!.slice(skip).map((level, i) => {
-    const parts = list.map((t) => t.mipmaps![i + skip].data as Uint8Array);
+  const first = list[0];
+  const levels = first.mipmaps!.map((level, i) => {
+    const parts = list.map((t) => t.mipmaps![i].data as Uint8Array);
     const data = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
     let offset = 0;
     for (const p of parts) { data.set(p, offset); offset += p.byteLength; }
@@ -43,6 +43,8 @@ export const loadGroundTextures = async (renderer: WebGPURenderer, base: string,
   const load = async (name: string) => {
     const t = await loader.loadAsync(`${base}assets/textures/${name}.ktx2`);
     onFile();
+    // Three quarters of a texture are in its largest level. A phone lets go of it here, before the others arrive.
+    t.mipmaps = t.mipmaps!.slice(quality.skipMips);
     return t as CompressedTexture;
   };
   const [ah, nra] = await Promise.all([

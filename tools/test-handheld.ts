@@ -127,7 +127,7 @@ console.log('\nwords for fingers');
 
 console.log('\nthe lightest picture');
 {
-  const { light, low } = CONFIG.quality.presets, more = (['maxPixels', 'shadowMapSize', 'shadowCascades', 'shadowDistance', 'anisotropy', 'lodScale', 'occlusionSamples', 'mistSteps', 'bloomScale', 'moths', 'rainDrops', 'triangles', 'leaves'] as const).filter((k) => light[k] > low[k]);
+  const { light, low } = CONFIG.quality.presets, more = (['maxPixels', 'shadowMapSize', 'shadowCascades', 'shadowDistance', 'anisotropy', 'lodScale', 'occlusionSamples', 'mistSteps', 'bloomScale', 'moths', 'rainDrops', 'triangles', 'leaves', 'skyLight', 'carving'] as const).filter((k) => light[k] > low[k]);
   report(more.length === 0 && light.skipMips >= low.skipMips && !light.msaa && !light.refraction && light.reflection === 0, `it asks for less than Low, or the same, in everything${more.length ? `: not in ${more.join(', ')}` : ''}`);
 }
 

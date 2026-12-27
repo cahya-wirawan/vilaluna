@@ -5,7 +5,7 @@ import { createBench } from './core/bench.ts';
 import { handheld } from './core/device.ts';
 import { flags } from './core/flags.ts';
 import { byHand, hands } from './core/hands.ts';
-import { changeQuality, fellBack, qualityName, trying } from './core/quality.ts';
+import { changeQuality, fellBack, giveUp, qualityName, trying } from './core/quality.ts';
 import { claimForest, Keepsake } from './core/keepsake.ts';
 import { DynamicResolution } from './core/resolution.ts';
 import { fillScreen, stayAwake } from './core/screen.ts';
@@ -118,7 +118,7 @@ const start = async (): Promise<void> => {
   addEventListener('resize', resize);
   resize();
   // A phone may take the graphics away while another app is in front. What grows here is kept, so starting again is all it needs.
-  renderer.onDeviceLost = (info) => { console.warn('graphics lost', info); keepsake.write(); void renderer.setAnimationLoop(null); ui.lost(); };
+  renderer.onDeviceLost = (info) => { console.warn('graphics lost', info); giveUp(); keepsake.write(); void renderer.setAnimationLoop(null); ui.lost(); };
 
   const post = new Post(renderer, world.scene, camera, world), ahead = new Vector3();
   player.body.soft = { [Symbol.iterator]: () => (world.garden.apart(player.body.position) ? world.skyRocks.bodies(player.body.position)[Symbol.iterator]() : world.wildlife.bodies()) };
@@ -916,7 +916,13 @@ const start = async (): Promise<void> => {
 
 start().catch((error: unknown) => {
   console.error(error);
+  const why = error instanceof Error ? error.message : String(error);
+  // iOS ends the graphics of a page that takes too much memory. Safari then says "GPUDevice.createBuffer: Unable to create buffer".
+  if (handheld && /GPU|buffer|texture|memory|allocat/i.test(why)) {
+    giveUp();
+    return ui.tooMuch(why);
+  }
   ui.problem(error instanceof NoGraphics
     ? 'The graphics of this browser did not start.\n\nPlease quit the browser completely and open it again; closing the tab is not enough. If that does not help, check that hardware acceleration is on and that the browser is up to date.'
-    : `Vilaluna could not start.\n${error instanceof Error ? error.message : String(error)}`);
+    : `Vilaluna could not start.\n${why}`);
 });

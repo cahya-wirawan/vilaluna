@@ -97,7 +97,7 @@ export class Interface {
   async small(gift: boolean): Promise<void> {
     const { welcome } = this, before = welcome.innerHTML, go = el('button'), copy = el('button', 'quiet'), row = el('div', 'actions'), say = el('p');
     welcome.innerHTML = '<h1>Vilaluna</h1>';
-    say.textContent = `${gift ? 'A friend has sent you a seed. ' : 'A quiet canyon on a moon far from here. '}It takes about 70 MB to load, so a wireless network is best.${innerHeight > innerWidth ? ' Held sideways, your screen shows the most of it.' : ''}`;
+    say.textContent = `${gift ? 'A friend has sent you a seed. ' : 'A quiet canyon on a moon far from here. '}It takes about 80 MB to load, so a wireless network is best.${innerHeight > innerWidth ? ' Held sideways, your screen shows the most of it.' : ''}`;
     for (const b of [go, copy]) b.type = 'button';
     go.textContent = 'Load the canyon';
     copy.textContent = 'Copy the link for later';
@@ -116,6 +116,19 @@ export class Interface {
     this.welcome.querySelector('.enter')!.addEventListener('click', () => location.reload());
     this.welcome.classList.remove('loading', 'aside');
     this.welcome.classList.add('open');
+  }
+
+  /** A phone could not build the canyon, mostly because its memory was full. `why`: what the browser said about it. */
+  tooMuch(why: string): void {
+    this.problem('The canyon needed more memory than this device could spare just now. Close a few other tabs and apps, then load it again.');
+    const small = el('p', 'about'), row = el('div', 'actions'), again = el('button', 'enter');
+    small.textContent = why;
+    again.type = 'button';
+    again.textContent = 'Load the canyon again';
+    again.addEventListener('click', () => location.reload());
+    row.append(again);
+    this.welcome.append(row, small);
+    this.welcome.classList.remove('loading');
   }
 
   /** The same forest is open in another tab now. This one can only look on. */

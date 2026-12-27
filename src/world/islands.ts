@@ -135,9 +135,9 @@ export class Islands {
       for (const l of [2, 1, 0]) lods[l] = levels[l] ? solid(levels[l]!, 0) : lods[l + 1]; // rocks out of reach have no finest level
       const dark = find<Mesh>(shapes, `island_${i}_shade`), position = dark ? worldPositions(dark) : [], n = position.length / 3; // none if its shadow never reaches anyone
       const cast = dark ? shade.add({ position: { size: 3, values: position }, normal: { size: 3, values: new Float32Array(n * 3).map((_, k) => (k % 3 === 1 ? 1 : 0)) }, aItem: { size: 1, values: new Float32Array(n) } }, dark.geometry.getIndex()!.array) : null;
-      const [near, far] = ['near', 'far'].map((set) => { const points = find<Points>(foliage, `leaves_${i}_${set}`); return points ? addLeaves(bush, points, set === 'near' ? NEAR_RIBS : 2, clear.filter((s) => s.rock === i)) : null; });
+      const [near, far] = ['near', 'far'].map((set) => { const points = find<Points>(foliage, `leaves_${i}_${set}`); return points ? addLeaves(bush, points, set === 'near' ? NEAR_RIBS : 2, clear.filter((s) => s.rock === i), set === 'near' ? quality.leaves : 1) : null; });
       // Leaves are shuffled, so the first part of the near ones is a thinner crown of the same leaves.
-      const thinner = near ? { start: near.start, count: Math.floor((near.count * CONFIG.lod.islandLeaves) / (NEAR_RIBS * 3)) * NEAR_RIBS * 3 } : far!;
+      const thinner = near ? { start: near.start, count: Math.floor((near.count * Math.min(1, CONFIG.lod.islandLeaves / quality.leaves)) / (NEAR_RIBS * 3)) * NEAR_RIBS * 3 } : far!;
       this.items.push({ centre: new Vector3(x, y, z), radius, size, lods, shade: cast, leaves: far ? [near ?? far, thinner, far] : [], level: -1, stone: false });
     });
     plan.stones.forEach((row, i) => {
@@ -208,8 +208,9 @@ const fan = (ribs: number): [number, number][] => {
   return [[0, 0.1], ...Array.from({ length: ribs + 1 }, (_, i): [number, number] => { const a = ((i / ribs) * 2 - 1) * wide; return [Math.sin(a) * size, 0.14 + Math.cos(a) * size]; })];
 };
 
-const addLeaves = (pile: Pile, points: Points, ribs: number, clear: readonly SkySpot[]): Range => {
-  const g = points.geometry, foot = g.getAttribute('_root'), kept = Array.from({ length: g.getAttribute('position').count }, (_, i) => i).filter((i) => clear.every((s) => Math.hypot(foot.getX(i) - s.x, foot.getZ(i) - s.z) > s.r + CONFIG.skyRocks.keep || foot.getY(i) < s.y - 3)), count = kept.length, outline = fan(ribs), n = outline.length, at = worldPositions(points as unknown as Mesh);
+/** `share`: with fewer leaves, each of them is a little larger. */
+const addLeaves = (pile: Pile, points: Points, ribs: number, clear: readonly SkySpot[], share: number): Range => {
+  const g = points.geometry, foot = g.getAttribute('_root'), kept = Array.from({ length: g.getAttribute('position').count }, (_, i) => i).filter((i) => clear.every((s) => Math.hypot(foot.getX(i) - s.x, foot.getZ(i) - s.z) > s.r + CONFIG.skyRocks.keep || foot.getY(i) < s.y - 3)), count = Math.ceil(kept.length * share), grow = share ** -0.25, outline = fan(ribs).map(([x, y]): [number, number] => [x * grow, y * grow]), n = outline.length, at = worldPositions(points as unknown as Mesh);
   const facing = g.getAttribute('normal'), stem = g.getAttribute('_stem'), leaf = g.getAttribute('_leaf'), root = g.getAttribute('_root');
   const list = (size: number) => ({ size, values: new Float32Array(count * n * size) });
   const out = { position: list(3), normal: list(3), aStem: list(4), aLeaf: list(4), aFan: list(2), iPlace: list(4), iForm: list(4) }, index = new Uint32Array(count * ribs * 3);

@@ -31,7 +31,10 @@ const wanted: QualityName = isName(fromUrl) ? fromUrl : isName(saved) ? saved : 
 /** The last visit ended before it had begun, with a level that is heavier than the lightest one. */
 export const fellBack = handheld && wanted !== 'light' && note(null) !== null;
 export const trying = (on: boolean): void => { if (handheld) note(on ? qualityName : null); };
-if (handheld) addEventListener('pagehide', () => trying(false)); // someone who leaves in time has not been thrown out
+let gaveUp = false;
+/** The canyon could not be built, or the graphics have gone. If that was within the first seconds, the note stays, and the next try is a lighter one. */
+export const giveUp = (): void => { gaveUp = true; };
+if (handheld) addEventListener('pagehide', () => { if (!gaveUp) trying(false); }); // someone who leaves in time has not been thrown out
 export const qualityName: QualityName = fellBack ? 'light' : wanted;
 export const quality: QualityPreset = CONFIG.quality.presets[qualityName];
 
