@@ -2,9 +2,13 @@ import { Color, PerspectiveCamera, Timer, Vector2, Vector3 } from 'three/webgpu'
 import { Soundscape } from './audio/soundscape.ts';
 import { CONFIG } from './config.ts';
 import { createBench } from './core/bench.ts';
-import { changeQuality, flags, qualityName } from './core/quality.ts';
+import { handheld } from './core/device.ts';
+import { flags } from './core/flags.ts';
+import { byHand, hands } from './core/hands.ts';
+import { changeQuality, fellBack, qualityName, trying } from './core/quality.ts';
 import { claimForest, Keepsake } from './core/keepsake.ts';
 import { DynamicResolution } from './core/resolution.ts';
+import { fillScreen, stayAwake } from './core/screen.ts';
 import { keyName, keyOf, settings } from './core/settings.ts';
 import { Stats, type StatsSample } from './core/stats.ts';
 import { thrift } from './core/thrift.ts';
@@ -36,6 +40,7 @@ import { Post } from './rendering/post.ts';
 import { createRenderer, drawOnce, NoGraphics } from './rendering/renderer.ts';
 import { ARRIVALS } from './ui/giftCard.ts';
 import { Interface } from './ui/interface.ts';
+import { TouchControls } from './ui/touchControls.ts';
 import { isVisit, maturity, recallWorn } from './wildlife/childhood.ts';
 import type { Presence } from './wildlife/wildlife.ts';
 import { CARVING_TITLES, isCarving, STORY } from './world/carvings.ts';
@@ -55,11 +60,10 @@ const ui = new Interface(root);
 /** Someone has followed a link to a gift. It waits here until the forest is there. */
 let link = flags.bench ? null : openLink(location.href);
 if (link) ui.arrival('why' in link ? ARRIVALS[link.why] : 'A friend has sent you a seed. The canyon is on its way.');
-/** No mouse, and no gamepad so far. */
-const handheld = !flags.bench && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 
 const start = async (): Promise<void> => {
   if (handheld) await ui.small(link !== null && 'gift' in link);
+  trying(true);
   if (!flags.bench && !flags.fresh) claimForest();
   const slow = setTimeout(() => ui.waiting(), CONFIG.startup.graphicsPatience * 1000);
   const { renderer, backend } = await createRenderer(canvas).finally(() => clearTimeout(slow));
@@ -107,6 +111,8 @@ const start = async (): Promise<void> => {
   };
   addEventListener('resize', resize);
   resize();
+  // A phone may take the graphics away while another app is in front. What grows here is kept, so starting again is all it needs.
+  renderer.onDeviceLost = (info) => { console.warn('graphics lost', info); keepsake.write(); void renderer.setAnimationLoop(null); ui.lost(); };
 
   const post = new Post(renderer, world.scene, camera, world), ahead = new Vector3();
   player.body.soft = { [Symbol.iterator]: () => (world.garden.apart(player.body.position) ? [][Symbol.iterator]() : world.wildlife.bodies()) };
@@ -151,6 +157,8 @@ const start = async (): Promise<void> => {
   const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page.startsWith('find-') ? finds.all.some((f) => page === `find-${f.name}` && finds.known.has(f.name)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new Songbook(singing, keyOf), new CarvingBook(carved.known, lamps));
   root.append(book.element);
   void journal.load();
+  /** Seconds that the canyon has been there without trouble. */
+  let settled = 0;
   let sinceStats = 0, hurry = 0, rescues = 0, fov = camera.fov, exporting = false, solid = 80;
   /** menu: the welcome screen is open. photo: time stands still and the camera is free. book: the journal is open. gift: the link to a gift is on the screen. */
   let mode: 'menu' | 'play' | 'photo' | 'book' | 'gift' = 'menu', entered = false;
@@ -165,6 +173,7 @@ const start = async (): Promise<void> => {
     sound.start();
     sound.menu(false);
     arrive();
+    if (hands.touch) fillScreen();
     await input.lock();
   };
   const openMenu = (returning: boolean) => {
@@ -178,6 +187,25 @@ const start = async (): Promise<void> => {
   input.onLockChange = (locked) => { if (!locked && mode === 'play' && !guide.active) openMenu(true); };
 
   const playing = (run: () => void) => () => { if (mode === 'play') run(); };
+  // Buttons for fingers, and what a finger points at.
+  const controls = new TouchControls(input), through = new Vector3();
+  root.prepend(controls.element);
+  controls.onMenu = () => { if (mode === 'photo') photo.close(); else if (mode === 'play') openMenu(true); };
+  /** The direction from the eyes through this point of the screen, from -1 to 1 across and up. */
+  const along = (x: number, y: number): Vector3 => through.set(x, y, 0.5).unproject(camera).sub(camera.position).normalize().clone();
+  const pointAt = (at: { x: number; y: number }) => {
+    const a = CONFIG.fingers.around / Math.tan((camera.fov * Math.PI) / 360), b = a / camera.aspect;
+    touching.point(camera.position, [[0, 0], [0, a], [0, -a], [b, 0], [-b, 0]].map(([x, y]) => along(at.x + x, at.y + y)), (ahead) => world.physics.distance(camera.position, ahead, 80, player.body.collider) ?? 80);
+  };
+  input.onPoint = (at) => {
+    if (mode === 'photo') return photo.panel.fold();
+    if (mode !== 'play') return;
+    if (riding.active) return stepOff();
+    pointAt(at);
+    const { reach } = touching;
+    if (reach?.kind === 'soil' && reach.why) ui.note(`${REFUSALS[reach.why][0].toUpperCase()}${REFUSALS[reach.why].slice(1)}`, 3);
+    touching.press();
+  };
   input.on('stats', () => ui.toggleStats());
   // In deep water the same key takes one below the surface. In there it lets one rise, see player.ts.
   input.on('sit', playing(() => { if (!riding.active && !player.diving.active && !player.slip()) still.toggle(); }));
@@ -263,6 +291,7 @@ const start = async (): Promise<void> => {
   giving.onKeep = () => keepsake.write();
   singing.lent = (up) => giving.follow(up);
   giving.onSay = (text, seconds) => { if (!guide.active) ui.note(text, seconds); };
+  ui.gift.onEnough = () => input.act('give');
   ui.gift.onAgain = () => giving.again();
   ui.gift.onRepeat = () => giving.repeat();
   ui.gift.onClose = () => giving.cancel();
@@ -384,7 +413,7 @@ const start = async (): Promise<void> => {
 
   // The great sky ray. It never asks for anything, so the notes only say what it does.
   let offered = 0, asked = -1e9, up = 0;
-  const touchKey = () => { const [key] = settings.values.keys.touch; return key ? `Press ${keyName(key)} or click` : 'Click'; };
+  const touchKey = () => { const [key] = settings.values.keys.touch; return byHand('Tap', key ? `Press ${keyName(key)} or click` : 'Click'); };
   const stepOff = () => {
     if (riding.state !== 'air') return;
     // A double click is one wish, not two.
@@ -489,7 +518,7 @@ const start = async (): Promise<void> => {
   rim.onLamp = (lamp, i) => { sound.way('lamp', lamp, i); lightRings.begin({ ...lamp, y: CONFIG.rim.level + 0.1 }, new Color(CONFIG.rim.lamps.colour), 3.2, 0.5); };
   rim.onLift = (y) => player.body.stand(y);
   // Lamp flowers. The old ones in the canyon wait for a voice, and the one to carry leans beside the last stone.
-  const lampKey = () => keyOf('lamp') ?? 'A key of your choice in the settings', learned = new Set<string>();
+  const lampKey = () => byHand('The lamp button', keyOf('lamp') ?? 'A key of your choice in the settings'), learned = new Set<string>();
   /** Says something about them once per visit. */
   const teach = (what: string, text: string, seconds = 6, after = 0) => {
     if (learned.has(what) || guide.active) return;
@@ -660,6 +689,7 @@ const start = async (): Promise<void> => {
 
   ui.onHold = (on) => { clock.held = on; };
   ui.onTime = (hour) => clock.set(hour);
+  ui.settings.statistics = { on: () => ui.showsStats, show: (on) => ui.toggleStats(on) };
   ui.settings.onQuality = (name) => changeQuality(name, clock);
   ui.showTime(clock);
   input.on('qualityLow', () => changeQuality('low', clock));
@@ -687,6 +717,7 @@ const start = async (): Promise<void> => {
     arrive = () => { arrive = () => {}; if (s.name === 'rain') weather.toggle(); if (s.name === 'mist') weather.only = 'mist'; };
   }
   if (flags.stats) ui.toggleStats(true);
+  if (fellBack) ui.note('The last visit ended too early, so this one has a lighter picture. You can change it in the settings', 8);
   if (bench) ui.hideWelcome();
   else ui.showWelcome(false);
   if (!bench && flags.tour !== null) {
@@ -725,7 +756,8 @@ const start = async (): Promise<void> => {
       if (input.time) clock.shift(input.time * CONFIG.day.scrubSpeed * dt);
       // Whoever turns the time ahead sees their plants grow.
       hurry = Math.max(0, input.time) * (CONFIG.day.scrubSpeed / 24) * CONFIG.day.minutes * 60 * dt;
-      const want = settings.values.fov - (settings.values.reducedMotion ? 0 : CONFIG.stillness.narrow * still.value);
+      // Upright, the same height would show very little to the left and right.
+      const want = settings.values.fov + CONFIG.fingers.upright * Math.min(1, Math.max(0, 1 - camera.aspect) / 0.5) - (settings.values.reducedMotion ? 0 : CONFIG.stillness.narrow * still.value);
       if (Math.abs(want - fov) > 0.01) {
         camera.fov = fov = want;
         camera.updateProjectionMatrix();
@@ -751,7 +783,10 @@ const start = async (): Promise<void> => {
     hurry = 0;
     camera.getWorldDirection(ahead);
     solid = world.physics.distance(camera.position, ahead, 80, player.body.collider) ?? 80;
-    if (!photo.active && !riding.active) touching.update(dt, camera.position, ahead, solid, input.touch);
+    if (!photo.active && !riding.active) {
+      const { aim } = input, there = aim && along(aim.x, aim.y);
+      touching.update(dt, camera.position, there ?? ahead, there ? world.physics.distance(camera.position, there, 80, player.body.collider) ?? 80 : solid, input.touch);
+    }
     touching.fly(dt);
     const reach = riding.active ? null : touching.reach;
     if (mode !== 'play' || giving.busy || !reach || reach.kind === 'ground') ui.reach(null);
@@ -760,6 +795,11 @@ const start = async (): Promise<void> => {
     else if (reach.kind === 'lamp') ui.reach(!lamps.hand.out ? 'lamp' : reach.lamp.lit ? (alike(reach.lamp.goal, lamps.hand.goal) ? 'lamp' : 'lamp-lit') : 'lamp-dark');
     else if (reach.kind === 'handlamp' && !lamps.hand.ready) ui.reach('lamp');
     else ui.reach('plant' in reach && !touching.carried && planting.owns(reach.plant) ? 'own' : reach.kind);
+    if (hands.touch) controls.update({
+      mode: guide.active || (mode !== 'play' && mode !== 'photo') ? 'away' : mode, water: player.diving.active ? 'under' : player.diving.offers ? 'deep' : 'none', sitting: still.sitting, lamp: lamps.hand.own, lampOut: lamps.hand.out,
+      own: Boolean(reach && 'plant' in reach && !touching.carried && planting.owns(reach.plant)) && !giving.busy, held: clock.held, raining: weather.rain > 0.25,
+    });
+    stayAwake(mode !== 'menu' || guide.active);
     post.update((photo.active && photo.focus) || Math.min(solid, world.wildlife.distance(camera.position, ahead), world.deep.distance(camera.position, ahead)), real);
     sound.update({ eye: camera.position, ahead, feet: player.body.position, still: still.value, speed: photo.active ? 0 : player.speed, wade: player.wade, brisk: input.brisk, flight: riding.active && !photo.active ? great.speed : 0 }, real);
     world.reflect();
@@ -768,6 +808,7 @@ const start = async (): Promise<void> => {
     stats.end();
 
     if (bench) return bench.frame(now);
+    if (settled < 12 && (settled += real) >= 12) trying(false);
     thrift.drawn(renderer.info.render.drawCalls);
     thrift.update(real, () => world.triangles(camera));
     keepsake.update(real);

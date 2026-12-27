@@ -1,9 +1,14 @@
 import { CONFIG } from '../config.ts';
 import { quality } from '../core/quality.ts';
+import { handheld } from '../core/device.ts';
+import { hands } from '../core/hands.ts';
 import { keyName, settings } from '../core/settings.ts';
 import { el, slider, toggle } from '../ui/dom.ts';
 
 const P = CONFIG.photo;
+const SAVE = () => (hands.touch ? 'Save' : 'Save PNG');
+/** Long edge of a large picture. A phone has no room for the largest. */
+export const edge = handheld ? P.handEdge : P.longEdge;
 interface Hooks { zoom(v: number): void; tilt(v: number): void; light(v: number): void; blur(v: number): void; focus(v: number | null): void; time(v: number): void; large(v: boolean): void; save(): void; keep(): void; close(): void }
 
 const clock = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
@@ -41,17 +46,24 @@ export class PhotoPanel {
       const box = toggle('Focus on the middle', true, (on) => { auto = on; h.focus(on ? null : distance); focus.set(Math.log(distance)); });
       rows.push(focus.row, box, slider({ label: 'Blur', min: 0, max: 4, step: 0.05, value: 1, show: (v) => v.toFixed(1), onInput: h.blur }).row);
     }
-    rows.push(slider({ label: 'Time of day', min: 0, max: 23.95, step: 0.05, value: o.hour, show: clock, onInput: h.time }).row, toggle(`Large picture (${P.longEdge} pixels wide)`, o.large, h.large));
+    rows.push(slider({ label: 'Time of day', min: 0, max: 23.95, step: 0.05, value: o.hour, show: clock, onInput: h.time }).row, toggle(`Large picture (${edge} pixels)`, o.large, h.large));
     const save = el('button', 'quiet'), back = el('button', 'quiet back'), actions = el('div', 'actions'), help = el('p');
     save.type = back.type = 'button';
-    save.textContent = 'Save PNG';
+    save.textContent = SAVE();
     back.textContent = 'Back';
     save.addEventListener('click', h.save);
     back.addEventListener('click', h.close);
     actions.append(this.keep, save, back);
+    // On a small screen the picture comes first, and what can be set waits behind a button.
+    const more = el('button', 'quiet more');
+    more.type = 'button';
+    const open = (on: boolean) => { this.element.classList.toggle('open', on); more.textContent = on ? 'Less' : 'Adjust'; more.setAttribute('aria-expanded', String(on)); };
+    more.addEventListener('click', () => open(!this.element.classList.contains('open')));
+    open(false);
+    if (hands.touch) back.before(more);
     this.about('', 'Keep in journal', false);
     const [key] = settings.values.keys.journal;
-    help.textContent = `Drag to look, scroll to zoom. Walking keys move the camera, Q and E lower and raise it. ${key ? `${keyName(key)} keeps the picture in the journal, ` : ''}Enter saves it as a file, H hides this panel.`;
+    help.textContent = hands.touch ? 'Drag to look, two fingers zoom, the left thumb moves the camera. A tap hides the buttons.' : `Drag to look, scroll to zoom. Walking keys move the camera, Q and E lower and raise it. ${key ? `${keyName(key)} keeps the picture in the journal, ` : ''}Enter saves it as a file, H hides this panel.`;
     this.button = save;
     this.element.replaceChildren(title, ...rows, this.found, actions, help);
     this.element.classList.remove('folded');
@@ -83,6 +95,6 @@ export class PhotoPanel {
   busy(on: boolean): void {
     if (!this.button) return;
     this.button.disabled = on;
-    this.button.textContent = on ? 'Saving' : 'Save PNG';
+    this.button.textContent = on ? 'Saving' : SAVE();
   }
 }

@@ -1,5 +1,6 @@
 // The card for a gift: asks for a tune, draws it while it is hummed, and shows the link once it is ready. The same lines tell
 // someone who has followed a link what has become of it.
+import { hands } from '../core/hands.ts';
 import { keyName, settings, type Action } from '../core/settings.ts';
 import type { Parcel } from '../gift/giving.ts';
 import type { Arrival } from '../gift/gifts.ts';
@@ -38,6 +39,9 @@ export class GiftCard {
   private readonly repeat = el('button', 'quiet');
   private readonly small = el('p', 'small');
   private copied = 0;
+  /** With fingers there is no key for it: the plant shall keep the tune that it knows, or has just heard. */
+  onEnough: () => void = () => {};
+  private readonly enough = el('button', 'quiet enough');
 
   constructor() {
     this.element.hidden = true;
@@ -60,7 +64,8 @@ export class GiftCard {
     row.append(this.copy, this.share);
     more.append(this.repeat, again, done);
     this.parcel.append(this.link, row, more, this.small);
-    this.element.append(this.title, this.said, this.score, this.keys, this.parcel);
+    press(this.enough, '', () => this.onEnough());
+    this.element.append(this.title, this.said, this.score, this.keys, this.enough, this.parcel);
   }
 
   /** The address that is shown now. */
@@ -78,7 +83,9 @@ export class GiftCard {
       : stage === 'hears' ? 'It listens. Take your time between the notes, and stop when your tune is over.'
         : stage === 'repeats' ? 'This is how it remembers.'
           : melody.length ? 'Send this link to a friend. The seed will wait for them in their own forest, and what grows from it sings your tune at night.' : 'Send this link to a friend. The seed will wait for them in their own forest.';
-    this.keys.replaceChildren(...(stage === 'asks' ? [settings.values.keys.hum.length ? [first('hum'), 'or right click: hold to hum'] : ['Right click', 'hold to hum'], [first('give'), knew ? 'keep the tune that it knows' : 'give it without a tune']] : stage === 'hears' ? [[first('give'), 'that was all of it']] : [])
+    this.enough.hidden = !hands.touch || (stage !== 'asks' && stage !== 'hears');
+    this.enough.textContent = stage === 'hears' ? 'That was all of it' : knew ? 'Keep the tune that it knows' : 'Give it without a tune';
+    this.keys.replaceChildren(...(hands.touch ? (stage === 'asks' ? [['Hum', 'hold the button to hum']] : []) : stage === 'asks' ? [settings.values.keys.hum.length ? [first('hum'), 'or right click: hold to hum'] : ['Right click', 'hold to hum'], [first('give'), knew ? 'keep the tune that it knows' : 'give it without a tune']] : stage === 'hears' ? [[first('give'), 'that was all of it']] : [])
       .map(([key, what]) => { const s = el('span'), k = el('kbd'); k.textContent = key; s.append(k, what); return s; }));
     this.parcel.hidden = !ready;
     if (!ready) return;

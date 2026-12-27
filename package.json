@@ -1,7 +1,7 @@
 {
   "name": "vilaluna",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -30,6 +30,7 @@
     "test:carvings": "node tools/test-carvings.ts",
     "test:rim": "node tools/test-rim.ts",
     "test:lamps": "node tools/test-lamps.ts",
+    "test:handheld": "node tools/test-handheld.ts",
     "test:daily": "node tools/run-parallel.ts tools/test-daily.ts 9",
     "test:young": "node tools/run-parallel.ts tools/test-young.ts 8",
     "test:finds": "node tools/run-parallel.ts tools/test-finds.ts 8",

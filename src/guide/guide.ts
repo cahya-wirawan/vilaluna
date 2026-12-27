@@ -9,7 +9,9 @@ import type { Gifts } from '../gift/gifts.ts';
 import type { Giving } from '../gift/giving.ts';
 import type { Journal } from '../journal/journal.ts';
 import type { PhotoMode } from '../photo/photoMode.ts';
+import { hands } from '../core/hands.ts';
 import type { Input, Pilot } from '../player/input.ts';
+import { TOUCH_WORDS } from './touchWords.ts';
 import type { Player } from '../player/player.ts';
 import type { Riding } from '../player/riding.ts';
 import type { Singing } from '../player/singing.ts';
@@ -317,8 +319,9 @@ export class Guide implements Pilot {
   }
 
   /** Says something once the last sentence has been read. `caps`: the keys that it is about. */
-  *say(text: string, ...caps: Cap[]): Act {
+  *say(words: string, ...caps: Cap[]): Act {
     yield* this.silence();
+    const text = hands.touch ? TOUCH_WORDS[words] ?? words : words;
     this.game.ui.guide.say(text, caps);
     this.read = this.clock + 1.1 + text.split(' ').length * G.word;
   }

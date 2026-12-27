@@ -12,6 +12,8 @@ export interface Settings {
   mouse: number;
   gamepad: number;
   invertY: boolean;
+  /** On a touch screen: walk with the right thumb, and find the buttons on the left. */
+  mirrored: boolean;
   fov: number;
   reducedMotion: boolean;
   headBob: boolean;
@@ -22,7 +24,7 @@ export interface Settings {
 
 const defaults = (): Settings => ({
   volume: { ...CONFIG.audio.volume },
-  speed: CONFIG.input.speedScale, mouse: CONFIG.input.mouseSensitivity, gamepad: CONFIG.input.gamepadSensitivity, invertY: false, fov: CONFIG.camera.fov,
+  speed: CONFIG.input.speedScale, mouse: CONFIG.input.mouseSensitivity, gamepad: CONFIG.input.gamepadSensitivity, invertY: false, mirrored: false, fov: CONFIG.camera.fov,
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, headBob: false,
   dynamicResolution: CONFIG.dynamicResolution.enabled, weather: 'natural',
   keys: structuredClone(CONFIG.input.keys) as Record<Action, string[]>,
@@ -39,6 +41,7 @@ const merge = (saved: Partial<Settings>): Settings => {
   s.gamepad = between(saved.gamepad, 0.2, 3, s.gamepad);
   s.fov = between(saved.fov, 50, 85, s.fov);
   s.invertY = flag(saved.invertY, s.invertY);
+  s.mirrored = flag(saved.mirrored, s.mirrored);
   s.reducedMotion = flag(saved.reducedMotion, s.reducedMotion);
   s.headBob = flag(saved.headBob, s.headBob);
   s.dynamicResolution = flag(saved.dynamicResolution, s.dynamicResolution);

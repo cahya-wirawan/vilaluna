@@ -1,0 +1,30 @@
+export const params = new URLSearchParams(globalThis.location?.search ?? '');
+
+const number = (name: string): number | undefined => {
+  const v = parseFloat(params.get(name) ?? '');
+  return Number.isFinite(v) ? v : undefined;
+};
+
+/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one)  ?weather=mist|wind|storm (always that, while the hour allows it)  ?stone=arrival|mist|rain|tree|song|deep|farewell (begins at that carved stone, just before it shows its picture)  ?lamp (one has a lamp from the start)  ?touch (as on a phone, with the mouse as a finger) */
+export const flags = {
+  webgl: params.has('webgl'),
+  bench: params.has('bench'),
+  stats: params.has('stats'),
+  time: number('time'),
+  hold: params.has('hold'),
+  rain: params.has('rain'),
+  fresh: params.has('fresh'),
+  /** The guided walk begins by itself, at the chapter of this name if there is one. */
+  tour: params.get('tour'),
+  /** Every day, or every night, is this rare one. */
+  wonder: params.get('wonder'),
+  /** Every day, or every night, brings this: mist, wind or storm. */
+  weather: params.get('weather'),
+  /** The game begins in front of this carved stone. */
+  stone: params.get('stone'),
+  /** The player has a lamp of their own from the start. */
+  lamp: params.has('lamp'),
+  /** As on a phone or a tablet, with the mouse as a finger. */
+  touch: params.has('touch'),
+  tag: params.get('tag') ?? '',
+};

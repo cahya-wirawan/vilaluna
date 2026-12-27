@@ -1,6 +1,7 @@
 // The field journal to look at: a large leaf that opens along its midrib. On its left half are the pages of a chapter, on the
 // right one of them. By day it is a green leaf, after dark the drawings on it make their own light. Most chapters are filled with
 // pictures, one with what the carved stones have shown, and the last one with the song of the forest.
+import { hands } from '../core/hands.ts';
 import { keyOf } from '../core/settings.ts';
 import { el } from '../ui/dom.ts';
 import type { Journal, Kept } from './journal.ts';
@@ -68,7 +69,12 @@ export class Book {
     const leaf = el('div', 'leaf', LEAF), contents = el('div', 'contents'), title = el('h2');
     title.textContent = 'Field journal';
     this.tabs.setAttribute('role', 'tablist');
-    contents.append(title, this.tabs, this.plates);
+    // Where the journal is one long column, the way out has to be at its top as well.
+    const out = el('button', 'quiet out');
+    out.type = 'button';
+    out.textContent = 'Close';
+    out.addEventListener('click', () => this.onClose());
+    contents.append(out, title, this.tabs, this.plates);
     leaf.append(contents, this.page);
     this.element.append(leaf);
     for (const c of CHAPTERS) {
@@ -180,7 +186,7 @@ export class Book {
       if (kept) sheet.append(this.picture(kept));
       name.textContent = this.titled(p) ? p.title : '';
       plate.append(sheet, name);
-      plate.addEventListener('click', () => { this.turn(p); this.page.scrollIntoView({ block: 'nearest' }); });
+      plate.addEventListener('click', () => { this.turn(p); this.page.scrollIntoView({ block: getComputedStyle(this.page.parentElement!).display === 'block' ? 'start' : 'nearest' }); });
       return plate;
     }));
     this.show();
@@ -235,6 +241,7 @@ export class Book {
 
   /** How an empty page gets its picture, with the keys that the player has chosen. */
   private advice(): string {
+    if (hands.touch) return 'Photo stops the time. Once you have it in the picture, choose Keep in journal.';
     const photo = keyOf('photo'), keep = keyOf('journal');
     return `${photo ? `${photo} opens photo mode.` : 'Open photo mode.'} Once you have it in the picture, ${keep ? `${keep} keeps it here` : 'choose Keep in journal'}.`;
   }

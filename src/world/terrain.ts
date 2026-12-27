@@ -31,10 +31,10 @@ export class Terrain {
       mesh.updateMatrixWorld(true);
       mesh.matrixAutoUpdate = false;
       // Shadow-only meshes. The near cascade uses whichever terrain level is on screen.
-      if (part === 'shade') castIn(mesh, [Number(lod)], false);
+      if (part === 'shade') castIn(mesh, quality.plainLand ? (lod === '2' ? [1] : []) : [Number(lod)], false);
       if (part === 'wall') castIn(mesh, [0, 1, 2], false);
-      // Pools mirror the walls too, in a simpler version.
-      if (part === 'middle' && lod === '1') mesh.layers.disableAll();
+      // Pools mirror the walls too, in a simpler version. With the lightest preset, that is the one to be seen.
+      if (part === 'middle' && (lod === '1') !== quality.plainLand) mesh.layers.disableAll();
       if (quality.reflection > 0 && (part === 'far' || (part === 'middle' && lod === '1'))) this.images.push({ mesh, box: new Box3().setFromObject(mesh) });
       if (part === 'terrain' || part === 'block') castIn(mesh, [0], true);
       if (part === 'block') {

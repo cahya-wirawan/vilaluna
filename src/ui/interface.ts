@@ -1,6 +1,7 @@
 import { version } from '../../package.json';
 import { CONFIG } from '../config.ts';
 import type { StatsSample } from '../core/stats.ts';
+import { byHand, hands } from '../core/hands.ts';
 import { keyName, settings, type Action } from '../core/settings.ts';
 import { el } from './dom.ts';
 import { GiftCard } from './giftCard.ts';
@@ -23,6 +24,13 @@ const PROMISES: Record<string, string> = {
   'lamp-dark': 'wake it with your light', 'lamp-lit': 'trade your colour for its colour', handlamp: 'take the lamp flower',
   waterbell: 'let it ring', drifter: 'light it up', whale: 'lay a hand on it',
 };
+
+/** What fingers can do. The buttons on the screen say the rest themselves. */
+const TOUCH: readonly (readonly [string, string])[] = [
+  ['Left thumb', 'walk. Push further to walk faster'], ['Right thumb', 'look around'], ['Tap', 'touch what is there, catch a seed, plant it, throw it'], ['Keep a finger on it', 'some things take a hand that stays: a plant of your own folds back into its seed'],
+  ['Hum', 'hold the button. Look up or down for higher and lower notes'], ['Sit', 'be still. In deep water the same button takes you under, and up again'], ['Sky', 'rain, and the time of day'], ['Photo', 'stops the time. Two fingers zoom, a tap hides the buttons'],
+  ['Gamepad', 'works as well: sticks to walk and look, A hum, X touch, B sit'],
+];
 
 /** The welcome screen with its settings, the statistics, short notes and the fade. */
 export class Interface {
@@ -64,7 +72,8 @@ export class Interface {
     this.notice.setAttribute('role', 'status');
     root.append(this.veil, this.ring, this.stats, this.notice, this.guide.element, this.gift.element, this.welcome, this.settings.element);
     this.settings.onClose = () => this.openSettings(false);
-    settings.watch((s) => { root.classList.toggle('calm', s.reducedMotion); if (this.welcome.querySelector('dl')) this.drawKeys(); });
+    hands.watch((touch) => { root.classList.toggle('fingers', touch); this.reaching = ''; if (this.welcome.querySelector('dl')) this.drawKeys(); });
+    settings.watch((s) => { root.classList.toggle('mirrored', s.mirrored); root.classList.toggle('calm', s.reducedMotion); if (this.welcome.querySelector('dl')) this.drawKeys(); });
   }
 
   progress(share: number): void {
@@ -82,20 +91,29 @@ export class Interface {
     this.welcome.querySelector('h1')?.after(line);
   }
 
-  /** This looks like a phone or a tablet, and the game needs keys and a mouse. Goes on if the visitor wants to try nevertheless. */
+  /** On a phone or a tablet nothing is loaded before somebody says so: it is a lot, and may cost them money. */
   async small(gift: boolean): Promise<void> {
-    const { welcome } = this, before = welcome.innerHTML, copy = el('button'), go = el('button', 'quiet'), row = el('div', 'actions'), say = el('p');
+    const { welcome } = this, before = welcome.innerHTML, go = el('button'), copy = el('button', 'quiet'), row = el('div', 'actions'), say = el('p');
     welcome.innerHTML = '<h1>Vilaluna</h1>';
-    say.textContent = gift ? 'A friend has sent you a seed. To plant it, open this link on a computer with a keyboard and a mouse, or with a gamepad. The seed keeps in the link for as long as you like.' : 'This canyon is made for a computer with a keyboard and a mouse, or with a gamepad.';
-    for (const b of [copy, go]) b.type = 'button';
-    copy.textContent = 'Copy the link';
-    go.textContent = 'Load it anyway (70 MB)';
+    say.textContent = `${gift ? 'A friend has sent you a seed. ' : 'A quiet canyon on a moon far from here. '}It takes about 70 MB to load, so a wireless network is best.${innerHeight > innerWidth ? ' Held sideways, your screen shows the most of it.' : ''}`;
+    for (const b of [go, copy]) b.type = 'button';
+    go.textContent = 'Load the canyon';
+    copy.textContent = 'Copy the link for later';
     copy.addEventListener('click', () => void navigator.clipboard?.writeText(location.href).then(() => { copy.textContent = 'Copied'; }, () => {}));
-    row.append(copy, go);
+    row.append(go, copy);
     welcome.append(say, row);
     await new Promise<void>((done) => go.addEventListener('click', () => done(), { once: true }));
     welcome.innerHTML = before;
     this.arrival(this.news);
+  }
+
+  /** The graphics have gone, and only a fresh start brings them back. */
+  lost(): void {
+    this.settings.close();
+    this.welcome.innerHTML = '<h1>Vilaluna</h1><p>This device has taken the graphics away, perhaps for another app. Everything that you have planted and found is kept.</p><div class="actions"><button type="button" class="enter">Load the canyon again</button></div>';
+    this.welcome.querySelector('.enter')!.addEventListener('click', () => location.reload());
+    this.welcome.classList.remove('loading', 'aside');
+    this.welcome.classList.add('open');
   }
 
   /** The same forest is open in another tab now. This one can only look on. */
@@ -139,11 +157,16 @@ export class Interface {
   /** What each key does, with the keys the player has chosen. */
   private drawKeys(): void {
     const keys = (a: Action) => settings.values.keys[a].map(keyName).join(' or ') || 'no key', first = (a: Action) => (settings.values.keys[a][0] ? keyName(settings.values.keys[a][0]) : '?');
+    if (hands.touch) return this.list(TOUCH);
     const rows: [string, string][] = [
       [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still. In deep water: slip under, and rise again'], ['Under water', 'swim where you look'], [settings.values.keys.hum.length ? `${keys('hum')} or right click` : 'Right click', 'hold to hum. Look up or down for higher and lower notes'], [settings.values.keys.touch.length ? `${keys('touch')} or left click` : 'Left click', 'touch what is close, catch, plant or throw a seed, climb on, get off'], [keys('photo'), 'photo mode'], [keys('journal'), 'field journal, and in photo mode: keep the picture there'],
       [keys('lamp'), 'a lamp flower of your own, once you have found one'], [keys('give'), 'beside a plant of your own: give a seed of it to a friend'], [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],
       ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, View for the journal, right shoulder for the lamp flower, direction pad for time, and down for a gift'],
     ];
+    this.list(rows);
+  }
+
+  private list(rows: readonly (readonly [string, string])[]): void {
     this.welcome.querySelector('dl')!.replaceChildren(...rows.map(([key, what]) => { const row = el('div'), dt = el('dt'), dd = el('dd'); dt.textContent = key; dd.textContent = what; row.append(dt, dd); return row; }));
   }
 
@@ -221,8 +244,8 @@ export class Interface {
   /** The key, and for special things also what they do, until they have been touched once. */
   private lesson(kind: string): string {
     const what = this.known.has(kind) && kind !== 'ride' ? undefined : PROMISES[kind], [key] = settings.values.keys.touch, [give] = settings.values.keys.give;
-    const line = [what || this.lessons > 0 ? (key ? `${keyName(key)} or click` : 'Click') : '', what ?? ''].filter(Boolean).join('  ');
-    return kind === 'own' && give && !this.known.has('give') ? `${line && `${line}\n`}${keyName(give)}  give a seed of it to a friend` : line;
+    const line = [what || this.lessons > 0 ? byHand(kind === 'own' ? 'Keep your finger on it' : 'Tap', key ? `${keyName(key)} or click` : 'Click') : '', kind === 'own' && what ? byHand('to take it back', what) : what ?? ''].filter(Boolean).join(byHand(' ', '  '));
+    return kind === 'own' && (give || hands.touch) && !this.known.has('give') ? `${line && `${line}\n`}${byHand('Give sends a seed of it to a friend', `${give ? keyName(give) : ''}  give a seed of it to a friend`)}` : line;
   }
 
   /** Something was touched. */
@@ -291,6 +314,7 @@ export class Interface {
 
   /** A slider on the screen, by its label. */
   slider(label: string): HTMLInputElement | null {
+    this.root.querySelector<HTMLElement>('.photo:not([hidden], .open) .more')?.click(); // folded away on a small screen
     for (const row of this.root.querySelectorAll('.slider')) if (row.querySelector('span')?.textContent === label && row.getClientRects().length) return row.querySelector('input');
     return null;
   }

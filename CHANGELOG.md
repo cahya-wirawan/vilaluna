@@ -8,6 +8,27 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.7.0 (2026-12-27)
+
+You can now take the canyon with you: Vilaluna runs on phones and tablets.
+
+### New
+
+- Walk with your left thumb and look around with the right one. Tap whatever you want to touch, wherever it is on the screen, and keep your finger on it to keep your hand there
+- Buttons for everything else: hum, sit, dive, the lamp, a gift for a friend, the sky, photo mode, the journal and the menu. You can swap the sides if you'd rather walk with the right thumb
+- In photo mode, two fingers zoom, and **Save** opens the share menu of your phone, if it has one
+- The menu, the journal, the settings, the gift and the guided walk fit small screens, both upright and sideways. The guided walk speaks of fingers instead of keys
+- A fourth level of picture quality, Light. Phones start with it, tablets start with Low
+- On a phone, the canyon only loads when you ask for it, because it takes about 70 MB
+- You can add Vilaluna to your home screen. It then opens without the bars of the browser
+
+### Changed
+
+- When a lower resolution doesn't make the picture run faster, the game now goes back to the sharp one
+- The sound comes back by itself after a call or an alarm has interrupted it
+- If the graphics fail while you're away, the game says so and offers to start again. What you've planted is kept
+- Statistics can be turned on in the settings, without a key
+
 ## 1.6.0 (2026-12-27)
 
 Those who lived here before never built a lamp. They had flowers that glow at night, and some of them are still there.

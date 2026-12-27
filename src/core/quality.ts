@@ -1,37 +1,10 @@
 import { CONFIG, type QualityName, type QualityPreset } from '../config.ts';
+import { handheld, phone } from './device.ts';
+import { params } from './flags.ts';
 import { storageKey } from './storage.ts';
 
 const KEY = storageKey('quality');
-const isName = (v: string | null): v is QualityName => v === 'low' || v === 'medium' || v === 'high';
-
-const params = new URLSearchParams(globalThis.location?.search ?? '');
-
-const number = (name: string): number | undefined => {
-  const v = parseFloat(params.get(name) ?? '');
-  return Number.isFinite(v) ? v : undefined;
-};
-
-/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one)  ?weather=mist|wind|storm (always that, while the hour allows it)  ?stone=arrival|mist|rain|tree|song|deep|farewell (begins at that carved stone, just before it shows its picture)  ?lamp (one has a lamp from the start) */
-export const flags = {
-  webgl: params.has('webgl'),
-  bench: params.has('bench'),
-  stats: params.has('stats'),
-  time: number('time'),
-  hold: params.has('hold'),
-  rain: params.has('rain'),
-  fresh: params.has('fresh'),
-  /** The guided walk begins by itself, at the chapter of this name if there is one. */
-  tour: params.get('tour'),
-  /** Every day, or every night, is this rare one. */
-  wonder: params.get('wonder'),
-  /** Every day, or every night, brings this: mist, wind or storm. */
-  weather: params.get('weather'),
-  /** The game begins in front of this carved stone. */
-  stone: params.get('stone'),
-  /** The player has a lamp of their own from the start. */
-  lamp: params.has('lamp'),
-  tag: params.get('tag') ?? '',
-};
+const isName = (v: string | null): v is QualityName => v === 'light' || v === 'low' || v === 'medium' || v === 'high';
 
 const stored = (): string | null => {
   try { return localStorage.getItem(KEY); } catch { return null; }
@@ -39,7 +12,27 @@ const stored = (): string | null => {
 
 const fromUrl = params.get('quality');
 const saved = stored();
-export const qualityName: QualityName = isName(fromUrl) ? fromUrl : isName(saved) ? saved : CONFIG.quality.default;
+/** What suits this device, for someone who has not chosen yet. */
+export const suited: QualityName = phone ? 'light' : handheld ? 'low' : CONFIG.quality.default;
+
+/**
+ * A phone that runs out of memory closes the page without a word. So a note is left before the canyon is built, and taken
+ * away once it has run for a while. If it is still there the next time, the lightest level has a better chance.
+ */
+const TRYING = storageKey('trying');
+const note = (text: string | null): string | null => {
+  try {
+    const was = localStorage.getItem(TRYING);
+    if (text === null) localStorage.removeItem(TRYING); else localStorage.setItem(TRYING, text);
+    return was;
+  } catch { return null; }
+};
+const wanted: QualityName = isName(fromUrl) ? fromUrl : isName(saved) ? saved : suited;
+/** The last visit ended before it had begun, with a level that is heavier than the lightest one. */
+export const fellBack = handheld && wanted !== 'light' && note(null) !== null;
+export const trying = (on: boolean): void => { if (handheld) note(on ? qualityName : null); };
+if (handheld) addEventListener('pagehide', () => trying(false)); // someone who leaves in time has not been thrown out
+export const qualityName: QualityName = fellBack ? 'light' : wanted;
 export const quality: QualityPreset = CONFIG.quality.presets[qualityName];
 
 /** MSAA and shadow layout are fixed when the renderer starts, so a new preset restarts the page. The time of day comes along. */

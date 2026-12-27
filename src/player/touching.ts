@@ -100,6 +100,26 @@ export class Touching {
     this.reach = this.find(eye, ahead, solid);
   }
 
+  /**
+   * A finger points somewhere, away from the middle of the view. `ways`: directions to try, the best one first. Only the ground
+   * is there, or nothing? Then it means what the ring is on, if there is one. A seed goes where the finger points.
+   */
+  point(eye: Place, ways: readonly Place[], reach: (ahead: Place) => number): void {
+    const ring = this.reach, poor = (r: Reach | null) => !r || r.kind === 'ground' || (r.kind === 'soil' && r.why !== null);
+    let best: Reach | null = null, view = { eye, ahead: ways[0], solid: reach(ways[0]) };
+    for (const ahead of ways) {
+      const solid = ahead === ways[0] ? view.solid : reach(ahead), found = this.find(eye, ahead, solid);
+      if (!best) best = found;
+      if (poor(found)) continue;
+      best = found;
+      view = { eye, ahead, solid };
+      break;
+    }
+    this.view = view;
+    this.reach = poor(best) && !this.carried && ring && !poor(ring) ? ring : best;
+    this.wait = 0.08;
+  }
+
   /** What a hand would reach on a look along `ahead`. `solid`: distance to the first solid thing there. */
   find(eye: Place, ahead: Place, solid: number): Reach | null {
     const { world } = this, on = (d: number): Place => ({ x: eye.x + ahead.x * d, y: eye.y + ahead.y * d, z: eye.z + ahead.z * d }), R = T.reach;

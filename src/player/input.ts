@@ -1,5 +1,8 @@
 import { CONFIG } from '../config.ts';
+import { flags } from '../core/flags.ts';
+import { hands } from '../core/hands.ts';
 import { settings, type Action } from '../core/settings.ts';
+import { Fingers, type Spot } from './fingers.ts';
 
 /** Standard gamepad buttons for actions that happen once per press. */
 const PAD_BUTTONS: [Action, number][] = [['hold', 12], ['sit', 1], ['photo', 3], ['touch', 2], ['journal', 8], ['give', 13], ['lamp', 5]];
@@ -20,7 +23,10 @@ export interface Pilot {
   pad(what: 'walk' | 'pause' | 'back' | 'next'): void;
 }
 
-/** Keyboard, mouse and gamepad, merged into one state. Key bindings and sensitivity come from the settings. */
+/** Whether this pointer is a finger, or something that behaves like one. */
+const isFinger = (e: PointerEvent): boolean => e.pointerType !== 'mouse' || flags.touch;
+
+/** Keyboard, mouse, gamepad and fingers, merged into one state. Key bindings and sensitivity come from the settings. */
 export class Input {
   /** Look change since the last frame, in radians. */
   yaw = 0;
@@ -35,14 +41,21 @@ export class Input {
   touch = false;
   /** The key for sitting down is held. Under water it lets one rise. */
   sit = false;
-  /** Gamepad triggers: down -1, up 1. Photo mode flies with them. */
+  /** Gamepad triggers, or buttons on the screen: down -1, up 1. Photo mode flies with them. */
   lift = 0;
+  /** Two fingers move apart: more than 1. Photo mode zooms with them. */
+  zoom = 1;
   /** Moves the time of day: -1 back, 1 ahead. */
   time = 0;
   active = false;
   /** Set while the guide walks. */
   pilot: Pilot | null = null;
   onLockChange: (locked: boolean) => void = () => {};
+  /** A finger has touched the screen here, from -1 to 1 across and up. `stays`: it has come to rest there, and goes on touching. */
+  onPoint: (at: Spot, stays: boolean) => void = () => {};
+  readonly fingers = new Fingers();
+  /** What the buttons on the screen say about flying up and down. */
+  private rise = 0;
 
   private readonly canvas: HTMLCanvasElement;
   private readonly down = new Set<string>();
@@ -61,8 +74,10 @@ export class Input {
       for (const [action, codes] of Object.entries(s.keys)) for (const code of codes) this.pressed.set(code, action as Action);
     });
 
+    this.listenToFingers();
     addEventListener('keydown', (e) => {
       const action = this.pressed.get(e.code);
+      if (action) hands.use(flags.touch);
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (this.pilot) { if (!e.repeat && this.pilot.key(e.code, action, e.target)) e.preventDefault(); return; }
       if (!action) return;
@@ -79,7 +94,7 @@ export class Input {
       this.onLockChange(this.locked);
     });
     canvas.addEventListener('pointerdown', (e) => {
-      if (!this.active || this.pilot) return;
+      if (!this.active || this.pilot || isFinger(e)) return;
       if (e.pointerType === 'mouse' && !this.locked) void this.lock();
       this.dragging = true;
     });
@@ -101,7 +116,7 @@ export class Input {
       menu = false;
     });
     addEventListener('pointermove', (e) => {
-      if (!this.active || !(this.locked || this.dragging)) return;
+      if (!this.active || isFinger(e) || !(this.locked || this.dragging)) return;
       if (this.skipMove > 0) { this.skipMove--; return; }
       const k = CONFIG.input.mouseRadians * settings.values.mouse;
       this.yaw -= e.movementX * k;
@@ -109,12 +124,50 @@ export class Input {
     });
   }
 
+  private listenToFingers(): void {
+    const { canvas, fingers } = this, share = ({ x, y }: Spot): Spot => ({ x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 });
+    fingers.onTap = (at) => this.onPoint(share(at), false);
+    fingers.onHand = (at) => this.onPoint(share(at), true);
+    addEventListener('pointerdown', (e) => hands.use(isFinger(e)), true);
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!this.active || this.pilot || !isFinger(e)) return;
+      fingers.size = { width: innerWidth, height: innerHeight };
+      fingers.down(e.pointerId, e.clientX, e.clientY, performance.now() / 1000);
+      // It stays with the canyon, also when it slides over a button.
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* it has left already */ }
+    });
+    addEventListener('pointermove', (e) => { if (isFinger(e)) fingers.move(e.pointerId, e.clientX, e.clientY); });
+    addEventListener('pointerup', (e) => { if (isFinger(e)) fingers.up(e.pointerId); });
+    addEventListener('pointercancel', (e) => fingers.lost(e.pointerId));
+    // Otherwise Safari goes back a page when a thumb comes in from the edge, or enlarges the page after two quick taps.
+    canvas.addEventListener('touchstart', (e) => { if (this.active && e.cancelable) e.preventDefault(); }, { passive: false });
+    addEventListener('gesturestart', (e) => e.preventDefault());
+  }
+
+  /** A button on the screen goes down, or up again. It does what the key of the same name does. */
+  press(action: Action, on: boolean): void {
+    if (!on) return void this.clicked.delete(action);
+    if (this.pilot) return;
+    this.listeners.get(action)?.();
+    this.clicked.add(action);
+  }
+
+  /** Buttons on the screen: up 1, down -1, or 0. */
+  fly(rise: number): void { this.rise = rise; }
+
+  /** Where a finger rests, from -1 to 1 across and up, or null. */
+  get aim(): Spot | null {
+    const { hand } = this.fingers;
+    return hand && { x: (hand.x / innerWidth) * 2 - 1, y: 1 - (hand.y / innerHeight) * 2 };
+  }
+
   get locked(): boolean {
     return document.pointerLockElement === this.canvas;
   }
 
-  /** False when the browser refuses. Dragging with the mouse still turns the view then. */
+  /** False when the browser refuses. Dragging with the mouse still turns the view then. Fingers need no such thing. */
   async lock(): Promise<boolean> {
+    if (hands.touch) return false;
     try {
       await this.canvas.requestPointerLock();
       return true;
@@ -140,6 +193,8 @@ export class Input {
   private release(): void {
     this.down.clear();
     this.clicked.clear();
+    this.fingers.clear();
+    this.rise = 0;
   }
 
   poll(dt: number): void {
@@ -151,7 +206,7 @@ export class Input {
     this.hum = this.held('hum');
     this.touch = this.held('touch');
     this.sit = this.held('sit');
-    this.lift = 0;
+    this.lift = this.rise;
     this.time = Number(this.held('timeAhead')) - Number(this.held('timeBack'));
 
     const pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard');
@@ -172,7 +227,8 @@ export class Input {
       this.hum ||= pad.buttons[0]?.pressed ?? false;
       this.touch ||= pad.buttons[2]?.pressed ?? false;
       this.sit ||= pad.buttons[1]?.pressed ?? false;
-      this.lift = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0);
+      this.lift += (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0);
+      if (hands.touch && (mx || my || lx || ly || pad.buttons.some((b) => b.pressed))) hands.use(false);
       // Direction pad: up holds the time, left and right move it.
       this.time += Number(pad.buttons[15]?.pressed ?? false) - Number(pad.buttons[14]?.pressed ?? false);
       for (const [action, button] of PAD_BUTTONS) {
@@ -181,9 +237,25 @@ export class Input {
         this.padWas.set(action, on);
       }
     }
+    this.feel();
     const l = Math.hypot(this.x, this.y);
     if (l > 1) { this.x /= l; this.y /= l; }
-    if (!this.active) { this.x = this.y = this.yaw = this.pitch = this.time = this.lift = 0; this.hum = this.touch = this.sit = false; }
+    if (!this.active) { this.fingers.clear(); this.x = this.y = this.yaw = this.pitch = this.time = this.lift = 0; this.hum = this.touch = this.sit = false; }
+  }
+
+  /** Adds what the fingers do. */
+  private feel(): void {
+    const { fingers } = this, k = (CONFIG.fingers.turn / Math.max(1, Math.min(innerWidth, innerHeight, CONFIG.fingers.wide))) * settings.values.mouse;
+    fingers.mirrored = settings.values.mirrored;
+    fingers.update(performance.now() / 1000);
+    this.yaw -= fingers.drag.x * k;
+    this.pitch -= fingers.drag.y * k * (settings.values.invertY ? -1 : 1);
+    this.zoom = fingers.pinch;
+    this.touch ||= fingers.hand !== null;
+    if (!fingers.stick) return;
+    this.x += fingers.stick.x;
+    this.y += fingers.stick.y;
+    this.brisk ||= fingers.stick.brisk;
   }
 
   /** Takes over what the guide wishes. The visitor's own gamepad can still end or steer the walk. */
@@ -202,5 +274,6 @@ export class Input {
 
   endFrame(): void {
     this.yaw = this.pitch = 0;
+    this.fingers.endFrame();
   }
 }

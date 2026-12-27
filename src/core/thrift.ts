@@ -1,6 +1,6 @@
 import type { Camera, Frustum, InstancedBufferGeometry, Mesh, Object3D } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
-import { qualityName } from './quality.ts';
+import { quality, qualityName } from './quality.ts';
 
 const T = CONFIG.thrift;
 
@@ -41,7 +41,7 @@ class Thrift {
   /** `count`: how many triangles are in view now. Asked a few times per second. */
   update(dt: number, count: () => number): void {
     if (qualityName === 'high' || (this.wait += dt) < T.every) return;
-    const share = count() / T.triangles, passed = Math.min(1, this.wait);
+    const share = count() / quality.triangles, passed = Math.min(1, this.wait);
     this.wait = 0;
     // Shadow maps take turns, so look at the most in a while. Stay lean for some time, or plants would come and go in the mirror.
     if (this.calls > T.calls) { this.lean = true; this.rest = 0; } else if (this.lean && (this.rest += passed) > 6 && this.calls < T.calls - T.spare) this.lean = false;

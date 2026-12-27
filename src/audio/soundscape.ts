@@ -57,11 +57,19 @@ export class Soundscape {
 
   /** Must run inside a click, or the browser keeps it silent. */
   start(): void {
-    if (this.ctx) { void this.ctx.resume(); return; }
+    if (this.ctx) { this.wake(); return; }
     this.ctx = new AudioContext({ latencyHint: 'playback' });
     this.build(this.ctx);
-    void this.ctx.resume();
-    document.addEventListener('visibilitychange', () => void (document.hidden ? this.ctx?.suspend() : this.ctx?.resume()));
+    this.wake();
+    document.addEventListener('visibilitychange', () => (document.hidden ? void this.ctx?.suspend().catch(() => {}) : this.wake()));
+    // A phone takes the sound away for a call or an alarm, and may only give it
+    // back when the screen is touched. A finger counts when it is lifted.
+    for (const kind of ['pointerup', 'touchend', 'keydown']) addEventListener(kind, () => this.wake(), { capture: true, passive: true });
+  }
+
+  /** The browser can refuse, and then the next touch asks again. */
+  private wake(): void {
+    if (this.ctx && this.ctx.state !== 'running' && !document.hidden) void this.ctx.resume().catch(() => {});
   }
 
   /** Separate from `start`, so that tests can render the sound faster than time. */

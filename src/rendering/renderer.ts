@@ -1,6 +1,7 @@
 import { ACESFilmicToneMapping, AgXToneMapping, PCFShadowMap, WebGPURenderer } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
-import { flags, quality } from '../core/quality.ts';
+import { flags } from '../core/flags.ts';
+import { quality } from '../core/quality.ts';
 
 /** Neither WebGPU nor WebGL 2 could be started. */
 export class NoGraphics extends Error {}

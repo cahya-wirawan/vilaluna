@@ -1,4 +1,6 @@
 import type { QualityName } from '../config.ts';
+import { handheld } from '../core/device.ts';
+import { hands } from '../core/hands.ts';
 import { qualityName } from '../core/quality.ts';
 import { keyName, settings, type Action } from '../core/settings.ts';
 import type { WeatherMode } from '../world/weather.ts';
@@ -17,6 +19,8 @@ export class SettingsPanel {
   /** What the forest remembers of the player, in words, or null if there is nothing yet. */
   remembers: () => string | null = () => null;
   onForget: () => void = () => {};
+  /** Numbers in the corner. There is no key for them on a touch screen. */
+  statistics: { on: () => boolean; show: (on: boolean) => void } | null = null;
   /** The player has asked once to forget everything. */
   private sure = false;
   /** The action that waits for a key. */
@@ -104,15 +108,17 @@ export class SettingsPanel {
       part('Comfort',
         toggle('Reduced motion', s.reducedMotion, (v) => settings.change((x) => { x.reducedMotion = v; }), 'Calmer wind, and the view never zooms by itself'),
         toggle('Head bob', s.headBob, (v) => settings.change((x) => { x.headBob = v; }), 'A slight sway while you walk'),
-        scale('speed', 'Walking speed', 0.5, 1.5), scale('mouse', 'Mouse sensitivity', 0.2, 3), scale('gamepad', 'Gamepad sensitivity', 0.2, 3),
+        scale('speed', 'Walking speed', 0.5, 1.5), scale('mouse', hands.touch ? 'Looking around' : 'Mouse sensitivity', 0.2, 3), scale('gamepad', 'Gamepad sensitivity', 0.2, 3),
+        ...(hands.touch ? [toggle('Walk with the right thumb', s.mirrored, (v) => settings.change((x) => { x.mirrored = v; }), 'The buttons move to the left')] : []),
         toggle('Invert vertical look', s.invertY, (v) => settings.change((x) => { x.invertY = v; })),
         slider({ label: 'Field of view', min: 50, max: 85, step: 1, value: s.fov, show: (v) => `${v}°`, onInput: (v) => settings.change((x) => { x.fov = v; }) }).row),
       part('Picture and weather',
-        choice('Quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] as const, qualityName, (v) => this.onQuality(v)),
+        choice('Quality', [...(handheld || qualityName === 'light' ? [['light', 'Light']] as const : []), ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] as const, qualityName, (v) => this.onQuality(v)),
         toggle('Dynamic resolution', s.dynamicResolution, (v) => settings.change((x) => { x.dynamicResolution = v; }), 'Draws fewer pixels when frames run late'),
+        ...(hands.touch && this.statistics ? [toggle('Statistics', this.statistics.on(), this.statistics.show, 'Frames per second, and what the picture is made of')] : []),
         choice<WeatherMode>('Weather', [['natural', 'As it comes'], ['dry', 'Always clear'], ['rain', 'Always rain'], ['mist', 'Always misty'], ['wind', 'A warm wind'], ['storm', 'A far storm at night']] as const, s.weather, (v) => settings.change((x) => { x.weather = v; }))),
       forest,
-      part('Keys', keys),
+      ...(hands.touch ? [] : [part('Keys', keys)]),
       reset,
     );
     this.element.scrollTop = scroll;

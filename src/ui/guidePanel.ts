@@ -1,10 +1,15 @@
 // The card of the guided walk: what is being shown, the keys that do it, and how to steer the walk.
+import { hands } from '../core/hands.ts';
 import { keyName, settings, type Action } from '../core/settings.ts';
 import { el } from './dom.ts';
 
 /** A key to show: one of the game's, or something that is not a key. */
 export type Cap = Action | 'mouse' | 'escape';
 const OTHERS: Record<string, string> = { mouse: 'Mouse', escape: 'Esc' };
+/** What the same is called with fingers. What is not here has no button on the screen, or is part of another one. */
+const TOUCH: Partial<Record<Cap, string>> = {
+  mouse: 'Right thumb', escape: 'Menu', forward: 'Left thumb', brisk: 'Push further', touch: 'Tap', hum: 'Hum', sit: 'Sit', photo: 'Photo', journal: 'Journal', lamp: 'Lamp', give: 'Give', rain: 'Rain', hold: 'Hold', timeBack: 'Earlier', timeAhead: 'Later',
+};
 
 export class GuidePanel {
   readonly element = el('aside', 'guide');
@@ -68,7 +73,7 @@ export class GuidePanel {
     this.element.hidden = !on;
     if (!on) return;
     const keys = settings.values.keys, first = (a: Action) => (keys[a][0] ? keyName(keys[a][0]) : '');
-    this.hint.textContent = `Left and Right arrow: chapters. Space: pause. ${[first('forward'), first('left'), first('back'), first('right')].filter(Boolean).join(' ')}: walk on yourself. Esc: end.`;
+    this.hint.textContent = hands.touch ? 'Back and Next change the chapter. The thin line leads to any of them.' : `Left and Right arrow: chapters. Space: pause. ${[first('forward'), first('left'), first('back'), first('right')].filter(Boolean).join(' ')}: walk on yourself. Esc: end.`;
   }
 
   chapter(index: number, title: string): void {
@@ -95,8 +100,9 @@ export class GuidePanel {
     this.keys.clear();
     this.lit.clear();
     for (const cap of caps) {
+      if (hands.touch && !TOUCH[cap]) continue;
       const code = cap in OTHERS ? null : settings.values.keys[cap as Action][0], key = el('kbd');
-      key.textContent = OTHERS[cap] ?? (code ? keyName(code) : 'no key');
+      key.textContent = (hands.touch ? TOUCH[cap] : OTHERS[cap]) ?? (code ? keyName(code) : 'no key');
       this.keys.set(cap, key);
     }
     this.caps.replaceChildren(...this.keys.values());

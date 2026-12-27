@@ -1,6 +1,7 @@
 // Everything around being in the water: bubbles, splashes, and the few words that help someone who does it for the first time.
 import type { Soundscape } from '../audio/soundscape.ts';
 import { CONFIG } from '../config.ts';
+import { byHand } from '../core/hands.ts';
 import { keyName, settings } from '../core/settings.ts';
 import type { World } from '../world/world.ts';
 import type { Player } from './player.ts';
@@ -55,7 +56,7 @@ export class Swimming {
     if (!diving.active) {
       // Somebody stands in deep water and does not know yet what is below.
       this.stands = diving.offers ? this.stands + dt : 0;
-      if (this.stands > S.hint) this.say('deep', `The water is deep here. Press ${this.key('sit')} to slip under`, 6);
+      if (this.stands > S.hint) this.say('deep', byHand('The water is deep here. Dive takes you under', `The water is deep here. Press ${this.key('sit')} to slip under`), 6);
       return;
     }
     this.told.add('deep');

@@ -8,7 +8,7 @@ A quiet walk through an alien forest, in your web browser. You explore a canyon 
 |---|---|---|
 | ![The same clearing at night, with glowing plants](docs/images/night.jpg) | ![Three moss-backed grazers, one of them young](docs/images/grazers.jpg) | ![A bridge of living roots that leads to a floating garden](docs/images/bridge.jpg) |
 
-**[Play Vilaluna in your browser](https://cahya-wirawan.github.io/vilaluna/)**. You need a computer with keyboard and mouse, or a gamepad, and a current version of Chrome, Edge or Safari. The first visit loads about 70 MB.
+**[Play Vilaluna in your browser](https://cahya-wirawan.github.io/vilaluna/)**. It runs on computers, phones and tablets. You need a current version of Chrome, Edge or Safari. The first visit loads about 70 MB, so on a phone a wireless network is best.
 
 ## Run it on your own computer
 
@@ -47,6 +47,25 @@ The sound starts when you enter. Headphones are worth it.
 | `Esc` | Free the mouse and open the menu |
 
 With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, slips under water and rises again, `Y` opens photo mode, `View` opens the journal or keeps a picture in it, left and right on the direction pad change the time, and down gives a seed away. The right shoulder button takes out the lamp flower.
+
+### On a phone or tablet
+
+![A phone held sideways: a ring for the left thumb, and buttons for the right one](docs/images/phone.jpg)
+
+| Fingers | What they do |
+|---|---|
+| Left thumb, on the lower left side | Walk; push further to walk faster. Under water, swim where you look |
+| Drag anywhere else | Look around |
+| Tap something | Touch it, catch a seed, plant or throw it, climb on; tap twice to get off |
+| Keep a finger on something | Keep your hand on it, for example to take back a plant of your own |
+| **Hum** | Hum for as long as you hold it |
+| **Sit** | Sit down and be still. Where the water is deep, it becomes **Dive** |
+| **Sky** | Turn the time back or ahead, hold it, or call the rain |
+| **Photo**, **Journal**, **Menu** | Photo mode, the field journal and the menu. In photo mode, two fingers zoom |
+
+**Lamp** and **Give** appear when you have a use for them. If you'd rather walk with the right thumb, turn that on in the settings. Held sideways, the screen shows the most of the canyon. If you add the page to your home screen, it opens without the bars of the browser. If you hear nothing on an iPhone, check its silent switch.
+
+### Settings
 
 You can change all keys in the settings, along with the volumes, walking speed, mouse and gamepad sensitivity, field of view, reduced motion and weather.
 
@@ -157,7 +176,9 @@ The game uses WebGPU, and WebGL 2 where WebGPU isn't available.
 
 On a Mac with an M2 Pro, in Chrome at 1920 × 1080 and Medium quality, it runs at 60 frames per second in all 22 test views. If it's slow on your computer, press `1` for Low quality. High quality is meant for strong graphics chips.
 
-It was developed in Chrome on macOS. In Safari, only an early state has been tried so far. It has not been tested on Windows or with a physical gamepad yet.
+Phones start with a fourth level, Light, and tablets with Low. Light has a lower resolution, shadows only close by, and about a quarter fewer triangles than Low. You can change the level in the settings.
+
+It was developed in Chrome on macOS. In Safari, only an early state has been tried so far. It has not been tested on Windows or with a physical gamepad yet. Phones and tablets have only been simulated in Chrome so far, with real touch events but on the graphics chip of a Mac.
 
 ## For developers
 
@@ -169,7 +190,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 75 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 27 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 28 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -214,7 +235,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 
 | Option | Effect |
 |---|---|
-| `quality=low`, `medium` or `high` | Picture quality |
+| `quality=light`, `low`, `medium` or `high` | Picture quality |
 | `time=22` | Starts at this hour, from 0 to 24 |
 | `hold` | Keeps the time of day where it is |
 | `rain` | Starts with rain |
@@ -224,6 +245,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `lamp` | You have a lamp flower from the start |
 | `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
 | `fresh` | Ignores your saved forest and journal, and doesn't change them |
+| `touch` | Shows the game as on a phone. The mouse takes the place of a finger |
 | `webgl` | Uses WebGL 2 instead of WebGPU |
 | `stats` | Shows the statistics |
 

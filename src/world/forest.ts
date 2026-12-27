@@ -33,6 +33,7 @@ export class Forest {
     this.group.name = 'forest';
     const leaf = createLeafMaterial(shading), bark = createBarkMaterial(shading), image = createBarkMaterial(shading, false), mirrors = quality.reflection > 0, near = CONFIG.water.reflection.plants, L = CONFIG.forest.lod, k = quality.lodScale;
     const wood = (name: string, lod: number) => ({ geometry: woodGeometry(gltf.scene.getObjectByName(`${name}_wood_lod${lod}`) as Mesh), material: bark });
+    const few = quality.leaves, large = few ** -0.42;
     const leaves = (name: string, level: number, share = 1, grow = 1) => ({ geometry: unfoldLeaves(gltf.scene.getObjectByName(`${name}_leaves`) as Points, level, share, grow), material: leaf });
     const thin = createSkinMaterial(shading), skin = (name: string, lod: number) => ({ geometry: skinGeometry(gltf.scene.getObjectByName(`${name}_skin_lod${lod}`) as Mesh), material: thin });
     const [t0, t1] = L.trees.map((d) => d * k), h0 = L.hero * k, h1 = L.heroFar * k, [p0, p1] = L.plants.map((d) => d * k);
@@ -43,9 +44,9 @@ export class Forest {
       let levels: Level[];
       if (name === 'hero') {
         levels = [
-          { parts: [wood(name, 0), leaves(name, 0)], cascades: [], visible: true, shows: (d, v) => v && d < h0 },
-          { parts: [wood(name, 1), leaves(name, 1)], cascades: [], visible: true, shows: (d, v) => v && d >= h0 && d < h1 },
-          { parts: [wood(name, 2), leaves(name, 2, 0.5, 1.36)], cascades: [], visible: true, shows: (d, v) => v && d >= h1 },
+          { parts: [wood(name, 0), leaves(name, 0, few, large)], cascades: [], visible: true, shows: (d, v) => v && d < h0 },
+          { parts: [wood(name, 1), leaves(name, 1, few, large)], cascades: [], visible: true, shows: (d, v) => v && d >= h0 && d < h1 },
+          { parts: [wood(name, 2), leaves(name, 2, 0.5 * (0.4 + 0.6 * few), 1.36 * (few < 1 ? 1.14 : 1))], cascades: [], visible: true, shows: (d, v) => v && d >= h1 },
           { parts: [wood(name, 2), leaves(name, 2)], cascades: [0], visible: false, shows: (d, _v, _m, c) => c && d < nearShadow },
           { parts: [wood(name, 2), leaves(name, 2, 0.4, 1.52)], cascades: [1, 2], visible: false, shows: (d, _v, _m, c) => c && d < farShadow },
         ];
@@ -69,9 +70,9 @@ export class Forest {
         ];
       } else if (name.startsWith('tree')) {
         levels = [
-          { parts: [wood(name, 0), leaves(name, 0)], cascades: [], visible: true, shows: (d, v) => v && d < t0 },
-          { parts: [wood(name, 1), leaves(name, 1)], cascades: [], visible: true, shows: (d, v) => v && d >= t0 && d < t1 },
-          { parts: [wood(name, 2), leaves(name, 2, 0.42, 1.5)], cascades: [], visible: true, shows: (d, v) => v && d >= t1 },
+          { parts: [wood(name, 0), leaves(name, 0, few, large)], cascades: [], visible: true, shows: (d, v) => v && d < t0 },
+          { parts: [wood(name, 1), leaves(name, 1, few, large)], cascades: [], visible: true, shows: (d, v) => v && d >= t0 && d < t1 },
+          { parts: [wood(name, 2), leaves(name, 2, 0.42 * (0.4 + 0.6 * few), 1.5 * (few < 1 ? 1.14 : 1))], cascades: [], visible: true, shows: (d, v) => v && d >= t1 },
           { parts: [wood(name, 2), leaves(name, 2, 0.7, 1.18)], cascades: [0], visible: false, shows: (d, _v, _m, c) => c && d < nearShadow },
           { parts: [wood(name, 3), leaves(name, 2, 0.25, 1.86)], cascades: [1, 2], visible: false, shows: (d, _v, _m, c) => c && d < farShadow },
         ];

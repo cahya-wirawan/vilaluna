@@ -5,7 +5,7 @@
 // Axes: +Y is up. -Z looks down the canyon, as in the opening view, so +Z is the high back wall,
 // +X is to the right and -X to the left. Units are metres.
 
-export type QualityName = 'low' | 'medium' | 'high';
+export type QualityName = 'light' | 'low' | 'medium' | 'high';
 
 export interface QualityPreset {
   /** Upper limit on rendered pixels. The canvas is scaled to fit, whatever the display density. */
@@ -31,6 +31,12 @@ export interface QualityPreset {
   /** Number of moths, and of raindrops around the camera. */
   moths: number;
   rainDrops: number;
+  /** Visible triangles that plants should not go beyond: from there on they simplify sooner. */
+  triangles: number;
+  /** Land and walls far away take the simple shapes that are otherwise only for mirrors and distant shadows. */
+  plainLand: boolean;
+  /** Share of the leaves on a tree. The fewer, the larger each of them is. */
+  leaves: number;
 }
 
 export const CONFIG = {
@@ -791,6 +797,25 @@ export const CONFIG = {
     lookSpeed: 0.55,
   },
 
+  /** Fingers on the screen of a phone or a tablet. Lengths are in CSS pixels, which are about as large on every device. */
+  fingers: {
+    /** A finger that moves no further than this has not moved. One that rests on something may tremble this many times as far. */
+    slop: 9, tremble: 2.6,
+    /** Seconds after which a finger has come to stay. */
+    stays: 0.3,
+    /**
+     * The stick appears where the thumb comes down: on this share of the width, and below this share of the height.
+     * `brisk`: pushed this many times as far as its edge, it walks faster. Beyond `leash` it follows the thumb.
+     */
+    stick: { wide: 0.45, top: 0.22, radius: 48, dead: 0.14, brisk: 1.5, leash: 1.9 },
+    /** How far the view turns when the shorter side of the screen is crossed, in radians, at sensitivity 1. On a tablet, `wide` pixels are enough. */
+    turn: 1.75, wide: 560,
+    /** A tap is forgiving: if nothing is right below it, it looks around by this many radians. */
+    around: 0.045,
+    /** Upright, the view gets this many degrees higher at most, so that it is not too narrow. */
+    upright: 22,
+  },
+
   input: {
     speedScale: 1,
     mouseSensitivity: 1,
@@ -1002,6 +1027,8 @@ export const CONFIG = {
     reach: 14,
     /** Longer side of a large picture, in pixels. */
     longEdge: 3840,
+    /** The same on a phone or a tablet. */
+    handEdge: 2560,
   },
   /** The field journal: what counts as a picture of something, and how the pictures are kept. */
   journal: {
@@ -1951,15 +1978,17 @@ export const CONFIG = {
   quality: {
     default: 'medium' as QualityName,
     presets: {
-      low: { maxPixels: 1280 * 720, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 80, skipMips: 1, anisotropy: 2, lodScale: 0.7, refraction: false, reflection: 0, occlusionSamples: 5, mistSteps: 7, focusBlur: false, bloomScale: 0.25, moths: 56, rainDrops: 600 },
-      medium: { maxPixels: 1920 * 1080, msaa: true, shadowMapSize: 2048, shadowCascades: 3, shadowDistance: 118, skipMips: 0, anisotropy: 4, lodScale: 0.8, refraction: true, reflection: 0.4, occlusionSamples: 8, mistSteps: 9, focusBlur: true, bloomScale: 0.25, moths: 96, rainDrops: 1400 },
-      high: { maxPixels: 2560 * 1440, msaa: true, shadowMapSize: 3072, shadowCascades: 3, shadowDistance: 190, skipMips: 0, anisotropy: 8, lodScale: 1.5, refraction: true, reflection: 0.55, occlusionSamples: 14, mistSteps: 20, focusBlur: true, bloomScale: 0.5, moths: 160, rainDrops: 2600 },
+      /** For phones: a small screen forgives simpler plants, and a warm phone forgives nothing. */
+      light: { maxPixels: 1100 * 510, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 46, skipMips: 1, anisotropy: 2, lodScale: 0.42, refraction: false, reflection: 0, occlusionSamples: 4, mistSteps: 5, focusBlur: false, bloomScale: 0.25, moths: 36, rainDrops: 360, triangles: 420_000, plainLand: true, leaves: 0.5 },
+      low: { maxPixels: 1280 * 720, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 80, skipMips: 1, anisotropy: 2, lodScale: 0.7, refraction: false, reflection: 0, occlusionSamples: 5, mistSteps: 7, focusBlur: false, bloomScale: 0.25, moths: 56, rainDrops: 600, triangles: 1_500_000, plainLand: false, leaves: 1 },
+      medium: { maxPixels: 1920 * 1080, msaa: true, shadowMapSize: 2048, shadowCascades: 3, shadowDistance: 118, skipMips: 0, anisotropy: 4, lodScale: 0.8, refraction: true, reflection: 0.4, occlusionSamples: 8, mistSteps: 9, focusBlur: true, bloomScale: 0.25, moths: 96, rainDrops: 1400, triangles: 1_500_000, plainLand: false, leaves: 1 },
+      high: { maxPixels: 2560 * 1440, msaa: true, shadowMapSize: 3072, shadowCascades: 3, shadowDistance: 190, skipMips: 0, anisotropy: 8, lodScale: 1.5, refraction: true, reflection: 0.55, occlusionSamples: 14, mistSteps: 20, focusBlur: true, bloomScale: 0.5, moths: 160, rainDrops: 2600, triangles: Infinity, plainLand: false, leaves: 1 },
     } satisfies Record<QualityName, QualityPreset>,
   },
 
-  /** Keeps the triangles of a frame below their limit on Low and Medium: plants simplify a little sooner from `above` this share on, up to `most` times, and recover below the other. Looked at every so many seconds.
+  /** Keeps the visible triangles of a frame below the limit of the preset, shadows and mirror images not counted: plants simplify a little sooner from `above` this share on, up to `most` times, and recover below the other. Looked at every so many seconds.
    * `calls`: with more draw calls than this, planted ones leave out distant shadows and mirror images of their own, until there are `spare` fewer. */
-  thrift: { every: 0.2, triangles: 1_500_000, above: 0.975, below: 0.92, pace: 0.4, back: 0.03, most: 1.6, calls: 284, spare: 14 },
+  thrift: { every: 0.2, above: 0.975, below: 0.92, pace: 0.4, back: 0.03, most: 1.6, calls: 284, spare: 14 },
 
   dynamicResolution: {
     enabled: true,
@@ -1970,6 +1999,9 @@ export const CONFIG = {
     cooldown: 1.5,
     /** After this many smooth seconds, try a sharper picture. The wait doubles each time that fails. */
     retrySeconds: 10,
+    /** The smallest picture has to make frames this many times as fast. If not, pixels are not what holds them up: it goes back, and leaves it at that for so many seconds, longer each time. */
+    helps: 1.1,
+    restSeconds: 60,
   },
 
   hud: { refreshSeconds: 0.5 },

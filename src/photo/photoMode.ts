@@ -3,7 +3,8 @@ import type { Collider } from '@dimforge/rapier3d-compat';
 import { CONFIG } from '../config.ts';
 import type { Input } from '../player/input.ts';
 import type { World } from '../world/world.ts';
-import { PhotoPanel } from './photoPanel.ts';
+import { handheld } from '../core/device.ts';
+import { edge, PhotoPanel } from './photoPanel.ts';
 
 const P = CONFIG.photo, RAD = Math.PI / 180;
 
@@ -121,6 +122,10 @@ export class PhotoMode {
   /** Moves the camera. Takes the place of the player while photo mode is on. */
   update(input: Input, dt: number): void {
     const c = this.camera, slow = this.gentle;
+    if (input.zoom !== 1) {
+      this.fov = Math.min(P.fov[1], Math.max(P.fov[0], this.fov / input.zoom));
+      this.panel.setZoom(this.fov);
+    }
     this.yaw += input.yaw * slow;
     this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + input.pitch * slow));
     const up = Number(this.held.has('KeyE')) - Number(this.held.has('KeyQ')) + input.lift, sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), tilt = Math.sin(this.pitch), flat = Math.cos(this.pitch);
@@ -143,7 +148,7 @@ export class PhotoMode {
   /** Size to draw at, in pixels, while a picture is being taken. */
   get size(): { width: number; height: number } | null {
     if (!this.countdown) return null;
-    const scale = this.large ? Math.max(1, P.longEdge / Math.max(innerWidth, innerHeight)) : Math.min(2, devicePixelRatio || 1);
+    const scale = this.large ? Math.max(1, edge / Math.max(innerWidth, innerHeight)) : Math.min(2, devicePixelRatio || 1);
     return { width: Math.round(innerWidth * scale), height: Math.round(innerHeight * scale) };
   }
 
@@ -156,12 +161,18 @@ export class PhotoMode {
     this.canvas.toBlob((blob) => {
       this.panel.busy(false);
       if (!blob) return this.onSaved('');
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 20000);
-      this.onSaved(`${name} (${width} x ${height})`);
+      const done = () => this.onSaved(`${name} (${width} x ${height})`), download = () => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 20000);
+        done();
+      };
+      // On a phone, the menu for sharing is also the way into the photos. Some browsers find that it comes too late after the tap.
+      const files = [new File([blob], name, { type: 'image/png' })];
+      if (handheld && navigator.canShare?.({ files })) void navigator.share({ files }).then(done, (e: unknown) => { if ((e as Error).name !== 'AbortError') download(); });
+      else download();
     }, 'image/png');
     return true;
   }
