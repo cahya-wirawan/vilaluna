@@ -5,7 +5,7 @@ import { CONFIG } from '../config.ts';
 import { trianglesIn } from '../core/thrift.ts';
 import { Atmosphere } from '../rendering/atmosphere.ts';
 import { createGroundMaterial } from '../rendering/groundMaterial.ts';
-import { LAYERS, loadGroundTextures, type GroundTextures } from '../rendering/groundTextures.ts';
+import { loadGroundTextures, TEXTURE_FILES, type GroundTextures } from '../rendering/groundTextures.ts';
 import { LightWaves } from '../rendering/lightWaves.ts';
 import { createNoiseTexture } from '../rendering/noiseTexture.ts';
 import { Sky } from '../rendering/sky.ts';
@@ -336,7 +336,7 @@ export class World {
   }
 
   static async load(renderer: WebGPURenderer, base: string, hour: number | undefined, onProgress: (share: number) => void): Promise<World> {
-    const total = LAYERS.length * 2 + 18;
+    const total = TEXTURE_FILES + 18;
     let done = 0;
     const tick = () => onProgress(++done / total);
     const counted = async <T>(p: Promise<T>): Promise<T> => { const v = await p; tick(); return v; };

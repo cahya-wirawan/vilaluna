@@ -21,6 +21,7 @@ import { TranslucentMaterial } from './translucent.ts';
 import type { Wind } from './wind.ts';
 import { worldTime as time } from './worldTime.ts';
 import { hill } from './shared.ts';
+import { vegetationTexture } from './vegetationTextures.ts';
 
 type Vec3 = Node<'vec3'>;
 type Vec4 = Node<'vec4'>;
@@ -114,6 +115,7 @@ export const thin = (tint: Vec3, amount: number) => ({ lightDirection, lightColo
 export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): TranslucentMaterial => {
   const m = new TranslucentMaterial({ metalness: 0, side: DoubleSide });
   m.name = 'leaf';
+  const detail = vegetationTexture('fan');
   const vNormal = passed('vec3', 'vLeafNormal'), vSide = passed('vec3', 'vLeafSide'), vFan = passed('vec2', 'vLeafFan'), vLook = passed('vec4', 'vLeafLook');
 
   m.positionNode = Fn(() => {
@@ -156,7 +158,7 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     return anchor.add(across.mul(fan.x.mul(shut)).add(stem.mul(fan.y)).add(tilted.mul(cup)).mul(size));
   })();
 
-  const outNormal = property('vec3', 'leafNormalOut'), outThrough = property('vec3', 'leafThrough'), outNight = property('vec3', 'leafNight'), outRim = property('float', 'leafRim');
+  const outNormal = property('vec3', 'leafNormalOut'), outThrough = property('vec3', 'leafThrough'), outNight = property('vec3', 'leafNight'), outRim = property('float', 'leafRim'), outRough = property('float', 'leafRough');
   m.colorNode = Fn(() => {
     const hue0 = vLook.x, random = vLook.y, fan = vFan;
     const toEye = cameraPosition.sub(positionWorld).toVar(), range = toEye.length().toVar();
@@ -174,7 +176,15 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     const shade = spread.mul(0.55).add(0.62).mul(random.mul(0.35).add(0.82));
     const rib = pleat.mul(fine).mul(0.13).add(1);
     const rim = smoothstep(0.86, 1, spread).mul(0.35);
-    const albedo = mix(base.mul(shade).mul(rib), vec3(0.74, 0.88, 0.5), rim.mul(0.5));
+    const albedo = mix(base.mul(shade).mul(rib), vec3(0.74, 0.88, 0.5), rim.mul(0.5)).toVar();
+    const relief = float(0).toVar();
+    if (detail) {
+      const grain = texture(detail, vec2(fan.x.mul(0.5).add(0.5), fan.y).clamp(0, 1)).toVar();
+      const strength = fine.mul(petal.mul(0.65).oneMinus());
+      albedo.mulAssign(mix(float(1), grain.r.mul(0.85).add(0.57).mul(grain.a.mul(0.22).add(0.8)), strength));
+      relief.assign(grain.b.sub(0.5).mul(strength).mul(0.30));
+      outRough.assign(mix(mix(float(0.52), grain.g, strength), float(0.2), wetness));
+    }
 
     // Glow through the blade: fresher than the surface colour, darker along the ribs.
     outThrough.assign(mix(base, base.mul(colour(F.leaf.through)).mul(2.1), 0.7).mul(spread.mul(0.5).add(0.7)).mul(rib.mul(1.6).sub(0.6)));
@@ -185,12 +195,12 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     // Its own light sits in the ribs and at the rim, and leaves the blade between them dark.
     outRim.assign(spread.pow(3).mul(1.1).add(pleat.mul(0.5).add(0.5).pow(4).mul(fine).mul(spread.oneMinus().max(0).mul(0.9).add(0.25))).add(petal.mul(0.8)).add(0.05));
 
-    const n = vNormal.normalize().add(vSide.mul(cos(angle.mul(46)).mul(fine).mul(0.22))).toVar();
+    const n = vNormal.normalize().add(vSide.mul(cos(angle.mul(46)).mul(fine).mul(0.22).add(relief))).toVar();
     outNormal.assign(n.mul(step(0, dot(n, toEye)).mul(2).sub(1)).normalize());
     return vec4(albedo, 1);
   })();
   m.normalNode = cameraViewMatrix.mul(vec4(outNormal, 0)).xyz.normalize();
-  m.roughnessNode = mix(float(0.52), float(0.2), wetness);
+  m.roughnessNode = detail ? outRough : mix(float(0.52), float(0.2), wetness);
   m.aoNode = vLook.z.mul(vLook.w.mul(0.75).add(0.25));
   // Some leaves of every plant hold a light of their own, a few of them much more than the rest.
   const own = ownLight(atmosphere.stars as unknown as Float, () => {

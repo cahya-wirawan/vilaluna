@@ -208,7 +208,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the development server |
-| `npm run build` | Checks the types and writes the finished game to `dist/` (about 82 MB) |
+| `npm run build` | Checks the types and writes the finished game to `dist/` (about 77 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
 | `npm run test:walk` | Runs one of the 33 test suites; the others are listed in [package.json](package.json) |
@@ -250,7 +250,7 @@ The finished models and textures are in `public/assets`, so you only need this a
 | `npm run bake:deep` | What grows below the ponds, such as weed, bells and shelves | |
 
 `npm run assets:fetch` downloads the original surface textures from Poly Haven, and `npm run assets:encode` packs them for the game.
-`npm run assets:grazer` regenerates the original seamless 2k grazer skin material (no download). It uses the same packed KTX2 format and mobile mip policy as the terrain scans.
+`npm run assets:grazer` makes the skin of the grazers again, without any download.
 
 ### Address options
 

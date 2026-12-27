@@ -18,6 +18,7 @@ import { hill } from './shared.ts';
 import { touchField } from './touchField.ts';
 import { TranslucentMaterial } from './translucent.ts';
 import { worldTime as time } from './worldTime.ts';
+import { vegetationTexture } from './vegetationTextures.ts';
 
 type Vec2 = Node<'vec2'>;
 type Vec3 = Node<'vec3'>;
@@ -63,6 +64,8 @@ const lightOn = ({ atmosphere, waves }: PlantShading, { xz, ground }: Cell, step
 export const createGrassMaterial = (shading: PlantShading, o: Ring & { broad: number }): TranslucentMaterial => {
   const { atmosphere, wind, noise } = shading, m = new TranslucentMaterial({ metalness: 0, side: DoubleSide });
   m.name = 'grass';
+  // Only the nearest ring needs micro-detail; distant blades keep the cheap original shading.
+  const detail = o.broad === 1 ? vegetationTexture('grass') : undefined;
   const vNormal = passed('vec3', 'vGrassNormal'), vAcross = passed('vec3', 'vGrassAcross'), vLook = passed('vec4', 'vGrassLook'), vTint = passed('vec3', 'vGrassTint'), vNight = passed('vec3', 'vGrassNight'), vTip = passed('vec3', 'vGrassTip'), vBlade = passed('vec2', 'vGrassBlade');
 
   m.positionNode = Fn(() => {
@@ -105,9 +108,12 @@ export const createGrassMaterial = (shading: PlantShading, o: Ring & { broad: nu
   const rib = hill(side.div(0.16) as unknown as Float).mul(0.3 * near).mul(height.oneMinus().mul(0.7).add(0.3)), fold = smoothstep(-0.12, 0.12, side).sub(0.5).mul(0.26 * near).add(1);
   const leafy = mix(vTint, vec3(0.2, 0.4, 0.13).mul(atmosphere.verdure), 0.22).mul(mix(vec3(0.8, 0.98, 1.06), vec3(1.2, 1.06, 0.78), own));
   const blade = leafy.mul(height.mul(0.92).add(0.4)).mul(vLook.z.mul(0.4).add(0.84)).mul(fold).add(leafy.add(vec3(0.05, 0.08, 0.03)).mul(rib)).add(vec3(0.09, 0.13, 0.035).mul(atmosphere.verdure).mul(height.pow(3)));
-  m.colorNode = vec4(mix(blade, colour(F.plume), smoothstep(0.45, 1, vLook.x).mul(vLook.w).mul(0.8)), 1);
-  m.normalNode = cameraViewMatrix.mul(vec4(vNormal.add(vAcross.mul(side).mul(0.5 * near)).normalize(), 0)).xyz.normalize();
-  m.roughnessNode = mix(float(0.7), float(0.35), wetness);
+  const grain = detail ? texture(detail, vec2(side.mul(0.5).add(0.5), height)) : undefined;
+  const surface = grain ? blade.mul(grain.r.mul(0.8).add(0.6)).mul(grain.a.mul(0.25).add(0.77)) : blade;
+  const slope = grain ? side.mul(0.5 * near).add(grain.b.sub(0.5).mul(0.25)) : side.mul(0.5 * near);
+  m.colorNode = vec4(mix(surface, colour(F.plume), smoothstep(0.45, 1, vLook.x).mul(vLook.w).mul(0.8)), 1);
+  m.normalNode = cameraViewMatrix.mul(vec4(vNormal.add(vAcross.mul(slope)).normalize(), 0)).xyz.normalize();
+  m.roughnessNode = mix(grain ? grain.g.mul(0.65).add(0.24) : float(0.7), float(0.35), wetness);
   m.glint = mix(float(G.mossShine * 2.6), float(1), wetness.max(atmosphere.stars)) as unknown as Float;
   m.aoNode = height.mul(0.55).add(0.45).mul(vLook.y.mul(0.36).oneMinus());
   m.emissiveNode = vTint.mul(colour(G.leafLightColour)).mul(vLook.y.mul(height.mul(0.7).add(0.3)).mul(G.leafLight * 0.7).mul(atmosphere.daylight))
@@ -128,6 +134,7 @@ export const createGrassMaterial = (shading: PlantShading, o: Ring & { broad: nu
 export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clover' | 'flower'): TranslucentMaterial => {
   const { atmosphere, wind, noise } = shading, m = new TranslucentMaterial({ metalness: 0, side: DoubleSide }), flower = kind === 'flower';
   m.name = kind;
+  const detail = vegetationTexture('meadow'), vSurface = passed('vec2', 'vMeadowSurface');
   const vNormal = passed('vec3', 'vMeadowNormal'), vTint = passed('vec3', 'vMeadowTint'), vNight = passed('vec3', 'vMeadowNight'), vLook = passed('vec4', 'vMeadowLook');
   const P = flower ? M.flowers : M.clover;
 
@@ -148,6 +155,7 @@ export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clov
       const petal = mix(mix(petals[0], petals[1], smoothstep(0.42, 0.5, tone)), petals[2], smoothstep(0.56, 0.62, tone));
       vTint.assign(mix(greenOf(shading, cell).mul(flower ? 0.9 : 1.5).add(flower ? vec3(0) : vec3(0.03, 0.06, 0.012).mul(atmosphere.verdure)), petal, bit.z));
       vLook.assign(vec4(bit.y, ground.a, bit.z, own));
+      if (detail) vSurface.assign(attr('aSurface', 'vec2'));
       const glow = nightHue(xz.x as unknown as Float, ground.r, shadeOf(xz, own as unknown as Float)).mul(breathe(time as unknown as Float, random.z as unknown as Float)).mul(atmosphere.stars).mul(bit.z).mul(open.mul(2).add(1)).mul(P.glow);
       vNight.assign(lightOn(shading, cell, touch.w as unknown as Float).mul(vTint).mul(CONFIG.waves.ground).mul(1.2).add(glow));
       normalLocal.assign(n);
@@ -160,9 +168,12 @@ export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clov
   // Clover wears a pale band, and is darker where its leaves meet. Flowers have a warm heart.
   const green = vTint.mul(far.mul(0.55).add(0.6)).mul(own.mul(0.3).add(0.85)).add(flower ? vec3(0) : vTint.add(vec3(0.05, 0.07, 0.04)).mul(hill(far.sub(0.52).div(0.12) as unknown as Float).mul(0.5)));
   const bright = mix(colour(M.heart), vTint.mul(far.mul(0.25).add(0.75)), smoothstep(0.2, 0.36, far));
-  m.colorNode = vec4(flower ? mix(green, bright, petal) : green, 1);
+  const grain = detail ? texture(detail, vSurface.clamp(0, 1)) : undefined;
+  const base = flower ? mix(green, bright, petal) : green;
+  const variation = grain ? mix(float(1), grain.r.mul(0.85).add(0.58).mul(grain.a.mul(0.2).add(0.82)), flower ? float(0.45) : float(0.85)) : float(1);
+  m.colorNode = vec4(grain ? base.mul(variation) : base, 1);
   m.normalNode = cameraViewMatrix.mul(vec4(vNormal.normalize(), 0)).xyz.normalize();
-  m.roughnessNode = mix(float(0.65), float(0.35), wetness);
+  m.roughnessNode = mix(grain ? grain.g.mul(0.55).add(0.36) : float(0.65), float(0.35), wetness);
   m.glint = mix(float(G.mossShine * 2.6), float(1), wetness.max(atmosphere.stars)) as unknown as Float;
   m.aoNode = mix(float(0.75), float(1), petal).mul(vLook.y.mul(0.36).oneMinus());
   m.emissiveNode = vTint.mul(colour(G.leafLightColour)).mul(vLook.y.mul(G.leafLight * 0.6).mul(atmosphere.daylight)).add(vNight.mul(far.mul(0.8).add(0.2)));

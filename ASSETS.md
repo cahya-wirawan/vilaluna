@@ -43,7 +43,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 | The night on which every flower opens | `src/rendering/flowering.ts`, `src/world/openNight.ts` |
 | Tiling noise texture | `src/rendering/noiseTexture.ts` |
 | Moss-backed grazers | `src/wildlife/grazerBody.ts`, `tools/grazerShape.ts`, `tools/bake-animals.ts` |
-| Grazer skin (2k tiled albedo, height, normal, roughness and occlusion) | `tools/grazer-texture.mjs`, `tools/encode-grazer-texture.mjs` |
+| Grazer skin (1k tiled albedo, height, normal, roughness and occlusion) | `tools/grazer-texture.mjs`, `tools/encode-grazer-texture.mjs` |
 | The young grazer (the same body, smaller, with a larger head and a gait of its own) | `src/wildlife/youngGrazer.ts`, `src/wildlife/grazerPose.ts` |
 | Seeds to plant, and what grows from them (the plants of the forest, no models of their own) | `src/world/planting.ts`, `src/world/growth.ts` |
 | Six-winged moths | `src/wildlife/moths.ts`, `src/rendering/mothMaterial.ts` |
@@ -65,3 +65,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 |---|---|
 | three.js (incl. Basis Universal transcoder, Apache-2.0, and meshoptimizer decoder, MIT) | MIT |
 | Rapier (`@dimforge/rapier3d-compat`) | Apache-2.0 |
+
+### Botanical micro-surfaces
+
+`src/rendering/vegetationPixels.ts` creates original fan-leaf veins, parallel grass fibres and meadow leaflet/petal micro-surfaces. The shared `DataTexture` maps pack relative reflectance, roughness, transverse relief slope and ambient occlusion into RGBA8 without baked colour or lighting. They use the existing plant coordinates, silhouettes, wind, seasonal colours and glowing/translucent material effects. Light mode allocates none of these maps; low/medium use 128², high uses 256². Three full mip chains occupy about 256 KiB or 1 MiB respectively (excluding driver overhead). The large terrain texture arrays and their mip skipping are untouched. Grass uses detail only in the nearest ring. `?plainvegetation` disables the new maps at any quality for comparison or troubleshooting. Run `npm run test:vegetation-texture` to check the generator, texture sharing, sampling configuration and preset budgets.
