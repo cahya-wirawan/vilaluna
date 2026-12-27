@@ -43,6 +43,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 | The night on which every flower opens | `src/rendering/flowering.ts`, `src/world/openNight.ts` |
 | Tiling noise texture | `src/rendering/noiseTexture.ts` |
 | Moss-backed grazers | `src/wildlife/grazerBody.ts`, `tools/grazerShape.ts`, `tools/bake-animals.ts` |
+| Grazer skin (2k tiled albedo, height, normal, roughness and occlusion) | `tools/grazer-texture.mjs`, `tools/encode-grazer-texture.mjs` |
 | The young grazer (the same body, smaller, with a larger head and a gait of its own) | `src/wildlife/youngGrazer.ts`, `src/wildlife/grazerPose.ts` |
 | Seeds to plant, and what grows from them (the plants of the forest, no models of their own) | `src/world/planting.ts`, `src/world/growth.ts` |
 | Six-winged moths | `src/wildlife/moths.ts`, `src/rendering/mothMaterial.ts` |

@@ -82,7 +82,7 @@ export const createHideMaterial = ({ atmosphere, waves, noise, maps }: AnimalSha
       return vec3(0, b(s.x).y, b(s.x).x).mul(share.x).add(vec3(b(s.y).x, 0, b(s.y).y.negate()).mul(share.y)).add(vec3(b(s.z).x, b(s.z).y, 0).mul(share.z));
     };
 
-    const skinScan = wrap(maps.albedoHeight, 'cliff', A.hideTile), skinBump = wrap(maps.surface, 'cliff', A.hideTile);
+    const skinScan = wrap(maps.albedoHeight, 'grazer_skin', A.hideTile), skinBump = wrap(maps.surface, 'grazer_skin', A.hideTile);
     const grain = blend(skinScan).toVar(), rough = blend(skinBump).toVar();
     const blotch = texture(noise, vec2(p.z.mul(0.42).add(p.x.mul(0.2)), p.y.mul(0.5).add(p.x.mul(0.31)))).toVar(), fine = texture(noise, vec2(p.z.sub(p.x).mul(1.9), p.y.mul(1.9))).toVar();
     // Dusky above, pale below, with soft blotches and a scatter of light freckles.

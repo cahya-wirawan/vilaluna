@@ -50,7 +50,9 @@
     "test:journal": "node tools/test-journal.ts",
     "test:song": "node tools/test-song.ts",
     "test:gift": "node tools/test-gift.ts",
-    "test:guests": "node tools/run-parallel.ts tools/test-guests.ts 5"
+    "test:guests": "node tools/run-parallel.ts tools/test-guests.ts 5",
+    "assets:grazer": "node tools/encode-grazer-texture.mjs",
+    "test:grazer-texture": "node tools/test-grazer-texture.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

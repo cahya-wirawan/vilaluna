@@ -156,7 +156,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       const above: Projection = { uv: p.xz, dx: stepX.xz, dy: stepY.xz };
       const turn = (v: Vec2) => vec2(v.x.mul(0.8).sub(v.y.mul(0.6)), v.x.mul(0.6).add(v.y.mul(0.8)));
       const turned: Projection = { uv: turn(above.uv), dx: turn(above.dx), dy: turn(above.dy) };
-      const colourOf = (l: Layer, a: Node<'vec4'>) => {
+      const colourOf = (l: keyof typeof G.scale, a: Node<'vec4'>) => {
         const far = albedoOf(l, scaled(turned, 1 / (G.scale[l] * G.farScale))).rgb.toVar(), light = luminance(far).toVar();
         return mix(a.rgb.mul(far.div(light.max(0.02)).mul(light.mul(2).add(0.45)).clamp(0.4, 1.8)), a.rgb, near.mul(0.55).add(0.2));
       };

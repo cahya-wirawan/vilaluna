@@ -5,8 +5,8 @@ import {
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { quality } from '../core/quality.ts';
 
-/** Layer order inside both arrays. Must match tools/textures.config.mjs. */
-export const LAYERS = ['soil', 'moss', 'gravel', 'rock', 'cliff', 'bark'] as const;
+/** Layer order inside both arrays. Downloaded layers first (tools/textures.config.mjs), then original layers. */
+export const LAYERS = ['soil', 'moss', 'gravel', 'rock', 'cliff', 'bark', 'grazer_skin'] as const;
 export type Layer = (typeof LAYERS)[number];
 
 export interface GroundTextures {

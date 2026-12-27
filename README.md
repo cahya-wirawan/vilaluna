@@ -8,7 +8,7 @@ A quiet walk through an alien forest, in your web browser. You explore a canyon 
 |---|---|---|
 | ![The same clearing at night, with glowing plants](docs/images/night.jpg) | ![Three moss-backed grazers, one of them young](docs/images/grazers.jpg) | ![A bridge of living roots that leads to a floating garden](docs/images/bridge.jpg) |
 
-**[Play Vilaluna in your browser](https://cahya-wirawan.github.io/vilaluna/)**. It runs on computers, phones and tablets. You need a current version of Chrome, Edge or Safari. The first visit loads about 70 MB, so on a phone a wireless network is best.
+**[Play Vilaluna in your browser](https://cahya-wirawan.github.io/vilaluna/)**. It runs on computers, phones and tablets. You need a current version of Chrome, Edge or Safari. The first visit loads about 80 MB, so on a phone a wireless network is best.
 
 ## Run it on your own computer
 
@@ -208,10 +208,10 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the development server |
-| `npm run build` | Checks the types and writes the finished game to `dist/` (about 75 MB) |
+| `npm run build` | Checks the types and writes the finished game to `dist/` (about 82 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 32 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 33 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -250,6 +250,7 @@ The finished models and textures are in `public/assets`, so you only need this a
 | `npm run bake:deep` | What grows below the ponds, such as weed, bells and shelves | |
 
 `npm run assets:fetch` downloads the original surface textures from Poly Haven, and `npm run assets:encode` packs them for the game.
+`npm run assets:grazer` regenerates the original seamless 2k grazer skin material (no download). It uses the same packed KTX2 format and mobile mip policy as the terrain scans.
 
 ### Address options
 
