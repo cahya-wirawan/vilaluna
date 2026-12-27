@@ -5,16 +5,34 @@ import {
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { quality } from '../core/quality.ts';
 
-/** Layer order inside both arrays. Downloaded layers first (tools/textures.config.mjs), then original layers. */
-export const LAYERS = ['soil', 'moss', 'gravel', 'rock', 'cliff', 'bark', 'grazer_skin'] as const;
+/** Layer order inside both arrays. Must match tools/textures.config.mjs. */
+export const LAYERS = ['soil', 'moss', 'gravel', 'rock', 'cliff', 'bark'] as const;
 export type Layer = (typeof LAYERS)[number];
+/** How many files `loadGroundTextures` fetches: two for each layer, and two for the skin. */
+export const TEXTURE_FILES = (LAYERS.length + 1) * 2;
 
-export interface GroundTextures {
+interface Scan<T> {
   /** RGB albedo, A height. */
-  albedoHeight: CompressedArrayTexture;
+  albedoHeight: T;
   /** RG normal, B roughness, A occlusion. */
-  surface: CompressedArrayTexture;
+  surface: T;
 }
+
+export interface GroundTextures extends Scan<CompressedArrayTexture> {
+  /** The skin of the grazers. It covers less than a metre, so it is smaller than the others and can't be one of their layers. */
+  skin: Scan<CompressedTexture>;
+}
+
+/** The same for all of them: they repeat, and stay sharp at a slant. */
+const dress = <T extends CompressedTexture>(t: T, srgb: boolean): T => {
+  t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.anisotropy = quality.anisotropy;
+  t.needsUpdate = true;
+  return t;
+};
 
 /** Joins same-sized compressed textures into one array. */
 const stack = (list: CompressedTexture[], srgb: boolean): CompressedArrayTexture => {
@@ -28,29 +46,25 @@ const stack = (list: CompressedTexture[], srgb: boolean): CompressedArrayTexture
   });
   const out = new CompressedArrayTexture(levels as never, levels[0].width, levels[0].height, list.length, first.format as CompressedPixelFormat);
   out.type = first.type;
-  out.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
-  out.wrapS = out.wrapT = RepeatWrapping;
-  out.magFilter = LinearFilter;
-  out.minFilter = LinearMipmapLinearFilter;
-  out.anisotropy = quality.anisotropy;
-  out.needsUpdate = true;
   list.forEach((t) => t.dispose());
-  return out;
+  return dress(out, srgb);
 };
 
 export const loadGroundTextures = async (renderer: WebGPURenderer, base: string, onFile: () => void): Promise<GroundTextures> => {
   const loader = new KTX2Loader().detectSupport(renderer as never);
-  const load = async (name: string) => {
+  const load = async (name: string, skip: number = quality.skipMips) => {
     const t = await loader.loadAsync(`${base}assets/textures/${name}.ktx2`);
     onFile();
     // Three quarters of a texture are in its largest level. A phone lets go of it here, before the others arrive.
-    t.mipmaps = t.mipmaps!.slice(quality.skipMips);
+    t.mipmaps = t.mipmaps!.slice(skip);
     return t as CompressedTexture;
   };
-  const [ah, nra] = await Promise.all([
+  const [ah, nra, skinColour, skinSurface] = await Promise.all([
     Promise.all(LAYERS.map((l) => load(`${l}_ah`))),
     Promise.all(LAYERS.map((l) => load(`${l}_nra`))),
+    load('grazer_skin_ah', 0),
+    load('grazer_skin_nra', 0),
   ]);
   loader.dispose();
-  return { albedoHeight: stack(ah, true), surface: stack(nra, false) };
+  return { albedoHeight: stack(ah, true), surface: stack(nra, false), skin: { albedoHeight: dress(skinColour, true), surface: dress(skinSurface, false) } };
 };

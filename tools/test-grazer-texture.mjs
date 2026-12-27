@@ -23,7 +23,7 @@ for (const suffix of ['ah', 'nra']) {
   const data = await readFile(new URL('grazer_skin_' + suffix + '.ktx2', dir));
   const reference = await readFile(new URL('cliff_' + suffix + '.ktx2', dir));
   assert.deepEqual(data.subarray(0, 12), reference.subarray(0, 12), 'KTX2 identifier');
-  for (const offset of [12, 16, 20, 24, 28, 32, 36, 40, 44]) {
+  for (const offset of [12, 16, 28, 32, 36, 44]) {
     assert.equal(data.readUInt32LE(offset), reference.readUInt32LE(offset), 'compatible KTX2 header at ' + offset);
   }
   assert.equal(data.readUInt32LE(20), SIZE);
@@ -35,4 +35,7 @@ for (const suffix of ['ah', 'nra']) {
     assert.ok(length > 0 && start + length <= data.length, 'valid mip payload');
   }
 }
-console.log('pass: periodic and deterministic skin, all channels vary, compatible 2k KTX2 files and mip chains');
+// The first visit has to load all of this, so the skin must stay small.
+const sizes = await Promise.all(['ah', 'nra'].map(async (s) => (await readFile(new URL('grazer_skin_' + s + '.ktx2', dir))).length));
+assert.ok(sizes[0] + sizes[1] < 2e6, 'both files together stay below 2 MB');
+console.log('pass: periodic and deterministic skin, all channels vary, small and compatible KTX2 files, full mip chains');

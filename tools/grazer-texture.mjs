@@ -1,6 +1,7 @@
 // Original, tileable reptilian hide. The shader supplies the animal's colour,
 // freckles, moss, eye and voice effects; this material supplies only fine relief.
-export const SIZE = 2048;
+// 1024 pixels on 85 cm of animal: finer than the ground, and as fine as a screen shows from an arm's length.
+export const SIZE = 1024;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
@@ -54,7 +55,17 @@ export function skinAt(u, v) {
   return { height, albedo, roughness: clamp(0.78 - 0.20 * dome + 0.09 * fine), ao: 0.76 + 0.24 * dome };
 }
 
+/** The skin at twice the size, each four pixels made one: the finest grain is smaller than a pixel and would only be noise. */
 export function makeSkin(size = SIZE) {
+  const large = paint(size * 2), row = size * 8;
+  const halve = (from) => Uint8Array.from({ length: size * size * 4 }, (_, i) => {
+    const at = (i >> 2) % size * 8 + Math.floor((i >> 2) / size) * 2 * row + (i & 3);
+    return (from[at] + from[at + 4] + from[at + row] + from[at + row + 4] + 2) >> 2;
+  });
+  return { ah: halve(large.ah), nra: halve(large.nra) };
+}
+
+function paint(size) {
   const heights = new Float32Array(size * size);
   const ah = new Uint8Array(size * size * 4), nra = new Uint8Array(ah.length);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {

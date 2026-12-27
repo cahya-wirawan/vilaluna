@@ -8,6 +8,12 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.9.2 (2026-12-28)
+
+### Better
+
+- The first visit loads about 5 MB less. The skin of the grazers comes in a smaller file and looks the same
+
 ## 1.9.1 (2026-12-27)
 
 ### Better

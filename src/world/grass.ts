@@ -37,24 +37,30 @@ class Bits {
   private readonly position: number[] = [];
   private readonly normal: number[] = [];
   private readonly bit: number[] = [];
+  private readonly surface: number[] = [];
   private readonly index: number[] = [];
 
   /** Corners as x, y, z and how far out they are in the leaf. Neighbours in the list form a fan of triangles. */
   leaf(corners: [number, number, number, number][], normal: [number, number, number], up: number, petal: number, own: number): void {
     const base = this.position.length / 3;
-    for (const [x, y, z, out] of corners) { this.position.push(x, y, z); this.normal.push(...normal); this.bit.push(up, out, petal, own); }
+    for (const [i, [x, y, z, out]] of corners.entries()) {
+      this.position.push(x, y, z); this.normal.push(...normal); this.bit.push(up, out, petal, own);
+      // Clover corners: root, left, tip, right. Flowers: left, tip, right, root.
+      const u = (petal ? [0, 0.5, 1, 0.5] : [0.5, 0, 0.5, 1])[i];
+      this.surface.push(u, out);
+    }
     for (let i = 2; i < corners.length; i++) this.index.push(base, base + i - 1, base + i);
   }
 
   /** From the ground to the end of the stalk. */
   stalk(width: number): void {
     const base = this.position.length / 3;
-    for (const [x, up] of [[-width, 0], [width, 0], [0, 1]]) { this.position.push(x, 0, 0); this.normal.push(0, 1, 0); this.bit.push(up, 0.4, 0, 0); }
+    for (const [x, up] of [[-width, 0], [width, 0], [0, 1]]) { this.position.push(x, 0, 0); this.normal.push(0, 1, 0); this.bit.push(up, 0.4, 0, 0); this.surface.push(x < 0 ? 0 : x > 0 ? 1 : 0.5, up); }
     this.index.push(base, base + 1, base + 2);
   }
 
   build(): InstancedBufferGeometry {
-    return geometryOf({ position: [this.position, 3], normal: [this.normal, 3], aBit: [this.bit, 4] }, this.index);
+    return geometryOf({ position: [this.position, 3], normal: [this.normal, 3], aBit: [this.bit, 4], aSurface: [this.surface, 2] }, this.index);
   }
 }
 

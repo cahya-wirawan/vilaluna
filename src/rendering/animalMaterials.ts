@@ -1,4 +1,4 @@
-import { Color, DoubleSide, MeshStandardNodeMaterial, type DataTexture, type Node, type UniformArrayNode } from 'three/webgpu';
+import { Color, DoubleSide, MeshStandardNodeMaterial, type CompressedTexture, type DataTexture, type Node, type UniformArrayNode } from 'three/webgpu';
 import {
   attribute, cameraPosition, cameraViewMatrix, cos, cross, dot, float, Fn, If, int, mix, normalLocal, normalView, output, positionGeometry, positionViewDirection, positionWorld,
   property, sin, smoothstep, step, texture, uniform, varyingProperty, vec2, vec3, vec4,
@@ -71,9 +71,9 @@ export const createHideMaterial = ({ atmosphere, waves, noise, maps }: AnimalSha
   m.colorNode = Fn(() => {
     const p = vRest, n = vUp.normalize().toVar(), share = n.abs().pow(vec3(5)).toVar();
     share.divAssign(share.x.add(share.y).add(share.z));
-    /** Three projections of one scan, blended. */
-    const wrap = (map: GroundTextures['surface'], layer: Layer, size: number) => {
-      const at = (uv: Vec2) => texture(map, uv.div(size)).depth(int(LAYERS.indexOf(layer))) as unknown as Vec4;
+    /** Three projections of one scan, blended. `layer`: which one, if the map holds several. */
+    const wrap = (map: CompressedTexture, size: number, layer?: Layer) => {
+      const at = (uv: Vec2) => { const t = texture(map, uv.div(size)); return (layer ? t.depth(int(LAYERS.indexOf(layer))) : t) as unknown as Vec4; };
       return { x: at(vec2(p.z, p.y.negate())), y: at(vec2(p.x, p.z)), z: at(vec2(p.x, p.y.negate())) };
     };
     const blend = (s: { x: Vec4; y: Vec4; z: Vec4 }) => s.x.mul(share.x).add(s.y.mul(share.y)).add(s.z.mul(share.z));
@@ -82,7 +82,7 @@ export const createHideMaterial = ({ atmosphere, waves, noise, maps }: AnimalSha
       return vec3(0, b(s.x).y, b(s.x).x).mul(share.x).add(vec3(b(s.y).x, 0, b(s.y).y.negate()).mul(share.y)).add(vec3(b(s.z).x, b(s.z).y, 0).mul(share.z));
     };
 
-    const skinScan = wrap(maps.albedoHeight, 'grazer_skin', A.hideTile), skinBump = wrap(maps.surface, 'grazer_skin', A.hideTile);
+    const skinScan = wrap(maps.skin.albedoHeight, A.hideTile), skinBump = wrap(maps.skin.surface, A.hideTile);
     const grain = blend(skinScan).toVar(), rough = blend(skinBump).toVar();
     const blotch = texture(noise, vec2(p.z.mul(0.42).add(p.x.mul(0.2)), p.y.mul(0.5).add(p.x.mul(0.31)))).toVar(), fine = texture(noise, vec2(p.z.sub(p.x).mul(1.9), p.y.mul(1.9))).toVar();
     // Dusky above, pale below, with soft blotches and a scatter of light freckles.
@@ -96,7 +96,7 @@ export const createHideMaterial = ({ atmosphere, waves, noise, maps }: AnimalSha
     // Painted moss lies under the real tufts and shows between them.
     const cover = smoothstep(0.32, 0.6, vMasks.y.sub(vFace.w.oneMinus().mul(0.62)).add(grain.a.sub(0.5).mul(-0.4)).add(fine.r.sub(0.5).mul(0.5))).toVar();
     If(cover.greaterThan(0.01), () => {
-      const green = blend(wrap(maps.albedoHeight, 'moss', A.mossTile)).toVar(), relief = wrap(maps.surface, 'moss', A.mossTile);
+      const green = blend(wrap(maps.albedoHeight, A.mossTile, 'moss')).toVar(), relief = wrap(maps.surface, A.mossTile, 'moss');
       const hue = mix(colour(G.mossDeep), colour(G.mossFresh), smoothstep(0.36, 0.64, blotch.r.mul(0.6).add(fine.g.mul(0.2)).add(vFace.z.mul(0.2))));
       base.assign(mix(base, hue.mul(luminance(green.rgb)).mul(2.3).add(green.rgb.mul(0.12)), cover));
       bend.assign(mix(bend, bumpOf(relief).mul(1.3), cover));

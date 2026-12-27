@@ -1,7 +1,7 @@
 {
   "name": "vilaluna",
   "private": true,
-  "version": "1.9.1",
+  "version": "1.9.2",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -52,7 +52,8 @@
     "test:gift": "node tools/test-gift.ts",
     "test:guests": "node tools/run-parallel.ts tools/test-guests.ts 5",
     "assets:grazer": "node tools/encode-grazer-texture.mjs",
-    "test:grazer-texture": "node tools/test-grazer-texture.mjs"
+    "test:grazer-texture": "node tools/test-grazer-texture.mjs",
+    "test:vegetation-texture": "node tools/test-vegetation-texture.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
