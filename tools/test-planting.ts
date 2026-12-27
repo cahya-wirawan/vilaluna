@@ -41,7 +41,7 @@ if (mine()) {
   }
   for (const k of plan.kinds) {
     const name = heir(k.name, 0.7), species = k.name.replace(/\d+$/, '');
-    if (species === 'vine' || species === 'pads' || species === 'raft') check(name === null, `${k.name} gives no seed`);
+    if (['vine', 'pads', 'raft', 'step', 'parasol'].includes(species)) check(name === null, `${k.name} gives no seed`);
     else check(name !== null && !!kind(name) && nameOf(name) !== 'a plant' && heir(name, 0.7) === (/^(fern|reed)/.test(name) ? `${species}1` : name), `${k.name} gives seeds of ${name && nameOf(name)}`);
   }
   for (const own of [0, 0.2, 0.5, 0.999, 1]) check(!!kind(heir('tree', own)!), `a fan tree of number ${own} has an heir: ${heir('tree', own)}`);

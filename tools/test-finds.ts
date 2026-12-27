@@ -5,6 +5,7 @@ import { Finds, FINDS, FIND_TITLES, type Find, type Why } from '../src/world/fin
 import { shapeFinds } from '../src/world/findShapes.ts';
 import { bridgeFoot, obstaclesOf } from '../src/world/colliders.ts';
 import { upright } from '../src/world/lamps.ts';
+import { crownRoot } from '../src/world/crownPlan.ts';
 import { placesOf } from '../src/world/places.ts';
 import { raftSpots } from '../src/world/rafts.ts';
 import { roaming, watercourse } from '../src/world/terrainShape.ts';
@@ -25,7 +26,7 @@ const stories: [name: string, run: () => void][] = [];
 // ---------------------------------------------------------------- where they are
 
 stories.push(['the places', () => {
-  const finds = new Finds(height), { all } = finds, places = placesOf(garden, raftSpots(), { x: 0, z: 0 }).filter((p) => p.level === 'land' && p.name !== 'foot'), water = watercourse(), { spawn } = CONFIG.world, home = CONFIG.wildlife.grazers.home;
+  const finds = new Finds(height), { all } = finds, places = placesOf(garden, raftSpots(), { x: 0, z: 0 }, { tree: crownRoot(plan), onRock: () => false }).filter((p) => p.level === 'land' && p.name !== 'foot'), water = watercourse(), { spawn } = CONFIG.world, home = CONFIG.wildlife.grazers.home;
   check(all.length === 7 && new Set(all.map((f) => FIND_TITLES[f.name])).size === 7, 'there are seven hidden places, each with a name of its own');
   const close = all.flatMap((a) => all.filter((b) => b !== a).map((b) => apart(a, b))), known = all.flatMap((f) => places.map((p) => apart(f, p) - p.r - f.r));
   check(Math.min(...close) > F.farthest, `they are far apart: only one is ever drawn (${Math.min(...close).toFixed(0)} m, drawn up to ${F.farthest} m)`);

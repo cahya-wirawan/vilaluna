@@ -3,6 +3,7 @@ import { CONFIG } from '../config.ts';
 import { CharacterBody, type Physics } from '../world/physics.ts';
 import { settings } from '../core/settings.ts';
 import { Diving } from './diving.ts';
+import { Gliding } from './gliding.ts';
 import type { Input } from './input.ts';
 import { Stillness } from './stillness.ts';
 
@@ -21,6 +22,7 @@ export class Player {
   private bob = 0;
   readonly stillness = new Stillness();
   readonly diving: Diving;
+  readonly gliding: Gliding;
   /** They hold the key that lets them rise. The press that took them under does not count. */
   private rises = false;
   /** Speed over the ground in m/s, as animals see it. */
@@ -35,6 +37,7 @@ export class Player {
   constructor(physics: Physics, camera: PerspectiveCamera, water: (at: { x: number; y: number; z: number }) => number = () => -Infinity) {
     this.body = new CharacterBody(physics);
     this.diving = new Diving(this.body, physics, water);
+    this.gliding = new Gliding(this.body, physics);
     this.camera = camera;
     camera.rotation.order = 'YXZ';
     this.home();
@@ -43,6 +46,7 @@ export class Player {
   /** `aloft`: onto the garden or the bridge, where they lie above the land. `from`: onto the first ground below this height, for the cave. */
   place(x: number, z: number, yawDeg: number, pitchDeg: number, aloft = false, from = 80): void {
     this.diving.abort();
+    this.gliding.abort();
     this.body.teleport(x, z, aloft, from);
     this.yaw = this.viewYaw = yawDeg * RAD;
     this.pitch = this.viewPitch = pitchDeg * RAD;
@@ -59,6 +63,7 @@ export class Player {
   /** Stands on the ground again, with the view as it is. */
   stand(x: number, z: number, aloft = false): void {
     this.diving.abort();
+    this.gliding.abort();
     this.body.teleport(x, z, aloft);
     this.apply();
   }
@@ -66,6 +71,7 @@ export class Player {
   /** Into the water, with the eyes at a place below its surface. */
   plunge(x: number, y: number, z: number, yawDeg: number, pitchDeg: number): void {
     this.diving.abort();
+    this.gliding.abort();
     this.diving.plunge({ x, y, z });
     this.yaw = this.viewYaw = yawDeg * RAD;
     this.pitch = this.viewPitch = pitchDeg * RAD;
@@ -135,6 +141,17 @@ export class Player {
       this.bob = 0;
       return this.apply();
     }
+    const { gliding } = this;
+    if (gliding.active || gliding.catches(this.viewYaw)) {
+      still.set(false);
+      // The keys for left and right turn the view, and the leaf follows.
+      this.yaw -= input.x * CONFIG.glide.keys * dt;
+      const off = this.eye - this.body.position.y - P.eyeHeight;
+      gliding.update(dt, { y: input.y, yaw: this.viewYaw, pitch: this.viewPitch, speed: settings.values.speed });
+      this.eye = this.body.position.y + P.eyeHeight + off * Math.exp(-dt / 0.22);
+      this.speed = this.bob = 0;
+      return this.apply();
+    }
     const drag = 1 - (1 - CONFIG.water.wadeSpeed) * Math.min(1, this.wade / CONFIG.water.wadeDepth);
     const speed = (input.brisk ? P.briskSpeed : P.walkSpeed) * settings.values.speed * drag * Math.max(0, 1 - still.lowered * 1.6), sin = Math.sin(this.viewYaw), cos = Math.cos(this.viewYaw);
     this.body.move((input.x * cos - input.y * sin) * speed, (-input.x * sin - input.y * cos) * speed, dt);
@@ -159,6 +176,6 @@ export class Player {
     const p = this.body.position;
     const B = CONFIG.player.headBob, step = this.walked * B.perMetre * Math.PI * 2, side = Math.sin(step) * B.side * this.bob;
     this.camera.position.set(p.x + Math.cos(this.viewYaw) * side, this.eye + Math.sin(step * 2) * B.height * this.bob, p.z - Math.sin(this.viewYaw) * side);
-    this.camera.rotation.set(this.viewPitch, this.viewYaw, 0);
+    this.camera.rotation.set(this.viewPitch, this.viewYaw, settings.values.reducedMotion ? 0 : this.gliding.lean * CONFIG.glide.bank.deg * RAD);
   }
 }

@@ -331,7 +331,7 @@ export class Grazer {
       if (p.bite && this.head.value.distanceTo(this.wantHead) < 0.12) { p.bite = false; this.onBite(); }
     }
     this.creep = Math.max(0, this.creep - dt);
-    if (this.moodFor > this.until && !this.creep && this.goSomewhere(other)) this.begin('wander', 0);
+    if (this.moodFor > this.until && !this.creep) { if (this.goSomewhere(other)) this.begin('wander', 0); else this.until = this.moodFor + 2; } // the other one is in its way
     if (!this.creep) return 0;
     this.face = null;
     const on = 1.6 * this.size, step = 0.4 * this.size;
@@ -409,7 +409,7 @@ export class Grazer {
     for (let i = 0; i < 14; i++) {
       const a = out + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.32, r = 11 + this.rnd() * 6, goal = this.paths.nearest({ x: w.x + Math.sin(a) * r, z: w.z + Math.cos(a) * r }, w, 4);
       if (!goal || Math.hypot(goal.x - visitor.x, goal.z - visitor.z) < Math.hypot(w.x - visitor.x, w.z - visitor.z) + 4 || Math.hypot(goal.x - other.x, goal.z - other.z) < 4) continue;
-      const path = this.paths.route(w, goal, 32);
+      const path = this.wayTo(goal, 32, other, i > 6);
       if (!path) continue;
       this.path = path;
       this.begin('leave', 0);
@@ -653,18 +653,30 @@ export class Grazer {
   // ------------------------------------------------------------ going places
 
   protected goSomewhere(other: Grazer): boolean {
-    const w = this.walker;
-    let best: Spot | null = null, most = -1e9;
+    const w = this.walker, found: { p: Spot; score: number }[] = [];
     for (let i = 0; i < 16; i++) {
       const a = this.rnd() * Math.PI * 2, r = 7 + this.rnd() * 15, p = { x: w.x + Math.sin(a) * r, z: w.z + Math.cos(a) * r };
       if (!this.paths.free(p.x, p.z)) continue;
       const apart = Math.hypot(p.x - other.x, p.z - other.z), home = Math.hypot(p.x - this.home.x, p.z - this.home.z);
       const score = this.land.fertility(p.x, p.z) * 1.4 - Math.max(0, 5 - apart) * 0.8 - Math.max(0, apart - G.stayWithin) * 0.09 - Math.max(0, home - G.home.radius) * 0.16 - Math.abs(wrapAngle(headingTo(w, p) - w.yaw)) * 0.12 + this.rnd() * 0.4 - (this.reaches(p.x, p.z, headingTo(w, p)) ? 0 : 0.9);
-      if (score > most) { most = score; best = p; }
+      found.push({ p, score });
     }
-    if (!best) return false;
-    this.path = this.paths.route(w, best, 46) ?? [];
-    return this.path.length > 0;
+    // The best place that it can get to without walking into the other one.
+    for (const { p } of found.sort((a, b) => b.score - a.score).slice(0, 3)) {
+      const path = this.wayTo(p, 46, other, false);
+      if (path?.length) { this.path = path; return true; }
+    }
+    return false;
+  }
+
+  /** A way around the other one, if that is no great detour. `anyhow`: otherwise the straight one, and they see to it when they meet. */
+  private wayTo(goal: Spot, limit: number, other: Grazer, anyhow = true): Spot[] | null {
+    const straight = this.paths.route(this.walker, goal, limit);
+    if (!straight) return null;
+    const { x, z, yaw } = other.walker, s = Math.sin(yaw), c = Math.cos(yaw), half = 0.95 * other.size;
+    const from = (p: Spot) => { const along = clamp((p.x - x) * s + (p.z - z) * c, -half, half); return Math.hypot(p.x - x - s * along, p.z - z - c * along); }, room = Math.min(G.passes, from(this.walker) - 0.5);
+    const long = straight.reduce((sum, p, i) => sum + Math.hypot(p.x - (i ? straight[i - 1] : this.walker).x, p.z - (i ? straight[i - 1] : this.walker).z), 0);
+    return this.paths.route(this.walker, goal, long * 1.4 + 3, (p) => from(p) < room) ?? (anyhow ? straight : null);
   }
 
   /** Picks a place in front of the visitor's eyes, as near to the straight way there as it can. */
@@ -676,7 +688,7 @@ export class Grazer {
       if (!this.paths.free(p.x, p.z) || Math.hypot(p.x - other.x, p.z - other.z) < 3.4) continue;
       // Too far to walk, and this place is on the same open ground: no need to search again.
       if (far.some((q) => this.paths.clear(q, p))) continue;
-      const path = this.paths.route(w, p, 60);
+      const path = this.wayTo(p, 60, other);
       if (!path) { far.push(p); continue; }
       this.path = path;
       return true;

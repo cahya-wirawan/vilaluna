@@ -22,13 +22,14 @@ const PROMISES: Record<string, string> = {
   ride: 'climb on', seed: 'catch the seed', soil: 'plant it here', moss: 'plant it in its moss', find: 'wake it', own: 'hold to take it back',
   lantern: 'wake the lanterns', sail: 'call the wind', globe: 'let its seeds rise', stone: 'wake the stone', crystal: 'let it sing', root: 'let the roots sing', spring: 'pour light into the spring',
   'lamp-dark': 'wake it with your light', 'lamp-lit': 'trade your colour for its colour', handlamp: 'take the lamp flower',
+  parasol: 'take the leaf along', aboard: 'sail away', step: 'let it ring',
   waterbell: 'let it ring', drifter: 'light it up', whale: 'lay a hand on it',
 };
 
 /** What fingers can do. The buttons on the screen say the rest themselves. */
 const TOUCH: readonly (readonly [string, string])[] = [
   ['Left thumb', 'walk. Push further to walk faster'], ['Right thumb', 'look around'], ['Tap', 'touch what is there, catch a seed, plant it, throw it'], ['Keep a finger on it', 'some things take a hand that stays: a plant of your own folds back into its seed'],
-  ['Hum', 'hold the button. Look up or down for higher and lower notes'], ['Sit', 'be still. In deep water the same button takes you under, and up again'], ['Sky', 'rain, and the time of day'], ['Photo', 'stops the time. Two fingers zoom, a tap hides the buttons'],
+  ['Hum', 'hold the button. Look up or down for higher and lower notes'], ['Sit', 'be still. In deep water the same button takes you under, and up again'], ['Leaf', 'once you have found one: it carries you through the air, and sets you down'], ['Sky', 'rain, and the time of day'], ['Photo', 'stops the time. Two fingers zoom, a tap hides the buttons'],
   ['Gamepad', 'works as well: sticks to walk and look, A hum, X touch, B sit'],
 ];
 
@@ -160,8 +161,8 @@ export class Interface {
     if (hands.touch) return this.list(TOUCH);
     const rows: [string, string][] = [
       [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still. In deep water: slip under, and rise again'], ['Under water', 'swim where you look'], [settings.values.keys.hum.length ? `${keys('hum')} or right click` : 'Right click', 'hold to hum. Look up or down for higher and lower notes'], [settings.values.keys.touch.length ? `${keys('touch')} or left click` : 'Left click', 'touch what is close, catch, plant or throw a seed, climb on, get off'], [keys('photo'), 'photo mode'], [keys('journal'), 'field journal, and in photo mode: keep the picture there'],
-      [keys('lamp'), 'a lamp flower of your own, once you have found one'], [keys('give'), 'beside a plant of your own: give a seed of it to a friend'], [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],
-      ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, View for the journal, right shoulder for the lamp flower, direction pad for time, and down for a gift'],
+      [keys('glide'), 'a leaf that carries you, once you have found one: open it, or set down'], [keys('lamp'), 'a lamp flower of your own, once you have found one'], [keys('give'), 'beside a plant of your own: give a seed of it to a friend'], [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],
+      ['Gamepad', 'sticks to walk and look, A hum, X touch, B sit, Y photo, View for the journal, right shoulder for the lamp flower, a press on the right stick for the leaf, direction pad for time, and down for a gift'],
     ];
     this.list(rows);
   }

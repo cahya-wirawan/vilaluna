@@ -77,6 +77,10 @@ export class Subjects {
     for (const t of newcomers.tumblers.all) add('tumbler', t, 0.6 * t.size, 0.75 * t.size, L.tumbler);
     for (const r of newcomers.rays.all) add('ray', r, 0, 0.5 * r.span, L.ray);
     add('great', great, 0, 0.5 * great.span, L.great);
+    const { sailkins, noddlings } = wildlife.treetop;
+    for (const s of sailkins.all) add('sailkin', s, 0, 0.5 * s.size, L.sailkin);
+    for (const n of noddlings.all) add('noddling', n, 0.45 * n.size, 0.55 * n.size, L.noddling);
+    for (const p of world.crown.parasols) if (p.grown > 0.8) add('parasol', p, 1.4 * p.size, 1.4 * p.size, L.parasol, W.tree);
     const { bloomtail, signs } = wildlife.company.lodgers;
     if (bloomtail.present) add('bloomtail', bloomtail, 0.4 * bloomtail.size, 0.55 * bloomtail.size, L.bloomtail, weight * 1.15);
     for (const s of signs) { const page = s.nest ? NESTS[s.guest] : 'trace'; add(page, Company.middle(s), 0, reachOf(s), L[page], W.sign); }
@@ -94,9 +98,12 @@ export class Subjects {
       add(page, p, p.height * (p.kind === 'tree' ? 0.6 : 0.5), r, place ? L[p.species as 'hero' | 'elder' | 'raft'] : L[page as 'fern'], place ? W.place : p.kind === 'tree' ? W.tree : W.plant);
       if (p.kind !== 'tree' && wonders.bloom > 0.5) add('bloom', p, p.height * 0.5, r, 0.05, W.rare);
     }
-    if (garden.within({ x: eye.x, y: eye.y - 1, z: eye.z })) around.push({ page: 'at-garden', weight: 0.4 });
+    const feet = { x: eye.x, y: eye.y - 1, z: eye.z }, high = world.places.all.find((p) => p.name === 'crown')!;
+    if (world.onRock(feet)) around.push({ page: 'at-rock', weight: 0.5 });
+    else if (garden.within(feet)) around.push({ page: 'at-garden', weight: 0.4 });
+    if (Math.hypot(high.x - eye.x, high.z - eye.z) < high.r && high.holds!(feet)) around.push({ page: 'at-crown', weight: 0.5 });
     // The ledge is only a piece of the wall for those who can't get there.
-    if (onRim({ x: eye.x, y: eye.y - 1, z: eye.z })) around.push({ page: 'at-rim', weight: 0.6 });
+    if (onRim(feet)) around.push({ page: 'at-rim', weight: 0.6 });
     else if (world.rim.state === 'there') add('at-rim', { x: CONFIG.rim.x, y: CONFIG.rim.level, z: CONFIG.rim.z - 2 }, -1, 6, L.rim, W.place);
     if (weather.rain > 0.4) around.push({ page: 'rain', weight: 0.45 });
     if (weather.mist * (1 - weather.parted) > 0.45) around.push({ page: 'mist', weight: 0.5 });

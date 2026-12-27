@@ -62,7 +62,7 @@ export class Forest {
         ];
         if (mirrors) levels.push({ parts: [skin(name, 2)], cascades: [], visible: false, mirrored: true, shows: (_d, _v, m) => m });
       } else if (skinned) {
-        const cull = L.plantCull * k * (name.startsWith('globe') ? 1.5 : 1);
+        const cull = L.plantCull * k * (name.startsWith('parasol') ? L.crown[1] : name.startsWith('step') ? L.crown[0] : name.startsWith('globe') ? 1.5 : 1);
         levels = [
           { parts: [skin(name, 0)], cascades: [0], visible: true, shows: (d, v) => v && d < p0 },
           { parts: [skin(name, 1)], cascades: [0], visible: true, shows: (d, v) => v && d >= p0 && d < p1 },

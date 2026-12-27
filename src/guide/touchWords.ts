@@ -22,6 +22,8 @@ export const TOUCH_WORDS: Record<string, string> = {
   'The whole round takes three minutes. Press this key twice to get off sooner, at the nearest landing.': 'The whole round takes three minutes. Tap twice to get off sooner, at the nearest landing.',
   'Settings are on the welcome screen, which this key opens. They have volumes, comfort, picture quality, and all keys, which you can change.': 'Settings are on the welcome screen, which Menu opens. They have volumes, comfort and picture quality.',
   'Statistics, for those who like numbers. The number keys choose the picture quality, and load the canyon again.': 'Statistics, for those who like numbers. You can switch them on in the settings.',
+  'This key opens it, from here and from anywhere high up.': 'Leaf opens it, from here and from anywhere high up.',
+  'The same key brings you down, softly, wherever you are.': 'The same button brings you down, softly, wherever you are.',
   'Where it is deep, the key for sitting takes you under.': 'Where it is deep, Sit becomes Dive, and takes you under.',
   'Nobody counts your breath down here. You swim where you look, and the same key lets you rise.': 'Nobody counts your breath down here. You swim where you look, and the same button lets you rise.',
   'What you have planted can travel to a friend. Stand beside it, and press this key.': 'What you have planted can travel to a friend. Stand beside it, and tap Give.',

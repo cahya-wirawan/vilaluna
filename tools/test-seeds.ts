@@ -46,7 +46,7 @@ const world = {
     plant: (s: Sown) => { sown.push(s); }, owns: () => false,
   },
   plantsNear: () => [], stones: { at: () => -1 }, trees: [], cave: { inside: false }, finds: new Finds((x, z) => land.height(x, z)),
-  wildlife: { hit: () => animal, touch: () => true, young: null as never as YoungGrazer }, lamps: freshLamps(), rim: { reachLamp: () => null },
+  wildlife: { hit: () => animal, touch: () => true, young: null as never as YoungGrazer }, lamps: freshLamps(), rim: { reachLamp: () => null }, crown: { find: () => null, shareAt: () => 0 },
 };
 const touching = new Touching(world as unknown as World, undefined);
 const air = { height: (x: number, z: number) => land.height(x, z), gust: () => 0.5, direction: { x: 0.8, y: 0.6 }, strength: 1 };

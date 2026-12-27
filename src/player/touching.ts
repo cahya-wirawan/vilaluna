@@ -20,7 +20,9 @@ type Place = { x: number; y: number; z: number };
 type Physical = Parameters<World['physics']['hit']>[3];
 export type Reach =
   | { kind: 'animal'; at: Place; who: Touchable }
-  | { kind: 'tree' | 'lantern' | 'sail' | 'flower' | 'globe' | 'fern' | 'raft' | 'sapling'; at: Place; plant: Plant }
+  | { kind: 'tree' | 'lantern' | 'sail' | 'flower' | 'globe' | 'fern' | 'raft' | 'step' | 'sapling'; at: Place; plant: Plant }
+  /** One of the parasol leaves on top of the great fan tree. */
+  | { kind: 'parasol'; at: Place; index: number }
   | { kind: 'seed'; at: Place; seed: Seed }
   /** Ground for the seed in the hand. With `why`, it would not grow there. */
   | { kind: 'soil'; at: Place; why: Refusal | null }
@@ -36,7 +38,7 @@ export type Reach =
   | DeepReach
   /** The surface of the water, from below. */
   | { kind: 'water' | 'surface' | 'spring' | 'root' | 'ground'; at: Place };
-/** `size`: the height of a tree in metres, or how far along its row a pad lies (0..1). */
+/** `size`: the height of a tree in metres, or how far along its row a pad or a leaf lies (0..1). */
 export type TouchSound = (kind: Reach['kind'] | 'sprout' | 'back', at: Place, size: number) => void;
 /** What a hand does with a lamp. cold: it is dark, and stays so. dips: the one in the hand takes the colour of something that glows. early: nobody may take it yet. */
 export type LampNews = 'cold' | 'answers' | 'lights' | 'trades' | 'dips' | 'taken' | 'early';
@@ -44,7 +46,7 @@ export type LampNews = 'cold' | 'answers' | 'lights' | 'trades' | 'dips' | 'take
 export type AnswerSound = (kind: 'lantern' | 'globe' | 'root' | 'spring', at: Place, share: number) => void;
 
 const T = CONFIG.touch, A = CONFIG.answers, P = CONFIG.planting;
-const TREES: Record<string, 'lantern' | 'sail'> = { lantern: 'lantern', elder: 'lantern', sail: 'sail' }, SMALL: Record<string, 'flower' | 'globe' | 'raft'> = { bell: 'flower', globe: 'globe', raft: 'raft' };
+const TREES: Record<string, 'lantern' | 'sail'> = { lantern: 'lantern', elder: 'lantern', sail: 'sail' }, SMALL: Record<string, 'flower' | 'globe' | 'raft' | 'step'> = { bell: 'flower', globe: 'globe', raft: 'raft', step: 'step' };
 
 export class Touching {
   /** What the hand would touch now. */
@@ -58,6 +60,8 @@ export class Touching {
   /** Whether something to ride on waits within reach, and what happens when they take the offer. */
   offers: (eye: Place, ahead: Place) => boolean = () => false;
   onRide: () => void = () => {};
+  /** They take a parasol leaf. */
+  onParasol: (index: number) => void = () => {};
   /** The kind of plant in the seed that the player carries. */
   carried: string | null = null;
   /** What makes it the seed of one certain plant, if it is one. */
@@ -124,6 +128,8 @@ export class Touching {
   find(eye: Place, ahead: Place, solid: number): Reach | null {
     const { world } = this, on = (d: number): Place => ({ x: eye.x + ahead.x * d, y: eye.y + ahead.y * d, z: eye.z + ahead.z * d }), R = T.reach;
     if (this.offers(eye, ahead)) return { kind: 'ride', at: on(3) };
+    const parasol = world.crown.find(eye, ahead, solid);
+    if (parasol) return { kind: 'parasol', at: on(parasol.far), index: parasol.index };
     if (world.submerged !== null) return this.below(eye, ahead, solid, world.submerged);
     const animal = world.wildlife.hit(eye, ahead);
     if (animal && animal.distance < R.grazer && animal.distance < solid + 0.4) return { kind: 'animal', at: on(animal.distance), who: animal.who };
@@ -276,6 +282,14 @@ export class Touching {
         size = world.shareOf(reach.plant);
         touchLight.begin(reach.plant, at);
         world.water.splash(at.x, at.z, 1.2);
+        break;
+      case 'step':
+        size = world.crown.shareAt(at);
+        world.ringLeaf(reach.plant, at, size);
+        break;
+      case 'parasol':
+        this.reach = null;
+        this.onParasol(reach.index);
         break;
       case 'find':
         world.finds.touch(reach.find);

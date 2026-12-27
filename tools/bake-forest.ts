@@ -3,6 +3,8 @@
 //  forest.glb   wood meshes with three LODs, and leaves as points that the game unfolds into fans
 //  forest.json  where each plant stands, and simple colliders for the trunks
 //  field.bin    a map of the ground for grass and shade: height, fertility, moisture, canopy (half floats, packed)
+//
+// `--shapes` only writes the meshes and the list of kinds. All plants stay where they are, and so does everything that depends on them.
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { Accessor, Document, NodeIO, Primitive } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
@@ -13,11 +15,12 @@ import { causewayDistance, clamp, CLIFFS, farRimDistance, heathDistance, inFen, 
 import { raftSpots } from '../src/world/rafts.ts';
 import { stoneSpots } from '../src/world/stoneCircle.ts';
 import { GroundMap } from './groundMap.ts';
-import { growCushion, growElder, growGlobe, growLantern, growPads, growRaft, growRush, growSail, type SkinPlant } from './membranes.ts';
-import { growBell, growFern, growReed, growTree, growVine, meshWood, type Pad, type Plant, type Strand, type TreeSpec } from './plants.ts';
+import { heroTree, pad } from './heroTree.ts';
+import { growCushion, growElder, growGlobe, growLantern, growPads, growRaft, growParasol, growRush, growSail, growStep, type SkinPlant } from './membranes.ts';
+import { growBell, growFern, growReed, growTree, growVine, meshWood, type Plant, type Strand, type TreeSpec } from './plants.ts';
 
 const W = CONFIG.world, F = CONFIG.forest;
-const OUT = new URL('../public/assets/', import.meta.url).pathname;
+const OUT = new URL('../public/assets/', import.meta.url).pathname, SHAPES = process.argv.includes('--shapes');
 await MeshoptEncoder.ready;
 const started = Date.now();
 const log = (text: string) => console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)}s  ${text}`);
@@ -31,17 +34,9 @@ log('ground map');
 
 // ---------------------------------------------------------------- species
 
-const hero = W.heroTree, heroY = groundY(hero.x, hero.z) - 0.1;
-const pad = (x: number, y: number, z: number, r: number, h = r * 0.27): Pad => ({ c: [x, y, z], r, h });
-const heroSpec: TreeSpec = {
-  strands: 7, fork: [1.5, 8.6, -0.8], braid: 1.35, twist: 2.3, rootLength: 6.2, rootRadius: 0.72,
-  // The crown leans away from the opening view, so the planet stays clear beside it.
-  pads: [
-    pad(2.6, 22.4, -1.2, 5.3), pad(8, 18.6, 1.6, 4.7), pad(-2.9, 19, 2.6, 4.1), pad(1, 17.6, -6.8, 4.6), pad(10, 14.6, -4.6, 4.2),
-    pad(-4.7, 14.6, -3.4, 3.7), pad(4, 15, 7.2, 4.3), pad(-3.8, 11.4, 5.2, 3.1), pad(11, 11.6, 4.2, 3.4), pad(-6.6, 10.3, 0.6, 2.5), pad(6, 10.4, -9, 3),
-  ],
-  leafSize: [0.3, 0.54], leavesPerTip: 7, attractorsPerSquareMetre: 8.5, hanging: 60, tipRadius: 0.014,
-};
+const hero = W.heroTree, heroY = groundY(hero.x, hero.z) - 0.1, heroGround = (x: number, z: number) => groundY(hero.x + x, hero.z + z) - heroY;
+const seeded = (n: number) => random(F.seed + n * 131);
+const heroSpec = heroTree(() => seeded(0), heroGround);
 
 /** Five species. Each is drawn once; placement varies size, turn, lean and colour. */
 const species: ((rnd: () => number) => TreeSpec)[] = [
@@ -58,11 +53,10 @@ const species: ((rnd: () => number) => TreeSpec)[] = [
 ];
 
 interface Kind { name: string; plant: Plant; detail: { minRadius: number; sides: number; step: number }[] }
-const seeded = (n: number) => random(F.seed + n * 131);
 const TREE = [{ minRadius: 0, sides: 12, step: 0.34 }, { minRadius: 0.018, sides: 7, step: 0.8 }, { minRadius: 0.032, sides: 6, step: 1.5 }, { minRadius: 0.042, sides: 3, step: 1.8 }];
 const SMALL = [{ minRadius: 0, sides: 14, step: 0.2 }, { minRadius: 0, sides: 3, step: 0.6 }];
 const kinds: Kind[] = [
-  { name: 'hero', plant: growTree(heroSpec, seeded(0), (x, z) => groundY(hero.x + x, hero.z + z) - heroY), detail: [{ minRadius: 0, sides: 13, step: 0.42 }, { minRadius: 0.022, sides: 7, step: 1 }, { minRadius: 0.06, sides: 5, step: 1.5 }] },
+  { name: 'hero', plant: growTree(heroSpec, seeded(0), heroGround), detail: [{ minRadius: 0, sides: 13, step: 0.42 }, { minRadius: 0.022, sides: 7, step: 1 }, { minRadius: 0.06, sides: 5, step: 1.5 }] },
   ...species.map((make, i): Kind => ({ name: `tree${i}`, plant: growTree(make(seeded(20 + i)), seeded(10 + i), () => 0), detail: TREE })),
   ...[0, 1].map((i): Kind => ({ name: `fern${i}`, plant: growFern(seeded(30 + i)), detail: SMALL })),
   ...[0, 1].map((i): Kind => ({ name: `reed${i}`, plant: growReed(seeded(40 + i)), detail: SMALL })),
@@ -87,6 +81,10 @@ const skins: { name: string; plant: SkinPlant }[] = [
   { name: 'cushion0', plant: growCushion(() => seeded(84)) },
   { name: 'cushion1', plant: growCushion(() => seeded(85)) },
   { name: 'raft0', plant: growRaft(() => seeded(90)) },
+  // The way up into the crown. The game sets them where they belong (src/world/crownPlan.ts).
+  { name: 'step0', plant: growStep(() => seeded(91), true) },
+  { name: 'step1', plant: growStep(() => seeded(92), false) },
+  { name: 'parasol0', plant: growParasol(() => seeded(93)) },
 ];
 const names = [...kinds.map((k) => k.name), ...skins.map((k) => k.name)];
 /** Whether a kind has a trunk, or gives way easily. */
@@ -271,7 +269,7 @@ scatter({
     half[i] = ((u >>> 16) & 0x8000) | (e <= 0 ? 0 : e >= 31 ? 0x7bff : (e << 10) | ((u >>> 13) & 0x3ff));
   }
   const packed = MeshoptEncoder.encodeVertexBuffer(new Uint8Array(half.buffer), N * N, 8);
-  await writeFile(OUT + 'field.bin', packed);
+  if (!SHAPES) await writeFile(OUT + 'field.bin', packed);
   log(`field.bin ${(packed.byteLength / 1e6).toFixed(2)} MB, ${(half.byteLength / 1e6).toFixed(2)} MB unpacked`);
 }
 
@@ -352,5 +350,11 @@ const json = {
   heroCapsules: capsules(heroKind.strands, 0.17, (x, z) => groundY(hero.x + x, hero.z + z) - heroY + 2.6),
   plants: rows,
 };
+if (SHAPES) {
+  const before = JSON.parse(await readFile(OUT + 'forest.json', 'utf8')) as typeof json;
+  // New kinds may only come after the old ones, or every plant would turn into another.
+  before.kinds.forEach((k, i) => { if (json.kinds[i]?.name !== k.name) throw new Error(`${k.name} is no longer in its place. Run the whole bake.`); });
+  Object.assign(json, { plants: before.plants, heroCapsules: before.heroCapsules });
+}
 await writeFile(OUT + 'forest.json', JSON.stringify(json));
 log(`forest.json ${((await stat(OUT + 'forest.json')).size / 1e3).toFixed(0)} kB, ${rows.length} plants, ${json.heroCapsules.length} hero capsules`);

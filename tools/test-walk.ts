@@ -8,7 +8,8 @@ import { CONFIG } from '../src/config.ts';
 import { CharacterBody } from '../src/world/physics.ts';
 import { boundaryOutline, CLIFFS, inFen, rampHalfLength, rampMask, roaming, terraceEdge } from '../src/world/terrainShape.ts';
 import { ROCK_TOPS } from '../src/world/colliders.ts';
-import { garden, physics, rocks, rockTops, stones, trees } from './testWorld.ts';
+import { crownFoot, crownRoot } from '../src/world/crownPlan.ts';
+import { garden, physics, plan, rocks, rockTops, stones, trees } from './testWorld.ts';
 
 // Grid path search over slopes, only to plan routes. The controller then has to walk them.
 const M = CONFIG.world.map, C = 1, N = M.half * 2, OX = M.x - M.half, OZ = M.z - M.half, at = (i: number, k: number) => k * N + i;
@@ -19,6 +20,7 @@ const blocked = new Uint8Array(N * N);
 const block = (x: number, z: number, r: number) => { for (let k = Math.max(0, Math.floor(z - r - OZ)); k <= Math.min(N - 1, z + r - OZ); k++) for (let i = Math.max(0, Math.floor(x - r - OX)); i <= Math.min(N - 1, x + r - OX); i++) if (Math.hypot(OX + i * C - x, OZ + k * C - z) < r) blocked[at(i, k)] = 1; };
 for (const r of rocks) if (r[3] > 0.45) block(r[0], r[2], r[3] + 0.7);
 for (const t of trees) block(t.x, t.z, t.r + 0.75);
+for (const t of crownFoot(crownRoot(plan), 3)) block(t.x, t.z, t.r + 0.6);
 for (const t of stones) block(t.x, t.z, t.wide + 0.75);
 
 const route = (from: [number, number], to: [number, number]): [number, number][] | null => {

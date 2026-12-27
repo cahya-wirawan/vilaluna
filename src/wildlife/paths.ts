@@ -192,8 +192,8 @@ export class Paths {
   }
 
   /** A walk from one spot to another, as a few corner points. Null when there is no way, or it would be longer than `limit`. */
-  route(a: Spot, b: Spot, limit = 90): Spot[] | null {
-    const search = this.search(a, b, limit, Infinity);
+  route(a: Spot, b: Spot, limit = 90, taken?: (p: Spot) => boolean): Spot[] | null {
+    const search = this.search(a, b, limit, Infinity, taken);
     for (;;) { const step = search.next(); if (step.done) return step.value; }
   }
 

@@ -124,7 +124,7 @@ export class GreatRay implements Flyer {
     if (this.inGarden(v) && v.alarm < 0.3) this.invite();
   }
 
-  private inGarden(v: Visitor): boolean { return v.level === 'aloft' && Math.hypot(v.x - this.garden.x, v.z - this.garden.z) < this.garden.radius + 1; }
+  private inGarden(v: Visitor): boolean { return v.level === 'aloft' && !v.flies && Math.hypot(v.x - this.garden.x, v.z - this.garden.z) < this.garden.radius + 1; }
 
   update(dt: number, v: Visitor): void {
     const near = Math.hypot(v.x - this.x, v.z - this.z), there = this.inGarden(v) && !this.ridden;

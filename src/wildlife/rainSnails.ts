@@ -18,6 +18,8 @@ export class RainSnails {
   private range: Range | null = null;
   private readonly trunks: { x: number; z: number; r: number }[] = [];
   private wait = 0;
+  /** How often in a row no place was good enough. */
+  private missed = 0;
   private readonly rnd = random(CONFIG.world.seed + 911);
   private readonly at: { land: Land; level: WaterLevel; obstacles: readonly { x: number; z: number; r: number }[] };
   private readonly life: Pick<Newcomers, 'welcome' | 'leave'>;
@@ -47,7 +49,8 @@ export class RainSnails {
     if (!out || this.all.length >= Math.round(R.count * Math.min(1, wet * 1.4))) return;
     if (!this.range || apart(this.range.home, visitor) > R.far * 0.35) this.range = this.around(visitor);
     const { range } = this, { land } = this.at;
-    let best: Spot | null = null, most = 0.2;
+    // Where plants cover the ground everywhere, one that is not so open has to do.
+    let best: Spot | null = null, most = 0.2 - this.missed * 0.12;
     for (let i = 0; i < 16; i++) {
       const a = this.rnd() * Math.PI * 2, r = lerp(R.near, R.far, this.rnd()), p = { x: visitor.x + Math.sin(a) * r, z: visitor.z + Math.cos(a) * r };
       if (!range.free(p.x, p.z) || !this.unseen(p, visitor) || Math.abs(land.height(p.x, p.z) - visitor.y) > 2.2) continue;
@@ -55,6 +58,7 @@ export class RainSnails {
       const s = 1 - land.fertility(p.x, p.z) * 1.6 - Math.max(0, 2.6 - Math.min(9, ...this.all.map((o) => apart(o, p)))) - r / R.far * 0.35 + this.rnd() * 0.3;
       if (s > most) { most = s; best = p; }
     }
+    this.missed = best ? 0 : this.missed + 1;
     if (!best) return;
     const snail = new Snail(range, best, lerp(S.size[0], S.size[1], this.rnd() ** 1.4), this.rnd, null);
     this.all.push(snail);

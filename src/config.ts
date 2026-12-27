@@ -471,7 +471,7 @@ export const CONFIG = {
       heart: '#ffd27a',
     },
     /** Distance in metres at which each level of detail hands over to the next. `vineStem`: up to here a hanging vine keeps its stem and its shadow. `vineShare`: how many of its leaves are left further away. With too few of them its strands fall apart. */
-    lod: { hero: 7, heroFar: 100, trees: [11, 40], shadow: 20, plants: [9, 22], plantCull: 62, vineCull: 130, vineStem: 48, vineShare: 0.9, skins: [9, 30], elder: 14 },
+    lod: { hero: 7, heroFar: 100, trees: [11, 40], shadow: 20, plants: [9, 22], plantCull: 62, vineCull: 130, vineStem: 48, vineShare: 0.9, skins: [9, 30], elder: 14, /** The leaves of the way up into the great tree, and the parasols on top, are seen so many times as far as other small plants. */ crown: [2, 3.2] },
   },
 
   camera: { fov: 62, near: 0.12, far: 1600 },
@@ -668,6 +668,8 @@ export const CONFIG = {
     x: 10.5, z: 79.4, halfX: 8.7, halfZ: 7.3, level: 47.45,
     /** Where the canyon wall comes furthest out behind the ledge: x and z, from one end to the other. */
     wall: [[-0.5, 82], [1, 82.4], [3, 83.8], [5, 85.4], [7, 86.4], [9, 86.6], [11, 86.1], [13, 86.1], [15, 85.4], [17, 84.7], [19, 84.7], [21, 85.2]] as [number, number][],
+    /** What keeps people who fly from getting behind the wall, on both sides of it: from the edge of the walkable land to the wall, and back. */
+    fence: [[[-3.2, 67.2], [-2.8, 79], [-1.4, 81.6]], [[22.6, 84.4], [24, 81], [24.1, 71.7]]] as [[number, number][], [number, number][]],
     /** The way up, seen from above, from the first stone to the edge of the ledge. */
     way: [[43.2, 55.4], [39.2, 60.2], [32, 63.2], [22, 63.9], [15, 65.8], [11.4, 69.4], [10.8, 74]] as [number, number][],
     /** Width of the way, and how much higher one stone lies than the one before, in metres. */
@@ -687,6 +689,39 @@ export const CONFIG = {
     /** Plants on the ledge: kind, degrees, share of the way to its edge, size. */
     plants: [['bell0', 28, 0.8, 1], ['bell0', 38, 0.72, 0.85], ['bell0', 158, 0.78, 1.05], ['bell0', 148, 0.7, 0.8], ['fern0', 45, 0.86, 1.1], ['fern0', 142, 0.88, 1.15], ['fern1', 168, 0.86, 0.9], ['fern1', 18, 0.88, 0.9], ['fern0', -12, 0.88, 0.8], ['fern1', -146, 0.9, 0.7]] as [string, number, number, number][],
   },
+  /**
+   * The way up into the crown of the great fan tree. Its oldest leaves have grown so broad that they carry people. They wind around
+   * the trunk, past two places to rest, to a round landing above the crown. All of it is measured from the foot of the tree.
+   */
+  crown: {
+    /**
+     * [shapes] x, height and z along the middle of the way. The points come from a search for a line that keeps away from all thick
+     * limbs. Twigs and leaves make way for it when the tree is grown (`npm run bake:shapes`).
+     */
+    way: [
+      [3.67, -0.13, 6.95], [4.34, 0.56, 5.56], [3.99, 1.19, 3.86], [3.84, 1.84, 2.28], [4.46, 2.58, 0.71], [4.34, 3.3, -0.9], [3.21, 4.01, -2.1], [1.65, 4.72, -2.58], [0.01, 5.45, -2.58], [-1.29, 6.14, -1.73],
+      [-1.84, 6.86, -0.21], [-1.72, 7.61, 1.5], [-1.23, 8.36, 3.14], [-0.43, 8.93, 4.62], [0.87, 8.93, 5.53], [2.43, 9.21, 6.03], [4.05, 9.93, 6.03], [5.4, 10.65, 5.12], [6.3, 11.35, 3.8], [6.76, 12, 2.31],
+      [6.88, 12.69, 0.63], [6.78, 13.38, -1.02], [6.36, 14.12, -2.7], [6.02, 14.81, -4.26], [5.82, 15.5, -6.02], [5, 16.19, -7.46], [3.5, 16.62, -8.08], [1.94, 16.62, -8.42], [0.24, 17.03, -8.17], [-1.14, 17.72, -7.38],
+      [-2.61, 18.44, -6.65], [-3.52, 19.13, -5.39], [-3.8, 19.88, -3.69], [-4.2, 20.62, -1.99], [-4.38, 21.28, -0.42], [-4.26, 22.02, 1.31], [-3.64, 22.76, 2.87], [-2.37, 23.46, 3.81], [-0.8, 24.15, 3.8], [0.58, 24.3, 3.03], [1.57, 24.3, 1.78], [1.97, 24.3, 0.65],
+    ] as [number, number, number][],
+    /** Half the width of the way, and metres from one leaf to the next. */
+    half: 0.75, every: 0.6,
+    /** Places to rest: the height at which they lie, how far they reach out from the middle of the way, and how long they are. */
+    rests: [{ y: 8.93, out: 2.15, long: 2.1 }, { y: 16.62, out: 2.2, long: 2.3 }],
+    /** The landing above the crown: its middle, height, radius, and the number of its leaves. */
+    top: { x: 2.4, y: 24.3, z: -1.2, radius: 2.45, leaves: 9 },
+    /** A bough beside the upper one, where the noddlings sit: which place to rest, how far in from the middle of the way, how high above it, metres from one seat to the next, how many, and how thick it is. */
+    roost: { rest: 1, inward: 1.34, high: 0.96, every: 0.35, seats: 6, thick: 0.062, free: 0.62 },
+    /** Free of twigs: how far beside the way, and above it. Where somebody rests, the crown opens for the view, so many metres deep. */
+    free: { beside: 0.4, above: 2.2, view: 5.5 },
+    /** Parasol leaves on the landing, which carry people through the air: degrees around its middle (0 is +X, 90 is +Z), and how large they are. */
+    parasols: { at: [8, 48, 172], out: 2.12, size: [0.96, 1.08, 0.9], reach: 2.6, /** Seconds until a new one has grown. */ regrows: 60 },
+    /** Small plants along the way: kind, height of the way there, metres out from its middle, and size. */
+    plants: [['bell0', 8.93, 1.75, 0.9], ['bell0', 9.05, 1.5, 0.7], ['fern0', 8.7, 1.05, 0.8], ['bell0', 16.62, 1.85, 0.95], ['fern1', 16.5, 1.35, 0.75], ['bell0', 16.75, 1.5, 0.75]] as [string, number, number, number][],
+    /** A leaf rings when someone steps on it: how far its ring of light reaches, and how bright it is. */
+    ring: { reach: 1.5, strength: 0.4 },
+  },
+
   /** The lamp flowers of those who lived here before: the old ones that still stand in the canyon, asleep, and the one that somebody may carry. They glow at night. */
   lamps: {
     /** Where the old ones stand. All of them can be seen from the ledge. */
@@ -843,6 +878,8 @@ export const CONFIG = {
       touch: ['KeyE'],
       /** Takes the lamp out, or puts it away, for those who have one. */
       lamp: ['KeyF'],
+      /** Opens the parasol leaf and sails away, for those who have one. In the air it sets down. */
+      glide: ['KeyQ'],
       /** Beside a plant of the player's own: gives a seed of it to a friend. */
       give: ['KeyG'],
       photo: ['KeyP'],
@@ -1063,6 +1100,7 @@ export const CONFIG = {
       fantree: 0.6, lantern: 0.6, sail: 0.55, globe: 0.4, bell: 0.24, fern: 0.32, reed: 0.36, cushion: 0.24, rush: 0.36,
       trace: 0.16, cocoons: 0.16, pearls: 0.09, bowl: 0.16, bloomtail: 0.12, leafhouse: 0.18,
       whale: 0.3, drifter: 0.16, glint: 0.045, waterbell: 0.17, anemone: 0.17, shelf: 0.16, weed: 0.45,
+      step: 0.3, parasol: 0.42, sailkin: 0.12, noddling: 0.16,
       secret: 0.24,
       hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, stones: 0.4, tarn: 0.4, rim: 0.15, planet: 0.25,
     },
@@ -1160,6 +1198,47 @@ export const CONFIG = {
     landings: [{ x: 1, z: 39.5, yaw: 9 }, { x: 4, z: -118, yaw: 108 }, { x: -28, z: -150, yaw: 141 }, { x: 124, z: 41, yaw: 0 }],
     /** Where they stand after the flight, up in the garden. */
     home: { x: -37.6, z: -15.4, yaw: -10 },
+  },
+
+  /**
+   * Sailing through the air below a parasol leaf. The leaf goes where one looks and always sinks a little. Someone who hums is carried
+   * up, as long as the ground is close enough to send the voice back. Nobody can fall: a leaf opens by itself, and every landing is soft.
+   */
+  glide: {
+    /** Metres per second: as usual, on the way down, and for those who hold back. */
+    speed: 6.2, quick: 10.5, slow: 2.4,
+    /** Metres per second that it sinks: looking ahead, looking up, and what a look straight down adds. */
+    sinks: 0.8, floats: 0.5, dives: 5.6,
+    /** How quickly it turns to where one looks: radians per second at most, and share of what is left per second. `keys`: how fast the keys for left and right turn the view. */
+    turn: 0.85, follows: 1.5, keys: 0.75,
+    /** Seconds to settle into a new speed. */
+    settle: 0.75,
+    /** Someone who has gone down fast and looks up again rises a little, by this share of what is left of the speed. */
+    swoop: 0.42,
+    /** A hum lifts so fast, up to so many metres above the ground. Beyond `fades` it only slows the sinking down to `holds` (share). */
+    voice: { up: 1.7, free: 12, fades: 19, holds: 0.35 },
+    /** Warm air rises above pools and falls: how fast, how far around, and how high above the water. The wind of an afternoon carries as well. */
+    warm: { up: 1.9, beside: 5, high: 34, wind: 0.55 },
+    /** Nothing lifts any more above these heights. */
+    ceiling: [50, 59],
+    /** Taking off: seconds, and metres per second up and ahead. */
+    off: { seconds: 0.95, up: 1.5, ahead: 3.2 },
+    /** Setting down on purpose: how fast it goes ahead and down. */
+    down: { ahead: 1.3, sinks: 3 },
+    /** So many metres above the ground it slows down, and then comes down at these speeds. */
+    flare: { from: 2.6, ahead: 2.2, sinks: 0.7, /** Whoever comes down fast is slowed down so hard, in m/s². */ brake: 2.6 },
+    /** It opens by itself for someone who falls this fast, with so many metres below. */
+    falls: { speed: 4.2, room: 2.6 },
+    /** Whoever sinks no faster than this for so many seconds has come down, even if there is nothing below the feet. */
+    held: { speed: 0.25, seconds: 0.7 },
+    /** Around the ledge on the canyon wall the air pushes back, until its stones have come down: how far, and how hard. */
+    ledge: { from: 11, push: 7 },
+    /** Degrees that the view leans in a bend, and seconds to get there. */
+    bank: { deg: 5, seconds: 0.7 },
+    /** The leaf above the head: where the middle of its cap is (to the right, up and ahead of the eyes), how large it is, seconds to open, and how far it leans in a bend. */
+    leaf: { right: 0.36, up: 0.95, ahead: 0.54, size: 0.92, opens: 0.7, bob: 0.03, lean: 0.12 },
+    /** Loudness of the air, of the leaf that opens, and of the soft chord when it sets off. */
+    voices: { air: 0.9, opens: 0.09, chord: 0.05, step: 0.07 },
   },
 
   touch: {
@@ -1530,6 +1609,8 @@ export const CONFIG = {
       lod: [11, 40],
       /** With another one in its way it stays where it is after the first number of seconds, and tries again after the second. */
       patience: [3, 9],
+      /** Metres that they keep from the back of the other grown one when they choose a way. */
+      passes: 1.9,
       /** Metres between the flanks of a grown one on its way and the young one: here the grown one stops, here it begins to slow down, and within this the young one steps aside. */
       child: { stop: 0.15, slow: 0.5, clear: 0.55 },
       /** The young one. It is shy at first, and gets to know someone who sits still and hums. */
@@ -1849,6 +1930,36 @@ export const CONFIG = {
       coral: '#ff7d5c',
       glow: '#8dffd0',
     },
+    /** Small animals that live only in the crown of the great fan tree. They sail from branch to branch, and beside people who fly. */
+    sailkins: {
+      count: 7,
+      /** Metres from paw to paw, metres per second between two branches, and how much faster than people they can be. */
+      size: [0.95, 1.2], speed: 4.6, catchUp: 5,
+      /** Where they sit: metres up along the way, and degrees around the landing. */
+      perches: [6.2, 8.2, 10.6, 12.4, 14.2, 15.6, 18.2, 19.6, 21, 22.4], ledge: [-62, 112, 212, 252], from: 5,
+      /** Seconds that they stay on one branch. They make room for somebody who hurries by this close. */
+      stays: [14, 46], room: 1.5,
+      /** They join those who fly by: this many of them, from this far away, if there is so much air below. Then they stay for so many seconds, not further away from the tree than this. */
+      joins: { most: 3, within: 46, room: 5, seconds: [26, 48], leash: 135 },
+      /** Their places beside somebody who flies: to the right, up and ahead. */
+      slots: [[2.1, -0.4, 4.1], [-2.5, 0.05, 5], [0.8, 0.65, 7]], /** Never closer to the eyes than this. */ apart: 2.3,
+      hears: 24, lod: 11, farthest: 95,
+      voice: { trill: 0.045, wings: 0.05 },
+      nightGlow: 0.75,
+      leaf: '#79c95c', deep: '#1f7a4a', rim: '#ffcf6e', fur: '#f1e3c4', back: '#3d8f72', glow: '#8dffcf',
+    },
+    /** Round, downy ones that sit in a row on their bough. They sleep by day. */
+    noddlings: {
+      size: 0.39,
+      /** Whoever comes as close as `near` is looked at with one eye. They answer a hum from as far away as `hears`: one after the other, so many seconds apart. */
+      near: 3.4, hears: 16, every: 0.36,
+      /** Seconds that they stay awake after that, and seconds from one of their own songs at night to the next. */
+      awake: [5, 9], songs: [38, 80],
+      lod: 8, farthest: 55,
+      voice: { note: 0.075, purr: 0.1 },
+      nightGlow: 0.6,
+      down: '#dfe9cf', cap: '#4f9f86', wing: '#2f8a6d', blush: '#ffab86', amber: '#ffbf62', glow: '#a8ffd9',
+    },
     look: {
       hide: '#8d7480',
       hideDark: '#5f4d5c',
@@ -1970,6 +2081,8 @@ export const CONFIG = {
     rootGlow: 0.55,
     rootGlowColour: '#5dffc4',
     bushShade: 0.2,
+    /** How much brighter the moss on top of them is than that on the ground of the canyon, where grass grows over it. */
+    crest: 1.7,
     mineral: '#fff0d6',
     /** Green light that reaches the ground through leaves. */
     leafLight: 0.8,
@@ -2035,6 +2148,8 @@ export const CONFIG = {
       { name: 'heath-edge', x: 100, z: -46, yawDeg: 30, pitchDeg: -10 },
       { name: 'root-bridge', x: -43.5, z: 24, yawDeg: -4, pitchDeg: 4, aloft: true },
       { name: 'garden', x: -41, z: -4, yawDeg: -28, pitchDeg: -8, aloft: true },
+      { name: 'crown-rest', x: 12.68, z: 8.24, yawDeg: -17, pitchDeg: -6, aloft: true },
+      { name: 'crown-top', x: 10.9, z: 16.4, yawDeg: 25, pitchDeg: -14, aloft: true },
       { name: 'deep-pond', x: -9.2, z: -147.8, yawDeg: 149, pitchDeg: -14 },
       { name: 'well-up', x: -15, y: -23, z: -135.5, yawDeg: 30, pitchDeg: 60 },
       { name: 'deep-hall', x: -7, y: -22, z: -108, yawDeg: 20, pitchDeg: -4 },

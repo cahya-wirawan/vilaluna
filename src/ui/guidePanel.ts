@@ -8,7 +8,7 @@ export type Cap = Action | 'mouse' | 'escape';
 const OTHERS: Record<string, string> = { mouse: 'Mouse', escape: 'Esc' };
 /** What the same is called with fingers. What is not here has no button on the screen, or is part of another one. */
 const TOUCH: Partial<Record<Cap, string>> = {
-  mouse: 'Right thumb', escape: 'Menu', forward: 'Left thumb', brisk: 'Push further', touch: 'Tap', hum: 'Hum', sit: 'Sit', photo: 'Photo', journal: 'Journal', lamp: 'Lamp', give: 'Give', rain: 'Rain', hold: 'Hold', timeBack: 'Earlier', timeAhead: 'Later',
+  mouse: 'Right thumb', escape: 'Menu', forward: 'Left thumb', brisk: 'Push further', touch: 'Tap', hum: 'Hum', sit: 'Sit', photo: 'Photo', journal: 'Journal', lamp: 'Lamp', glide: 'Leaf', give: 'Give', rain: 'Rain', hold: 'Hold', timeBack: 'Earlier', timeAhead: 'Later',
 };
 
 export class GuidePanel {

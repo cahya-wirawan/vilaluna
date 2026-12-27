@@ -8,6 +8,26 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.8.0 (2026-12-27)
+
+The great fan tree has a way up, and at the top something waits that carries you through the air.
+
+### New
+
+- Broad leaves wind up around the trunk of the great fan tree, from the ground to above the crown. Each rings when you step on it. On the way there are places to sit, and nobody can fall off
+- On the landing at the top grow leaves that would rather fly. Take one, and it's yours. `Q` opens it, and it carries you wherever you look. On a phone, there is a new button for it. With a gamepad, press the right stick
+- Hum to rise, or look for warm air above pools and waterfalls. You always land softly, and if you step off something high, the leaf opens by itself
+- The floating rocks are solid ground now, with fresh moss on top. Eight of them can only be reached through the air
+- Two new kinds of animals live in the crown and never come down. One of them likes company in the air
+- A new chapter in the field journal, "Crown", with six pages
+- Two new chapters in the guided walk
+
+### Better
+
+- The two grown grazers walk around each other. Before, one of them sometimes went straight through the other
+- After rain, snails now come out in thick ferns too
+- Two gaps in the canyon wall, through which the sky showed, are closed
+
 ## 1.7.1 (2026-12-27)
 
 ### Better

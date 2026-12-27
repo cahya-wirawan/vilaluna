@@ -16,7 +16,7 @@ import { maturity, type Worn } from '../wildlife/childhood.ts';
 import type { Game } from './guide.ts';
 
 interface Aside {
-  at: number; sown: Sown[]; guests: Guests['kept']; seed: string | null; trait: Trait | null; gifts: Gifts['kept']; trust: number; visits: number; worn: Worn[]; found: string[]; shown: string[]; tune: Tune | null; song: ForestSong['kept']; carved: string[]; way: boolean; lamps: Lamps['all'];
+  at: number; sown: Sown[]; guests: Guests['kept']; seed: string | null; trait: Trait | null; gifts: Gifts['kept']; trust: number; visits: number; worn: Worn[]; found: string[]; shown: string[]; tune: Tune | null; song: ForestSong['kept']; carved: string[]; way: boolean; lamps: Lamps['all']; leaf: boolean;
   hour: number; day: number; only: Wonders['only']; sky: Weather['only']; held: boolean; rain: number; wet: number; stats: boolean; lessons: () => void;
   feet: { x: number; y: number; z: number }; look: { yaw: number; pitch: number }; aloft: boolean; /** Height of the eyes of someone who was in the water. */ dived: number | null;
 }
@@ -42,12 +42,16 @@ export class Shelter {
     this.keepsake.paused = true;
     this.journal.lend();
     this.aside = {
-      at: performance.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, trust: young.trust, visits: young.visits, worn: young.worn.splice(0), found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, carved: [...carved.known], way: rim.state !== 'asleep', lamps: lamps.all,
+      at: performance.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, trust: young.trust, visits: young.visits, worn: young.worn.splice(0), found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, carved: [...carved.known], way: rim.state !== 'asleep', lamps: lamps.all, leaf: player.gliding.own,
       hour: clock.hour, day: clock.day, only: wonders.only, sky: weather.only, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
       feet: { ...player.body.position }, look: player.look, aloft: garden.aloft(player.body.position), dived: player.diving.state === 'under' ? player.diving.eye : null,
     };
     // Whoever is in the air comes back to the garden.
     if (riding.active) { const { x, z } = CONFIG.ride.home; Object.assign(this.aside, { feet: { x, y: garden.height(x, z), z }, aloft: true }); }
+    // And whoever sails there goes on from the landing on the great tree.
+    else if (player.gliding.active) { const { crown } = world, { top } = CONFIG.crown; Object.assign(this.aside, { feet: { x: crown.foot.x + top.x, y: crown.foot.y + top.y, z: crown.foot.z + top.z }, aloft: true }); }
+    player.gliding.abort();
+    player.gliding.own = false;
     planting.clear();
     gifts.clear();
     guests.restore(null);
@@ -92,6 +96,8 @@ export class Shelter {
     rim.close();
     if (a.way) rim.open();
     lamps.restore(a.lamps);
+    // Whoever walks on alone from the air still gets down softly.
+    player.gliding.own = a.leaf;
     young.visits = a.visits;
     for (const w of a.worn) w.age += away;
     young.worn.splice(0, Infinity, ...a.worn);

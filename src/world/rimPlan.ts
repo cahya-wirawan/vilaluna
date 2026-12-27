@@ -149,6 +149,9 @@ export const addRim = (physics: Physics): void => {
     if (Math.hypot((a.x + b.x) / 2 - ex, (a.z + b.z) / 2 - ez) < 1.55) continue;
     physics.addWall(a.x, a.z, b.x, b.z, R.level - 0.8, R.level + 2.6, false);
   }
+  // Whoever sails past the ledge below a leaf doesn't get behind the canyon wall. The wall around the canyon leaves a gap here, see `boundaryTop`.
+  const { wall, fence: [left, right] } = R;
+  physics.addFence([...left, ...wall.map(([x, z]): [number, number] => [x, z + 0.1]), ...right], R.level - 8, 90);
 };
 
 /** The way, once its stones have come: a ramp that is as steep as the stones, and walls on both sides that nobody sees. */

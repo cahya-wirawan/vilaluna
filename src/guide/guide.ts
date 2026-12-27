@@ -12,6 +12,7 @@ import type { PhotoMode } from '../photo/photoMode.ts';
 import { hands } from '../core/hands.ts';
 import type { Input, Pilot } from '../player/input.ts';
 import { TOUCH_WORDS } from './touchWords.ts';
+import { isPast, type Pass } from './ways.ts';
 import type { Player } from '../player/player.ts';
 import type { Riding } from '../player/riding.ts';
 import type { Singing } from '../player/singing.ts';
@@ -195,13 +196,14 @@ export class Guide implements Pilot {
 
   /** Puts away whatever a chapter has opened. */
   private quit(): void {
-    const { photo, book, ui, singing, gifts, giving, world } = this.game;
+    const { photo, book, ui, singing, gifts, giving, world, player } = this.game;
     this.act = null;
     singing.song.asleep = true; // it has a chapter of its own
     if (book.isOpen) book.onClose();
     giving.cancel();
     gifts.clear(); // those of the player are set aside
     world.lamps.hand.restore(false, false, null); // so is their lamp, and this one was only lent
+    player.gliding.own = false; // and their leaf
     this.gaze = null;
     this.spin.yaw = this.spin.pitch = 0;
     photo.close();
@@ -287,7 +289,7 @@ export class Guide implements Pilot {
         return;
       }
       // Eyes move along with what they follow, and do not lag behind it. In the air, the whole view moves along already.
-      const { drift } = this, before = drift.was, my = before ? wrapAngle(goal.yaw - before.yaw) / dt : 0, mp = before ? (goal.pitch - before.pitch) / dt : 0, leap = Math.hypot(my, mp) > 2.5 || this.game.riding.active, even = 1 - Math.exp(-dt / 0.12);
+      const { drift } = this, before = drift.was, my = before ? wrapAngle(goal.yaw - before.yaw) / dt : 0, mp = before ? (goal.pitch - before.pitch) / dt : 0, leap = Math.hypot(my, mp) > 2.5 || this.game.riding.active || this.game.player.gliding.active, even = 1 - Math.exp(-dt / 0.12);
       drift.yaw += ((leap ? 0 : my) - drift.yaw) * even;
       drift.pitch += ((leap ? 0 : mp) - drift.pitch) * even;
       drift.was = goal;
@@ -321,8 +323,12 @@ export class Guide implements Pilot {
   /** Says something once the last sentence has been read. `caps`: the keys that it is about. */
   *say(words: string, ...caps: Cap[]): Act {
     yield* this.silence();
+    this.speak(words, caps);
+  }
+
+  private speak(words: string, caps: readonly Cap[]): void {
     const text = hands.touch ? TOUCH_WORDS[words] ?? words : words;
-    this.game.ui.guide.say(text, caps);
+    this.game.ui.guide.say(text, [...caps]);
     this.read = this.clock + 1.1 + text.split(' ').length * G.word;
   }
 
@@ -450,6 +456,24 @@ export class Guide implements Pilot {
       }
     }
     return true;
+  }
+
+  /** Sails from place to place below a leaf, which flies where one looks. Ends once it has passed the last one, or stands on the ground.
+   *  It can't wait in the air until a sentence has been read, so it talks on the way: each of the `words` from a certain point on. */
+  *fly(points: readonly Pass[], words: readonly { from: number; say: string; caps?: readonly Cap[] }[] = [], passed: (index: number) => void = () => {}): Act {
+    const { gliding } = this.game.player, left = [...words];
+    for (const [i, p] of points.entries()) {
+      this.look(() => { const at = this.feet; return { yaw: Math.atan2(at.x - p.x, at.z - p.z), pitch: p.pitch }; });
+      // Whoever has just missed one does not turn back for it.
+      for (let end = this.clock + 20, least = Infinity; gliding.active && this.clock < end; yield) {
+        const far = distanceTo(this.feet, p);
+        least = Math.min(least, far);
+        if (isPast(far, least)) break;
+        if (left.length && left[0].from <= i && this.clock >= this.read) { const { say, caps = [] } = left.shift()!; this.speak(say, caps); }
+      }
+      passed(i);
+    }
+    for (const { say, caps = [] } of left) yield* this.say(say, ...caps);
   }
 
   /** Goes on somewhere else, with everything as it is. */

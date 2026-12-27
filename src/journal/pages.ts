@@ -4,7 +4,7 @@
 import { FIND_TITLES, type FindName } from '../world/finds.ts';
 
 /** Two chapters fill in another way than with pictures: the carvings by being seen (carvingBook.ts), and the song by singing (songbook.ts). */
-export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'sky' | 'secrets' | 'carvings' | 'song';
+export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'crown' | 'sky' | 'secrets' | 'carvings' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -16,11 +16,11 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'sky', title: 'Sky' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
+  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'crown', title: 'Crown' }, { name: 'sky', title: 'Sky' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
-const animal = page('animals'), habit = page('habits'), plant = page('plants'), guest = page('guests'), place = page('places'), deep = page('deep'), sky = page('sky');
+const animal = page('animals'), habit = page('habits'), plant = page('plants'), guest = page('guests'), place = page('places'), deep = page('deep'), high = page('crown'), sky = page('sky');
 const secret = (name: FindName, text: string, hint: string): Page => page('secrets')(`find-${name}`, FIND_TITLES[name], text, hint);
 
 export const PAGES: readonly Page[] = [
@@ -78,6 +78,13 @@ export const PAGES: readonly Page[] = [
   deep('shelf', 'Moon shelves', 'They grow out of the walls one above the other, the largest at the bottom. Rings of light wander outward over them, as slowly as they have grown.', 'On the rock walls under water there are small glowing roofs. Nobody seems to live below them.'),
   deep('weed', 'Ribbon weed', 'Green ribbons, some of them taller than two people, with their feet in the sand. They lean the way the water goes, and make room for those who swim through. In the dark, light climbs along their edges.', 'There is a forest below the water too. It has no trunks, and it never stands still.'),
 
+  high('at-crown', 'Above the leaves', 'A landing of broad leaves, higher than the last twig. From here the canyon is a green bowl with water at the bottom. The wind comes by up here first, and only then goes down to everyone else.', 'The oldest tree of the canyon has grown a way up around its trunk. Follow it until nothing grows above your head any more.'),
+  high('step', 'Stair leaf', 'It grows only on the great fan tree, in one long row that winds up into the crown. Each gives a little under a foot, lights up, and rings. Whoever climbs plays a scale without meaning to.', 'Beside the roots of the great tree a broad leaf lies close to the ground, and the next one a little higher. They carry more than you would think.'),
+  high('parasol', 'Parasol leaf', 'It stands at the very top and pulls at its own stalk. Whoever takes it along is carried wherever they look, and always set down softly. Hum, and it rises. Another one soon grows in its place.', 'At the top of the great tree stand a few leaves that would rather be somewhere else. Take one of them by the hand.'),
+  high('sailkin', 'Sailkin', 'It sits on the rim of a leaf until it feels like being somewhere else. Then it spreads out between its paws, and sails. It is glad of company in the air, and turns over for those who hum.', 'Two long ears look over the rim of a leaf, high up in the great tree. If you ever fly past, they won\'t stay behind.'),
+  high('noddling', 'Noddling', 'Six of them share one bough, and all day long each is asleep on the shoulder of the next. Hum, and they answer one after the other, and the last is always a little late. At night they sing without being asked.', 'Halfway up the great tree and a little further, you can sit down beside somebody round. Beside several, in fact.'),
+  high('at-rock', 'Where nobody walks', 'No root and no bridge leads here. The moss has never felt a foot, and is as deep as a bed. The rocks nearby look close enough for one more leap, and the canyon below is as quiet as a picture of itself.', 'Most of the rocks in the sky have no root, no path and no bridge. The wind goes there every day. It might take you along.'),
+
   sky('planet', 'The ringed planet', 'It never rises and never sets. It hangs over the same end of the canyon, day and night, and the light on its face is the only clock it needs.', 'You can hardly miss it. It is the largest thing in the sky.'),
   sky('rain', 'Soft rain', 'It comes without wind and leaves without noise. The ground turns dark, mist stands up from the water, and everything smells of green.', 'It comes by itself, and it can be called.'),
   sky('rainbow', 'After the rain', 'A bow of every colour stands over the wet canyon, with a fainter one above it. It has no weight, and nobody has ever found its feet. The snails come out at the same time, but not to look at it.', 'When a shower ends, turn your back to the light before the air is dry again.'),
@@ -105,6 +112,6 @@ export const pageOf = (name: string): Page | undefined => byName.get(name);
 
 /** The page of a kind of plant. Small pads, great pads and hanging vines have none of their own. */
 export const PLANT_PAGES: Readonly<Record<string, string | null>> = {
-  tree: 'fantree', lantern: 'lantern', sail: 'sail', globe: 'globe', bell: 'bell', fern: 'fern', reed: 'reed', cushion: 'cushion', rush: 'rush',
+  tree: 'fantree', lantern: 'lantern', sail: 'sail', globe: 'globe', bell: 'bell', fern: 'fern', reed: 'reed', cushion: 'cushion', rush: 'rush', step: 'step', parasol: 'parasol',
   hero: 'at-tree', elder: 'at-elder', raft: 'at-pads', pads: null, vine: null,
 };

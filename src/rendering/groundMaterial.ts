@@ -78,6 +78,8 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
     const crust = kind !== 'terrain' ? float(0) : masks.g, damp = kind === 'rock' ? float(0.25) : cave || deep ? float(0.6) : masks.b, worn = cave ? float(0.92) : deep ? masks.a : kind !== 'terrain' ? float(0) : masks.a;
     const leafage = island ? smoothstep(0.3, 0.7, masks.g).toVar() : float(0), wood = island ? masks.a : float(0);
     const lawn = island ? garden.floor(p).mul(wood.oneMinus()).mul(leafage.oneMinus()).toVar() : float(0); // the floor of the garden aloft
+    // The other rocks have thick, fresh moss on top, for those who land there.
+    const crest = island ? lawn.max(smoothstep(0.35, 0.7, n.y).mul(leafage).mul(wood.oneMinus())).toVar() : float(0);
 
     const wide = texture(noise, p.xz.div(71)).toVar();
     const mid = texture(noise, p.xz.div(19).add(wide.rg.mul(0.4))).toVar();
@@ -165,8 +167,8 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       const mossColour = vec3(0).toVar(), mossSurface = vec4(0).toVar(), gravelColour = vec3(0).toVar(), gravelSurface = vec4(0).toVar();
       If(mossAmount.greaterThan(0.02), () => {
         const uv = scaled(above, 1 / G.scale.moss), a = albedoOf('moss', uv).toVar(), rgb = colourOf('moss', a).toVar();
-        const light = smoothstep(0.46, 0.68, wide.g.mul(0.6).add(mid.r.mul(0.4))).max(wood.mul(0.65)).toVar(), hue = regional(mix(tint(G.mossDeep), tint(G.mossFresh), light), light, inFen(p.y).max(lawn.max(wood).mul(0.42)), moor);
-        mossColour.assign(mix(rgb, hue.mul(luminance(rgb)).mul(2.6), lawn.max(wood).mul(0.2).add(0.72)).mul(verdure));
+        const light = smoothstep(0.46, 0.68, wide.g.mul(0.6).add(mid.r.mul(0.4))).max(wood.mul(0.65)).max(crest.sub(lawn).mul(0.6)).toVar(), hue = regional(mix(tint(G.mossDeep), tint(G.mossFresh), light), light, inFen(p.y).max(crest.max(wood).mul(0.42)), moor);
+        mossColour.assign(mix(rgb, hue.mul(luminance(rgb)).mul(2.6), crest.max(wood).mul(0.2).add(0.72)).mul(crest.sub(lawn).mul(G.crest - 1).add(1)).mul(verdure));
         // Further away than grass is drawn, the ground takes on its colour, and the light and dark of its clumps.
         if (kind === 'terrain' || island) {
           const meadow = smoothstep(G.meadow.from[0], G.meadow.from[1], range).mul(smoothstep(0.35, 0.8, mossAmount)).mul(wood.oneMinus()).toVar();

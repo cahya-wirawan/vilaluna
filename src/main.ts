@@ -72,7 +72,7 @@ const start = async (): Promise<void> => {
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
   const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, carved, rim, lamps } = world, { young, company } = world.wildlife, lantern = new Lantern(world, player, camera);
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen] }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen] }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
   for (const sown of recall(keepsake.first.sown, planting.kinds, keepsake.away)) planting.plant(sown);
   /** Those who have come, or have built a nest, while nobody was there. */
   let news = guests.restore(keepsake.first.guests, keepsake.away);
@@ -96,6 +96,11 @@ const start = async (): Promise<void> => {
   carved.restore(keepsake.first.carved.seen);
   if (keepsake.first.carved.way) rim.open();
   lamps.restore(keepsake.first.lamps);
+  const { gliding } = player;
+  gliding.own = keepsake.first.leaf || flags.leaf !== null;
+  gliding.warm = (at) => world.rising(at);
+  gliding.closed = () => rim.state !== 'there';
+  if (flags.leaf === 'top') { const { foot } = world.crown, { top } = CONFIG.crown; player.place(foot.x + top.x - 0.6, foot.z + top.z + 0.5, 205, 2, true); }
   if (flags.lamp && !lamps.hand.own) lamps.hand.restore(true, true, null);
   const stats = new Stats(renderer), resolution = new DynamicResolution(), timer = new Timer(), size = new Vector2();
   timer.connect(document);
@@ -117,7 +122,7 @@ const start = async (): Promise<void> => {
   const post = new Post(renderer, world.scene, camera, world), ahead = new Vector3();
   player.body.soft = { [Symbol.iterator]: () => (world.garden.apart(player.body.position) ? [][Symbol.iterator]() : world.wildlife.bodies()) };
   player.body.afloat = { [Symbol.iterator]: () => (world.deep.inside ? world.deep.whale.balls() : [][Symbol.iterator]()) };
-  const presence = (): Presence => ({ ...player.body.position, eye: player.eyes.height, yaw: player.eyes.yaw, speed: player.speed, sitting: player.stillness.sitting, level: riding.active ? 'aloft' : world.garden.below(player.body.position) ? 'below' : world.garden.aloft(player.body.position) ? 'aloft' : 'land', lamp: lantern.shows });
+  const presence = (): Presence => ({ ...player.body.position, eye: player.eyes.height, yaw: player.eyes.yaw, speed: player.speed, sitting: player.stillness.sitting, level: riding.active ? 'aloft' : world.garden.below(player.body.position) ? 'below' : gliding.active || world.garden.aloft(player.body.position) ? 'aloft' : 'land', flies: riding.active || gliding.active, lamp: lantern.shows });
   world.update(camera, presence());
   const hideAgain = world.showAll();
   await post.compile();
@@ -208,7 +213,7 @@ const start = async (): Promise<void> => {
   };
   input.on('stats', () => ui.toggleStats());
   // In deep water the same key takes one below the surface. In there it lets one rise, see player.ts.
-  input.on('sit', playing(() => { if (!riding.active && !player.diving.active && !player.slip()) still.toggle(); }));
+  input.on('sit', playing(() => { if (!riding.active && !gliding.active && !player.diving.active && !player.slip()) still.toggle(); }));
   input.on('hold', playing(() => {
     clock.held = !clock.held;
     ui.note(clock.held ? `Holding this time: ${clock.name}` : 'Time moves on');
@@ -224,7 +229,7 @@ const start = async (): Promise<void> => {
     giving.cancel();
     mode = 'photo';
     ui.photo(true);
-    lantern.putDown();
+    if (!gliding.active) lantern.putDown();
     photo.open();
     fieldwork.open();
     document.exitPointerLock();
@@ -296,7 +301,7 @@ const start = async (): Promise<void> => {
   ui.gift.onRepeat = () => giving.repeat();
   ui.gift.onClose = () => giving.cancel();
   addEventListener('keydown', (e) => { if (mode === 'gift' && e.code === 'Escape' && !guide.active) giving.cancel(); });
-  input.on('give', () => { if ((mode === 'play' && !riding.active && !player.diving.active) || mode === 'gift') giving.press(camera.position, camera.getWorldDirection(ahead)); });
+  input.on('give', () => { if ((mode === 'play' && !riding.active && !player.diving.active && !gliding.active) || mode === 'gift') giving.press(camera.position, camera.getWorldDirection(ahead)); });
 
   /** Opens a link. Only once the gift is kept does it leave the address line, so that nothing is lost if the page is loaded again. */
   const receive = (): Arrival | null => {
@@ -423,7 +428,7 @@ const start = async (): Promise<void> => {
     asked = performance.now();
     ui.note(`${touchKey()} once more to get off here`, 4);
   };
-  touching.offers = (eye, look) => riding.offers(eye, look);
+  touching.offers = (eye, look) => !gliding.active && riding.offers(eye, look);
   touching.onRide = () => { if (riding.board()) great.call('touch', 3); };
   riding.onFade = () => ui.blink();
   riding.onState = (state) => {
@@ -436,6 +441,40 @@ const start = async (): Promise<void> => {
     if (here && mood === 'wait' && !great.ridden) ui.note('It waits for you at the edge', 5);
   };
   great.onHeard = () => { if (mode === 'play') { offered = 1; ui.note('A great sky ray has noticed you, out over the canyon', 5); } };
+  // The parasol leaf. One grows on top of the great fan tree, and whoever has taken it keeps it.
+  const leafKey = () => byHand('The leaf button', keyOf('glide') ?? 'A key of your choice in the settings');
+  const sail = () => {
+    if (gliding.active) return gliding.turnDown();
+    if (!gliding.own) return void (guide.active || ui.note('You have nothing that could carry you. High up in the great fan tree, something large moves in the wind', 6));
+    if (riding.active || player.diving.active || giving.busy) return;
+    if (cave.inside || world.deep.inside || (world.physics.distance(camera.position, { x: 0, y: 1, z: 0 }, 2.4, player.body.collider) ?? 9) < 2.4) return ui.note('There is no room for the leaf here', 3);
+    gliding.launch(player.eyes.yaw);
+  };
+  input.on('glide', playing(sail));
+  touching.onParasol = (index) => {
+    if (gliding.own) return sail();
+    gliding.own = true;
+    world.crown.take(index);
+    sound.leaf('taken', camera.position);
+    lightRings.begin(player.body.position, world.colourAt(player.body.position, 0.2), 2.4, 0.5);
+    guide.touched('parasol');
+    keepsake.write();
+    if (!guide.active) ui.note(`It is yours now, and light as air. ${leafKey()} opens it`, 7);
+  };
+  gliding.onState = (state, fell) => {
+    const at = { ...player.body.position };
+    guide.touched(`glide-${state}`);
+    if (state === 'off' || fell) {
+      sound.leaf('opens', camera.position);
+      lightRings.begin(at, world.colourAt(at, 0.2), 3, 0.5 * (0.35 + 0.65 * world.dark));
+      if (fell) teach('fell', 'The leaf has opened by itself. Nobody falls here', 5, 0.5);
+      else teach('glide', `It flies where you look. Hum, and your voice carries you up. ${leafKey()} brings you down`, 8, 0.8);
+    } else if (state === 'ground') {
+      sound.leaf('lands', at);
+      if (world.water.depthAt(at) > 0.05) world.water.splash(at.x, at.z, 1.6);
+      else lightRings.begin(at, world.colourAt(at, 0.6), 1.8, 0.4 * (0.35 + 0.65 * world.dark));
+    }
+  };
   // Rare days and nights. Nothing announces them. The first time, a line says what is going on once it has begun.
   const RARE: Record<Wonder, string> = { eclipse: 'The planet hides the sun. For the forest it is night', stars: 'Stars are falling. Look up', bloom: 'Tonight every flower opens' };
   wonders.onBegin = (kind) => { if (kind === 'eclipse') sound.eclipse(false); };
@@ -519,7 +558,7 @@ const start = async (): Promise<void> => {
   rim.onLift = (y) => player.body.stand(y);
   // Lamp flowers. The old ones in the canyon wait for a voice, and the one to carry leans beside the last stone.
   const lampKey = () => byHand('The lamp button', keyOf('lamp') ?? 'A key of your choice in the settings'), learned = new Set<string>();
-  /** Says something about them once per visit. */
+  /** Says something once per visit. */
   const teach = (what: string, text: string, seconds = 6, after = 0) => {
     if (learned.has(what) || guide.active) return;
     learned.add(what);
@@ -628,6 +667,7 @@ const start = async (): Promise<void> => {
       gifts.waiting && `${gifts.waiting === 1 ? 'A seed from a friend waits' : `${gifts.waiting} seeds from friends wait`} to be planted.`,
       carved.known.size && (carved.whole ? 'You know the whole story of those who lived here before you.' : `You have seen ${carved.known.size === 1 ? 'one picture' : `${carved.known.size} pictures`} of those who lived here before you.`),
       lamps.hand.own && 'You carry a lamp flower.',
+      gliding.own && 'You have a parasol leaf that carries you through the air.',
       lamps.burning && (lamps.whole ? 'All of the old lamp flowers are awake.' : `${lamps.burning === 1 ? 'One of the old lamp flowers is' : `${lamps.burning} of the old lamp flowers are`} awake.`),
       journal.count && `Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.`,
     ].filter(Boolean).join(' ');
@@ -652,10 +692,14 @@ const start = async (): Promise<void> => {
     weather.seen.clear();
     carved.restore([]);
     // The stones go back up into the sky. Whoever is up there then stands where all visits begin.
-    if (rim.holds(player.body.position)) player.home();
+    // And without a leaf there is no way down from the floating rocks.
+    if (rim.holds(player.body.position) || world.onRock(player.body.position)) player.home();
     rim.close();
     lamps.restore(null);
     learned.clear();
+    // Whoever is in the air gets down first.
+    if (gliding.active) player.home();
+    gliding.own = false;
     beckons = 0;
     keepsake.write();
     void journal.clear();
@@ -746,7 +790,11 @@ const start = async (): Promise<void> => {
       tell();
       wakeBelow(dt);
       player.wade = world.water.depthAt(player.body.position);
+      gliding.voice = humming.active;
+      gliding.plain = settings.values.reducedMotion;
       player.update(input, dt);
+      gliding.unfold(dt);
+      if (gliding.active && !humming.active && gliding.time > 4 && world.rising(player.body.position) > 1) teach('warm', world.weather.wind > 0.5 ? 'The wind carries you today' : 'The air rises here, and carries you up', 5);
       humming.nimble = giving.listens;
       humming.update(dt, input.hum);
       swimming.update(dt, humming.active, camera.position, camera.getWorldDirection(ahead));
@@ -775,7 +823,8 @@ const start = async (): Promise<void> => {
       exporting = false;
       resize();
     }
-    if (!photo.active) lantern.update(dt, humming.active, solid, riding.active);
+    if (!photo.active) lantern.update(dt, humming.active, solid, riding.active || gliding.active);
+    if (!photo.active) world.leaf.update(dt, { eye: camera.position, open: gliding.open, yaw: gliding.yaw, lean: gliding.lean, speed: gliding.speed, wide: Math.tan((camera.fov * Math.PI) / 360) * camera.aspect });
     post.stillness.value = photo.active ? 0 : still.value;
     post.blur.value = photo.active ? photo.blur : 1;
     post.held.value = !photo.active && lamps.hand.own && lamps.hand.raised > 0 ? CONFIG.lamps.hand.sharp : 0;
@@ -794,14 +843,14 @@ const start = async (): Promise<void> => {
     else if (touching.adorns) ui.reach('moss');
     else if (reach.kind === 'lamp') ui.reach(!lamps.hand.out ? 'lamp' : reach.lamp.lit ? (alike(reach.lamp.goal, lamps.hand.goal) ? 'lamp' : 'lamp-lit') : 'lamp-dark');
     else if (reach.kind === 'handlamp' && !lamps.hand.ready) ui.reach('lamp');
-    else ui.reach('plant' in reach && !touching.carried && planting.owns(reach.plant) ? 'own' : reach.kind);
+    else ui.reach(reach.kind === 'parasol' && gliding.own ? 'aboard' : 'plant' in reach && !touching.carried && planting.owns(reach.plant) ? 'own' : reach.kind);
     if (hands.touch) controls.update({
-      mode: guide.active || (mode !== 'play' && mode !== 'photo') ? 'away' : mode, water: player.diving.active ? 'under' : player.diving.offers ? 'deep' : 'none', sitting: still.sitting, lamp: lamps.hand.own, lampOut: lamps.hand.out,
+      mode: guide.active || (mode !== 'play' && mode !== 'photo') ? 'away' : mode, water: player.diving.active ? 'under' : player.diving.offers ? 'deep' : 'none', sitting: still.sitting, lamp: lamps.hand.own, lampOut: lamps.hand.out, leaf: gliding.own, flying: gliding.active,
       own: Boolean(reach && 'plant' in reach && !touching.carried && planting.owns(reach.plant)) && !giving.busy, held: clock.held, raining: weather.rain > 0.25,
     });
     stayAwake(mode !== 'menu' || guide.active);
     post.update((photo.active && photo.focus) || Math.min(solid, world.wildlife.distance(camera.position, ahead), world.deep.distance(camera.position, ahead)), real);
-    sound.update({ eye: camera.position, ahead, feet: player.body.position, still: still.value, speed: photo.active ? 0 : player.speed, wade: player.wade, brisk: input.brisk, flight: riding.active && !photo.active ? great.speed : 0 }, real);
+    sound.update({ eye: camera.position, ahead, feet: player.body.position, still: still.value, speed: photo.active ? 0 : player.speed, wade: player.wade, brisk: input.brisk, flight: photo.active ? 0 : riding.active ? great.speed / CONFIG.ride.gentle.speed : (gliding.speed / CONFIG.glide.quick) * CONFIG.glide.voices.air }, real);
     world.reflect();
     post.render();
     photo.drawn();

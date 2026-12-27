@@ -208,13 +208,13 @@ if (mine()) {
   report(recallTune(JSON.parse(JSON.stringify(S.old))) !== null && [null, undefined, 7, 'x', [], [1], [null, null], [1, 99], [1, -1], [1, 2.5], [0, 'a'], Array(400).fill(1)].every((v) => recallTune(v) === null), 'a stored song is checked before it is used');
 }
 if (mine()) {
-  const places = new Places(placesOf(plan, [{ x: 0, z: -130, y: -12 }] as never, { x: -11, z: -134 })), found: string[] = [];
+  const places = new Places(placesOf(plan, [{ x: 0, z: -130, y: -12 }] as never, { x: -11, z: -134 }, { tree: { x: 9, y: 16.18, z: 17 }, onRock: () => false })), found: string[] = [];
   places.onFound = (p) => found.push(p.name);
   const lead = places.left.find((p) => p.name === 'cave');
   report(lead !== undefined && lead.x === C.outside.x && land.height(lead.x, lead.z) > CONFIG.world.pools[0].level, 'the young grazer can show the way as far as the fall, on dry ground');
-  places.update(1, { x: hall[0], z: hall[1], level: 'land' });
+  places.update(1, { x: hall[0], y: 20, z: hall[1], level: 'land' });
   const above = found.includes('cave');
-  places.update(1, { x: hall[0], z: hall[1], level: 'below' });
+  places.update(1, { x: hall[0], y: 4, z: hall[1], level: 'below' });
   report(!above && found.includes('cave') && !places.left.some((p) => p.name === 'cave'), 'the cave is found by those who are in it, not by those who stand above');
   report(caveDepth(-10.3, 0) < 0.05 && caveDepth(...hall) === 1, 'the way in is measured from the fall to the hall');
 }

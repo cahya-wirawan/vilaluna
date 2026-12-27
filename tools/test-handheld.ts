@@ -117,7 +117,7 @@ console.log('\nthe size of the picture');
 
 console.log('\nwords for fingers');
 {
-  const tour = readFileSync(new URL('../src/guide/tour.ts', import.meta.url), 'utf8'), said = [...tour.matchAll(/say\('((?:[^'\\]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"));
+  const tour = readFileSync(new URL('../src/guide/tour.ts', import.meta.url), 'utf8'), said = [...tour.matchAll(/say(?:\(|: )'((?:[^'\\]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"));
   const about = (s: string) => /\bkeys?\b|\bclick|\bmouse\b|\bpress\b|PNG|this one as well|this one turns/i.test(s), missing = said.filter((s) => about(s) && !(s in TOUCH_WORDS) && !/gamepad/i.test(s)), stray = Object.keys(TOUCH_WORDS).filter((s) => !said.includes(s)), still = Object.values(TOUCH_WORDS).filter((s) => /\bkeys?\b|\bclick|\bmouse\b|\bpress\b/i.test(s));
   report(said.length > 100, `the guide says ${said.length} sentences`);
   report(missing.length === 0, `each one about keys has a version for fingers${missing.length ? `: ${missing.join(' | ')}` : ''}`);

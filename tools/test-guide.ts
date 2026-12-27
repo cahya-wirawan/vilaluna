@@ -1,16 +1,20 @@
 // Headless check of the guided walk, with the real collision mesh, character controller and path search: node tools/test-guide.ts
 //  1. From every stop on the land there is a way to the next one, without detours, and nobody gets stuck or falls on it.
 //  2. The bridge, the great pads and the way into the hidden cave can be walked along the lines that the guide follows.
+//     The same for the way up into the crown, and the flight from there.
 //     (tools/test-dive.ts swims its way below the fen.)
 //  3. The stops lead into every place that there is to find.
 //  4. The sums for eyes and feet: directions, lines, and what the walking keys would say.
 import { CONFIG } from '../src/config.ts';
 import { distanceTo, lookOf, rideOn, Way } from '../src/guide/steps.ts';
-import { bridgeWay, CAVE_BACK, CAVE_WAY, CRYSTALS, DEEP, LAND, PADS } from '../src/guide/ways.ts';
+import { Gliding } from '../src/player/gliding.ts';
+import { warmAt } from '../src/world/warmAir.ts';
+import { bridgeWay, CAVE_BACK, CAVE_WAY, climb, CRYSTALS, DEEP, FLIGHT, isPast, LAND, PADS, PLACES } from '../src/guide/ways.ts';
 import { ON_FOOT, Paths, type Spot } from '../src/wildlife/paths.ts';
 import { bridgeFoot, obstaclesOf } from '../src/world/colliders.ts';
 import { inDeep } from '../src/world/deepShape.ts';
 import { CharacterBody } from '../src/world/physics.ts';
+import { crownRoot } from '../src/world/crownPlan.ts';
 import { placesOf } from '../src/world/places.ts';
 import { raftSpots } from '../src/world/rafts.ts';
 import { upright } from '../src/world/lamps.ts';
@@ -83,6 +87,40 @@ for (const [name, from, to, brisk] of legs) {
   report(legs.every((s) => s >= 0 && s < 9) && distanceTo(body.position, hall) < 0.6, `to two crystals and back around the stone: ${legs.map((s) => s.toFixed(1)).join(', ')} s`);
 }
 
+{
+  // Up into the crown in three parts, as in the tour.
+  const foot = crownRoot(plan), way = climb(foot), { top, rests } = CONFIG.crown, body = new CharacterBody(physics);
+  body.teleport(way.start.x, way.start.z);
+  const low = walk(body, way.low, walkSpeed), one = body.position.y - foot.y;
+  body.teleport(way.middle[0].x, way.middle[0].z, true, foot.y + rests[1].y + 1.4);
+  const from = body.position.y - foot.y, middle = walk(body, [...way.middle, way.seat], walkSpeed), two = body.position.y - foot.y;
+  body.teleport(way.high[0].x, way.high[0].z, true, foot.y + top.y + 1);
+  const start = body.position.y - foot.y, high = walk(body, way.high, walkSpeed), three = body.position.y - foot.y;
+  report([low, middle, high].every((w) => w.seconds > 0 && w.seconds < 14) && one > 7 && from > 13 && Math.abs(two - rests[1].y) < 0.3 && start > 20 && Math.abs(three - top.y) < 0.2, `up into the crown: ${[low, middle, high].map((w) => w.seconds.toFixed(0)).join(', ')} s, from the ground to ${one.toFixed(1)} m, from ${from.toFixed(1)} to ${two.toFixed(1)}, and from ${start.toFixed(1)} to ${three.toFixed(1)}`);
+  // And down again below a leaf, with a look that turns as slowly as that of the guide.
+  const leaf = new Gliding(body, physics), landings = [{ x: PLACES.foot.x, y: 7.7, z: PLACES.foot.z }];
+  leaf.own = true;
+  leaf.warm = (at) => CONFIG.glide.warm.up * warmAt(at, landings);
+  const { down, round, home, end: finish } = FLIGHT, line = [...down, ...round, ...home, finish], last = line.length - 1, deep = down.length, up = deep + round.length;
+  let yaw = Math.atan2(body.position.x - line[0].x, body.position.z - line[0].z), seconds = 0, sinks = 0, free = 6, next = 0, close = Infinity;
+  const missed: number[] = [], air: number[] = [];
+  leaf.launch(yaw);
+  for (; seconds < 90 && leaf.active; seconds += dt) {
+    const at = body.position, p = line[next], turn = Math.atan2(Math.sin(Math.atan2(at.x - p.x, at.z - p.z) - yaw), Math.cos(Math.atan2(at.x - p.x, at.z - p.z) - yaw));
+    yaw += Math.max(-0.8, Math.min(0.8, turn * 1.7)) * dt;
+    if (next === last && distanceTo(at, p) < 9) leaf.coming = true;
+    close = Math.min(close, distanceTo(at, p));
+    if (next < last && isPast(distanceTo(at, p), close)) { air.push(at.y); if (close > 8) missed.push(next); next++; close = Infinity; }
+    const before = at.y;
+    // How much air there is around, at the height of the eyes.
+    for (let a = 0; a < 6; a++) free = Math.min(free, seconds < 2.5 || next === last ? 99 : physics.distance({ x: at.x, y: at.y + 1.6, z: at.z }, { x: Math.sin(a * 1.047), y: 0, z: Math.cos(a * 1.047) }, 6, body.collider) ?? 6);
+    leaf.update(dt, { y: 0, yaw, pitch: line[next].pitch, speed: 1 });
+    sinks = Math.max(sinks, (before - body.position.y) / dt);
+  }
+  const at = body.position, end = distanceTo(at, LAND.lookout);
+  report(!leaf.active && missed.length === 0 && end < 12 && Math.abs(at.y - land.height(at.x, at.z)) < 0.5 && body.rescues === 0 && sinks < 6 && air[up] > air[deep] + 5 && free > 3, `the flight lasts ${seconds.toFixed(0)} s, passes its points at ${air.map((y) => y.toFixed(0)).join(', ')} m, sinks ${sinks.toFixed(1)} m/s at most, keeps ${free.toFixed(1)} m away from everything${missed.length ? `, misses ${missed.join()}` : ''}, and ends ${end.toFixed(1)} m from the lookout at ${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)}`);
+}
+
 // ---------------------------------------------------------------- 3. every place
 {
   // Where chapters begin, and where the guide walks up to something.
@@ -91,8 +129,8 @@ for (const [name, from, to, brisk] of legs) {
   been.push({ x: circle.x, y: land.height(circle.x, circle.z), z: circle.z }, { x: fen.elder.x + 3, y: land.height(fen.elder.x + 3, fen.elder.z), z: fen.elder.z });
   const foot = { x: -25.7, z: -9 }, hall = CONFIG.world.cave.halls[0];
   for (const p of [...DEEP.well, ...DEEP.hall, ...DEEP.blue]) been.push({ x: p.x, y: p.y - CONFIG.diving.eye, z: p.z });
-  // Where the carved stones lead to is not told.
-  for (const p of placesOf(garden, raftSpots(), foot).filter((q) => q.name !== 'rim')) {
+  // Where the carved stones lead to is not told, and neither is what a leaf is good for beyond the first flight.
+  for (const p of placesOf(garden, raftSpots(), foot, { tree: crownRoot(plan), onRock: () => false }).filter((q) => q.name !== 'rim' && q.name !== 'rock')) {
     const levels = { land: (b: { x: number; y: number; z: number }) => Math.abs(b.y - land.height(b.x, b.z)) < 1.2, aloft: (b: { y: number }) => b.y > garden.level - 1.2, below: (b: { x: number; y: number; z: number }) => (b.y < 8.5 && distanceTo(b, hall) < 12) || inDeep(b.x, b.y + 0.4, b.z) };
     const closest = been.filter(levels[p.level]).reduce((d, b) => Math.min(d, distanceTo(b, p)), Infinity);
     report(closest < p.r - 0.3, `${p.title}: comes as close as ${closest.toFixed(1)} m, it counts within ${p.r.toFixed(1)} m`);

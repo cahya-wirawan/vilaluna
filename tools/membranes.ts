@@ -11,7 +11,7 @@ const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / 
 const hex = (h: string): V3 => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2) as V3;
 const blend = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 
-/** `glow`: its own light at night. `thin`: 0 solid, 1 a skin that light passes through. `rib`: place on the veins, a whole number on each one. */
+/** `glow`: its own light at night. `thin`: 0 solid, 1 a skin that light passes through; 1 more than that, and it is matt, like the leaves that people walk on. `rib`: place on the veins, a whole number on each one. */
 interface Look { tint: V3; glow?: number; thin?: number; rib?: number; edge?: number; ao?: number }
 /** `flex`: how freely it moves. `billow`: how far wind fills it like a sail. `dip`: sinks when something passes over the water. */
 interface Move { flex?: number; phase?: number; billow?: number; dip?: number }
@@ -300,5 +300,52 @@ export const growCushion = (seed: () => Rnd): SkinPlant => ({
         b.index.push(hub, at(e - 0.5, size), at(e + 0.5, size));
       }
     }
+  }),
+});
+
+// ---------------------------------------------------------------- the crown of the great fan tree
+
+const CROWN = { deep: hex('#14502f'), leaf: hex('#2c7a38'), rim: hex('#a5cf6c'), stalk: hex('#6b8a52'), young: hex('#4f9a3c'), pale: hex('#d8e79a'), heart: hex('#ffdf9a') };
+
+/**
+ * A leaf that carries people. It grows out along +z and stands with its middle on the way, which climbs along +x. `leans`: it is
+ * nearly as steep as the way, so that each leaf lies on the next like a scale. Otherwise it is level.
+ */
+export const growStep = (seed: () => Rnd, leans: boolean): SkinPlant => ({
+  height: 0.6, radius: 1.25, trunk: 0,
+  levels: levels(seed, (b, level, rnd) => {
+    const turn = rnd() * 6, open = leans ? 1.02 : 1.12, long = 1.82, ribs = 11, tilt = leans ? 0.34 : 0, still: Move = { phase: 0.3, dip: 0.55 };
+    const at = (u: number, v: number): V3 => {
+      const k = u * 2 - 1, a = k * open, rim = 1 - 0.1 * k ** 4 + 0.022 * Math.cos(a * ribs * 2.8) * v + 0.02 * Math.sin(a * 5 + turn), r = v * long * rim, x = Math.sin(a) * r * 0.74, z = -0.86 + Math.cos(a) * r;
+      // A shallow bowl: its edge turns up, and the ribs stand out a little.
+      return [x, x * tilt + 0.1 * smooth(0.8, 1, v) * (0.7 + 0.3 * Math.sin(a * 6 + turn)) + 0.035 * (1 - v) + 0.011 * Math.cos(a * ribs * 2.8) * v * (1 - v) * 2 - 0.02, z];
+    };
+    b.sheet([24, 10, 5][level], [8, 4, 2][level], at, (u, v) => ({ tint: blend(blend(CROWN.deep, CROWN.leaf, smooth(0.05, 0.65, v)), CROWN.rim, smooth(0.86, 1, v) * 0.8), glow: 0.1 + 0.45 * smooth(0.86, 1, v), thin: 1.8, rib: (u - 0.5) * ribs, edge: v ** 1.4, ao: 0.7 + 0.3 * v }), () => still);
+    // A strong stalk that comes up from the shoot below.
+    const stalk = curve([5, 2, 1][level], (t) => [0, -0.36 + 0.38 * Math.sin(t * 1.57), -0.9 + 0.62 * t * t + 0.04 * t]);
+    b.tube(stalk, stalk.map((_, i) => mix(0.055, 0.02, i / (stalk.length - 1))), [7, 4, 3][level], (t) => ({ tint: blend(CROWN.stalk, CROWN.leaf, t), glow: 0.1, ao: 0.6 + 0.3 * t }), () => still);
+    // Ribs below the leaf. One sees them from the way underneath.
+    if (level < 2) for (const u of level ? [0.5] : [0.14, 0.32, 0.5, 0.68, 0.86]) {
+      const line = curve(level ? 2 : 4, (t) => { const p = at(u, 0.08 + 0.84 * t); return [p[0], p[1] - 0.018, p[2]]; });
+      b.tube(line, line.map((_, i) => mix(0.024, 0.006, i / (line.length - 1))), 4, () => ({ tint: CROWN.stalk, glow: 0.2, ao: 0.6 }), () => still);
+    }
+  }),
+});
+
+/** A parasol leaf: a tall, bent stalk with one wide leaf on top, light enough to carry people through the air. The stalk reaches the ground at the origin. */
+export const growParasol = (seed: () => Rnd): SkinPlant => ({
+  // Taller than it is: plants below 4.2 m bend away from feet and swell with a hum, and this one should do neither.
+  height: 4.4, radius: 1.55, trunk: 0,
+  levels: levels(seed, (b, level, rnd) => {
+    const turn = rnd() * 6, ribs = 17, top: V3 = [0.1, 2.5, 0.16], free = (t: number): Move => ({ flex: 0.16 * t * t, phase: 0.6, billow: 0.05 * t }), R = 1.5;
+    const at = (u: number, v: number): V3 => {
+      const a = u * TAU, rib = Math.cos(a * ribs), notch = Math.exp(-((Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI)) / 0.16) ** 2)), rim = R * (1 + 0.035 * rib * v ** 3 + 0.05 * Math.sin(a * 2 + turn) * v - 0.3 * notch * v), r = rim * v;
+      return [top[0] + Math.sin(a) * r, top[1] + 0.27 * (1 - v ** 1.8) - 0.16 * smooth(0.7, 1, v) + 0.03 * rib * v * v + Math.cos(a) * r * 0.08, top[2] + Math.cos(a) * r];
+    };
+    b.sheet([ribs * 3, ribs, 9][level], [8, 4, 2][level], at, (u, v) => ({ tint: blend(blend(CROWN.leaf, CROWN.young, smooth(0.05, 0.6, v)), CROWN.pale, smooth(0.84, 1, v) * 0.85), glow: 0.16 + 0.5 * smooth(0.84, 1, v), thin: 1, rib: u * ribs, edge: v ** 1.2, ao: 0.8 + 0.2 * v }), (_u, v) => ({ ...free(1), billow: 0.05 + 0.1 * v }));
+    const stalk = curve([12, 5, 3][level], (t) => [0.34 * Math.sin(t * Math.PI) * (1 - t) - 0.06 * t + 0.16 * t * t, -0.1 + (top[1] + 0.33) * t, 0.3 * Math.sin(t * Math.PI * 0.9) * t * (1 - t) + 0.16 * t * t]);
+    b.tube(stalk, stalk.map((_, i) => mix(0.05, 0.02, i / (stalk.length - 1))), [8, 5, 3][level], (t) => ({ tint: blend(CROWN.deep, CROWN.stalk, smooth(0, 0.4, t)), glow: 0.08 + 0.2 * t, ao: 0.55 + 0.45 * t }), free);
+    // A drop of light where all ribs meet.
+    if (level < 2) b.bulb([top[0], top[1] + 0.22, top[2]], 0.06, 0.075, level ? 5 : 9, level ? 3 : 6, () => ({ tint: CROWN.heart, glow: 0.95, thin: 0.8 }), free(1));
   }),
 });

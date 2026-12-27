@@ -4,10 +4,13 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
 import type { CavePlan } from './cavePlan.ts';
 import { caveFloor } from './caveShape.ts';
+import { crownFoot } from './crownPlan.ts';
 import type { ForestPlan } from './forestPlan.ts';
 import type { GardenPlan } from './garden.ts';
+import type { IslandPlan } from './islands.ts';
 import type { CollisionMesh, Physics } from './physics.ts';
 import type { RockRow } from './rocks.ts';
+import { roaming } from './terrainShape.ts';
 
 /** Placement of a boulder. */
 export const rockMatrix = ([x, y, z, size, squash, yaw, pitch, roll]: RockRow): Matrix4 =>
@@ -70,6 +73,28 @@ export const addGarden = (physics: Physics, { x, z, cell, half, heights, path, w
   for (const [ax, az, bx, bz, low, high, side] of walls) physics.addWall(ax, az, bx, bz, low, high, side === 0 ? (ax - x) * (bz - z) - (az - z) * (bx - x) < 0 : side > 0);
 };
 
+/** Floating rocks that somebody with a leaf can get to. */
+export const islandsInReach = ({ items }: IslandPlan): number[] => items.flatMap(({ x, z }, i) => (roaming(x, z) > 0 ? [i] : []));
+
+/** Somebody is on one of them, or just beside it. */
+export const onIsland = ({ items }: IslandPlan, { x, y, z }: { x: number; y: number; z: number }): boolean => items.some((i) => Math.hypot(x - i.x, z - i.z) < i.radius && Math.abs(y - i.y) < i.radius + 2);
+
+/** Those rocks, and the trees on them. `shape`: what rock `i` looks like. The garden and its bridge have their own floors, so only what lies below those counts. */
+export const addIslands = (physics: Physics, plan: ForestPlan, islands: IslandPlan & { garden: GardenPlan }, shape: (i: number) => CollisionMesh): void => {
+  const { garden } = islands, floorAt = (x: number, z: number) => garden.path.reduce((best, [px, py, pz]) => { const d = Math.hypot(x - px, z - pz); return d < best.d ? { d, y: py } : best; }, { d: Infinity, y: 0 }).y;
+  for (const i of islandsInReach(islands)) {
+    const { name } = islands.items[i], mesh = shape(i), { positions: p } = mesh;
+    if (name !== 'garden' && name !== 'walkway') { physics.addTerrain(mesh, true); continue; }
+    const kept: number[] = [];
+    for (let k = 0; k < mesh.indices.length; k += 3) {
+      const corners = [...mesh.indices.subarray(k, k + 3)];
+      if (corners.every((c) => p[c * 3 + 1] < (name === 'garden' ? garden.level - 1 : floorAt(p[c * 3], p[c * 3 + 2]) - 0.6))) kept.push(...corners);
+    }
+    physics.addTerrain({ positions: p, indices: new Uint32Array(kept) }, true);
+  }
+  addTrunks(physics, { ...plan, plants: gardenPlants(plan, { ...garden, plants: islands.trees }) }, true);
+};
+
 /** The hidden cave: its rock, and whatever grows from the ground in there. Roots only count as far down as a head reaches. */
 export const addCave = (physics: Physics, rock: CollisionMesh[], { voices, drips, roots }: CavePlan): void => {
   for (const mesh of rock) physics.addTerrain(mesh);
@@ -91,7 +116,7 @@ export const bridgeFoot = ({ path }: GardenPlan, ground: (x: number, z: number) 
 export const obstaclesOf = (plan: ForestPlan, rocks: RockRow[]): { x: number; z: number; r: number; top?: number; roots?: number }[] => [
   ...plan.plants.flatMap((p) => {
     const { name, trunk } = plan.kinds[p[9]];
-    return name === 'hero' ? [{ x: p[0], z: p[2], r: 3 }] : trunk > 0 ? [{ x: p[0], z: p[2], r: trunk * p[4] + 0.15, ...(name === 'elder0' && { roots: CONFIG.world.fen.elder.roots }) }] : [];
+    return name === 'hero' ? [{ x: p[0], z: p[2], r: 3 }, ...crownFoot({ x: p[0], y: p[1], z: p[2] }, 3)] : trunk > 0 ? [{ x: p[0], z: p[2], r: trunk * p[4] + 0.15, ...(name === 'elder0' && { roots: CONFIG.world.fen.elder.roots }) }] : [];
   }),
   ...rocks.filter((r) => r[3] > 0.32).map((r) => ({ x: r[0], z: r[2], r: r[3] * 0.95, top: r[1] + r[3] * r[4] * ROCK_TOPS[r[8]] })),
 ];

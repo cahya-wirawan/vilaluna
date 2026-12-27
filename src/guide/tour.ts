@@ -13,7 +13,7 @@ import type { Spot } from '../wildlife/paths.ts';
 import { openLink } from '../gift/letter.ts';
 import type { Act, Chapter, Guide } from './guide.ts';
 import { bellHeart } from '../world/deepPlan.ts';
-import { bridgeWay, CAVE_BACK, CAVE_WAY, CRYSTALS, DEEP, LAND, PADS, PLACES } from './ways.ts';
+import { bridgeWay, CAVE_BACK, CAVE_WAY, climb, CRYSTALS, DEEP, FLIGHT, LAND, PADS, PLACES } from './ways.ts';
 import { distanceTo, wrapAngle } from './steps.ts';
 
 type Place = { x: number; y: number; z: number };
@@ -439,6 +439,83 @@ function* familyAsleep(g: Guide): Act {
   g.check('they get up and stretch', yield* g.until(() => bold.mood === 'rise' && bold.low < 0.1, 20));
   yield* g.say('Then they walk down to the water to drink. When it rains, they wait under the leaves.');
   yield* g.wait(3);
+}
+
+// ---------------------------------------------------------------- up the great tree, and down again
+
+function* intoCrown(g: Guide): Act {
+  const { world } = g.game, { noddlings } = world.wildlife.treetop, { crown, garden } = world, way = climb(crown.foot), at = (i: number, up: number): Place => ({ x: noddlings.all[i].x, y: noddlings.all[i].y + up, z: noddlings.all[i].z }), { rests, top } = CONFIG.crown;
+  /** On the way itself, and not on the part of it that lies higher up. */
+  const onto = (height: number) => ({ onto: { aloft: true, from: crown.foot.y + height + 1.2 } });
+  let rung = 0;
+  const { onStep } = crown;
+  crown.onStep = (...step) => { rung++; onStep(...step); };
+  try {
+    yield* g.scene({ x: way.start.x, z: way.start.z, yaw: 150, pitch: 6, hour: 9.1 });
+    yield* g.say('Broad leaves wind up around the great fan tree, one a little higher than the other. They are strong enough for you.');
+    yield* g.wait(1);
+    yield* g.walk(way.low, onto(rests[0].y));
+    if (!g.plain) g.check(`leaves ring below the feet (${rung})`, rung > 12);
+    yield* g.say('Each rings when you step on it, and their notes go up with you.');
+    yield* g.wait(1.6);
+    // The rest of the way looks much the same.
+    const [a, b] = way.middle;
+    yield* g.move({ ...a, yaw: Math.atan2(a.x - b.x, a.z - b.z) / RAD, pitch: 2, ...onto(rests[1].y).onto });
+    yield* g.walk([...way.middle, way.seat], onto(rests[1].y));
+    g.look(at(2, 0.18));
+    yield* g.say('Noddlings live halfway up. All day long they lean on each other, and sleep.');
+    yield* g.wait(2.4);
+    yield* g.say('Hum, and they answer one after the other.', 'hum');
+    yield* g.wait(0.5);
+    yield* g.hold('hum', 1.3);
+    g.check('the noddlings answer', yield* g.until(() => noddlings.all.every((n) => n.awake > 0), 5));
+    yield* g.wait(3.2);
+    const [c, d] = way.high;
+    yield* g.move({ ...c, yaw: Math.atan2(c.x - d.x, c.z - d.z) / RAD, pitch: 4, ...onto(top.y).onto });
+    yield* g.walk(way.high, onto(top.y));
+    g.check('reach the landing', garden.aloft(feet(g)) && (yield* g.found('crown')));
+    yield* g.aim({ yaw: 8 * RAD, pitch: -8 * RAD }, 0.1);
+    yield* g.say('Above the last leaf there is a landing. You can see the whole canyon from here.');
+    yield* g.aim({ yaw: 62 * RAD, pitch: -10 * RAD }, 0.1);
+    yield* g.wait(2);
+  } finally { crown.onStep = onStep; }
+}
+
+function* aLeaf(g: Guide): Act {
+  const { world, player } = g.game, { gliding } = player, { crown } = world, { sailkins } = world.wildlife.treetop, { top } = CONFIG.crown, way = climb(crown.foot).high.at(-1)!;
+  yield* g.scene({ follows: true, ...way, yaw: 62, aloft: true, from: crown.foot.y + top.y + 1, hour: 9.4 });
+  gliding.own = false;
+  const leaf = [2, 1, 0].map((i) => crown.parasols[i]).find((p) => p.grown > 0.7) ?? crown.parasols[2];
+  yield* g.say('Some leaves up here pull at their stalks. Take one by the hand, and it is yours.', 'touch');
+  yield* g.touch('parasol', { x: leaf.x, y: leaf.y + 1.3 * leaf.size, z: leaf.z }, { limit: 4 });
+  g.check('take a parasol leaf', gliding.own);
+  gliding.own = true;
+  yield* g.wait(1.2);
+  yield* g.aim(() => ({ yaw: Math.atan2(feet(g).x - FLIGHT.down[0].x, feet(g).z - FLIGHT.down[0].z), pitch: -0.1 }), 0.1);
+  yield* g.say('This key opens it, from here and from anywhere high up.', 'glide');
+  yield* g.silence();
+  yield* g.tap('glide');
+  if (!g.check('the leaf carries', yield* g.until(() => gliding.state === 'air', 3))) return;
+  const { down, round, home, end } = FLIGHT, low = down.length, high = low + round.length;
+  let from = 0, risen = 0, company = false;
+  yield* g.fly([...down, ...round, ...home], [
+    { from: 0, say: 'It flies where you look, and it never lets you fall.', caps: ['mouse'] },
+    { from: low, say: 'The air above the pools is warm, and carries you up. Close to the ground, your voice does that too.', caps: ['hum'] },
+    { from: low + 2, say: 'Those are sailkins, from the crown. They like company in the air.' },
+    { from: high + 1, say: 'The same key brings you down, softly, wherever you are.', caps: ['glide'] },
+  ], (i) => {
+    if (i === low) from = feet(g).y;
+    if (i === high) risen = feet(g).y - from;
+    company ||= sailkins.all.some((s) => s.mood === 'join' && s.open > 0.5);
+  });
+  g.check('sailkins fly along', company);
+  g.check(`the air over the pool carries it up (${risen.toFixed(1)} m)`, risen > 4);
+  g.look(() => ({ yaw: Math.atan2(feet(g).x - end.x, feet(g).z - end.z), pitch: end.pitch }));
+  yield* g.until(() => !gliding.active || distanceTo(feet(g), end) < 9, 15);
+  if (gliding.active && !gliding.coming) yield* g.tap('glide');
+  g.check('land softly', yield* g.until(() => gliding.state === 'ground', 14));
+  yield* g.aim(aside(g, 0, 4), 0.1);
+  yield* g.wait(1.5);
 }
 
 // ---------------------------------------------------------------- up to the garden, and into the air
@@ -916,11 +993,11 @@ function* yours(g: Guide): Act {
   g.check('statistics', ui.showsStats !== shown);
   yield* g.silence();
   if (ui.showsStats !== shown) yield* g.tap('stats');
-  yield* g.say('A gamepad works as well: the sticks walk and look, A hums, X touches, B sits, Y takes a picture, and down on the cross gives a seed away.');
+  yield* g.say('A gamepad works as well: the sticks walk and look, A hums, X touches, B sits, Y takes a picture, a press on the right stick opens the leaf, and down on the cross gives a seed away.');
   yield* g.wait(3);
   yield* g.say('What you plant, who lives there, who trusts you, and what you have found is kept in this browser. It will be there when you come back.');
-  // There is one place that nobody is led to.
-  const open = world.places.all.filter((p) => p.name !== 'rim');
+  // There are two places that nobody is led to.
+  const open = world.places.all.filter((p) => p.name !== 'rim' && p.name !== 'rock');
   if (g.whole) g.check(`all places seen: ${world.places.found.size} of ${open.length}`, open.every((p) => world.places.found.has(p.name)));
   yield* g.wait(3);
   yield* g.say('That was nearly all of it. The rest is for you to find. The canyon is yours now.');
@@ -1071,6 +1148,8 @@ export const TOUR: readonly Chapter[] = [
   { name: 'young', title: 'The young grazer', seconds: 60, run: youngGrazer },
   { name: 'secret', title: 'What only it knows', seconds: 45, run: aSecret },
   { name: 'family', title: 'The family asleep', seconds: 55, run: familyAsleep },
+  { name: 'crown', title: 'Up into the crown', seconds: 44, run: intoCrown },
+  { name: 'leaf', title: 'A leaf that flies', seconds: 53, run: aLeaf },
   { name: 'rain', title: 'Rain', seconds: 34, run: rain },
   { name: 'bridge', title: 'The bridge of roots', seconds: 33, run: bridge },
   { name: 'garden', title: 'The garden in the sky', seconds: 56, run: garden },

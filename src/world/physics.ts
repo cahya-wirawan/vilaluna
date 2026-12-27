@@ -70,6 +70,17 @@ export class Physics {
     }
   }
 
+  /** The same along any line, for the few places that only somebody in the air could reach. */
+  addFence(line: readonly (readonly [x: number, z: number])[], low: number, high: number): void {
+    for (let i = 1; i < line.length; i++) {
+      const [ax, az] = line[i - 1], [bx, bz] = line[i], dx = bx - ax, dz = bz - az, yaw = Math.atan2(-dz, dx);
+      this.world.createCollider(RAPIER.ColliderDesc.cuboid(Math.hypot(dx, dz) / 2 + 0.3, (high - low) / 2, 0.3)
+        .setTranslation((ax + bx) / 2, (low + high) / 2, (az + bz) / 2)
+        .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
+        .setCollisionGroups(belongs(EDGE)));
+    }
+  }
+
   /** The trunk of a tree that the player has planted. It can grow, and it can go away again. */
   addPost(x: number, y: number, z: number, radius: number, aloft: boolean): Post {
     const collider = this.world.createCollider(RAPIER.ColliderDesc.capsule(1.5, radius).setTranslation(x, y + 1.5, z).setCollisionGroups(belongs(aloft ? ALOFT : LAND)));
@@ -206,6 +217,34 @@ export class CharacterBody {
     }
     this.grounded = false;
     this.collider.setTranslation({ x: at.x, y: at.y + this.half, z: at.z });
+  }
+
+  /** Hangs below a leaf and sails through the air. `wish`: wanted velocity in m/s, `settle`: seconds to get there. True if the feet have come down on something. */
+  soar(wish: { x: number; y: number; z: number }, dt: number, settle: number): boolean {
+    const v = this.velocity, blend = 1 - Math.exp(-dt / settle), at = this.position;
+    v.x += (wish.x - v.x) * blend;
+    v.y += (wish.y - v.y) * blend;
+    v.z += (wish.z - v.z) * blend;
+    // The walls that nobody sees are there for those who walk.
+    this.glider.computeColliderMovement(this.collider, { x: v.x * dt, y: v.y * dt, z: v.z * dt }, undefined, asks(ALL & ~UNSEEN));
+    const m = this.glider.computedMovement();
+    at.x += m.x; at.y += m.y; at.z += m.z;
+    let down = false;
+    for (let i = 0; i < this.glider.numComputedCollisions(); i++) {
+      const n = this.glider.computedCollision(i, this.hit)?.normal1, into = n ? v.x * n.x + v.y * n.y + v.z * n.z : 0;
+      if (n && n.y > this.walkable) down = true;
+      if (n && into < 0) { v.x -= into * n.x; v.y -= into * n.y; v.z -= into * n.z; }
+    }
+    this.grounded = false;
+    this.collider.setTranslation({ x: at.x, y: at.y + this.half, z: at.z });
+    return down;
+  }
+
+  /** From here on it stands and walks, as fast as it has been. */
+  settle(): void {
+    this.velocity.y = 0;
+    this.grounded = true;
+    Object.assign(this.safe, this.position);
   }
 
   /** `wishX`, `wishZ`: wanted horizontal velocity in m/s. */

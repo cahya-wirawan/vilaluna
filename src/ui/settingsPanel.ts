@@ -8,7 +8,7 @@ import { choice, el, slider, toggle } from './dom.ts';
 
 const ACTIONS: [Action, string][] = [
   ['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Step left'], ['right', 'Step right'], ['brisk', 'Walk faster'], ['sit', 'Sit and be still'], ['hum', 'Hum, like a right click'], ['touch', 'Touch, like a left click'],
-  ['lamp', 'Lamp flower in hand, or away'], ['give', 'Give a seed to a friend'], ['photo', 'Photo mode'], ['journal', 'Field journal'], ['hold', 'Hold this time'], ['timeBack', 'Turn time back'], ['timeAhead', 'Turn time ahead'], ['rain', 'Start or stop rain'], ['stats', 'Statistics'],
+  ['glide', 'Open your leaf, or set down'], ['lamp', 'Lamp flower in hand, or away'], ['give', 'Give a seed to a friend'], ['photo', 'Photo mode'], ['journal', 'Field journal'], ['hold', 'Hold this time'], ['timeBack', 'Turn time back'], ['timeAhead', 'Turn time ahead'], ['rain', 'Start or stop rain'], ['stats', 'Statistics'],
 ];
 
 /** Sound, comfort, picture and keys. Every change applies at once and is remembered. */

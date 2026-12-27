@@ -414,7 +414,7 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
 .contents { overflow: auto; display: flex; flex-direction: column; padding: clamp(30px, 6vh, 56px) clamp(28px, 3.4vw, 50px) clamp(24px, 5vh, 46px) clamp(36px, 4.8vw, 76px); }
 .contents .out { display: none; }
 .contents h2 { margin: 0; font: 400 clamp(26px, 4.4vh, 38px) / 1.1 var(--serif); }
-.tabs { display: grid; grid-template-columns: repeat(5, auto); justify-content: start; justify-items: start; gap: 2px clamp(12px, 1.5vw, 30px); margin: clamp(8px, 1.6vh, 16px) 0 clamp(10px, 2vh, 20px); }
+.tabs { display: grid; grid-template-columns: repeat(6, auto); justify-content: start; justify-items: start; gap: 2px clamp(10px, 1.3vw, 26px); margin: clamp(8px, 1.6vh, 16px) 0 clamp(10px, 2vh, 20px); }
 button.tab { padding: 5px 1px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--soft); font: clamp(14px, 1.08vw, 16px) var(--sans); }
 button.tab:hover { border-color: var(--edge); background: none; color: var(--pen); }
 button.tab[aria-selected='true'] { border-color: var(--mark); color: var(--pen); }
@@ -534,6 +534,8 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 .thumb .to-sit { right: 98px; bottom: 0; }
 .thumb .to-lamp { right: 0; bottom: 98px; }
 .thumb .to-give { right: 80px; bottom: 82px; }
+.thumb .to-glide { right: 0; bottom: 170px; }
+.thumb:has(.to-lamp[hidden]) .to-glide { bottom: 98px; }
 .corner { right: calc(14px + var(--right)); top: calc(12px + var(--top)); display: flex; gap: 8px; }
 .touch .heaven { right: calc(14px + var(--right)); top: calc(76px + var(--top)); display: none; gap: 8px; }
 .touch.sky-open .heaven { display: flex; }
@@ -547,6 +549,7 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 .mirrored .thumb .to-sit { right: auto; left: 98px; }
 .mirrored .thumb .to-lamp { right: auto; left: 0; }
 .mirrored .thumb .to-give { right: auto; left: 80px; }
+.mirrored .thumb .to-glide { right: auto; left: 0; }
 .mirrored .fly { right: auto; left: calc(20px + var(--left)); }
 
 .stick { position: fixed; left: -56px; top: -56px; width: 112px; height: 112px; border: 1.5px solid rgba(246, 236, 220, 0.4); border-radius: 50%; opacity: 0; pointer-events: none; transition: opacity 0.35s ease, border-color 0.3s; }
@@ -609,6 +612,9 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
   .fingers .guide .steer { gap: 6px; flex-wrap: nowrap; }
   .fingers .guide .steer button { padding: 10px 11px; white-space: nowrap; }
 }
+@media (max-width: 480px) { .tabs { grid-template-columns: repeat(4, auto); } }
+/* The row for time and rain needs the room. */
+@media (max-height: 430px) { .touch.sky-open .to-glide { visibility: hidden; } }
 @media (orientation: landscape) {
   .fingers.guided .gift-card { left: auto; right: calc(14px + var(--right)); width: min(380px, 46vw); }
 }

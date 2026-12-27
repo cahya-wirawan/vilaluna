@@ -22,11 +22,12 @@ import type { Find, Why } from '../world/finds.ts';
 import type { CarvedStone } from '../world/carvedStones.ts';
 import { CarvingSounds } from './carvings.ts';
 import { FindSounds } from './finds.ts';
+import { FlightSounds, type FlightSound } from './flight.ts';
 import { LampSounds, type LampSound } from './lamps.ts';
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export interface Volumes { master: number; music: number; nature: number; animals: number }
-export interface Hearing { eye: Place; ahead: Place; feet: Place; still: number; speed: number; wade: number; brisk: boolean; /** Speed through the air in m/s, on the back of the great ray. */ flight: number }
+export interface Hearing { eye: Place; ahead: Place; feet: Place; still: number; speed: number; wade: number; brisk: boolean; /** How fast the air passes, 0..1: on the back of the great ray, or below a leaf. */ flight: number }
 
 /** Everything there is to hear. Silent, and without an audio context, until `start`. */
 export class Soundscape {
@@ -45,6 +46,7 @@ export class Soundscape {
   private finds!: FindSounds;
   private carvings!: CarvingSounds;
   private lamps!: LampSounds;
+  private flights!: FlightSounds;
   private singers: Singers | null = null;
   /** Pieces of the song of the forest that the player has sung. */
   known: () => readonly Piece[] = () => [];
@@ -106,10 +108,12 @@ export class Soundscape {
     this.finds = new FindSounds(e, harmony);
     this.carvings = new CarvingSounds(e, harmony);
     this.lamps = new LampSounds(e, harmony);
+    this.flights = new FlightSounds(e, harmony);
     world.openNight.onOpen = (flower) => this.voice.flower(flower, 0.05, Math.floor(flower.individual * 8));
     world.cave.onSing = (at, voice, strength) => this.cavern.sing(at, voice, strength);
     world.onSplash = (at, strength) => this.nature.splash(at, strength);
     world.onPad = (at, share) => { this.voice.pad(at, share); this.nature.splash(at, 0.22); };
+    world.onLeaf = (at, share) => this.flights.step(at, share, Math.round(share * 102));
     world.stones.onSing = (at, step, first, note) => { if (Math.hypot(at.x - this.ears.x, at.z - this.ears.z) < CONFIG.answers.stones.hears) this.voice.stone(at, step, first, note); };
     world.waves.onBegin = () => { if (world.waves.amount.value > 0.4) this.music.swell(); };
     e.volume(this.volumes);
@@ -179,8 +183,8 @@ export class Soundscape {
   }
 
   /** The touch key. Animals, lamps and hidden places have voices of their own. */
-  touch(kind: 'animal' | 'ride' | 'find' | 'lamp' | 'ember' | 'handlamp' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
-    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp') return;
+  touch(kind: 'animal' | 'ride' | 'find' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
+    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol') return;
     if (kind === 'surface' || kind === 'whale' || kind === 'drifter' || kind === 'waterbell' || kind === 'anemone' || kind === 'shelf' || kind === 'weed' || kind === 'sap' || kind === 'sand') return this.depths.touch(kind, at);
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
@@ -236,6 +240,11 @@ export class Soundscape {
     if (this.engine) this.lamps.play(what, at, index);
   }
 
+  /** The leaf that carries somebody through the air. */
+  leaf(what: FlightSound, at: Place): void {
+    if (this.engine) this.flights.play(what, at);
+  }
+
   /** A rainbow stands over the canyon. */
   rainbow(): void {
     if (this.engine) this.weather.bow();
@@ -282,7 +291,7 @@ export class Soundscape {
     this.depths.follow();
     e.deepen(h.still, mist * (1 - 0.7 * parted));
     this.cavern.tick(indoors);
-    this.nature.tick({ ...h.eye, gust: world.wind.gustAt(x, z), rain, night, moor, fen, air: Math.min(1, h.flight / CONFIG.ride.gentle.speed) });
+    this.nature.tick({ ...h.eye, gust: world.wind.gustAt(x, z), rain, night, moor, fen, air: Math.min(1, h.flight) });
     this.creatures.tick(h.eye);
     this.singers?.tick();
     this.music.tick(setting);

@@ -12,6 +12,8 @@ export interface Around {
   sitting: boolean;
   /** The player has a lamp flower, and has it in hand. */
   lamp: boolean; lampOut: boolean;
+  /** The player has a parasol leaf, and sails below it. */
+  leaf: boolean; flying: boolean;
   /** A plant of the player's own is within reach. */
   own: boolean;
   held: boolean; raining: boolean;
@@ -33,7 +35,7 @@ export class TouchControls {
     const thumb = el('div', 'thumb'), corner = el('div', 'corner'), sky = el('div', 'heaven'), fly = el('div', 'fly');
     this.element.setAttribute('aria-label', 'Controls');
     this.element.setAttribute('role', 'group');
-    thumb.append(this.key('hum', 'Hum'), this.key('sit', 'Sit'), this.key('lamp', 'Lamp'), this.key('give', 'Give'));
+    thumb.append(this.key('hum', 'Hum'), this.key('sit', 'Sit'), this.key('lamp', 'Lamp'), this.key('give', 'Give'), this.key('glide', 'Leaf'));
     corner.append(this.button('sky', 'Sky', () => { this.sky = !this.sky; }), this.key('photo', 'Photo'), this.key('journal', 'Journal'), this.button('menu', 'Menu', () => this.onMenu()));
     sky.append(this.key('timeBack', 'Earlier', 'earlier'), this.key('hold', 'Hold', 'hold'), this.key('timeAhead', 'Later', 'later'), this.key('rain', 'Rain'));
     fly.append(this.lift('up', 'Up', 1), this.lift('down', 'Down', -1));
@@ -57,8 +59,12 @@ export class TouchControls {
     this.element.inert = a.mode === 'away';
     this.element.classList.toggle('sky-open', this.sky);
     const show = (name: string, on: boolean) => { this.buttons.get(name)!.hidden = !on; }, lit = (name: string, on: boolean) => { this.buttons.get(name)!.setAttribute('aria-pressed', String(on)); };
+    // In the air there is nothing to sit on.
+    show('sit', !a.flying);
     show('lamp', a.lamp);
-    show('give', a.own);
+    show('give', a.own && !a.flying);
+    show('glide', a.leaf && a.water !== 'under');
+    this.name('glide', a.flying ? 'Down' : 'Leaf', a.flying ? 'down' : 'glide');
     lit('lamp', a.lampOut);
     lit('sit', a.sitting);
     lit('hold', a.held);

@@ -33,9 +33,11 @@ export interface Kept {
   carved: { seen: string[]; way: boolean };
   /** The player's own lamp: whether they have it, whether they hold it, and its colour, checked by `HandLamp.restore`. And the old lamps that burn, each with its colour, checked by `Lamps.restore`. */
   lamps: { own: boolean; out: boolean; colour: unknown; lit: unknown };
+  /** They have a parasol leaf of their own. */
+  leaf: boolean;
 }
 
-const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [] }, carved: { seen: [], way: false }, lamps: { own: false, out: false, colour: null, lit: null } });
+const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [] }, carved: { seen: [], way: false }, lamps: { own: false, out: false, colour: null, lit: null }, leaf: false });
 
 /** `off`: neither reads nor writes anything, for tests and measurements. */
 export class Keepsake {
@@ -113,6 +115,7 @@ const read = (): Kept => {
       days: { next: Number.isInteger(next) && next >= 0 && next < 1e6 ? next : 0, seen: strings(s.days?.seen) },
       carved: { seen: strings(s.carved?.seen), way: s.carved?.way === true },
       lamps: { own: s.lamps?.own === true, out: s.lamps?.out === true, colour: s.lamps?.colour, lit: s.lamps?.lit },
+      leaf: s.leaf === true,
     };
   } catch { return empty; }
 };

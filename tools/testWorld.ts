@@ -6,9 +6,11 @@ import type { Node } from '@gltf-transform/core';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { CONFIG } from '../src/config.ts';
 import type { CavePlan } from '../src/world/cavePlan.ts';
-import { addCave, addDeep, addGarden, addPoolFloors, addRock, addTrunks, gardenPlants } from '../src/world/colliders.ts';
+import { addCave, addDeep, addGarden, addIslands, addPoolFloors, addRock, addTrunks, gardenPlants } from '../src/world/colliders.ts';
+import { addCrown, crownRoot } from '../src/world/crownPlan.ts';
 import type { ForestPlan } from '../src/world/forestPlan.ts';
 import type { GardenPlan } from '../src/world/garden.ts';
+import type { IslandPlan } from '../src/world/islands.ts';
 import { Land } from '../src/world/land.ts';
 import { unpackMap } from '../src/world/packed.ts';
 import { Physics, type CollisionMesh } from '../src/world/physics.ts';
@@ -57,9 +59,14 @@ export const rockTops: number[] = [];
   addTrunks(physics, plan);
 }
 export const trees = plan.plants.filter((p) => plan.kinds[p[9]].trunk > 0).map((p) => ({ x: p[0], z: p[2], r: plan.kinds[p[9]].name === 'hero' ? 3.2 : plan.kinds[p[9]].trunk * p[4] }));
-export const { garden } = JSON.parse(await readFile(ASSETS + 'islands.json', 'utf8')) as { garden: GardenPlan };
+export const islands = JSON.parse(await readFile(ASSETS + 'islands.json', 'utf8')) as IslandPlan & { garden: GardenPlan };
+export const { garden } = islands;
 addTrunks(physics, { ...plan, plants: gardenPlants(plan, garden) }, true);
 addGarden(physics, garden);
+{
+  const nodes = (await io.read(ASSETS + 'islands.glb')).getRoot().listNodes();
+  addIslands(physics, plan, islands, (i) => solid(nodes.find((n) => n.getName() === `island_${i}_lod1`)!));
+}
 addPoolFloors(physics);
 addRafts(physics);
 /** The map of the land, with the ledge in it. */
@@ -70,6 +77,7 @@ export const stones = stoneSpots((x, z) => land.height(x, z));
 addStones(physics, stones);
 addCarved(physics, carvedSpots((x, z) => land.height(x, z)));
 addRim(physics);
+addCrown(physics, crownRoot(plan), (x, z) => land.height(x, z));
 const farewell = carvedSpots((x, z) => land.height(x, z)).find((s) => s.name === 'farewell')!;
 /** The old lamps, all of them dark, and the one that waits on the ledge. */
 export const freshLamps = (): Lamps => new Lamps(lampSpots((x, z) => land.height(x, z)), waitsAt(farewell, rimHeight));

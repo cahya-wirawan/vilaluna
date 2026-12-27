@@ -62,7 +62,7 @@ export const createSkinMaterial = ({ atmosphere, wind, waves }: PlantShading): T
 
   const outNormal = property('vec3', 'skinNormalOut'), outThrough = property('vec3', 'skinThrough'), outNight = property('vec3', 'skinNight'), outRough = property('float', 'skinRough'), outMask = property('vec3', 'skinMask');
   m.colorNode = Fn(() => {
-    const base = within(vTint.xyz as Vec3, 1.4).toVar(), glow = within(vTint.w as Float).toVar(), edge = within(vVein.x as Float).toVar(), skin = vVein.z.clamp(0, 1).toVar(), toEye = cameraPosition.sub(positionWorld).toVar(), range = toEye.length().toVar();
+    const base = within(vTint.xyz as Vec3, 1.4).toVar(), glow = within(vTint.w as Float).toVar(), edge = within(vVein.x as Float).toVar(), matt = step(1.05, vVein.z).toVar(), skin = vVein.z.sub(matt).clamp(0, 1).toVar(), toEye = cameraPosition.sub(positionWorld).toVar(), range = toEye.length().toVar();
     // Veins fork halfway to the rim. They fade out where they would be thinner than a pixel.
     const fade = (w: Float) => smoothstep(0.5, 0.16, w);
     const r = vVein.y.toVar(), w = fwidth(r).toVar(), line = (p: Float, wide: number) => smoothstep(float(wide).add(w), float(wide * 0.35), p.fract().sub(0.5).abs().sub(0.5).abs());
@@ -81,7 +81,7 @@ export const createSkinMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     outMask.assign(mix(vec3(1), base.mul(2.4), 0.4).mul(vein.mul(1.8).add(edge.mul(edge).mul(0.7)).add(glow.mul(0.9)).add(0.12)));
     const n = vNormal.normalize().toVar();
     outNormal.assign(n.mul(step(0, dot(n, toEye)).mul(2).sub(1)));
-    outRough.assign(mix(float(0.66), float(0.48), skin).sub(wetness.mul(0.25)));
+    outRough.assign(mix(float(0.66), float(0.48), skin).add(matt.mul(0.36)).sub(wetness.mul(0.25)));
     return vec4(mix(body, body.mul(1.35).add(vec3(0.05, 0.07, 0.03)), vein.mul(0.6)).mul(stars.mul(CONFIG.night.skinShade).oneMinus()), 1);
   })();
   m.normalNode = cameraViewMatrix.mul(vec4(outNormal, 0)).xyz.normalize();

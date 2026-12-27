@@ -106,8 +106,12 @@ const INNER: { name: string; box: Box; owns: (x: number, z: number) => boolean; 
   { name: 'fen', box: [-116, -22, -216, 144, 42, -72], owns: (_x, z) => z < SEAM_Z, across: 7, along: 4 },
   { name: 'heath', box: [84, -22, -84, 192, 58, 84], owns: (x, z) => x > SEAM_X && z > SEAM_Z, across: 3, along: 5 },
 ];
-/** The boxes, and more boxes across each seam. A point well inside any of them is covered by the fine meshes. */
-const COVER: Box[] = [...INNER.map((v) => v.box), [-90, -22, -110, 90, 42, -58], [64, -22, -84, 110, 58, 84], [84, -22, -110, 144, 42, -58], [64, -22, -104, 110, 42, -58]];
+/**
+ * What each of them owns, and more boxes across each seam. A point well inside any of them is covered by the fine meshes. (Where only
+ * one of two neighbours reaches as far as this, its overlap is not drawn. The walls around it have to begin right at the seam.)
+ */
+const OWNED: Box[] = [[-90, -22, SEAM_Z, SEAM_X, 62, 90], [-116, -22, -216, 144, 42, SEAM_Z], [SEAM_X, -22, SEAM_Z, 192, 58, 84]];
+const COVER: Box[] = [...OWNED, [-90, -22, -110, 90, 42, -58], [64, -22, -84, 110, 58, 84], [84, -22, -110, 144, 42, -58], [64, -22, -104, 110, 42, -58]];
 const covered = (x: number, y: number, z: number, floor = true): number => {
   let best = -1e9;
   for (const [x0, y0, z0, x1, y1, z1] of COVER) best = Math.max(best, Math.min(x - x0, x1 - x, floor ? y - y0 : 1e9, y1 - y, z - z0, z1 - z));

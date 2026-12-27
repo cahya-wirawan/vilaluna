@@ -5,7 +5,7 @@ import { settings, type Action } from '../core/settings.ts';
 import { Fingers, type Spot } from './fingers.ts';
 
 /** Standard gamepad buttons for actions that happen once per press. */
-const PAD_BUTTONS: [Action, number][] = [['hold', 12], ['sit', 1], ['photo', 3], ['touch', 2], ['journal', 8], ['give', 13], ['lamp', 5]];
+const PAD_BUTTONS: [Action, number][] = [['hold', 12], ['sit', 1], ['photo', 3], ['touch', 2], ['journal', 8], ['give', 13], ['lamp', 5], ['glide', 11]];
 
 /** What the mouse buttons do, while the game has the mouse. */
 const MOUSE_BUTTONS: Partial<Record<number, Action>> = { 0: 'touch', 2: 'hum' };

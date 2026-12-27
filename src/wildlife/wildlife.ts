@@ -23,6 +23,7 @@ import { Moths, type Haunt } from './moths.ts';
 import { Newcomers, type Touchable } from './newcomers.ts';
 import { EVERYWHERE, ON_FOOT, Paths, type Obstacle } from './paths.ts';
 import type { WaterLevel } from './range.ts';
+import { Treetop } from './treetop.ts';
 import type { YoungGrazer } from './youngGrazer.ts';
 import { crownsOf, rootsOf, trunksOf } from './bark.ts';
 import { bushesOf, canopiesOf, type Canopy } from './beds.ts';
@@ -38,6 +39,8 @@ export class Wildlife {
   readonly moths: Moths;
   readonly shoal: Shoal;
   readonly newcomers: Newcomers;
+  /** Those in the crown of the great fan tree. */
+  readonly treetop: Treetop;
   /** Those who live where the player has planted something. */
   readonly company: Company;
   readonly calm = new Calm();
@@ -58,7 +61,7 @@ export class Wildlife {
   private thunder = 0;
   readonly noseMoth = new NoseMoth(random(CONFIG.world.seed + 37));
 
-  constructor(gltf: GLTF, land: Land, plan: ForestPlan, rocks: RockRow[], field: DataTexture, shading: AnimalShading & { garden: GardenMap }, level: WaterLevel, forest: GLTF, garden: GardenPlan, stones: { x: number; z: number; r: number }[], lodging: { aloft: Storey; plants: () => readonly Standing[] }) {
+  constructor(gltf: GLTF, land: Land, plan: ForestPlan, rocks: RockRow[], field: DataTexture, shading: AnimalShading & { garden: GardenMap }, level: WaterLevel, forest: GLTF, garden: GardenPlan, stones: { x: number; z: number; r: number }[], lodging: { aloft: Storey; plants: () => readonly Standing[] }, tree: { foot: { x: number; y: number; z: number }; floor: (at: { x: number; y: number; z: number }) => number }) {
     this.group.name = 'wildlife';
     const obstacles = [...obstaclesOf(plan, rocks), ...bridgeFoot(garden, (x, z) => land.height(x, z)), ...stones];
     this.land = land;
@@ -74,7 +77,8 @@ export class Wildlife {
     this.moths = new Moths(land, garden, haunts(land, plan, garden), field, shading);
     this.newcomers = new Newcomers({ land, level, obstacles, trunks: (home, most) => trunksOf(plan, forest, home, most), crowns: crownsOf(plan), breeze: shading.wind }, shading);
     this.company = new Company({ newcomers: this.newcomers, moths: this.moths, breeze: shading.wind, land: { ground: land, level, obstacles }, ...lodging }, shading);
-    this.group.add(this.grazers.group, this.moths.mesh, this.fish.mesh, this.newcomers.group, this.company.group);
+    this.treetop = new Treetop(tree.foot, tree.floor, shading);
+    this.group.add(this.treetop.group, this.grazers.group, this.moths.mesh, this.fish.mesh, this.newcomers.group, this.company.group);
   }
 
   update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, presence: Presence, night: number, dt: number, wet = 0, sky: Sky | null = null): void {
@@ -99,6 +103,7 @@ export class Wildlife {
     this.grazers.update(camera, frustum, mirror);
     this.newcomers.update(camera, frustum, mirror, passer, above, night, dt, wet, sky?.hour);
     this.company.update(camera, frustum, passer, above, night, dt);
+    this.treetop.update(camera, frustum, above, night, dt, wet);
   }
 
   /** The player hums: animals notice, and come a little closer to trusting them. `hushed`: they sing something that everybody listens to, so nobody answers. */
@@ -108,6 +113,7 @@ export class Wildlife {
     this.shoal.stir();
     if (hushed) return;
     this.newcomers.hear(this.passer, this.above);
+    this.treetop.hear(this.above);
     this.company.lodgers.hear(this.passer, this.above);
     this.great.hear(this.visitor);
   }
@@ -189,7 +195,7 @@ export class Wildlife {
       ball(at[8].x, at[8].y, at[8].z, 0.3 * k);
       if (nearest < before) who = g;
     }
-    const grazer = who as Grazer | null, other = this.newcomers.hit(from, towards), { bloomtail } = this.company.lodgers, before = nearest;
+    const grazer = who as Grazer | null, life = this.newcomers.hit(from, towards), high = this.treetop.hit(from, towards), other = high && high.distance < (life?.distance ?? Infinity) ? high : life, { bloomtail } = this.company.lodgers, before = nearest;
     bloomtail.balls(ball);
     if (nearest < before && nearest < (other?.distance ?? Infinity)) return { who: bloomtail, distance: nearest };
     nearest = before;

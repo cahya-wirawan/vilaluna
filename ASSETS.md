@@ -26,6 +26,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 | Floating rocks with bushes, vines, roots and root bridges; hovering stones | `tools/islandShapes.ts`, `tools/bake-islands.ts`, `src/world/islands.ts`, `src/rendering/drift.ts` |
 | Garden on a floating rock with its spring, and the root bridge that leads up to it | `tools/gardenShape.ts`, `tools/islandShapes.ts`, `src/world/garden.ts`, `src/rendering/gardenMap.ts` |
 | Trees, leaves, ferns, reeds, bell flowers, hanging vines | `tools/plants.ts`, `tools/bake-forest.ts` |
+| The way up into the crown of the great fan tree, and the parasol leaves at its top | `src/world/crownPlan.ts`, `tools/heroTree.ts`, `tools/plants.ts`, `tools/membranes.ts` |
 | Lantern-caps, moon pads, bead rushes (Lowfen); sail trees, drift-globes, cushions (Windmoor) | `tools/membranes.ts`, `src/rendering/skinMaterial.ts` |
 | Great floating pads across the Lowfen's eye pond | `src/world/rafts.ts`, `tools/bake-forest.ts` |
 | Circle of eight singing stones on the Windmoor | `src/world/stoneCircle.ts`, `src/world/singingStones.ts`, `src/rendering/stoneMaterial.ts` |
@@ -46,6 +47,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 | Six-winged moths | `src/wildlife/moths.ts`, `src/rendering/mothMaterial.ts` |
 | Ribbon fish | `src/wildlife/fishMesh.ts`, `src/rendering/fishMaterial.ts` |
 | Reedstriders, lantern snails, sky rays, tumblers | `src/wildlife/`, see `newcomers.ts` |
+| Sailkins and noddlings in the crown of the great fan tree | `src/wildlife/`, see `treetop.ts` |
 | Bloomtail, traces and nests of the guests in a garden | `src/wildlife/`, see `company.ts` |
 | The great sky ray that carries you, and its way through the air (the same body as the small ones, finer) | `src/wildlife/greatRay.ts`, `src/wildlife/skyway.ts`, `src/rendering/rayMaterial.ts` |
 | Footprints and folding plants | `src/world/floor.ts`, `src/rendering/footprints.ts`, `src/rendering/touchField.ts` |

@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 20 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 23 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -35,6 +35,7 @@ The sound starts when you enter. Headphones are worth it.
 | `C` or `Space` | Sit down and be still; any step stands you up again. In deep water, slip under; hold it down there to rise |
 | `H` or right click | Hum; hold it, and look up or down for higher and lower notes |
 | `E` or left click | Touch what is close, catch, plant or throw a seed, climb on, get off |
+| `Q` | Open the leaf that carries you through the air, once you have found one; in the air, set down |
 | `F` | Take out your lamp flower or put it away, once you have found one |
 | `G` | Give a seed of your own plant to a friend |
 | `P` | Photo mode |
@@ -46,7 +47,7 @@ The sound starts when you enter. Headphones are worth it.
 | `F3` or `` ` `` | Statistics |
 | `Esc` | Free the mouse and open the menu |
 
-With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, slips under water and rises again, `Y` opens photo mode, `View` opens the journal or keeps a picture in it, left and right on the direction pad change the time, and down gives a seed away. The right shoulder button takes out the lamp flower.
+With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, slips under water and rises again, `Y` opens photo mode, `View` opens the journal or keeps a picture in it, left and right on the direction pad change the time, and down gives a seed away. The right shoulder button takes out the lamp flower, and a press on the right stick opens the leaf.
 
 ### On a phone or tablet
 
@@ -63,7 +64,7 @@ With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, slips
 | **Sky** | Turn the time back or ahead, hold it, or call the rain |
 | **Photo**, **Journal**, **Menu** | Photo mode, the field journal and the menu. In photo mode, two fingers zoom |
 
-**Lamp** and **Give** appear when you have a use for them. If you'd rather walk with the right thumb, turn that on in the settings. Held sideways, the screen shows the most of the canyon. If you add the page to your home screen, it opens without the bars of the browser. If you hear nothing on an iPhone, check its silent switch.
+**Lamp**, **Leaf** and **Give** appear when you have a use for them. If you'd rather walk with the right thumb, turn that on in the settings. Held sideways, the screen shows the most of the canyon. If you add the page to your home screen, it opens without the bars of the browser. If you hear nothing on an iPhone, check its silent switch.
 
 ### Settings
 
@@ -72,6 +73,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 ## Things to discover
 
 - **The terraces:** the great fan tree, pools and waterfalls, and the grazers. They walk away from people in a hurry. Sit still, and the young one may come to see who you are. Once it trusts you, it has [something to show you](#what-the-young-grazer-knows).
+- **The crown of the great fan tree:** a way of broad leaves winds up around the trunk. At the top, something waits for the wind, [and for you](#up-the-great-tree-and-down-on-a-leaf).
 - **The floating garden:** follow the bridge of roots. A great sky ray circles out there. Sit still or hum, and it comes to the edge and lets you ride around the whole canyon.
 - **The Lowfen:** a wetland with lantern trees, floating pads that ring under your feet, and long-legged mist-striders.
 - **The world under the water:** two ponds of the Lowfen are much deeper than they look.
@@ -85,6 +87,16 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **The animals' day:** they sleep, wake, drink and shelter from the rain, each at its own time.
 - **Weather:** mist on some mornings, a warm wind on some afternoons, a storm far away on some nights, and a rainbow after rain.
 - **Rare days and nights:** every few days, the sky or the forest does something it usually doesn't. Nothing announces it, so look up now and then.
+
+### Up the great tree, and down on a leaf
+
+Beside the roots of the great fan tree, a broad leaf lies close to the ground, and the next one a little higher. They carry you up through the crown, and each rings when you step on it. Nobody can fall off. Up there live animals that never come down. There are places to sit, too, with a view over the canyon.
+
+![Below a wide green leaf, somebody sails over the canyon; three small animals with leafy sails fly along, and floating rocks and the ringed planet lie ahead](docs/images/leaf.jpg)
+
+A few parasol leaves grow on the landing at the top. Take one, and it's yours. Press `Q`, and it carries you wherever you look. Look down to go faster, and up to slow down. Your voice lifts you when the ground isn't far below, and the air rises above pools and waterfalls, and everywhere on a windy afternoon. `Q` also brings you down again, and you always land softly.
+
+The leaf opens anywhere under the open sky, and by itself if you step off something high. With a little patience, you can reach the floating rocks where nobody has ever walked.
 
 ### Under the water
 
@@ -162,13 +174,13 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 65 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 71 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
 ### Seeds and time
 
-Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, your leaf, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
 
 ## Browsers and speed
 
@@ -190,7 +202,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 75 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 29 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 31 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -205,7 +217,7 @@ The version number is in [package.json](package.json), and the welcome screen sh
 | [src/wildlife](src/wildlife) | Animals: how they look, move and behave |
 | [src/rendering](src/rendering) | Materials, light, sky, mist and picture effects |
 | [src/audio](src/audio) | Music and sounds, all made while you play |
-| [src/player](src/player) | Walking, swimming, sitting, humming, touching and riding |
+| [src/player](src/player) | Walking, swimming, gliding, sitting, humming, touching and riding |
 | [src/gift](src/gift) | Seeds for friends: giving, the link, and where they arrive |
 | [src/guide](src/guide) | The guided walk |
 | [src/journal](src/journal) | The field journal: its pages, sketches and how it recognises things |
@@ -223,6 +235,7 @@ The finished models and textures are in `public/assets`, so you only need this a
 | `npm run bake:islands` | Floating rocks, garden and root bridges | `bake` |
 | `npm run bake:water` | Pools, streams, waterfalls and mist | `bake`, `bake:islands` |
 | `npm run bake:forest` | Trees and plants | `bake` |
+| `npm run bake:shapes` | Only the shapes of trees and plants, such as the great fan tree with the way up. Every plant stays where it is | |
 | `npm run bake:animals` | Grazers | |
 | `npm run bake:cave` | What grows in the cave, such as crystals and roots | |
 | `npm run bake:deep` | What grows below the ponds, such as weed, bells and shelves | |
@@ -243,6 +256,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `wonder=eclipse`, `stars` or `bloom` | Makes every day or night that rare one. The eclipse comes around noon, the other two late in the evening |
 | `stone=rain`, `mist`, `song`, `arrival`, `tree`, `deep` or `farewell` | Starts in front of one of the old stones, just before its picture shows. This gives the story away |
 | `lamp` | You have a lamp flower from the start |
+| `leaf` or `leaf=top` | You have a parasol leaf from the start. With `top`, you begin on the landing above the great fan tree |
 | `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
 | `fresh` | Ignores your saved forest and journal, and doesn't change them |
 | `touch` | Shows the game as on a phone. The mouse takes the place of a finger |

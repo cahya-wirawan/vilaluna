@@ -1,6 +1,7 @@
 // Where the guide stands and walks. tools/test-guide.ts walks all of it with the real collision mesh.
 import { CONFIG } from '../config.ts';
 import type { Spot } from '../wildlife/paths.ts';
+import { crownRests, crownWay } from '../world/crownPlan.ts';
 
 const { cave, deep, pads, pools, heroTree } = CONFIG.world, spot = (x: number, z: number): Spot => ({ x, z }), tarn = pools.find((p) => p.name === 'tarn')!;
 
@@ -27,6 +28,31 @@ export const LAND = {
 
 /** Up the bridge of roots: every sixth step of it, and into the garden. */
 export const bridgeWay = (path: readonly (readonly number[])[]): Spot[] => [...path.filter((_, i) => i % 6 === 0 || i === path.length - 1).map(([x, , z]) => spot(x, z)), spot(-40.2, -2.8)];
+
+/** Three parts of the way up into the crown, a point for every metre: from the ground to the first place to rest, past the noddlings, and up to the landing. */
+export const climb = (foot: { x: number; z: number }) => {
+  const at = (i: number): Spot => spot(foot.x + crownWay[i].x, foot.z + crownWay[i].z), part = (from: number, to: number): Spot[] => [...crownWay.keys()].filter((i) => i >= from && i <= to && (i - from) % 5 === 0).map(at), { top } = CONFIG.crown, [low, high] = crownRests.map((r) => crownWay.indexOf(r)), rest = crownRests[1];
+  return {
+    start: spot(foot.x + crownWay[0].x - 0.5, foot.z + crownWay[0].z + 1.3), low: part(0, low - 8),
+    middle: part(high - 32, high - 2), seat: spot(foot.x + rest.x + rest.sx * 0.55, foot.z + rest.z + rest.sz * 0.55),
+    high: [...part(crownWay.length - 41, crownWay.length - 1), spot(foot.x + top.x - 0.35, foot.z + top.z + 0.2)],
+  };
+};
+/** A place to fly over, and how far up to look on the way there, in radians. */
+export type Pass = Spot & { pitch: number };
+const pass = (x: number, z: number, pitch: number): Pass => ({ x, z, pitch });
+/** Where the leaf carries the guide: down to the great pool, around above it where the air rises, and in a wide bend back to where all visits begin. */
+export const FLIGHT = {
+  /** Close enough, in metres. */
+  near: 5.5,
+  down: [pass(1, 2, -0.75), pass(-1, -9, -0.8)],
+  round: [pass(-5, -17, -0.1), pass(-16, -24, 0.15), pass(-21, -10, 0.2), pass(-15, 1, 0.2), pass(-4, -3, 0.2), pass(-6, -14, 0.2), pass(-16, -15, 0.2), pass(-20, -3, 0.2)],
+  home: [pass(-19, 12, 0.02), pass(-15, 28, -0.04), pass(-5, 35, -0.1)],
+  end: pass(LAND.lookout.x, LAND.lookout.z, -0.15),
+} as const;
+
+/** Close enough to a point of the flight, or already past it. `least`: how close it has been. Nobody turns back for one. */
+export const isPast = (far: number, least: number): boolean => far < FLIGHT.near || (least < 12 && far > least + 2);
 
 export const PADS: readonly Spot[] = pads.way.map(([x, z]) => spot(x, z));
 export const CAVE_WAY: readonly Spot[] = [cave.outside, spot(-9.2, -0.6), ...cave.path.map(([x, , z]) => spot(x, z)), spot(cave.halls[0].x - 1.6, cave.halls[0].z - 1.4)];

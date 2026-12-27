@@ -41,7 +41,15 @@ export interface TreeSpec {
   /** Weeping strands hanging from the pads. */
   hanging: number;
   tipRadius: number;
+  /** Where people walk through the crown. Twigs that reach in there are cut off, with all that grows on them. */
+  clear?: (p: V3) => boolean;
+  /** Branches that have been led by hand, besides those that grow by themselves, and leafy twigs on them. */
+  led?: Strand[];
+  sprays?: Spray[];
 }
+
+/** A twig with leaves all around it. `hangs`: a thread of small leaves hangs from its end, so many metres long. */
+export interface Spray { from: V3; towards: V3; long: number; leaves: number; flow: number; phase: number; hangs: number }
 
 interface Node { p: V3; parent: number; children: number; r: number; flow: number; flex: number; phase: number; pad: number }
 
@@ -184,19 +192,24 @@ export const growTree = (s: TreeSpec, rnd: Rnd, ground: (x: number, z: number) =
     }
   });
 
+  // Whatever would grow into the way of people is gone, and so is all that hangs on it.
+  const clear = s.clear ?? (() => false), gone = nodes.map(() => false);
+  for (let k = grownFrom; k < nodes.length; k++) gone[k] = gone[nodes[k].parent] || clear(nodes[k].p);
+
   // Pipe model: a branch is as thick as the twigs it feeds.
   const E = 2.3, sum = new Float64Array(nodes.length);
   for (let k = nodes.length - 1; k >= 0; k--) {
     const n = nodes[k];
+    if (gone[k]) continue;
     const r = Math.max(k < grownFrom ? n.r : 0, sum[k] > 0 ? sum[k] ** (1 / E) : s.tipRadius);
     n.r = k >= grownFrom && n.parent >= 0 ? Math.min(r, Math.max(nodes[n.parent].r || 9, s.tipRadius)) : r;
     if (n.parent >= 0 && k >= grownFrom) sum[n.parent] += n.r ** E;
   }
   const kids: number[][] = nodes.map(() => []);
-  nodes.forEach((n, k) => { if (n.parent >= 0) kids[n.parent].push(k); });
+  nodes.forEach((n, k) => { if (n.parent >= 0 && !gone[k]) kids[n.parent].push(k); });
   // New tubes begin wherever a branch leaves a strand, and at every fork after that.
   const begin: [number, number][] = [];
-  nodes.forEach((n, k) => { if (n.parent >= 0 && !covered.has(k) && covered.has(n.parent)) begin.push([n.parent, k]); });
+  nodes.forEach((n, k) => { if (n.parent >= 0 && !gone[k] && !covered.has(k) && covered.has(n.parent)) begin.push([n.parent, k]); });
   while (begin.length) {
     const [from, first] = begin.pop()!;
     const points: V3[] = [nodes[from].p], radii = [Math.min(nodes[from].r, nodes[first].r * 1.5)], flow = [nodes[from].flow], flex = [nodes[from].flex], ao = [0.8];
@@ -222,25 +235,48 @@ export const growTree = (s: TreeSpec, rnd: Rnd, ground: (x: number, z: number) =
       const a = a0 + q * 2.39996 + range(-0.3, 0.3), open = spread * range(0.65, 1.15);
       const stem = norm(add(add(add([0, 0.12, 0], dir, Math.cos(open)), u, Math.sin(open) * Math.cos(a)), v, Math.sin(open) * Math.sin(a)));
       const facing = norm(add(add([range(-0.35, 0.35), 0.95, range(-0.35, 0.35)], outward, 0.75), stem, -0.2));
+      const long = s.leafSize[1] * 0.75;
+      if (s.clear && (clear(add(n.p, stem, long)) || clear(add(n.p, stem, long * 0.5)))) { rnd(); rnd(); rnd(); continue; }
       const depth = clamp(0.5 + 0.5 * ((n.p[1] - pad.c[1]) / pad.h) + 0.28 * (Math.hypot(n.p[0] - pad.c[0], n.p[2] - pad.c[2]) / pad.r) ** 2, 0, 1);
       leaves.push({ at: add(n.p, dir, -rnd() * 0.06), facing, stem, size: mix(s.leafSize[0], s.leafSize[1], rnd() ** 1.4), random: rnd(), flex: n.flex, phase: n.phase, ao: mix(0.42, 1, depth) });
     }
   };
   for (let k = grownFrom; k < nodes.length; k++) {
+    if (gone[k]) continue;
     if (!kids[k].length) whorl(k, s.leavesPerTip, 1.05);
     else if (nodes[k].r < s.tipRadius * 2.6 && rnd() < 0.6) whorl(k, Math.ceil(s.leavesPerTip * 0.4), 1.35);
   }
 
   // Weeping strands: thin threads of small leaves that hang from the pads.
-  const tips = nodes.map((_, k) => k).filter((k) => k >= grownFrom && !kids[k].length && nodes[k].p[1] < s.pads[nodes[k].pad].c[1] + 0.2 * s.pads[nodes[k].pad].h);
+  const tips = nodes.map((_, k) => k).filter((k) => k >= grownFrom && !gone[k] && !kids[k].length && nodes[k].p[1] < s.pads[nodes[k].pad].c[1] + 0.2 * s.pads[nodes[k].pad].h);
   for (let n = 0; n < s.hanging && tips.length; n++) {
     const a = nodes[tips.splice(Math.floor(rnd() * tips.length), 1)[0]], L = Math.min(range(0.8, 3.4) * (s.braid > 0.8 ? 1.25 : 0.55), a.p[1] - ground(a.p[0], a.p[2]) - 2.3);
-    if (L < 0.5) continue;
+    // None hangs down into the way.
+    if (L < 0.5 || Array.from({ length: 12 }, (_, i) => clear(add(a.p, [0, (-L * (i + 1)) / 12, 0]))).some(Boolean)) continue;
     const t = thread(a.p, L, s.tipRadius * 0.8, s.leafSize[0] * 0.75, a.flex, a.phase, a.flow, rnd);
     strands.push(t.strand);
     leaves.push(...t.leaves);
   }
 
+  strands.push(...(s.led ?? []));
+  for (const q of s.sprays ?? []) {
+    const M = 5, dir = norm(q.towards), points: V3[] = [], side = norm(cross(dir, [0, 1, 0])), bow = range(-0.22, 0.22);
+    for (let k = 0; k <= M; k++) { const t = k / M; points.push(add(add(add(q.from, dir, q.long * t), side, bow * q.long * Math.sin(t * 2.6)), [0, 1, 0], -0.22 * q.long * t * t + 0.1 * q.long * Math.sin(t * Math.PI))); }
+    if (points.slice(1).some(clear)) continue;
+    const flex = points.map((_, k) => 0.06 + 0.5 * (k / M) ** 1.5), end = points[M];
+    strands.push({ points, radii: points.map((_, k) => s.tipRadius * mix(1.7, 0.7, k / M)), flow: points.map((_, k) => q.flow + (q.long * k) / M), flex, ao: points.map(() => 0.8), phase: q.phase });
+    for (let n = 0; n < q.leaves; n++) {
+      // Most of them sit near its end.
+      const t = 1 - 0.75 * ((n + 0.5) / q.leaves) ** 1.3, k = Math.min(M - 1, Math.floor(t * M)), at = mix3(points[k], points[k + 1], t * M - k), a = n * 2.39996 + range(-0.4, 0.4), open = range(0.7, 1.35), [u, v] = basis(dir);
+      const stem = norm(add(add(add([0, 0.1, 0], dir, Math.cos(open)), u, Math.sin(open) * Math.cos(a)), v, Math.sin(open) * Math.sin(a) * 0.7)), size = mix(s.leafSize[0], s.leafSize[1], rnd() ** 1.2);
+      if (clear(add(at, stem, size * 1.4)) || clear(add(at, stem, size * 0.7))) continue;
+      leaves.push({ at, facing: norm(add([range(-0.35, 0.35), 0.95, range(-0.35, 0.35)], dir, 0.45)), stem, size, random: rnd(), flex: mix(0.12, 0.6, t), phase: q.phase, ao: mix(0.6, 1, t) });
+    }
+    if (!q.hangs || clear(add(end, [0, -q.hangs, 0])) || clear(add(end, [0, -q.hangs / 2, 0]))) continue;
+    const t = thread(end, q.hangs, s.tipRadius * 0.8, s.leafSize[0] * 0.75, flex[M], q.phase, q.flow + q.long, rnd);
+    strands.push(t.strand);
+    leaves.push(...t.leaves);
+  }
   let height = 0, radius = 0;
   for (const l of leaves) { height = Math.max(height, l.at[1]); radius = Math.max(radius, Math.hypot(l.at[0], l.at[2])); }
   return { strands, leaves, height, radius, trunk: s.strands === 1 ? s.braid : s.braid * 1.05 };

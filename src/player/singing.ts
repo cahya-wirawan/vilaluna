@@ -226,7 +226,7 @@ export class Singing implements Choir {
     if (great.ridden) near.set('ray', riding.state === 'air' && great.flown > 30 && great.left > 150);
     else if (level === 'aloft' && great.waiting && within('ray', away(great))) near.set('ray', true);
     moment.still = !here ? 0 : riding.state === 'air' ? 1 : player.stillness.value;
-    moment.tree = level === 'land' && !riding.active && away(heroTree) < W.tree * (song.atTree ? 1.4 : 1);
+    moment.tree = (level === 'land' || this.world.crown.holds(player.body.position)) && !riding.active && away(heroTree) < W.tree * (song.atTree ? 1.4 : 1);
     moment.night = night > 0.5;
     moment.up = player.look.pitch * DEG;
     moment.humming = humming;

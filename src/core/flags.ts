@@ -5,7 +5,7 @@ const number = (name: string): number | undefined => {
   return Number.isFinite(v) ? v : undefined;
 };
 
-/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one)  ?weather=mist|wind|storm (always that, while the hour allows it)  ?stone=arrival|mist|rain|tree|song|deep|farewell (begins at that carved stone, just before it shows its picture)  ?lamp (one has a lamp from the start)  ?touch (as on a phone, with the mouse as a finger) */
+/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one)  ?weather=mist|wind|storm (always that, while the hour allows it)  ?stone=arrival|mist|rain|tree|song|deep|farewell (begins at that carved stone, just before it shows its picture)  ?lamp (one has a lamp from the start)  ?leaf (the same for a parasol leaf; ?leaf=top begins on the landing in the crown of the great fan tree)  ?touch (as on a phone, with the mouse as a finger) */
 export const flags = {
   webgl: params.has('webgl'),
   bench: params.has('bench'),
@@ -24,6 +24,8 @@ export const flags = {
   stone: params.get('stone'),
   /** The player has a lamp of their own from the start. */
   lamp: params.has('lamp'),
+  /** The player has a parasol leaf from the start. top: and stands on the landing where they grow. */
+  leaf: params.get('leaf'),
   /** As on a phone or a tablet, with the mouse as a finger. */
   touch: params.has('touch'),
   tag: params.get('tag') ?? '',
