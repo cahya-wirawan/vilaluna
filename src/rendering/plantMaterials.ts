@@ -5,7 +5,8 @@ import {
 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import type { Atmosphere } from './atmosphere.ts';
-import { quality } from '../core/quality.ts';
+import { quality, qualityName } from '../core/quality.ts';
+import { flags } from '../core/flags.ts';
 import type { GardenMap } from './gardenMap.ts';
 import { wetness } from './groundMaterial.ts';
 import { LAYERS, type GroundTextures } from './groundTextures.ts';
@@ -223,8 +224,11 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
  * Glass bark. The scan gives ridges and cracks; below them lies a second, deeper layer where sap
  * rises. It shifts with the viewing angle, which is what makes the surface read as clear.
  */
-export const createBarkMaterial = ({ atmosphere, wind, maps, waves }: PlantShading, refraction = quality.refraction): TranslucentMaterial => {
-  const B = F.bark, m = new TranslucentMaterial({ metalness: 0 });
+export const createBarkMaterial = ({ atmosphere, wind, maps, waves, noise }: PlantShading, refraction = quality.refraction): TranslucentMaterial => {
+  const B = F.bark, D = B.detail, m = new TranslucentMaterial({ metalness: 0 });
+  // Light keeps the original graph, including both its surface and sap. Low uses only the existing noise and bark scan.
+  const detail = qualityName !== 'light' && !flags.plainBark;
+  const mossScan = detail && (qualityName === 'medium' || qualityName === 'high');
   m.name = 'bark';
   const vNormal = passed('vec3', 'vBarkNormal'), vAlong = passed('vec3', 'vBarkAlong'), vWood = passed('vec4', 'vBarkWood'), vLook = passed('vec4', 'vBarkLook');
 
@@ -255,6 +259,16 @@ export const createBarkMaterial = ({ atmosphere, wind, maps, waves }: PlantShadi
     const surface = texture(maps.surface, at).depth(layer).toVar() as unknown as Vec4;
     const relief = smoothstep(0.004, 0.03, radius).toVar(); // twigs are plain glass
     const crack = smoothstep(0.3, 0.72, scan.a).oneMinus().mul(relief).toVar();
+    const close = detail ? smoothstep(D.distance[0], D.distance[1], range).oneMinus().mul(smoothstep(D.radius[0], D.radius[1], radius)).toVar() : null;
+    const moss = detail && close ? (() => {
+      // Flow is baked from each root tip; the normal-based coordinates are continuous around each tube's UV seam.
+      // Both are in the resting shape, so the patch sticks to the strand in wind and doesn't depend on time.
+      const patch = texture(noise, vec2(flow.mul(0.14).add(n.x.mul(0.31)).add(vLook.y.mul(7.7)), flow.mul(0.09).add(n.z.mul(0.37)).add(vLook.y.mul(3.2)))).toVar();
+      const root = smoothstep(D.rootHeight[0], D.rootHeight[1], vLook.w).oneMinus(), up = smoothstep(-0.15, 0.68, n.y);
+      // Low, thick wood collects moss on its upper surface, and the bark's hollows break up the patch boundary.
+      const growth = smoothstep(0.40, 0.68, patch.r.mul(0.68).add(up.mul(0.19)).add(crack.mul(0.13)));
+      return root.mul(close).mul(up.mul(0.7).add(0.3)).mul(growth).mul(D.mossCover).clamp(0, 1).toVar();
+    })() : null;
 
     // Look past the surface. Threads of sap lie at three depths and slide against the bark, and
     // against each other, as the view moves. Beads of brighter sap travel up along them.
@@ -289,17 +303,33 @@ export const createBarkMaterial = ({ atmosphere, wind, maps, waves }: PlantShadi
     const inside = vWood.w.mul(facing.mul(0.5).add(0.5));
     const glass = colour(B.glass), ridge = colour(B.ridge);
     outSap.assign(glass.mul(tint.mul(0.7).add(0.3)).mul(0.34).add(sapColour.mul(sap.mul(2.4).add(halo.mul(0.62)))).mul(inside));
-    outGlow.assign(lens.mul(B.clarity).add(sapColour.mul(sap.add(halo.mul(0.3))).mul(inside).mul(B.innerGlow)));
+    // Moss scatters the glass lens and transmitted daylight locally, but does not extinguish the sap or the night waves.
+    if (moss) outSap.mulAssign(moss.mul(D.mossShade).oneMinus());
+    const clear = moss ? lens.mul(moss.mul(D.mossShade).oneMinus()) : lens;
+    outGlow.assign(clear.mul(B.clarity).add(sapColour.mul(sap.add(halo.mul(0.3))).mul(inside).mul(B.innerGlow)));
     // The waves rise in the sap first, and a little in the glass around it.
     outGlow.addAssign(night.mul(sap.mul(1.5).add(halo.mul(0.85)).add(0.16)).mul(facing.mul(0.6).add(0.4)).mul(CONFIG.waves.bark));
     outAo.assign(surface.w.mul(0.6).add(0.4).mul(open));
 
     const bend = bump.mul(smoothstep(6, 34, range).oneMinus().mul(0.85).add(0.25));
-    outNormal.assign(n.add(b.mul(bend.x)).add(t.mul(bend.y)).normalize());
+    const fineBend = close && moss ? bend.mul(close.mul(crack.mul(D.crackRelief)).add(1)).mul(moss.mul(0.4).oneMinus()) : bend;
+    outNormal.assign(n.add(b.mul(fineBend.x)).add(t.mul(fineBend.y)).normalize());
     outRough.assign(mix(float(0.14), surface.z.mul(0.42), relief.mul(0.5)).add(crack.mul(0.14)).add(smoothstep(8, 50, range).mul(0.16)).sub(wetness.mul(0.1)).clamp(0.12, 0.9));
     // Only a thin frost on the ridges scatters light at the surface.
     const grey = dot(scan.rgb, vec3(0.3, 0.59, 0.11));
-    return vec4(ridge.mul(grey.mul(1.2).add(0.05)).mul(crack.oneMinus().mul(relief).mul(0.85).add(0.2)), 1);
+    const base = ridge.mul(grey.mul(1.2).add(0.05)).mul(crack.oneMinus().mul(relief).mul(0.85).add(0.2));
+    if (close && moss) {
+      // The dry ridges stay glassy; creases become darker, rougher and less reflective.
+      const cavity = crack.mul(close).mul(surface.w.oneMinus().mul(0.4).add(0.6));
+      outAo.mulAssign(cavity.mul(D.cavityAo).oneMinus());
+      outRough.assign(mix(outRough.add(cavity.mul(D.crackRoughness)).clamp(0.12, 0.9), mix(float(D.mossRoughness), float(D.mossWetRoughness), wetness.clamp(0, 1)), moss));
+      const green = mix(colour(CONFIG.ground.mossDeep), colour(CONFIG.ground.mossFresh), smoothstep(0.20, 0.82, scan.a)).mul(atmosphere.verdure);
+      // Integer U repeats around the strand, so the moss scan also closes at the tube seam.
+      const grain = mossScan ? dot(texture(maps.albedoHeight, at).depth(int(LAYERS.indexOf('moss'))).rgb, vec3(0.2126, 0.7152, 0.0722)) : grey;
+      const coat = green.mul(grain.mul(2.35).add(0.16).clamp(0.35, 1.35)).mul(surface.w.mul(0.25).add(0.75)).mul(wetness.clamp(0, 1).mul(0.16).oneMinus());
+      return vec4(mix(base.mul(cavity.mul(D.crackDark).oneMinus()), coat, moss), 1);
+    }
+    return vec4(base, 1);
   })();
   m.normalNode = cameraViewMatrix.mul(vec4(outNormal, 0)).xyz.normalize();
   m.roughnessNode = outRough;
