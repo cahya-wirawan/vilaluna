@@ -446,6 +446,12 @@ export const CONFIG = {
       clarity: 0.8,
       /** Glow that remains without any sunlight. The night waves in step 4 raise it. */
       innerGlow: 0.3,
+      /** Close-up surface variation over the original glass; all scans are already loaded. */
+      detail: {
+        distance: [8, 38], radius: [0.035, 0.14], rootHeight: [0.045, 0.21],
+        crackDark: 0.24, crackRelief: 0.35, crackRoughness: 0.09, cavityAo: 0.12,
+        mossCover: 0.62, mossShade: 0.78, mossRoughness: 0.78, mossWetRoughness: 0.53,
+      },
     },
     /** The thin, veined plants of the Lowfen and the Windmoor. */
     skin: {

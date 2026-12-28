@@ -10,6 +10,8 @@ export const flags = {
   webgl: params.has('webgl'),
   /** Keep the original terrain material blending for comparisons or troubleshooting. */
   plainTerrain: params.has('plainterrain'),
+  /** Keep original glass bark for testing or troubleshooting. */
+  plainBark: params.has('plainbark'),
   bench: params.has('bench'),
   stats: params.has('stats'),
   time: number('time'),
