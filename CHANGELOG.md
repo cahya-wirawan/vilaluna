@@ -12,6 +12,7 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 
 ### Better
 
+- Fan leaves, grass and the small plants of the meadow show fine veins and fibres when you come close. Only the lightest picture, which phones use, leaves them out
 - The first visit loads about 5 MB less. The skin of the grazers comes in a smaller file and looks the same
 
 ## 1.9.1 (2026-12-27)
