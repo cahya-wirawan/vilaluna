@@ -8,6 +8,8 @@ const number = (name: string): number | undefined => {
 /** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one)  ?weather=mist|wind|storm (always that, while the hour allows it)  ?stone=arrival|mist|rain|tree|song|deep|farewell (begins at that carved stone, just before it shows its picture)  ?lamp (one has a lamp from the start)  ?leaf (the same for a parasol leaf; ?leaf=top begins on the landing in the crown of the great fan tree)  ?touch (as on a phone, with the mouse as a finger) */
 export const flags = {
   webgl: params.has('webgl'),
+  /** Keep the original terrain material blending for comparisons or troubleshooting. */
+  plainTerrain: params.has('plainterrain'),
   bench: params.has('bench'),
   stats: params.has('stats'),
   time: number('time'),
