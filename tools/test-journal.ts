@@ -11,6 +11,7 @@ import { crownRoot } from '../src/world/crownPlan.ts';
 import { FIND_TITLES, FINDS } from '../src/world/finds.ts';
 import { placesOf } from '../src/world/places.ts';
 import { raftSpots } from '../src/world/rafts.ts';
+import { SEASONS } from '../src/world/seasons.ts';
 import { freshLamps, garden, physics, plan } from './testWorld.ts';
 
 let failed = 0;
@@ -32,8 +33,9 @@ const J = CONFIG.journal, RAD = Math.PI / 180;
   check(missing.length === 0, `each of the ${species.size} species has a page, or is left out on purpose${missing.length ? `: ${missing.join()} is neither` : ''}`);
   check(Object.entries(PLANT_PAGES).every(([s, p]) => species.has(s) && (p === null || pageOf(p) !== undefined)), 'and there is no page for a plant that does not exist');
   const places = placesOf(garden, raftSpots(), { x: 0, z: 0 }, { tree: crownRoot(plan), onRock: () => false });
-  check(places.every((p) => pageOf(`at-${p.name}`)?.title === p.title) && PAGES.filter((p) => p.name.startsWith('at-')).length === places.length && PAGES.every((p) => !p.name.startsWith('at-') || p.chapter === (['at-deep', 'at-blue'].includes(p.name) ? 'deep' : p.name === 'at-rim' ? 'carvings' : p.name === 'at-crown' ? 'crown' : p.name === 'at-rock' ? 'rocks' : 'places')), `all ${places.length} places have a page with the same title`);
+  check(places.every((p) => pageOf(`at-${p.name}`)?.title === p.title) && PAGES.filter((p) => p.name.startsWith('at-')).length === places.length && PAGES.every((p) => !p.name.startsWith('at-') || p.chapter === (['at-deep', 'at-blue'].includes(p.name) ? 'deep' : p.name === 'at-rim' ? 'carvings' : p.name === 'at-crown' ? 'crown' : p.name === 'at-rock' ? 'rocks' : p.name === 'at-year' ? 'seasons' : 'places')), `all ${places.length} places have a page with the same title`);
   check(FINDS.every((f) => pageOf(`find-${f}`)?.title === FIND_TITLES[f]) && PAGES.filter((p) => p.chapter === 'secrets').length === FINDS.length, `and so has each of the ${FINDS.length} things that only the young grazer knows`);
+  check(SEASONS.every((s) => pageOf(`year-${s}`)?.chapter === 'seasons') && ['whirlet', 'thrum', 'keeper', 'frostwing'].every((w) => pageOf(w)?.chapter === 'seasons'), 'each season has a page for its animal and one for what its tree carries');
   check(['eclipse', 'stars', 'bloom'].every((w) => pageOf(w)?.chapter === 'sky'), 'so have the rare days and nights');
 }
 { // Sketches

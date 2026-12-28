@@ -5,7 +5,7 @@ import { FIND_TITLES, type FindName } from '../world/finds.ts';
 import { SKY_TITLES, type SkyName } from '../world/skyPlan.ts';
 
 /** Two chapters fill in another way than with pictures: the carvings by being seen (carvingBook.ts), and the song by singing (songbook.ts). */
-export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'crown' | 'rocks' | 'sky' | 'secrets' | 'carvings' | 'song';
+export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'crown' | 'rocks' | 'sky' | 'seasons' | 'secrets' | 'carvings' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -17,11 +17,11 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'crown', title: 'Crown' }, { name: 'rocks', title: 'Rocks' }, { name: 'sky', title: 'Sky' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
+  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'crown', title: 'Crown' }, { name: 'rocks', title: 'Rocks' }, { name: 'sky', title: 'Sky' }, { name: 'seasons', title: 'Seasons' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
-const animal = page('animals'), habit = page('habits'), plant = page('plants'), guest = page('guests'), place = page('places'), deep = page('deep'), high = page('crown'), sky = page('sky');
+const animal = page('animals'), habit = page('habits'), plant = page('plants'), guest = page('guests'), place = page('places'), deep = page('deep'), high = page('crown'), sky = page('sky'), season = page('seasons');
 const rock = (name: SkyName, text: string, hint: string): Page => page('rocks')(`rock-${name}`, SKY_TITLES[name], text, hint);
 const secret = (name: FindName, text: string, hint: string): Page => page('secrets')(`find-${name}`, FIND_TITLES[name], text, hint);
 
@@ -105,6 +105,16 @@ export const PAGES: readonly Page[] = [
   sky('eclipse', 'Night at noon', 'For a minute the planet hides the sun. The forest takes it for night: the plants light up, and the moths go to their trees. Then the light returns, and nobody talks about it.', 'There are days when noon is the darkest hour. Watch the sun come close to the planet.'),
   sky('stars', 'Falling stars', 'They all come from the same place in the sky, slowly, a few at a time, and each one can be heard. The pools show them too.', 'On some nights the sky lets go of a few things. Look up, late in the evening.'),
   sky('bloom', 'The night of open flowers', 'Once in a while, late in the evening, everything that can flower does, all at once. Seeds of light rise from the grass until morning.', 'Some nights, the flowers don\'t wait to be sung to.'),
+
+  season('at-year', 'The tree of the year', 'Hardly taller than a door, and never empty. Whatever the canyon is full of, this little tree carries as well.', 'On a green hill, where the root bridge begins, something small has its own idea of every season.'),
+  season('thrum', 'Thrum', 'Rounder than anything that flies has a right to be. It hums at its work, and if you hum as well, it comes to look you in the face. In the rain it sleeps below its own flowers.', 'In the time of deep green, something furry goes from bell to bell. You can hear it before you see it.'),
+  season('year-green', 'Drops of light', 'They hang from the twigs of the little tree, each with a note of its own. They ring one after another, and none of them ever falls.', 'When everything is deep green, something hangs on the hill by the bridge. Lay a hand on it, and listen.'),
+  season('keeper', 'Seedkeeper', 'It lives under the moss, and only stands up when seeds are flying. What it catches it keeps, until somebody comes along whom it trusts.', 'When the grass is tall and down drifts by, the moss has eyes. Walk slowly, or there is nothing to be seen.'),
+  season('year-seeds', 'Papery lanterns', 'Each of them keeps something warm inside. They spring open one by one, and what flies out is looking for green ground.', 'On the hill by the bridge, when mushrooms glow in the grass. Something there would like to be opened.'),
+  season('frostwing', 'Frostwing', 'It flies through frosty nights without a sound, with ice flowers in its wings. It circles over whoever is still awake, and comes down to those who hum or sit still.', 'On cold nights a wide, pale shape moves over the trees. It makes no sound, and it likes people who don\'t either.'),
+  season('year-frost', 'Chimes of ice', 'When its leaves are gone, the little tree hangs itself with ice. The wind plays on it softly, and a hand plays louder.', 'Something rings on the hill by the bridge while there is frost on the pools.'),
+  season('whirlet', 'Whirlet', 'They arrive with the first blossoms and leave with the last. Five ribbons trail behind each of them, and at night these lie on the water like the rays of a star.', 'While everything is in bud, somebody dances over the warm pool. After dark they float there, fast asleep.'),
+  season('year-buds', 'The first blossoms', 'The little tree doesn\'t wait for its leaves, and blossoms on bare twigs. Lay a hand on its trunk, and the blossoms open wider from the middle outwards, until petals rain down.', 'The small one on the hill by the bridge is the first of all, and the pinkest.'),
 
   secret('moths', 'They lie below the moss, wing over wing, and keep each other warm. Hum, and they rise, turn a few times above your head, and lie down again as if nothing had happened.', 'Not every moth belongs to a flock. A small friend knows where some of them sleep.'),
   secret('grove', 'Its trees are fully grown, and the tallest is as high as a hand. Light runs through them from the root to the crown, as it does in the great ones. It only has less far to go.', 'On the terraces there is a forest that you could step over without noticing. It takes someone with their nose close to the ground.'),

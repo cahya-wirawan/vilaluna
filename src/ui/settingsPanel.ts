@@ -4,6 +4,7 @@ import { hands } from '../core/hands.ts';
 import { qualityName } from '../core/quality.ts';
 import { keyName, settings, type Action } from '../core/settings.ts';
 import type { WeatherMode } from '../world/weather.ts';
+import type { SeasonMode } from '../world/seasons.ts';
 import { choice, el, slider, toggle } from './dom.ts';
 
 const ACTIONS: [Action, string][] = [
@@ -116,7 +117,8 @@ export class SettingsPanel {
         choice('Quality', [...(handheld || qualityName === 'light' ? [['light', 'Light']] as const : []), ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] as const, qualityName, (v) => this.onQuality(v)),
         toggle('Dynamic resolution', s.dynamicResolution, (v) => settings.change((x) => { x.dynamicResolution = v; }), 'Draws fewer pixels when frames run late'),
         ...(hands.touch && this.statistics ? [toggle('Statistics', this.statistics.on(), this.statistics.show, 'Frames per second, and what the picture is made of')] : []),
-        choice<WeatherMode>('Weather', [['natural', 'As it comes'], ['dry', 'Always clear'], ['rain', 'Always rain'], ['mist', 'Always misty'], ['wind', 'A warm wind'], ['storm', 'A far storm at night']] as const, s.weather, (v) => settings.change((x) => { x.weather = v; }))),
+        choice<WeatherMode>('Weather', [['natural', 'As it comes'], ['dry', 'Always clear'], ['rain', 'Always rain'], ['mist', 'Always misty'], ['wind', 'A warm wind'], ['storm', 'A far storm at night']] as const, s.weather, (v) => settings.change((x) => { x.weather = v; })),
+        choice<SeasonMode>('Season', [['natural', 'As it comes'], ['green', 'Always deep green'], ['seeds', 'Always the time of seeds'], ['frost', 'Always frost'], ['buds', 'Always in bud']] as const, s.season, (v) => settings.change((x) => { x.season = v; }))),
       forest,
       ...(hands.touch ? [] : [part('Keys', keys)]),
       reset,

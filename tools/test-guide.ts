@@ -45,7 +45,7 @@ const walk = (body: CharacterBody, points: readonly Spot[], speed: number, near 
 // ---------------------------------------------------------------- 1. on the land
 const legs: [string, keyof typeof LAND, keyof typeof LAND, boolean][] = [
   ['to the overlook', 'lookout', 'overlook', false], ['down to the great tree', 'overlook', 'clearing', true], ['to the flowers', 'clearing', 'flowers', false], ['to the bells', 'moss', 'bells', false], ['over the moss', 'bells', 'clearing', false],
-  ['along the great pool', 'shore', 'pool', false], ['to the foot of the spring', 'pool', 'foot', false], ['along the brook', 'stream', 'brook', false], ['to the bridge', 'brook', 'root', false],
+  ['along the great pool', 'shore', 'pool', false], ['to the foot of the spring', 'pool', 'foot', false], ['along the brook', 'stream', 'brook', false], ['to the bridge', 'brook', 'root', false], ['up to the tree of the year', 'rise', 'hill', false], ['around the seedkeepers', 'root', 'keepers', false],
   ['to the old stone', 'slab', 'carving', false], ['to the old lamp', 'dusk', 'lamp', false], ['away from the elder', 'fen', 'view', false], ['to the striders', 'view', 'striders', false], ['to the tarn', 'heath', 'tarn', true],
 ];
 for (const [name, from, to, brisk] of legs) {

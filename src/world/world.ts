@@ -23,6 +23,12 @@ import { nightColour, shadeAt } from '../rendering/night.ts';
 import { touchLight } from '../rendering/touchLight.ts';
 import { worldTime } from '../rendering/worldTime.ts';
 import { Weather } from './weather.ts';
+import { SEASONS, Seasons } from './seasons.ts';
+import { YearMesh } from './yearMesh.ts';
+import { growYearTree } from './yearShape.ts';
+import { YearTree } from './yearTree.ts';
+import { season } from '../rendering/season.ts';
+import { Flurry } from '../rendering/flurry.ts';
 import { Down } from '../rendering/down.ts';
 import { FarStorm } from './farStorm.ts';
 import { SeedWind, type Foreign } from './seedWind.ts';
@@ -116,6 +122,11 @@ export class World {
   readonly waves: LightWaves;
   readonly clock: DayClock;
   readonly weather = new Weather();
+  /** The time of the year. */
+  readonly seasons = new Seasons();
+  /** The small tree on the high meadow, which shows it. */
+  readonly yearTree: YearTree;
+  private readonly yearMesh: YearMesh;
   /** Rare days and nights: what the calendar says, the stars that fall, and the flowers that open. */
   readonly wonders: Wonders;
   readonly falling: FallingStars;
@@ -130,6 +141,9 @@ export class World {
   readonly farStorm = new FarStorm();
   readonly seedWind: SeedWind;
   private readonly down: Down;
+  /** Kinds of plants that have seeds, except for the rare ones. */
+  readonly anywhere: readonly string[];
+  private readonly flurry: Flurry;
   /** Height of the land below the visitor, slowly. The mist lies on it. */
   private lowland: number | null = null;
   /** A fish has broken the surface. */
@@ -220,6 +234,7 @@ export class World {
     this.physics = physics;
     this.renderer = renderer;
     this.atmosphere = new Atmosphere(noise);
+    season.update(this.seasons);
     this.falling = new FallingStars(this.atmosphere);
     this.sky = new Sky(this.atmosphere, noise, this.falling);
     this.sun = new Sun(this.scene, this.atmosphere);
@@ -249,11 +264,15 @@ export class World {
     this.rain = new Rain(atmosphere, this.wind, field);
     this.motes = new Motes(atmosphere, this.wind, field, map);
     this.down = new Down(atmosphere, this.wind, field, map);
+    this.flurry = new Flurry(atmosphere, this.wind, field, map);
     this.stones = new SingingStones(stoneSpots((x, z) => this.land.height(x, z)), ground);
     this.carved = new CarvedStones(carvedSpots((x, z) => this.land.height(x, z)));
     this.carvedMesh = new CarvedMesh(this.carved, ground, this);
     this.rim = new Rim(physics, (x, z) => this.land.height(x, z));
     this.rimMesh = new RimMesh(this.rim, ground, land0);
+    const [yx, yz] = CONFIG.seasons.tree.at, parts = growYearTree((x, z) => this.land.height(yx + x, yz + z));
+    this.yearTree = new YearTree(this.land.height(yx, yz), parts.items as unknown as ConstructorParameters<typeof YearTree>[1]);
+    this.yearMesh = new YearMesh(this.yearTree, parts, { ...ground, wind: this.wind });
     this.onRock = (at) => at.y > this.land.height(at.x, at.z) + 2 && onIsland(assets.islandPlan, at);
     this.garden.rim = (at) => this.rim.holds(at) || this.crown.holds(at) || this.onRock(at);
     this.lamps = new Lamps(lampSpots((x, z) => this.land.height(x, z)), waitsAt(this.carved.of('farewell'), rimHeight));
@@ -263,6 +282,7 @@ export class World {
     this.wildlife = new Wildlife(assets.grazer, this.land, assets.plan, assets.rockRows.rocks, field, { ...ground, wind: this.wind }, (x, z) => this.water.levelAt(x, z), assets.forest, garden, upright((x, z) => this.land.height(x, z)), { aloft: storeyAloft(this.garden, plan.kinds, (x, z) => this.water.levelAt(x, z, garden.level)), plants: () => this.planting.standing }, { foot: root, floor: (at) => Math.max(this.land.height(at.x, at.z), physics.groundHeight(at.x, at.z, at.y + 2.5, true) ?? -99), nest: this.skyRocks.of('nest') });
     this.skyMesh = new SkyMesh(this.skyRocks, { ...ground, wind: this.wind });
     this.skyRocks.gust = (x, z) => this.wind.gustAt(x, z) * Math.min(1, this.wind.strength.value);
+    this.wildlife.migrants.shares = this.seasons.share;
     this.wildlife.shoal.onSplash = (x, y, z, strength) => { this.water.burst(x, y, z, strength); this.onSplash({ x, y, z }, strength); };
     const { striders } = this.wildlife.newcomers;
     striders.onRipple = (x, z, strength) => this.water.splash(x, z, strength);
@@ -285,6 +305,7 @@ export class World {
     // One seed of every kind there is, wherever it grows.
     const foreign = new Map<string, Foreign>();
     for (const p of all) { const kind = heir(p.species, p.individual); if (kind && !SCARCE.includes(kind)) foreign.set(kind, { kind, from: { x: p.x, y: p.y, z: p.z } }); }
+    this.anywhere = [...foreign.keys()];
     this.seedWind = new SeedWind({ seeds: this.seeds, seedAt: (at) => this.seedAt(at), colourAt: (at, shade) => this.colourAt(at, shade), ground: (at) => this.garden.ground({ ...at, y: at.y + 2 }) }, [...foreign.values()]);
     this.songLights = new SongLights(atmosphere, this.land.height(CONFIG.world.heroTree.x, CONFIG.world.heroTree.z));
     const { stones, spawn } = CONFIG.world, foot = garden.path.filter(([x, y, z]) => y < this.land.height(x, z) + 3.5).map(([x, , z]) => ({ x, z, r: 2.6 }));
@@ -295,7 +316,7 @@ export class World {
     this.wildlife.young.onScrape = (name, share) => this.finds.scrape(name, share);
     this.planting = new Planting({
       kinds: plan.kinds, fields: this.forest.fields, trees: this.trees, plants: this.plants, flowers: this.flowers, waves,
-      keep: [{ x: spawn.x, z: spawn.z, r: 3 }, { x: stones.x, z: stones.z, r: stones.radius + 1.2 }, ...foot, ...this.finds.all.map((f) => ({ x: f.x, z: f.z, r: f.r + CONFIG.finds.keep, all: true })), ...carvedBodies(this.carved.all).map((b) => ({ ...b, r: b.r + 0.9 })), ...lampBodies(this.lamps.old).map((b) => ({ ...b, r: b.r + 0.5 }))],
+      keep: [{ x: spawn.x, z: spawn.z, r: 3 }, { x: stones.x, z: stones.z, r: stones.radius + 1.2 }, ...foot, ...this.finds.all.map((f) => ({ x: f.x, z: f.z, r: f.r + CONFIG.finds.keep, all: true })), ...carvedBodies(this.carved.all).map((b) => ({ ...b, r: b.r + 0.9 })), ...lampBodies(this.lamps.old).map((b) => ({ ...b, r: b.r + 0.5 })), { x: yx, z: yz, r: CONFIG.seasons.tree.keep, all: true }],
       below: (at) => this.garden.ground(at),
       green: (at) => (this.garden.below(at) ? 0 : this.garden.within(at) ? this.garden.green(at.x, at.z) : this.garden.aloft(at) ? 0 : land.fertility(at.x, at.z)),
       aloft: (at) => this.garden.aloft({ ...at, y: at.y + 0.1 }),
@@ -323,11 +344,12 @@ export class World {
     addRim(physics);
     addCrown(physics, root, (x, z) => this.land.height(x, z));
     for (const l of this.lamps.old) physics.addPost(l.x, l.y, l.z, 0.07, false);
+    physics.addPost(yx, this.yearTree.y, yz, 0.15, false);
     physics.addBoundary(boundaryTop);
     physics.commit();
     this.scene.fogNode = this.atmosphere.fogNode();
     this.outdoors.name = 'outdoors';
-    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far);
+    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far);
     this.scene.add(this.outdoors, this.lampMesh.hand, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
     // The last one is the darkness of an eclipse.
     this.sky.bakeDay(renderer, this.scene, keyHours.length + 1, (i) => (i < keyHours.length ? this.lightFor(keyHours[i]) : this.lightFor(12.5, { low: 1, sunlight: 0, dark: 1 })));
@@ -385,6 +407,9 @@ export class World {
     light.power *= 1 - R.sun * rain;
     light.brightness *= 1 - R.sky * rain;
     const E = CONFIG.wonders.eclipse, front = rare.low * (1 - rare.dark);
+    const { share } = this.seasons, Y = CONFIG.seasons.look, [r, g, b] = [0, 1, 2].map((i) => SEASONS.reduce((sum, s) => sum + Y.light[s][i] * share[s], 0));
+    light.lamp.r *= r; light.lamp.g *= g; light.lamp.b *= b;
+    light.mist *= SEASONS.reduce((sum, s) => sum + Y.mist[s] * share[s], 0);
     light.mist *= (1 + R.mist * rain) * (1 - (1 - E.day.mist) * front);
     if (sunIsLamp(hour)) {
       light.power *= 1 - (1 - E.day.sun) * front;
@@ -465,6 +490,13 @@ export class World {
     return best;
   }
 
+  /** A pod of the tree of the year opens. `whole`: one of its seeds can be caught, and would grow into something from anywhere in the canyon. */
+  sow(at: { x: number; y: number; z: number }, whole: boolean): void {
+    const hue = this.hueAt(at, (at.x * 7.3) % 1);
+    this.seeds.release(at, 2, { colour: hue, rising: true });
+    if (whole && this.anywhere.length) this.seeds.release(at, 1, { kind: this.anywhere[Math.floor(Math.random() * this.anywhere.length)], colour: hue });
+  }
+
   /** Light climbs a tree from its foot. At night the trees around it answer. */
   wakeTree(tree: Plant): void {
     touchLight.begin(tree, { x: tree.x, y: tree.y, z: tree.z });
@@ -533,6 +565,8 @@ export class World {
     this.wonders.update();
     this.weather.fair = this.wonders.fair;
     this.weather.update(dt, this.clock.hour, this.clock.day);
+    this.seasons.update(dt, this.clock.hour, this.clock.day, this.weather.rain);
+    season.update(this.seasons);
     this.rain.update(this.weather.rain);
     wetness.value = Math.max(CONFIG.ground.wetness, this.weather.wet * CONFIG.rain.wetness);
     humField.update();
@@ -566,10 +600,13 @@ export class World {
     if (dt > 0 && !this.cave.inside && !this.deep.inside) this.falling.update(dt, wonders.shower, feet.yaw);
     this.openNight.update(dt, Math.max(wonders.bloom, this.serenade), feet, this.cave.inside || this.deep.inside);
     this.motes.update(this.atmosphere.stars.value);
-    this.down.update(this.wind.blow.value * (1 - this.night));
+    // While the grass is in seed, its down is in the air on every day.
+    const { seasons } = this, dry = 1 - this.weather.rain;
+    this.down.update(Math.max(this.wind.blow.value, seasons.share.seeds * CONFIG.seasons.down) * (1 - this.night));
+    this.flurry.update(seasons.share.buds * (1 - 0.85 * this.night) * dry, Math.max(seasons.ice, seasons.rime * 0.6, seasons.share.frost * this.night * 0.5) * dry);
     this.seedWind.update(dt, this.weather.wind * (1 - this.night), feet, this.wind.direction.value, sheltered || this.submerged !== null);
     // Neither rain nor fireflies fall or fly below the surface.
-    if (this.submerged !== null) this.rain.mesh.visible = this.motes.mesh.visible = this.down.mesh.visible = false;
+    if (this.submerged !== null) this.rain.mesh.visible = this.motes.mesh.visible = this.down.mesh.visible = this.flurry.mesh.visible = false;
     this.waves.update(dt, this.light.waves);
     this.sky.follow(camera.position);
     this.garden.update(camera.position);
@@ -587,6 +624,8 @@ export class World {
     const { young } = this.wildlife;
     if (dt > 0) this.finds.update(dt, this.wildlife.visitor, young.friend ? young : null);
     this.findMesh.update(camera, this.frustum, dt);
+    if (dt > 0) this.yearTree.update(dt, this.wildlife.visitor, this.seasons.now, this.wind.gustAt(this.yearTree.x, this.yearTree.z) * Math.min(1, this.wind.strength.value));
+    this.yearMesh.update(camera, this.frustum, this.seasons);
     if (dt > 0) this.skyRocks.update(dt, this.wildlife.visitor, { night: this.night, rain: this.weather.rain });
     this.skyMesh.update(camera, this.frustum);
     this.skyMesh.shine(camera, this.night, (1 - this.weather.rain * 0.7) * (1 - 0.6 * this.weather.mist * (1 - this.weather.parted)));

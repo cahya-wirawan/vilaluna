@@ -88,5 +88,6 @@ const farewell = carvedSpots((x, z) => land.height(x, z)).find((s) => s.name ===
 /** The old lamps, all of them dark, and the one that waits on the ledge. */
 export const freshLamps = (): Lamps => new Lamps(lampSpots((x, z) => land.height(x, z)), waitsAt(farewell, rimHeight));
 for (const l of freshLamps().old) physics.addPost(l.x, l.y, l.z, 0.07, false);
+{ const [x, z] = CONFIG.seasons.tree.at; physics.addPost(x, land.height(x, z), z, 0.15, false); }
 physics.addBoundary(boundaryTop);
 physics.commit();

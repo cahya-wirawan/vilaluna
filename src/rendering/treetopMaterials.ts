@@ -5,26 +5,12 @@ import { CONFIG } from '../config.ts';
 import { NOD_EYES, NOD_EYES_RADIUS, NODDLING } from '../wildlife/noddlingShape.ts';
 import { SAIL_EYES, SAIL_EYES_RADIUS, SAIL_NECK, SAILKIN } from '../wildlife/sailkinShape.ts';
 import type { AnimalShading } from './animalMaterials.ts';
-import { attr, colour, lightThrough, only, passed, rotate, towardsEye, type Float, type Vec3 } from './creatureNodes.ts';
+import { attr, colour, eyeball, lightThrough, only, passed, rotate, spin, towardsEye, type Float, type Vec3 } from './creatureNodes.ts';
 import { wetness } from './groundMaterial.ts';
 import { TranslucentMaterial } from './translucent.ts';
 import { worldTime as time } from './worldTime.ts';
 
 const K = CONFIG.wildlife.sailkins, N = CONFIG.wildlife.noddlings;
-
-/** Turns `v` by a nod and then sideways. */
-const spin = (v: Vec3, yaw: Float, nod: Float): Vec3 => {
-  const c = cos(nod), s = sin(nod), y = v.y.mul(c).sub(v.z.mul(s)), z = v.y.mul(s).add(v.z.mul(c)), c2 = cos(yaw), s2 = sin(yaw);
-  return vec3(v.x.mul(c2).add(z.mul(s2)), y, z.mul(c2).sub(v.x.mul(s2))) as unknown as Vec3;
-};
-
-/** Almost black, with a warm rim and a spark of sky. `close`: how far the lids are shut. */
-const eyeball = (p: Vec3, at: readonly number[], radius: number, close: Float, rim: Vec3, skin: Vec3): { colour: Vec3; spark: Float; lid: Float } => {
-  const side = p.x.sign(), o = vec3(p.x.sub(side.mul(at[0])), p.y.sub(at[1]), p.z.sub(at[2])).div(radius).toVar(), ring = o.sub(vec3(side.mul(0.42), 0.02, -0.9)).length().toVar();
-  const spark = smoothstep(0.26, 0.14, o.sub(vec3(side.mul(0.42).sub(0.3), 0.4, -0.84)).length()).add(smoothstep(0.13, 0.06, o.sub(vec3(side.mul(0.42).add(0.28), -0.3, -0.88)).length()).mul(0.45)).toVar();
-  const lid = smoothstep(-0.06, 0.06, o.y.sub(close.mul(-1.4).add(0.98))).max(smoothstep(-0.06, 0.06, close.mul(0.6).sub(1).sub(o.y))).toVar(), seam = smoothstep(0.12, 0.04, o.y.add(0.42).sub(o.x.mul(o.x).mul(0.3)).abs()).mul(smoothstep(0.8, 1, close));
-  return { colour: mix(mix(vec3(0.007, 0.006, 0.01), rim, smoothstep(0.62, 0.95, ring)), skin.mul(seam.mul(-0.75).add(1)), lid) as unknown as Vec3, spark: spark.mul(lid.oneMinus()) as unknown as Float, lid };
-};
 
 export const createSailkinMaterial = ({ atmosphere, waves, wind, noise }: AnimalShading): TranslucentMaterial => {
   const m = new TranslucentMaterial({ metalness: 0, side: DoubleSide });

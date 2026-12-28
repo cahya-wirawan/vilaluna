@@ -2,6 +2,7 @@ import { Color, MathUtils, Matrix3, Vector3, type DataTexture, type Node } from 
 import { cameraPosition, dot, exp, float, Fn, If, log2, mix, output, positionWorld, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import type { DayLight } from '../world/day.ts';
+import { season } from './season.ts';
 import { worldTime } from './worldTime.ts';
 
 export type Vec3 = Node<'vec3'>;
@@ -120,6 +121,7 @@ export class Atmosphere {
     const { r, g, b } = light.lamp, grey = r * 0.3 + g * 0.6 + b * 0.1, keep = CONFIG.ground.evergreen * (1 - light.stars);
     // Blue is raised less than it is missing, or the shade would turn cold. What a low sun loses in strength comes back in part.
     this.verdure.value.setRGB((grey / r) ** keep, (grey / g) ** keep, (grey / b) ** (keep * 0.35)).multiplyScalar(1 + Math.max(0, 1 - g / r) * keep * 0.9);
+    this.verdure.value.r *= season.verdure.x; this.verdure.value.g *= season.verdure.y; this.verdure.value.b *= season.verdure.z;
     this.mist.value = light.mist;
     this.stars.value = light.stars;
     this.planetGlow.value.copy(light.lamp).multiplyScalar(light.planetGlow);

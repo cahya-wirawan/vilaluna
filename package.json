@@ -1,7 +1,7 @@
 {
   "name": "vilaluna",
   "private": true,
-  "version": "1.9.4",
+  "version": "1.10.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -44,6 +44,7 @@
     "test:rocks": "node tools/test-rocks.ts",
     "test:walk": "node tools/run-parallel.ts tools/test-walk.ts 5",
     "test:guide": "node tools/test-guide.ts",
+    "test:seasons": "node tools/test-seasons.ts",
     "test:seeds": "node tools/test-seeds.ts",
     "test:wonders": "node tools/test-wonders.ts",
     "test:weather": "node tools/test-weather.ts",

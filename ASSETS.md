@@ -50,6 +50,9 @@ Licence: MIT, see [LICENSE](LICENSE).
 | Ribbon fish | `src/wildlife/fishMesh.ts`, `src/rendering/fishMaterial.ts` |
 | Reedstriders, lantern snails, sky rays, tumblers | `src/wildlife/`, see `newcomers.ts` |
 | Sailkins and noddlings in the crown of the great fan tree | `src/wildlife/`, see `treetop.ts` |
+| The four seasons: colours, frost, ice, drifting petals and down, glowing mushrooms | `src/world/seasons.ts`, `src/rendering/season.ts`, `src/rendering/flurry.ts` |
+| The small tree that shows them, and everything it carries | `src/world/yearShape.ts`, `src/world/yearMesh.ts`, `src/rendering/yearMaterial.ts` |
+| Whirlets, thrums, seedkeepers and the frostwing, who come for one season | `src/wildlife/migrantShapes.ts`, `src/wildlife/migrants.ts`, `src/rendering/migrantMaterial.ts` |
 | Bloomtail, traces and nests of the guests in a garden | `src/wildlife/`, see `company.ts` |
 | The great sky ray that carries you, and its way through the air (the same body as the small ones, finer) | `src/wildlife/greatRay.ts`, `src/wildlife/skyway.ts`, `src/rendering/rayMaterial.ts` |
 | Footprints and folding plants | `src/world/floor.ts`, `src/rendering/footprints.ts`, `src/rendering/touchField.ts` |

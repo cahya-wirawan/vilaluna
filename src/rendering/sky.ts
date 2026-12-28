@@ -10,6 +10,7 @@ import { quality } from '../core/quality.ts';
 import { planetFrame } from '../world/planet.ts';
 import type { Atmosphere, Vec3 } from './atmosphere.ts';
 import type { FallingStars } from './fallingStars.ts';
+import { season } from './season.ts';
 import { StormSky } from './stormSky.ts';
 import { reflectIn } from './reflection.ts';
 import { worldTime as time } from './worldTime.ts';
@@ -136,7 +137,7 @@ export class Sky {
           sum.addAssign((h < 0.5 ? mix(low, middle, h * 2) : mix(middle, high, h * 2 - 1)).mul(line).mul(smoothstep(0.28, 0.74, rays).mul(1.1 * h + 0.3).add(0.75 - 0.45 * h)).mul((1.15 - 0.55 * h) / LAYERS));
         }
         sum.mulAssign(place);
-        sum.mulAssign(A.stars.mul(smoothstep(0.03, 0.26, dir.y)).mul(A.overcast.mul(CONFIG.rain.aurora).oneMinus()).mul(L.strength));
+        sum.mulAssign(A.stars.mul(smoothstep(0.03, 0.26, dir.y)).mul(A.overcast.mul(CONFIG.rain.aurora).oneMinus()).mul(season.aurora.mul(L.strength)));
       });
       return sum;
     })();

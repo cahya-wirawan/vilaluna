@@ -8,6 +8,20 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.10.0 (2026-12-28)
+
+Four seasons now pass through the canyon. It stays green in all of them, but never the same green.
+
+### New
+
+- The time of deep green, the time of seeds, the time of frost and the time of buds. Each lasts three days in the canyon, a little over half an hour, and turns into the next overnight
+- With them come tall grass and glowing mushrooms, frost on cold mornings and thin ice on the pools, and blossoms on every tree
+- Four new kinds of animals. Each comes for one season and is gone in the other three. One dances, one hums, one is shy, and one makes no sound at all
+- On the hill beside the bridge of roots stands a small tree that carries something else in each season. It answers your hand and your voice, and it has a secret for those who know it well
+- If you like one season best, keep it with **Season** in the settings
+- A new chapter in the field journal, "Seasons", with nine new pages
+- A new chapter in the guided walk
+
 ## 1.9.4 (2026-12-28)
 
 ### Better

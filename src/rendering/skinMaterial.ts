@@ -9,6 +9,7 @@ import { flowering } from './flowering.ts';
 import { humField } from './humField.ts';
 import { breathe, nightHue, shadeOf } from './night.ts';
 import { attr, colour, instance, lit, passed, standsClear, thin, within, type PlantShading } from './plantMaterials.ts';
+import { season } from './season.ts';
 import { touchField } from './touchField.ts';
 import { touchLight } from './touchLight.ts';
 import { TranslucentMaterial } from './translucent.ts';
@@ -74,7 +75,8 @@ export const createSkinMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     const main = line(r, 0.07).mul(fade(w)), fork = line(r.add(0.5).add(edge.sub(0.5).mul(0.22)), 0.045).mul(smoothstep(0.38, 0.6, edge)).mul(fade(w.mul(1.6)));
     const vein = main.max(fork.mul(0.75)).mul(skin).toVar();
     const cells = sin(r.mul(25)).mul(sin(edge.mul(46).add(r.mul(3)))).mul(smoothstep(5, 14, range).oneMinus()).mul(skin).mul(0.07);
-    const body = base.mul(cells.add(1)).toVar();
+    const body = base.mul(cells.add(1)).mul(mix(vec3(1), season.tint as unknown as Vec3, skin)).toVar();
+    body.assign(mix(body, season.white, season.rime.mul(smoothstep(0.6, 1, edge)).mul(skin).mul(vLook.x).mul(0.6)));
     if (skinDetail) {
       const micro = fibres(r.mul(63), edge.mul(45)).mul(skin).mul(smoothstep(4, 16, range).oneMinus());
       body.mulAssign(micro.mul(0.12).add(1));

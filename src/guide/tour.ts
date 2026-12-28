@@ -620,6 +620,47 @@ function* skies(g: Guide): Act {
   yield* g.wait(4);
 }
 
+function* fourSeasons(g: Guide): Act {
+  const { world } = g.game, { yearTree, seasons } = world, { migrants } = world.wildlife, pool = CONFIG.world.pools.find((p) => p.name === CONFIG.wildlife.migrants.whirlets.pool)!;
+  const crown = { x: yearTree.x + 0.3, y: yearTree.y + 1.75, z: yearTree.z };
+  yield* g.scene({ ...LAND.rise, yaw: 53, pitch: 4, hour: 9.4 });
+  g.look(crown);
+  yield* g.say('Four seasons pass through the canyon, and each of them stays for a few days. The little tree on this hill always knows which one it is.');
+  yield* g.to(LAND.hill, { look: crown, pace: 0.85 });
+  yield* g.approach(yearTree, 2.5, { pace: 0.7, look: crown });
+  yield* g.found('year');
+  yield* g.silence();
+  yield* g.touch('year', crown);
+  g.check('it is full of drops', yearTree.known.has('green') && yearTree.stir > 0);
+  yield* g.say('In the time of deep green, it is full of drops of light.');
+  yield* g.wait(3.5);
+  const { all } = migrants.keepers, here = all.filter((k) => Math.hypot(k.x - LAND.keepers.x, k.z - LAND.keepers.z) < 9), heads = { x: 0, y: 0, z: 0 };
+  for (const k of here) { heads.x += k.x / here.length; heads.y += (k.y + 0.45) / here.length; heads.z += k.z / here.length; }
+  yield* g.scene({ ...LAND.keepers, yaw: Math.atan2(LAND.keepers.x - heads.x, LAND.keepers.z - heads.z) / RAD, pitch: -12, hour: 15.4, season: 'seeds' });
+  g.look(heads);
+  yield* g.say('Then seeds fly, and mushrooms glow in the grass. Somebody shy lives in the moss here. Stand still for a moment.');
+  g.check('the seedkeepers stand up', yield* g.until(() => here.filter((k) => k.rise > 0.7).length >= 3, 14));
+  yield* g.wait(3.5);
+  yield* g.scene({ ...LAND.lookout, yaw: -8, pitch: -5, hour: 6.9, season: 'frost' });
+  g.check('frost in the morning', seasons.rime > 0.6);
+  yield* g.say('After that it gets quiet. Cold mornings leave frost on the leaves, and thin ice on still water.');
+  yield* g.wait(3.5);
+  yield* g.scene({ ...LAND.pool, yaw: Math.atan2(LAND.pool.x - pool.x, LAND.pool.z - pool.z) / RAD, pitch: 2, hour: 10.2, season: 'buds' });
+  // All of them, wherever most of them are.
+  const { all: flock } = migrants.whirlets, dance = () => ({ x: pool.x + flock.reduce((s, w) => s + (w.x - pool.x) / flock.length / 2, 0), y: flock.reduce((s, w) => s + (w.y - 0.5) / flock.length, 0), z: pool.z + flock.reduce((s, w) => s + (w.z - pool.z) / flock.length / 2, 0) });
+  g.look(dance);
+  yield* g.say('And one morning everything is in blossom, and whirlets dance over the great pool.');
+  g.check('whirlets over the pool', migrants.whirlets.all.some((w) => w.here > 0.9 && g.away(w) < 16));
+  yield* g.wait(3.5);
+  yield* g.scene({ ...LAND.hill, yaw: 45, pitch: 6, hour: 17.2, season: 'buds' });
+  yield* g.approach(yearTree, 2.5, { pace: 0.7, look: crown });
+  yield* g.touch('year', crown);
+  g.check('it is in blossom', yearTree.known.has('buds'));
+  yield* g.say('Nobody has to wait for the one they like best. In the settings, you can keep it for as long as you want.');
+  yield* g.silence();
+  yield* g.wait(2);
+}
+
 function* bridge(g: Guide): Act {
   const { world } = g.game, path = world.garden.plan.path, way = bridgeWay(path), at = (i: number): Spot => ({ x: path[i][0], z: path[i][2] });
   yield* g.scene({ follows: true, ...LAND.root, yaw: 0, hour: 16.9 });
@@ -1211,6 +1252,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'guests', title: 'Guests', seconds: 34, run: guestsInGarden },
   { name: 'gift', title: 'A gift for a friend', seconds: 60, run: aGift },
   { name: 'weather', title: 'Mist, wind and a storm', seconds: 39, run: skies },
+  { name: 'seasons', title: 'Four seasons', seconds: 43, run: fourSeasons },
   { name: 'carving', title: 'An old stone', seconds: 36, run: oldStone },
   { name: 'lamp', title: 'The lamp flower', seconds: 54, run: oldLamp },
   { name: 'rare', title: 'Rare days', seconds: 51, run: rareDays },

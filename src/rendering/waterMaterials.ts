@@ -12,6 +12,7 @@ import type { LightWaves } from './lightWaves.ts';
 import { nightGround, nightHue, shadeOf } from './night.ts';
 import { rainfall } from './rain.ts';
 import type { Reflection } from './reflection.ts';
+import { season } from './season.ts';
 import { TranslucentMaterial } from './translucent.ts';
 import type { Underwater } from './underwater.ts';
 import type { Wind } from './wind.ts';
@@ -79,6 +80,9 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
       const close = smoothstep(4, 24, range).oneMinus();
       slope.addAssign(fine.xy.mul(2).sub(1).mul(close).mul(gust.mul(0.45).add(0.15)).mul(W.ripples).mul(smoothstep(0.02, 0.16, depth)));
     }
+    // On frosty mornings thin ice reaches out from the shores of quiet water. Long needles of it lie side by side.
+    const needles = texture(noise, vec2(at.x.mul(0.86).add(at.y.mul(0.5)).mul(0.9), at.x.mul(-0.5).add(at.y.mul(0.86)).mul(0.22))).toVar(), edge = depth.sub(needles.g.sub(0.5).mul(0.07)).sub(texture(noise, at.div(5.3)).r.sub(0.5).mul(0.5)).toVar();
+    const ice = season.ice.mul(smoothstep(season.ice.mul(0.4), season.ice.mul(0.4).sub(0.035), edge)).mul(smoothstep(0.55, 0.9, calm)).mul(smoothstep(0.02, 0.3, season.ice)).toVar();
     // Rings spread from falls and footsteps.
     const stirred = float(0).toVar(), woken = float(0).toVar();
     for (let i = 0; i < ringCount; i++) {
@@ -101,6 +105,8 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
         slope.addAssign(away.div(d).mul(ring).mul(CONFIG.rain.rings).mul(smoothstep(38, 12, range)));
       }
     });
+    slope.mulAssign(ice.mul(0.94).oneMinus());
+    slope.addAssign(needles.rb.sub(0.5).mul(ice).mul(0.1));
     const n = vec3(slope.x.negate(), 1, slope.y.negate()).normalize().toVar();
     const facing = dot(n, v).clamp(0.03, 1).toVar(), mirror = facing.oneMinus().max(0).pow(W.mirror.falloff).mul(1 - W.mirror.least).add(W.mirror.least).toVar();
 
@@ -140,6 +146,8 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
       foam.mulAssign(fine.w.mul(0.35).add(0.75).mul(broad.w.mul(0.18).add(0.9)).sub(1).mul(close).add(1));
       foam.assign(foam.clamp(0, 1));
     }
+    // Ice is milky like foam, brightest along its needles and at its rim.
+    foam.assign(max(foam, ice.mul(smoothstep(0.44, 0.7, needles.r).mul(0.16).add(hill(edge.sub(season.ice.mul(0.37)).div(0.016) as unknown as Float).mul(0.3)).add(smoothstep(0.3, 0, edge).mul(0.22)).add(0.15))));
     // After dark, living light drifts in the water. It gathers in slow webs, along the shore, and wherever something stirs.
     const living = vec3(0).toVar();
     If(atmosphere.stars.greaterThan(0.01), () => {
@@ -150,7 +158,7 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
     });
 
     outNormal.assign(n);
-    outRough.assign(mix(float(W.roughness), float(0.6), foam).add(smoothstep(10, 70, range).mul(0.12)));
+    outRough.assign(mix(float(W.roughness), float(0.6), foam.max(ice.mul(0.22))).add(smoothstep(10, 70, range).mul(0.12)));
     if (detail) outRough.assign(outRough.add(smoothstep(4, 24, range).oneMinus().mul(fine.w.sub(0.5)).mul(0.10).mul(foam.oneMinus())).clamp(0.04, 1));
     const clear = foam.oneMinus();
     const soft = smoothstep(0, 0.045, depth).toVar();

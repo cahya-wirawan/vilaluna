@@ -414,7 +414,7 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
 .contents { overflow: auto; display: flex; flex-direction: column; padding: clamp(30px, 6vh, 56px) clamp(28px, 3.4vw, 50px) clamp(24px, 5vh, 46px) clamp(36px, 4.8vw, 76px); }
 .contents .out { display: none; }
 .contents h2 { margin: 0; font: 400 clamp(26px, 4.4vh, 38px) / 1.1 var(--serif); }
-.tabs { display: grid; grid-template-columns: repeat(6, auto); justify-content: start; justify-items: start; gap: 2px clamp(10px, 1.3vw, 26px); margin: clamp(8px, 1.6vh, 16px) 0 clamp(10px, 2vh, 20px); }
+.tabs { display: grid; grid-template-columns: repeat(7, auto); justify-content: start; justify-items: start; gap: 2px clamp(9px, 1.1vw, 22px); margin: clamp(8px, 1.6vh, 16px) 0 clamp(10px, 2vh, 20px); }
 button.tab { padding: 5px 1px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--soft); font: clamp(14px, 1.08vw, 16px) var(--sans); }
 button.tab:hover { border-color: var(--edge); background: none; color: var(--pen); }
 button.tab[aria-selected='true'] { border-color: var(--mark); color: var(--pen); }
@@ -612,7 +612,7 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
   .fingers .guide .steer { gap: 6px; flex-wrap: nowrap; }
   .fingers .guide .steer button { padding: 10px 11px; white-space: nowrap; }
 }
-@media (max-width: 480px) { .tabs { grid-template-columns: repeat(4, auto); } }
+@media (max-width: 480px) { .tabs { grid-template-columns: repeat(5, auto); } }
 /* The row for time and rain needs the room. */
 @media (max-height: 430px) { .touch.sky-open .to-glide { visibility: hidden; } }
 @media (orientation: landscape) {

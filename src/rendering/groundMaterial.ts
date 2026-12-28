@@ -18,6 +18,7 @@ import type { LightWaves } from './lightWaves.ts';
 import { mapUv } from './mapUv.ts';
 import { nightGround, shadeOf } from './night.ts';
 import { inFen, onMoor, regional } from './regions.ts';
+import { season } from './season.ts';
 import { SoftMaterial } from './translucent.ts';
 import { worldTime } from './worldTime.ts';
 
@@ -244,6 +245,12 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
     // Warm mineral crust around the pools and stream beds.
     const crusted = crust.mul(smoothstep(0.2, 0.7, crust.add(mid.a.sub(0.5).mul(0.7)))).toVar();
     colour.assign(mix(colour, tint(G.mineral).mul(luminance(colour).mul(0.7).add(0.42)), crusted.mul(0.82)));
+
+    // Frost lies on all that looks up to the sky, thickest on moss, and in patches.
+    if (!cave && !deep) {
+      const frost = season.rime.mul(smoothstep(0.3, 0.86, n.y)).mul(soft.mul(0.62).add(0.38)).mul(smoothstep(0.36, 0.66, mid.a.mul(0.6).add(wide.g.mul(0.4))).mul(0.65).add(0.35)).mul(smoothstep(0.1, 0.5, luminance(colour).mul(6)).mul(0.5).add(0.5)).mul(sky.mul(0.7).add(0.3));
+      colour.assign(mix(colour, colour.mul(0.9).add(season.white.mul(luminance(colour).mul(1.3).add(0.17))), frost.mul(0.8)));
+    }
 
     // Damp ground is darker and smoother. Rain adds to the same term.
     const wet = max(damp.mul(0.38), wetness).mul(rocky.mul(0.35).oneMinus()).toVar();

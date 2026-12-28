@@ -3,6 +3,7 @@ import type { Grazer } from '../wildlife/grazer.ts';
 import type { Wildlife } from '../wildlife/wildlife.ts';
 import type { Engine, Place } from './engine.ts';
 import type { Harmony } from './harmony.ts';
+import { MigrantSounds } from './migrants.ts';
 import { Newcomers } from './newcomers.ts';
 import { Treetop } from './treetop.ts';
 
@@ -16,6 +17,7 @@ export class Creatures {
   private readonly singing: { who: Grazer; panner: PannerNode; until: number }[] = [];
   private readonly newcomers: Newcomers;
   private readonly treetop: Treetop;
+  private readonly migrants: MigrantSounds;
   private readonly wings: { panner: PannerNode; level: GainNode };
 
   /** `motif`: the notes that the player has hummed. The young grazer picks them up. */
@@ -23,6 +25,7 @@ export class Creatures {
     this.e = e; this.harmony = harmony; this.life = life;
     this.newcomers = new Newcomers(e, harmony, life.newcomers, life.company.lodgers.bloomtail);
     this.treetop = new Treetop(e, harmony, life.treetop);
+    this.migrants = new MigrantSounds(e, harmony, life.migrants);
     for (const g of life.herd.everyone) {
       g.onHum = (seconds, answer) => (g === life.young ? this.sing(g, seconds, motif.at(-1)) : this.hum(g, seconds, answer));
       g.onBite = () => this.bite(this.mouth(g));
@@ -160,6 +163,7 @@ export class Creatures {
     this.ear = ear;
     this.newcomers.tick(ear);
     this.treetop.tick(ear);
+    this.migrants.tick(ear);
     for (let i = this.singing.length - 1; i >= 0; i--) {
       const s = this.singing[i];
       if (e.now > s.until) { s.panner.disconnect(); this.singing.splice(i, 1); }

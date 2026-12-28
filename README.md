@@ -68,7 +68,7 @@ With a gamepad, the sticks walk and look, `A` hums, `X` touches, `B` sits, slips
 
 ### Settings
 
-You can change all keys in the settings, along with the volumes, walking speed, mouse and gamepad sensitivity, field of view, reduced motion and weather.
+You can change all keys in the settings, along with the volumes, walking speed, mouse and gamepad sensitivity, field of view, reduced motion, season and weather.
 
 ## Things to discover
 
@@ -86,6 +86,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **A garden of your own:** plant a few seeds close together, go for a walk, and look at the ground when you come back.
 - **A gift for a friend:** a seed from your garden travels in a link, together with a tune that you hum.
 - **The animals' day:** they sleep, wake, drink and shelter from the rain, each at its own time.
+- **Four seasons:** each lasts three days in the canyon, a little over half an hour, and each brings [its own visitors](#the-seasons).
 - **Weather:** mist on some mornings, a warm wind on some afternoons, a storm far away on some nights, and a rainbow after rain.
 - **Rare days and nights:** every few days, the sky or the forest does something it usually doesn't. Nothing announces it, so look up now and then.
 
@@ -114,6 +115,16 @@ Wade into one of the deep ponds of the Lowfen and press `C`. You slip under and 
 ![A dark blue whale with a pale crescent moon behind its eye and rows of small lights along its side](docs/images/deep.jpg)
 
 A well leads down to a hall below the roots of an old tree, where bells answer when you hum. Small fish circle anyone who hangs still. Beyond the hall lies open water, and somebody very large lives there. A narrow passage comes up in another pond.
+
+### The seasons
+
+The canyon is green all year, but it's never the same green for long. In the time of deep green, everything stands in full leaf. Then the grass grows tall, seeds drift by, and mushrooms glow after dark. After that come quiet days, with white mornings and thin ice on the pools. And one morning, the whole canyon is in blossom.
+
+![The same small tree beside the bridge of roots, four times: in full leaf, with pink pods in tall grass, bare and hung with ice on a frosty morning, and covered in pale blossoms](docs/images/seasons.jpg)
+
+On the hill beside the bridge of roots stands a small tree that carries something else in each season. Lay a hand on it, or hum. And look around: each season has an animal that the other three never see.
+
+If you like one season best, choose it in the settings, and it stays. There may also be another way to turn the year.
 
 ### The weather
 
@@ -183,13 +194,13 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 79 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 88 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
 ### Seeds and time
 
-Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, your leaf, what you've found on the floating rocks, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, your leaf, what you've found on the floating rocks, how you've seen the little tree, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
 
 ## Browsers and speed
 
@@ -211,7 +222,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 77 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 38 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 39 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -262,6 +273,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `time=22` | Starts at this hour, from 0 to 24 |
 | `hold` | Keeps the time of day where it is |
 | `rain` | Starts with rain |
+| `season=green`, `seeds`, `frost` or `buds` | Keeps this season all the time |
 | `weather=mist`, `wind` or `storm` | Keeps this weather all the time. The storm still waits for the night |
 | `wonder=eclipse`, `stars` or `bloom` | Makes every day or night that rare one. The eclipse comes around noon, the other two late in the evening |
 | `stone=rain`, `mist`, `song`, `arrival`, `tree`, `deep` or `farewell` | Starts in front of one of the old stones, just before its picture shows. This gives the story away |

@@ -25,6 +25,7 @@ import { Newcomers, type Touchable } from './newcomers.ts';
 import { EVERYWHERE, ON_FOOT, Paths, type Obstacle } from './paths.ts';
 import type { WaterLevel } from './range.ts';
 import { Treetop } from './treetop.ts';
+import { Migrants } from './migrants.ts';
 import type { YoungGrazer } from './youngGrazer.ts';
 import { crownsOf, rootsOf, trunksOf } from './bark.ts';
 import { bushesOf, canopiesOf, type Canopy } from './beds.ts';
@@ -42,6 +43,8 @@ export class Wildlife {
   readonly newcomers: Newcomers;
   /** Those in the crown of the great fan tree. */
   readonly treetop: Treetop;
+  /** Those who come for one season only. */
+  readonly migrants: Migrants;
   /** Those who live where the player has planted something. */
   readonly company: Company;
   readonly calm = new Calm();
@@ -79,7 +82,8 @@ export class Wildlife {
     this.newcomers = new Newcomers({ land, level, obstacles, trunks: (home, most) => trunksOf(plan, forest, home, most), crowns: crownsOf(plan), breeze: shading.wind }, shading);
     this.company = new Company({ newcomers: this.newcomers, moths: this.moths, breeze: shading.wind, land: { ground: land, level, obstacles }, ...lodging }, shading);
     this.treetop = new Treetop(tree.foot, tree.floor, tree.nest, shading);
-    this.group.add(this.treetop.group, this.grazers.group, this.moths.mesh, this.fish.mesh, this.newcomers.group, this.company.group);
+    this.migrants = new Migrants({ land, level, plan, obstacles, crowns: crownsOf(plan), breeze: shading.wind }, shading);
+    this.group.add(this.treetop.group, this.migrants.group, this.grazers.group, this.moths.mesh, this.fish.mesh, this.newcomers.group, this.company.group);
   }
 
   update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, presence: Presence, night: number, dt: number, wet = 0, sky: Sky | null = null): void {
@@ -105,6 +109,7 @@ export class Wildlife {
     this.newcomers.update(camera, frustum, mirror, passer, above, night, dt, wet, sky?.hour);
     this.company.update(camera, frustum, passer, above, night, dt);
     this.treetop.update(camera, frustum, above, night, dt, wet);
+    this.migrants.update(camera, frustum, passer, night, dt, sky?.rain ?? 0);
   }
 
   /** The player hums: animals notice, and come a little closer to trusting them. `hushed`: they sing something that everybody listens to, so nobody answers. */
@@ -115,6 +120,7 @@ export class Wildlife {
     if (hushed) return;
     this.newcomers.hear(this.passer, this.above);
     this.treetop.hear(this.above);
+    this.migrants.hear(this.passer);
     this.company.lodgers.hear(this.passer, this.above);
     this.great.hear(this.visitor);
   }
@@ -196,7 +202,7 @@ export class Wildlife {
       ball(at[8].x, at[8].y, at[8].z, 0.3 * k);
       if (nearest < before) who = g;
     }
-    const grazer = who as Grazer | null, life = this.newcomers.hit(from, towards), high = this.treetop.hit(from, towards), other = high && high.distance < (life?.distance ?? Infinity) ? high : life, { bloomtail } = this.company.lodgers, before = nearest;
+    const grazer = who as Grazer | null, other = [this.newcomers.hit(from, towards), this.treetop.hit(from, towards), this.migrants.hit(from, towards)].reduce((a, b) => (b && b.distance < (a?.distance ?? Infinity) ? b : a)), { bloomtail } = this.company.lodgers, before = nearest;
     bloomtail.balls(ball);
     if (nearest < before && nearest < (other?.distance ?? Infinity)) return { who: bloomtail, distance: nearest };
     nearest = before;

@@ -16,6 +16,8 @@ export const LAND = {
   shore: spot(-30, -23.2), pool: spot(-18, -18.6), foot: spot(-26.2, -17),
   /** Below the back wall, on the way to the bridge. */
   stream: spot(-29, 47.5), brook: spot(-33.5, 46), root: spot(-46.9, 42.6),
+  /** At the foot of the green hill with the tree of the year, on top of it, and where the seedkeepers live nearby. */
+  rise: spot(-35.6, 43.6), hill: spot(-41, 39.7), keepers: spot(-51.6, 45.8),
   fen: spot(4.2, -118.5), view: spot(-1.5, -122), striders: spot(1.2, -136.5),
   heath: spot(128.4, 8.4), tarn: spot(125.6, -7.4),
   stones: spot(124.6, 41.4),

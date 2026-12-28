@@ -143,6 +143,22 @@ const mound = (p: Pen, x: number, foot: number, w: number, hidden = 0): Pen => {
   return p.thin(false);
 };
 
+/** The tree of the year without anything on it. Gives back the ends of its twigs and which way they point, and the places below its boughs where something can hang. */
+const little = (p: Pen, x: number, y: number, k: number): { tips: [number, number, number][]; hooks: P[] } => {
+  const q = ([u, v]: P): P => [x + u * k, y + v * k], l = (...points: P[]) => p.line(...points.map(q));
+  l([-10, 2], [-5, -2], [-3.4, -12], [-4, -24], [-3, -34]); l([11, 2], [5, -2], [3.4, -12], [2.6, -24], [4, -33]);
+  l([-18, 3], [-10, 0], [-4, -4]); l([19, 3], [10, 0], [4, -4]);
+  const boughs: P[][] = [[[-3, -28], [-18, -36], [-34, -40], [-50, -53]], [[3, -28], [18, -35], [34, -39], [48, -50]], [[-2, -34], [-12, -48], [-20, -62], [-24, -78]], [[3, -34], [10, -50], [22, -62], [30, -76]], [[0, -36], [1, -52], [-2, -68], [3, -86]]];
+  for (const b of boughs) l(...b);
+  p.thin();
+  l([-2.4, -26], [-16, -33.4], [-32, -37.6]); l([3.6, -25.6], [18, -32.6], [32, -36.6]); l([-0.6, -10], [-1, -22], [0, -32]); l([1.6, -6], [1, -16]);
+  const twigs: P[][] = [[[-34, -40], [-44, -40], [-55, -43]], [[-26, -38], [-32, -47], [-40, -60]], [[-18, -36], [-28, -33], [-38, -30]], [[34, -39], [44, -38], [54, -40]], [[26, -37], [34, -46], [42, -61]], [[18, -35], [28, -31], [40, -29]], [[-16, -56], [-27, -61], [-36, -71]], [[-19, -62], [-14, -72], [-13, -82]], [[16, -56], [28, -59], [40, -70]], [[22, -62], [19, -73], [18, -84]], [[0, -58], [-6, -70], [-8, -80]], [[0, -62], [8, -72], [11, -80]]];
+  for (const t of twigs) l(...t);
+  p.thin(false);
+  const low: P[] = [[-55, -43], [-44, -40], [-38, -30], [-28, -33], [-18, -36], [18, -35], [28, -31], [40, -29], [44, -38], [54, -40]];
+  return { tips: [...boughs, ...twigs].map((b) => { const [a, e] = b.slice(-2), [ex, ey] = q(e); return [ex, ey, (Math.atan2(a[1] - e[1], e[0] - a[0]) * 180) / Math.PI]; }), hooks: low.map(q) };
+};
+
 const DRAW: Record<string, (p: Pen) => Pen> = {
   // Animals
   moth: (p) => moth(p.at(0, 0)).at(108, 2, 0.3) && moth(p).at(6, 60, 0.24) && moth(p),
@@ -792,6 +808,124 @@ const DRAW: Record<string, (p: Pen) => Pen> = {
     p.thin(false);
     for (const [x, y] of [[42, 69], [58, 58], [74, 53], [90, 53.6], [104, 59], [120, 70]]) p.grass(x, y, 3, 6);
     return p.thin().line([24, 72], [48, 46], [80, 29], [112, 46], [136, 72]).thin(false).dot(36, 30, 0.7).dot(122, 26, 0.7).dot(134, 38, 0.5).dot(26, 44, 0.5).grass(14, 92, 4, 13).grass(146, 92, 4, 14);
+  },
+  // The four faces of one small tree, and those who only come with them.
+  'at-year': (p) => {
+    p.line([4, 88], [30, 82], [62, 75], [96, 73], [128, 79], [156, 86]);
+    const { tips } = little(p, 92, 75, 0.62);
+    for (const [i, [x, y, a]] of tips.entries()) p.leaf(x, y, a, 5 + (i % 3), 2);
+    // The bridge of roots sets out right beside it.
+    p.line([18, 85], [28, 72], [46, 56], [60, 46], [70, 34], [74, 22]).line([27, 84], [38, 72], [54, 58], [67, 47], [77, 34], [80, 23]).thin().line([12, 74], [24, 60], [42, 45], [56, 35], [66, 24], [71, 15]).line([35, 76], [47, 63], [62, 51], [73, 40], [82, 27], [85, 16]);
+    for (const [a, b, c, d] of [[14, 72, 20, 82], [27, 57, 33, 66], [43, 44, 48, 54], [57, 34, 61, 44], [37, 74, 34, 78], [49, 62, 47, 66], [63, 50, 61, 54]]) p.edge([a, b], [c, d]);
+    p.thin(false).arc(132, 26, 13, 13).thin().arc(132, 26, 23, 5, 160, 380).thin(false);
+    return p.grass(66, 80, 4, 9).grass(112, 80, 4, 8).grass(134, 86, 4, 10).grass(48, 88, 3, 7).grass(150, 90, 3, 8).grass(92, 86, 3, 7);
+  },
+  'year-green': (p) => {
+    p.line([10, 95], [50, 91], [80, 90], [116, 91], [150, 95]);
+    const { tips, hooks } = little(p, 80, 91, 0.92);
+    for (const [i, [x, y, a]] of tips.entries()) if (y < 50) p.leaf(x, y, a + 14, 7 + (i % 3), 3).leaf(x, y, a - 40, 6, 2.6);
+    for (const [i, [x, y]] of hooks.entries()) { const l = [5, 11, 4, 9, 6, 9, 5, 10, 13, 4][i]; p.thin().edge([x, y], [x, y + l]).thin(false).line([x, y + l], [x - 2.2, y + l + 4.4], [x, y + l + 6.6], [x + 2.2, y + l + 4.4], [x, y + l]).thin().arc(x, y + l + 4, 5.4, 5.4, 200, 340).thin(false); }
+    return p.grass(24, 95, 4, 9).grass(130, 95, 4, 10).grass(60, 97, 3, 6);
+  },
+  'year-seeds': (p) => {
+    p.line([10, 95], [50, 91], [80, 90], [116, 91], [150, 95]);
+    const { tips, hooks } = little(p, 80, 91, 0.92);
+    for (const [x, y, a] of tips) if (y < 50) p.leaf(x, y, a, 6.4, 2.4);
+    const pod = (x: number, y: number, l: number, open: boolean) => {
+      p.thin().edge([x, y], [x, y + l]).thin(false); const t = y + l;
+      if (open) { for (const s of [-1, 1]) p.line([x, t], [x + s * 5, t + 3], [x + s * 8.5, t + 1.4], [x + s * 10, t - 3]); p.line([x, t], [x - 1.6, t + 6], [x, t + 9], [x + 1.6, t + 6], [x, t]).dot(x - 4, t + 9, 1).dot(x + 5, t + 11, 1).dot(x, t + 14, 1); }
+      else p.line([x, t], [x - 5, t + 4.6], [x - 4, t + 10], [x, t + 14], [x + 4, t + 10], [x + 5, t + 4.6], [x, t]).thin().line([x, t + 1], [x - 2, t + 6], [x, t + 13]).line([x, t + 1], [x + 2, t + 6], [x, t + 13]).thin(false);
+    };
+    for (const [i, l, open] of [[0, 4, 0], [2, 3, 1], [4, 6, 0], [6, 4, 0], [7, 3, 0], [9, 4, 1]]) pod(...hooks[i], l, !!open);
+    p.thin();
+    for (const [x, y] of [[136, 38], [146, 26], [128, 8], [18, 26], [8, 58]]) { p.fan(x, y, 90, 5, 100, 3); p.edge([x, y], [x, y + 4]); }
+    return p.thin(false).grass(20, 95, 5, 15).grass(136, 95, 5, 17).grass(58, 97, 3, 8);
+  },
+  'year-frost': (p) => {
+    p.line([10, 95], [50, 91], [80, 90], [116, 91], [150, 95]);
+    const { hooks } = little(p, 80, 91, 0.92);
+    for (const [i, [x, y]] of hooks.entries()) { const l = [15, 21, 12, 18, 13, 17, 12, 19, 22, 14][i]; p.thin().edge([x, y], [x, y + 4]).thin(false).line([x, y + 4], [x - 1.5, y + 7], [x - 0.9, y + 4 + l * 0.7], [x, y + 4 + l], [x + 0.9, y + 4 + l * 0.7], [x + 1.5, y + 7], [x, y + 4]); }
+    p.thin();
+    for (const [x, y, r] of [[18, 20, 5], [142, 18, 6], [148, 62, 4], [12, 62, 4], [112, 7, 4]]) for (const a of [0, 60, 120]) { const c = Math.cos((a * Math.PI) / 180) * r, s = Math.sin((a * Math.PI) / 180) * r; p.edge([x - c, y - s], [x + c, y + s]); }
+    return p.thin(false).grass(26, 95, 3, 6).grass(128, 95, 3, 7);
+  },
+  'year-buds': (p) => {
+    p.line([10, 95], [50, 91], [80, 90], [116, 91], [150, 95]);
+    const { tips } = little(p, 80, 91, 0.92);
+    for (const [i, [x, y]] of tips.entries()) p.blossom(x, y, 4.4 + (i % 3) * 0.7, 5);
+    for (const [x, y] of [[52, 44], [62, 50], [97, 49], [108, 44], [74, 34], [88, 32], [66, 26]]) p.blossom(x, y, 3.6, 5);
+    p.thin();
+    for (const [x, y, a] of [[30, 66, 30], [46, 76, 140], [102, 74, 60], [126, 70, 20], [66, 84, 170], [138, 82, 100], [18, 84, 60]]) p.leaf(x, y, a, 4.6, 2.2, false);
+    return p.thin(false).grass(22, 95, 4, 8).grass(134, 95, 4, 9);
+  },
+  whirlet: (p) => {
+    const one = (x: number, y: number, k: number) => {
+      const q = (u: number, v: number): P => [x + u * k, y + v * k], l = (...points: P[]) => p.line(...points.map(([u, v]) => q(u, v)));
+      // Head and body, from the side.
+      l([-20, -2], [-24, -4], [-25, -8], [-21, -13], [-14, -13], [-8, -10], [2, -9], [12, -5], [16, -2]); l([-20, -2], [-12, 1], [0, 3], [10, 1], [16, -2]);
+      p.arc(...q(-18.6, -7.6), 2.7 * k).dot(...q(-19, -7.8), 1.2 * k);
+      l([-15, -13], [-12, -20], [-5, -24]); l([-13.4, -12.6], [-8, -17], [-5, -24]); l([-12.4, -12], [-6, -14], [-1, -18]);
+      l([-6, -9], [-10, -22], [-4, -37], [8, -44], [13, -34], [10, -20], [3, -9]); l([4, -8], [10, -19], [20, -24], [24, -17], [17, -8], [9, -5]);
+      l([-5, 1], [-8, 9], [-3, 18], [6, 20], [7, 11], [2, 2]);
+      p.thin(); l([-3, -11], [-3, -24], [6, -40]); l([0, -10], [4, -24], [9, -36]); l([6, -8], [14, -16], [20, -20]); l([-2, 3], [-1, 10], [3, 17]);
+      for (const [u, v] of [[-10, -3], [-4, -4], [2, -4], [-7, -7], [8, -2]]) p.edge(q(u - 1.4, v - 0.8), q(u, v + 0.6), q(u + 1.6, v));
+      p.thin(false);
+      for (const [i, [a, b, c, d]] of [[-7, -13, -2, -15], [-3, -5, 5, -3], [0, 3, 9, 8], [4, 11, 13, 19], [8, 17, 21, 29]].entries()) l([16, -2], [28, a * 0.7 + 2], [42, b * 0.7 + 6], [56, c * 0.8 - (i % 2) * 4], [72, d * 0.7 + 2], [82 - i * 3, d * 0.9 - 4]);
+    };
+    one(46, 54, 0.98);
+    p.thin(); one(116, 20, 0.36); p.thin(false);
+    return p.thin().rings(46, 92, 14, 3).rings(118, 86, 9, 2).line([4, 80], [24, 78]).line([134, 78], [156, 80]).thin(false);
+  },
+  thrum: (p) => {
+    const q = (u: number, v: number): P => [66 + u, 54 + v], ring: P[] = [];
+    for (let i = 0; i <= 38; i++) { const a = ((34 + i * (292 / 38)) * Math.PI) / 180, r = i % 2 ? 1.09 : 0.97; ring.push(q(Math.cos(a) * 31 * r, -Math.sin(a) * 25 * r)); }
+    p.edge(...ring);
+    // A round face, two large eyes, and feelers with a light at the end.
+    p.line(q(26, -14), q(35, -13), q(42, -5), q(42, 5), q(36, 13), q(26, 14)).arc(...q(33, -3), 4.4).dot(...q(34.4, -3.6), 2).arc(...q(41.6, -2), 1.8, 3.6, -90, 90);
+    p.line(q(33, -12), q(38, -24), q(48, -27)).line(q(39, -9), q(47, -18), q(56, -18)).dot(...q(49.6, -27), 1.9).dot(...q(57.6, -18), 1.9);
+    p.line(q(38, 6), q(41, 7.4), q(43, 5.4));
+    p.line(q(4, -23), q(-10, -38), q(-28, -50), q(-34, -44), q(-22, -30), q(-4, -23)).line(q(12, -22), q(12, -40), q(4, -56), q(-4, -52), q(-1, -36), q(6, -23)).line(q(-6, -22), q(-22, -27), q(-36, -25), q(-32, -19), q(-14, -19));
+    p.line(q(2, 25), q(5, 31), q(2, 35)).line(q(12, 22), q(16, 29), q(14, 33)).line(q(-8, 25), q(-6, 32), q(-10, 35));
+    p.thin().line(q(4, -25), q(-12, -36), q(-28, -46)).line(q(9, -24), q(8, -40), q(1, -52)).line(q(-10, -21), q(-24, -23));
+    for (const u of [-18, -6, 7, 19]) for (let i = 0; i < 9; i++) { const v = -19 + i * 4.7, w = Math.cos((v / 25) * 1.35); p.edge(q(u * (0.75 + 0.35 * w) + 2.4, v), q(u * (0.75 + 0.35 * w) - 2, v + 1.6), q(u * (0.75 + 0.35 * w) + 2, v + 3)); }
+    p.thin(false);
+    p.line([132, 98], [130, 84], [122, 72]).line([132, 90], [140, 80], [146, 78]).line([116, 72], [114, 80], [118, 86], [122, 82], [126, 87], [130, 80], [128, 72], [122, 68], [116, 72]).line([142, 78], [140, 85], [144, 89], [147, 86], [151, 89], [153, 83], [150, 77], [146, 75], [142, 78]);
+    return p.thin().line([96, 40], [106, 34], [104, 26]).line([102, 46], [114, 42], [116, 34]).thin(false).grass(120, 98, 3, 8).grass(24, 96, 4, 9).grass(46, 98, 3, 6);
+  },
+  keeper: (p) => {
+    p.line([4, 88], [30, 84], [60, 86], [92, 84], [124, 86], [156, 84]);
+    const one = (x: number, foot: number, high: number, bend: number, k: number, face: 1 | -1, open: number) => {
+      const at = (t: number, s: number): P => [x + bend * t * t + s * (3.6 - 1.4 * t) * k, foot - high * t], [hx, hy] = at(1, 0), q = (u: number, v: number): P => [hx + face * u * k, hy + v * k];
+      for (const s of [-1, 1]) p.line(at(0, s * 1.1), at(0.3, s), at(0.6, s), at(0.96, s * 0.9));
+      p.line(q(-5, 0), q(-5.6, -5), q(-2, -9.4), q(3, -9.4), q(6, -6), q(12, -3.6), q(12.4, -1.8), q(6, -0.4), q(2, 1.6));
+      p.arc(...q(2.4, -5.4), 2.3 * k).dot(...q(2.9, -5.5), 1.1 * k);
+      for (let i = 0; i < 6; i++) { const a = ((face > 0 ? 100 : 80) + face * (i * 15 * open + (1 - open) * 62)) * (Math.PI / 180), r = (12 + (i % 2) * 2) * k, [cx, cy] = q(-1.4, -9); p.edge([cx, cy], [cx + Math.cos(a) * r * 0.7, cy - Math.sin(a) * r * 0.7]); p.leaf(cx + Math.cos(a) * r * 0.62, cy - Math.sin(a) * r * 0.62, (a * 180) / Math.PI, r * 0.5, 2.6 * k, false); }
+      p.thin(); for (const t of [0.2, 0.34, 0.48, 0.62, 0.76]) p.line(at(t, -0.96), at(t - 0.03, 0), at(t, 0.96));
+      p.thin(false).line([x - 11 * k, foot + 2], [x - 7 * k, foot - 3 * k], [x - 4 * k, foot]).line([x + 11 * k, foot + 2], [x + 7 * k, foot - 3 * k], [x + 4 * k, foot]).arc(x, foot + 1.4, 11 * k, 3 * k, 180, 360);
+    };
+    one(52, 86, 56, 8, 1.15, 1, 1); one(88, 88, 38, -4, 1, 1, 0.4); one(120, 86, 46, -10, 1.05, -1, 0.75); one(24, 88, 20, 2, 0.85, 1, 0.2);
+    p.thin();
+    for (const [x, y] of [[92, 22], [110, 12], [136, 20], [20, 26], [76, 10]]) { p.fan(x, y, 80, 5.4, 110, 4); p.edge([x, y], [x - 0.8, y + 5]); }
+    return p.thin(false).grass(10, 90, 4, 16).grass(146, 89, 5, 20).grass(70, 93, 3, 8).grass(104, 94, 3, 7);
+  },
+  frostwing: (p) => {
+    for (const s of [-1, 1]) {
+      const l = (...points: P[]) => p.line(...points.map(([u, v]): P => [80 + s * u, v]));
+      l([3, 28], [16, 16], [36, 9], [58, 9], [71, 14], [66, 26], [56, 36], [40, 44], [20, 46], [4, 42]);
+      l([5, 43], [18, 48], [31, 55], [30, 66], [22, 74], [22, 84], [28, 92], [33, 97], [25, 97], [17, 88], [14, 76], [8, 62], [4, 50]);
+      p.arc(80 + s * 43, 24, 6, 5).arc(80 + s * 20, 60, 4.4, 4).dot(80 + s * 43, 24, 2).dot(80 + s * 20, 60, 1.6);
+      l([2, 23], [7, 16], [14, 12]);
+      p.thin();
+      for (let i = 1; i < 7; i++) { const t = i / 7, x = 2 + 12 * t, y = 23 - 11 * t ** 0.8; p.edge([80 + s * x, y], [80 + s * (x + 3.4), y + 2.4]); p.edge([80 + s * x, y], [80 + s * (x - 2.2), y - 3.4]); }
+      l([4, 30], [24, 20], [62, 14]); l([4, 33], [28, 28], [60, 28]); l([5, 37], [24, 37], [48, 37]); l([5, 46], [14, 54], [24, 68]);
+      // Ice flowers between the ribs.
+      for (const [x, y, a, r] of [[22, 25, 20, 6], [31, 18, 25, 6], [55, 19, 15, 6], [30, 33, 0, 6], [52, 31, 10, 5], [14, 42, -10, 5], [12, 56, -60, 5], [19, 79, -80, 5]]) for (const d of [-38, 0, 38]) { const b = ((a + d) * Math.PI) / 180; p.edge([80 + s * x, y], [80 + s * (x + Math.cos(b) * r), y - Math.sin(b) * r]); }
+      p.thin(false);
+    }
+    p.line([76, 26], [75, 36], [77, 50], [80, 58], [83, 50], [85, 36], [84, 26]).arc(80, 23, 4.2, 3.6).dot(78, 22.4, 0.9).dot(82, 22.4, 0.9).thin();
+    for (let i = 0; i < 7; i++) p.edge([77 - (i % 2) * 0.4, 28 + i * 3.6], [80, 30 + i * 3.6], [83 + (i % 2) * 0.4, 28 + i * 3.6]);
+    for (const [x, y, r] of [[10, 44, 4], [150, 50, 4.4], [122, 82, 3.6], [38, 84, 3.6], [6, 10, 3]]) for (const a of [0, 60, 120]) { const c = Math.cos((a * Math.PI) / 180) * r, q = Math.sin((a * Math.PI) / 180) * r; p.edge([x - c, y - q], [x + c, y + q]); }
+    return p.thin(false);
   },
 };
 

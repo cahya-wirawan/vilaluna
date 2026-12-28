@@ -27,8 +27,8 @@ export interface Kept {
   tune: unknown;
   /** Which pieces of the song of the forest the player has heard and sung, checked by `ForestSong.restore` before it is used. */
   song: unknown;
-  /** The day of the calendar with which the next visit begins, and the rare ones that the player has seen. */
-  days: { next: number; seen: string[] };
+  /** The day of the calendar with which the next visit begins, the rare ones, the weather and the seasons that the player has seen, and by how many seasons they have turned the year ahead. */
+  days: { next: number; seen: string[]; turned: number };
   /** Names of the carved stones whose picture the player has seen, checked by `CarvedStones.restore`, and whether the stones of the way up to the rim have come down. */
   carved: { seen: string[]; way: boolean };
   /** The player's own lamp: whether they have it, whether they hold it, and its colour, checked by `HandLamp.restore`. And the old lamps that burn, each with its colour, checked by `Lamps.restore`. */
@@ -37,9 +37,11 @@ export interface Kept {
   leaf: boolean;
   /** Names of the floating rocks whose secret they know, checked by `SkyRocks.restore`. */
   rocks: string[];
+  /** The seasons in which they have woken the tree of the year, checked by `YearTree.restore`. */
+  year: string[];
 }
 
-const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [] }, carved: { seen: [], way: false }, lamps: { own: false, out: false, colour: null, lit: null }, leaf: false, rocks: [] });
+const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [], turned: 0 }, carved: { seen: [], way: false }, lamps: { own: false, out: false, colour: null, lit: null }, leaf: false, rocks: [], year: [] });
 
 /** `off`: neither reads nor writes anything, for tests and measurements. */
 export class Keepsake {
@@ -114,10 +116,10 @@ const read = (): Kept => {
     return {
       at: Number.isFinite(s.at) ? Math.min(Number(s.at), empty.at) : empty.at, sown: s.sown, guests: s.guests, seed: typeof s.seed === 'string' ? s.seed : null, trait: s.trait, gifts: s.gifts,
       young: { trust: Number.isFinite(trust) ? Math.min(1, Math.max(0, trust)) : 0, visits: Number.isInteger(visits) && visits! >= 0 ? Math.min(visits!, 1e4) : null, worn: s.young?.worn }, found: strings(s.found), shown: strings(s.shown), tune: s.tune, song: s.song,
-      days: { next: Number.isInteger(next) && next >= 0 && next < 1e6 ? next : 0, seen: strings(s.days?.seen) },
+      days: { next: Number.isInteger(next) && next >= 0 && next < 1e6 ? next : 0, seen: strings(s.days?.seen), turned: [1, 2, 3].includes(Number(s.days?.turned)) ? Number(s.days?.turned) : 0 },
       carved: { seen: strings(s.carved?.seen), way: s.carved?.way === true },
       lamps: { own: s.lamps?.own === true, out: s.lamps?.out === true, colour: s.lamps?.colour, lit: s.lamps?.lit },
-      leaf: s.leaf === true, rocks: strings(s.rocks),
+      leaf: s.leaf === true, rocks: strings(s.rocks), year: strings(s.year),
     };
   } catch { return empty; }
 };

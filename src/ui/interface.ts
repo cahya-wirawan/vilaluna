@@ -19,7 +19,7 @@ const clockText = (hour: number): string => {
 
 /** Things whose answer is worth a hint. */
 const PROMISES: Record<string, string> = {
-  ride: 'climb on', seed: 'catch the seed', soil: 'plant it here', moss: 'plant it in its moss', find: 'wake it', own: 'hold to take it back',
+  ride: 'climb on', seed: 'catch the seed', soil: 'plant it here', moss: 'plant it in its moss', find: 'wake it', year: 'wake it', 'year-turn': 'turn the year', own: 'hold to take it back',
   lantern: 'wake the lanterns', sail: 'call the wind', globe: 'let its seeds rise', stone: 'wake the stone', crystal: 'let it sing', root: 'let the roots sing', spring: 'pour light into the spring',
   'lamp-dark': 'wake it with your light', 'lamp-lit': 'trade your colour for its colour', handlamp: 'take the lamp flower',
   parasol: 'take the leaf along', aboard: 'sail away', step: 'let it ring',

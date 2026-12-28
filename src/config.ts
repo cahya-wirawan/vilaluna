@@ -480,6 +480,8 @@ export const CONFIG = {
     meadow: {
       clover: { to: 11, spacing: 0.29, patches: 9, where: [0.44, 0.56], most: 0.92, least: 0.06, size: [0.028, 0.046], height: [0.03, 0.07], fen: 1.5, moor: 1.6, glow: 0, colours: ['#ffffff', '#ffffff', '#ffffff'] },
       flowers: { to: 22, spacing: 0.52, patches: 11, where: [0.47, 0.62], most: 0.6, least: 0.03, size: [0.022, 0.036], height: [0.1, 0.2], fen: 1.6, moor: 2.3, glow: 0.24, colours: ['#fdf8ee', '#f2b4d8', '#b5a8ff'] },
+      /** Mushrooms that stand in rings in the time of seeds. */
+      caps: { to: 19, near: 8, spacing: 0.56, patches: 10, where: [0.5, 0.57], most: 0.85, least: 0.03, size: [0.03, 0.074], height: [0.06, 0.17], fen: 1.35, moor: 1.5, glow: 3.2, colours: ['#7fc9b0', '#9d93e6', '#e08fc0'] },
       heart: '#ffd27a',
     },
     /** Distance in metres at which each level of detail hands over to the next. `vineStem`: up to here a hanging vine keeps its stem and its shadow. `vineShare`: how many of its leaves are left further away. With too few of them its strands fall apart. */
@@ -1130,6 +1132,10 @@ export const CONFIG = {
     finds: { moths: 0.06, grove: 0.075, star: 0.07, flower: 0.055, bed: 0.11, print: 0.085, breath: 0.075 },
     /** What waits on the floating rocks. */
     skyRocks: { string: 0.085, wind: 0.06, step: 0.06, star: 0.05, moths: 0.05, cup: 0.075, tip: 0.05, breath: 0.12, puff: 0.05, sea: 0.045, peep: 0.04, round: 0.05 },
+    /** The tree of the year in each season, and the moment in which the year turns. */
+    seasons: { wakes: 0.06, drop: 0.055, pod: 0.05, chime: 0.034, turns: 0.05 },
+    /** The animals that come for one season only. */
+    migrants: { flute: 0.055, thrum: 0.085, keeper: 0.085, wing: 0.05, glass: 0.04 },
     /** Lamps: how loud each of these things is. */
     lamps: { wakes: 0.06, answers: 0.035, runs: 0.08, trades: 0.045, dips: 0.045, taken: 0.07, hand: 0.03, cold: 0.03 },
     /** Carved stones: how loud a picture is as it comes, and once somebody has seen it. Then the stones of the way up to the rim as they set out, arrive and carry somebody, and the lamps up there. */
@@ -1179,7 +1185,8 @@ export const CONFIG = {
       whale: 0.3, drifter: 0.16, glint: 0.045, waterbell: 0.17, anemone: 0.17, shelf: 0.16, weed: 0.45,
       step: 0.3, parasol: 0.42, sailkin: 0.12, noddling: 0.16,
       secret: 0.24,
-      hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, stones: 0.4, tarn: 0.4, rim: 0.15, planet: 0.25,
+      whirlet: 0.1, thrum: 0.13, keeper: 0.13, frostwing: 0.18, year: 0.42,
+      hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, stones: 0.4, tarn: 0.4, rim: 0.15, hill: 0.17, planet: 0.25,
     },
   },
   /** Humming: what the player's voice does to the plants around. The voice itself is in `audio`. */
@@ -1352,6 +1359,66 @@ export const CONFIG = {
    * Weather that a day brings by itself, besides the showers. Each kind comes once in three days and keeps away from the rare
    * ones. The numbers of `hours` are where it begins, where it is all there, where it begins to go, and where it is gone.
    */
+  /**
+   * The four seasons, in the order green, seeds, frost, buds. The canyon stays green in all of them: they change which green it is,
+   * and what else can be seen in it.
+   */
+  seasons: {
+    /** Days that one of them lasts, and how much of a day before and after midnight one takes to turn into the next. */
+    days: 3,
+    turn: [0.3, 0.4],
+    /** Seconds it takes at least, when somebody picks another one. */
+    seconds: 9,
+    /** Frost by the hour, counted on past midnight: from, full, going, gone. The ice melts later. `least`: what is left of the frost by day. */
+    rime: { hours: [20.4, 25.6, 32.2, 35.4], ice: [22.6, 29, 33.4, 36.6], least: 0.1, rain: 0.7, seconds: 7 },
+    look: {
+      /** The green of all leaves, from deep to fresh, and the rim of the blossoms between them. */
+      emerald: { green: '#0e4a30', seeds: '#12493a', frost: '#0f4440', buds: '#1a6338' },
+      green: { green: '#2a7030', seeds: '#2c6d3e', frost: '#276352', buds: '#41903f' },
+      lime: { green: '#6f9c35', seeds: '#639345', frost: '#5d967a', buds: '#86bd58' },
+      petal: { green: '#a04a9e', seeds: '#8a4fae', frost: '#7f9ee0', buds: '#e0569f' },
+      heart: { green: '#f9e7d7', seeds: '#efe3e8', frost: '#e6f2ff', buds: '#ffd3e6' },
+      /** Multiplies the green of moss, grass and clover. */
+      verdure: { green: [1, 1, 1], seeds: [0.84, 0.96, 1.1], frost: [0.78, 0.96, 1.32], buds: [1, 1.22, 1.14] } as Record<'green' | 'seeds' | 'frost' | 'buds', [number, number, number]>,
+      /** Share of the leaves that are blossoms. How many times as many small plants wear the accent, and flowers stand in the grass. */
+      blossoms: { green: 0.04, seeds: 0.025, frost: 0.012, buds: 0.2 },
+      accent: { green: 1, seeds: 1.7, frost: 0.4, buds: 1.2 },
+      flowers: { green: 1, seeds: 0.6, frost: 0.22, buds: 2.6 },
+      /** Grass in seed, and frost on its tips: how much of the colour shows. */
+      plume: '#dfe8dc', plumes: 0.95, tips: 1, taller: 1.15,
+      rime: '#dff2ff',
+      /** How strong the aurora is, and how much ground mist there is. */
+      aurora: { green: 1, seeds: 1.05, frost: 2.5, buds: 0.95 },
+      mist: { green: 1, seeds: 1.1, frost: 1.35, buds: 0.95 },
+      /** Multiplies the light of sun and planet. */
+      light: { green: [1, 1, 1], seeds: [1, 0.99, 0.97], frost: [0.9, 0.97, 1.07], buds: [1.03, 1.02, 1] } as Record<'green' | 'seeds' | 'frost' | 'buds', [number, number, number]>,
+    },
+    /** How much down drifts by in the time of seeds, also without the warm wind. */
+    down: 0.4,
+    /** A small tree on the high meadow, which carries something else in each season. */
+    tree: {
+      at: [-43, 38] as [number, number], seed: 11,
+      /** Length and half the width of the trunk, how wide and high the crown is, and how far it has grown to one side. In metres. */
+      trunk: 1.5, thick: 0.105, wide: 1.5, high: 3.1, lean: 0.35,
+      /** How many drops, pods and chimes hang in it. Flakes let go when it wakes, and petals lie below it. */
+      drops: 21, pods: 13, chimes: 24, flakes: 90, litter: 110,
+      reach: 3.1, hears: 11, heard: 17,
+      /** Seconds to wake and to fall asleep, and how long it stays awake. `round`: seconds until each of the things that hang there had its turn. */
+      wakes: 1.2, sleeps: 5, awake: 13, round: { green: 7.4, seeds: 7.6, frost: 6.8, buds: 5.6 },
+      /** Somebody who rests this close to it for so many seconds wakes it as well. */
+      company: { within: 3.2, seconds: 5, again: 50 },
+      /** Seconds between two sounds that the wind makes in it. */
+      breath: [2.2, 7],
+      /** After so many seconds awake, another hand turns the year on for those who know all four of its faces. */
+      turnAfter: 2,
+      /** Nothing is planted this close to it, in metres. */
+      keep: 2.4,
+      farthest: 130, near: 26, shadow: 40,
+      colours: { bark: '#a9b3a2', deep: '#4f5a50', moss: '#4f8a3c', drop: '#8dffd0', gold: '#ffe08a', husk: '#d58fd0', core: '#ffb45e', ice: '#cfeeff', blossom: '#ffe6f0', rim: '#f07fb4' },
+    },
+    /** What drifts through the air: petals by day in the time of buds, and glittering ice in the time of frost. `box`: metres around the camera. */
+    flurry: { count: 340, box: [30, 9], petals: { size: 0.026, fall: 0.42, colours: ['#fff3ee', '#f7b6d6'] }, ice: { size: 0.007, fall: 0.11, glint: 2.4 } },
+  },
   weather: {
     /** What the first six days of a new visitor bring. A night belongs to the day before it. */
     first: [['wind'], ['mist', 'storm'], [], ['wind'], ['mist'], ['storm']] as ('mist' | 'wind' | 'storm')[][],
@@ -2034,6 +2101,29 @@ export const CONFIG = {
       sees: 11, every: [4, 13],
       /** How the older one circles around the rock: metres from the nest, above it, metres per second, and seconds to come down. */
       circle: { r: 8.5, up: 3.2, speed: 3.6, lands: 3.4 },
+    },
+    /** Animals that come for one season only, and stay away for the rest of the year. */
+    migrants: {
+      /** The time of buds. `pool`: where they dance. `above`, `wide` and `high`: where their loops are, in metres. `follow`: how far away from it they go with somebody. `comes`: seconds to arrive or leave. */
+      whirlets: {
+        pool: 'main', count: 14, size: 0.46, above: 1.1, wide: 6.4, high: 2.3, pace: 0.42, speed: 4.4, follow: 21, hears: 30, gathers: 11, apart: 1.7, comes: 9, lod: 11, farthest: 90,
+        colours: { down: '#fff4ee', back: '#f59ac0', wing: '#ffd3e6', edge: '#8fe0b0', ribbon: '#ff9fcb', tip: '#b9f7c8', glow: '#ff9ed2' },
+      },
+      /** The time of deep green. `homes`: around which places, and how many at each. `roams`: how far their flowers are from there. `stays`: seconds at a flower. `before`: metres between them and a face. */
+      thrums: {
+        homes: [[-15, 50], [25, 54], [8, -19], [-2, 24]] as [number, number][], each: 2, size: 0.5, roams: 16, speed: 1.7, stays: [5, 11], curious: 8, before: 1.25, hears: 26, comes: 9, lod: 10, farthest: 80,
+        colours: { cream: '#fff0cf', band: '#3f9f74', dark: '#2b4a5c', wing: '#cfeee6', vein: '#7fd6c0', leg: '#3a3f4c', glow: '#ffd98a' },
+      },
+      /** The time of seeds. `colonies`: where they live, `wide`: metres around it, `apart`: from one to the next. `gives`: seconds until a colony gives another seed. `fears`: metres from which they notice somebody who runs. */
+      keepers: {
+        colonies: [[8, 51.5], [12.5, -6.5], [-48.5, 46]] as [number, number][], each: 6, wide: 1.7, apart: 0.42, size: 0.68, sway: 0.2, fears: 15, fast: 2.6, hides: 5, sees: 11, hears: 20, gives: 45, catches: [5, 16], lod: 9, farthest: 60,
+        colours: { skin: '#a9d08a', belly: '#fff2d6', stripe: '#8a5fa8', crest: '#ffb873', tip: '#ff7fae', mound: '#4f8a3c', glow: '#ffc46a' },
+      },
+      /** Nights in the time of frost. `home`: where it flies while nobody is on the land. `wide`: metres of its circle, `above`: over the crowns. `stands`: height of its body over the ground. `waits`: seconds of stillness until it comes by itself. */
+      frostwing: {
+        home: [6, 30] as [number, number], size: 1.3, wide: 15, above: 2.4, speed: 3.3, stands: 0.13, hears: 46, waits: 7, again: 50, stays: 45, breath: 0.95, comes: 10, near: 14, farthest: 170,
+        colours: { down: '#eef6ff', body: '#c9d8ee', wing: '#a9c9ea', deep: '#4b6fae', vein: '#e9fbff', eye: '#7fe6ff', glow: '#a5e8ff' },
+      },
     },
     /** Round, downy ones that sit in a row on their bough. They sleep by day. */
     noddlings: {

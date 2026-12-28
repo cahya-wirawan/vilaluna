@@ -1,6 +1,7 @@
 import { storageKey } from './storage.ts';
 import { CONFIG } from '../config.ts';
 import { isMode, type WeatherMode } from '../world/weather.ts';
+import { isSeasonMode, type SeasonMode } from '../world/seasons.ts';
 
 const KEY = storageKey('settings');
 export type Action = keyof typeof CONFIG.input.keys;
@@ -19,6 +20,7 @@ export interface Settings {
   headBob: boolean;
   dynamicResolution: boolean;
   weather: WeatherMode;
+  season: SeasonMode;
   keys: Record<Action, string[]>;
 }
 
@@ -26,7 +28,7 @@ const defaults = (): Settings => ({
   volume: { ...CONFIG.audio.volume },
   speed: CONFIG.input.speedScale, mouse: CONFIG.input.mouseSensitivity, gamepad: CONFIG.input.gamepadSensitivity, invertY: false, mirrored: false, fov: CONFIG.camera.fov,
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, headBob: false,
-  dynamicResolution: CONFIG.dynamicResolution.enabled, weather: 'natural',
+  dynamicResolution: CONFIG.dynamicResolution.enabled, weather: 'natural', season: 'natural',
   keys: structuredClone(CONFIG.input.keys) as Record<Action, string[]>,
 });
 
@@ -46,6 +48,7 @@ const merge = (saved: Partial<Settings>): Settings => {
   s.headBob = flag(saved.headBob, s.headBob);
   s.dynamicResolution = flag(saved.dynamicResolution, s.dynamicResolution);
   if (isMode(saved.weather)) s.weather = saved.weather;
+  if (isSeasonMode(saved.season)) s.season = saved.season;
   // A key that the game has only got lately must not take one that the player has given to something else.
   const taken = new Set(Object.values(saved.keys ?? {}).flat());
   for (const a of Object.keys(s.keys) as Action[]) { const k = saved.keys?.[a]; s.keys[a] = Array.isArray(k) ? k.filter((c) => typeof c === 'string').slice(0, 2) : s.keys[a].filter((c) => !taken.has(c)); }

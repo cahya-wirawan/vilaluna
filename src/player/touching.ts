@@ -32,6 +32,8 @@ export type Reach =
   | { kind: 'find'; at: Place; find: Find }
   /** What waits on one of the floating rocks. */
   | { kind: 'sky'; at: Place; sky: SkyReach }
+  /** The tree of the year. `ready`: a hand on it turns the year on. */
+  | { kind: 'year'; at: Place; ready: boolean }
   /** One of the old lamps, a small one up on the ledge, or the one that somebody may carry. */
   | { kind: 'lamp'; at: Place; lamp: OldLamp }
   | { kind: 'ember' | 'handlamp'; at: Place }
@@ -49,6 +51,7 @@ export type LampNews = 'cold' | 'answers' | 'lights' | 'trades' | 'dips' | 'take
 export type AnswerSound = (kind: 'lantern' | 'globe' | 'root' | 'spring', at: Place, share: number) => void;
 
 const T = CONFIG.touch, A = CONFIG.answers, P = CONFIG.planting;
+const { drop, core, ice, rim } = CONFIG.seasons.tree.colours, YEAR = { green: drop, seeds: core, frost: ice, buds: rim };
 const TREES: Record<string, 'lantern' | 'sail'> = { lantern: 'lantern', elder: 'lantern', sail: 'sail' }, SMALL: Record<string, 'flower' | 'globe' | 'raft' | 'step'> = { bell: 'flower', lily: 'flower', globe: 'globe', raft: 'raft', step: 'step' };
 
 export class Touching {
@@ -151,6 +154,8 @@ export class Touching {
     if (lamp) return lamp;
     const found = world.finds.find(eye, ahead, solid);
     if (found && found.far < water + 0.3) return { kind: 'find', at: on(found.far), find: found.find };
+    const year = world.yearTree.find(eye, ahead, solid);
+    if (year !== null && year < water + 0.3) return { kind: 'year', at: on(year), ready: world.yearTree.ready };
     const sky = world.skyRocks.find(eye, ahead, solid);
     if (sky) return { kind: 'sky', at: sky.at, sky };
     if (this.carried && solid < Math.min(R.ground, water)) {
@@ -212,6 +217,7 @@ export class Touching {
       case 'surface': case 'root': return world.colourAt(at, 0.1);
       case 'find': return world.colourAt(at, 0.4);
       case 'sky': return new Color(CONFIG.skyRocks.own[reach.sky.secret.name]);
+      case 'year': return new Color(YEAR[world.yearTree.season]);
       case 'ember': return new Color(CONFIG.lamps.colour);
       case 'whale': case 'drifter': case 'waterbell': case 'anemone': case 'shelf': case 'weed': case 'sap': return world.deep.answers.colourOf(reach);
       default: return null;
@@ -306,6 +312,10 @@ export class Touching {
         world.skyRocks.touch(reach.sky);
         this.onSky(reach.sky.secret);
         break;
+      case 'year':
+        this.reach = null;
+        world.yearTree.touch();
+        break;
       case 'stone':
         world.stones.round.touch(reach.index);
         break;
@@ -366,6 +376,14 @@ export class Touching {
     this.trait = trait;
     this.world.seeds.carry(kind, this.isTree(kind), from);
     this.wait = 0;
+  }
+
+  /** Somebody holds out a seed. False if there is no room in the hand. */
+  receive(kind: string, from: Place): boolean {
+    if (this.carried) return false;
+    this.carry(kind, from);
+    this.onSeed(kind, 'caught');
+    return true;
   }
 
   /** The seed in the hand is forgotten, and so is what has only just been put into the ground. */

@@ -14,6 +14,7 @@ import { mapUv } from './mapUv.ts';
 import { breathe, nightHue, shadeOf } from './night.ts';
 import { attr, colour, passed, within, type PlantShading } from './plantMaterials.ts';
 import { inFen, onMoor, regional } from './regions.ts';
+import { season } from './season.ts';
 import { hill } from './shared.ts';
 import { touchField } from './touchField.ts';
 import { TranslucentMaterial } from './translucent.ts';
@@ -27,7 +28,7 @@ type Float = Node<'float'>;
 const G = CONFIG.ground, F = CONFIG.forest.grass, M = CONFIG.forest.meadow, PI_INVERSE = 1 / Math.PI;
 
 /** A square of cells ahead of the camera. Plants grow between `from` and `to` metres around it. */
-export interface Ring { side: number; spacing: number; from: number; to: number; centre: Vec2; /** Keeps two rings from putting their plants in the same places. */ seed: number }
+export interface Ring { side: number; spacing: number; from: number; to: number; centre: Vec2; /** Keeps two rings from putting their plants in the same places. */ seed: number; /** Draws only plants between these distances and nothing in between two sizes, where another ring with the same seed draws the others. */ share?: readonly [number, number] }
 
 /** One cell: where its plant stands, four random numbers, and what the ground is like there. For vertex shaders. */
 const cellOf = ({ noise, field, garden }: PlantShading, o: Ring) => {
@@ -43,7 +44,7 @@ const cellOf = ({ noise, field, garden }: PlantShading, o: Ring) => {
   const fertile = ground.g.mul(moss.max(lawn).mul(0.96).add(0.04)).toVar();
   // Every plant has a distance of its own at which it ends, so that a ring has no edge that one could see.
   const range = xz.sub(cameraPosition.xz).length().mul(random.w.mul(0.3).add(1)).toVar();
-  const fade = smoothstep(o.to * 0.78, o.to, range).oneMinus().mul(o.from > 0 ? smoothstep(o.from * 0.78, o.from, range) : float(1)).toVar();
+  const fade = smoothstep(o.to * 0.78, o.to, range).oneMinus().mul(o.from > 0 ? smoothstep(o.from * 0.78, o.from, range) : float(1)).mul(o.share ? step(o.share[0], range).mul(step(o.share[1], range).oneMinus()) : float(1)).toVar();
   return { xz, random, ground, moor, fen, lawn, wide, mid, fertile, fade };
 };
 type Cell = ReturnType<typeof cellOf>;
@@ -78,7 +79,7 @@ export const createGrassMaterial = (shading: PlantShading, o: Ring & { broad: nu
       const blade = attr('aBlade', 'vec4'), own = positionGeometry.y; // x sideways, y height 0..1, z outward, w angle; a number of its own
       const touch = touchField.at(xz).toVar(), bent = touch.xy.length().min(1).toVar();
       const a = blade.w.add(r4.mul(6.283)), dir = vec2(cos(a), sin(a)).toVar();
-      const tall = mix(0.55, 1.35, r2.mul(r4).add(mid.r.mul(0.4))).mul(lush.mul(0.75).add(0.62)).mul(F.height).mul(mix(mix(1, F.fen, fen), F.moor, moor)).mul(grow).toVar();
+      const tall = mix(0.55, 1.35, r2.mul(r4).add(mid.r.mul(0.4))).mul(lush.mul(0.75).add(0.62)).mul(F.height).mul(mix(mix(1, F.fen, fen), F.moor, moor)).mul(grow).mul(smoothstep(0.7, 0.8, r2).mul(moor.oneMinus()).mul(season.taller).add(1)).toVar();
       const up = blade.y, reach = blade.z.mul(moor.mul(0.7).oneMinus()).add(up.mul(up).mul(mix(0.62, 0.34, moor.max(fen.mul(0.6)))).mul(own.mul(0.9).add(0.5))).mul(tall).toVar();
       const gust = wind.gust(xz).toVar(), push = gust.mul(0.62).add(sin(time.mul(2.3).add(r1.mul(6.283)).add(xz.x)).mul(0.07).mul(wind.strength)).mul(up.mul(up)).mul(tall);
       const across = vec2(dir.y.negate(), dir.x).toVar();
@@ -89,7 +90,8 @@ export const createGrassMaterial = (shading: PlantShading, o: Ring & { broad: nu
       vAcross.assign(vec3(across.x, 0, across.y));
       vBlade.assign(vec2(positionGeometry.x, own));
       // On the moor the plumes catch the light as a gust bends them, so waves run through the grass.
-      vLook.assign(vec4(up, ground.a, r1, moor.mul(gust.mul(0.75).add(0.35))));
+      // While the grass is in seed it wears them everywhere, and frost settles on the same tips.
+      vLook.assign(vec4(up, ground.a, r1, moor.mul(gust.mul(0.75).add(0.35)).max(season.plumes.mul(r2.mul(0.8).add(0.3)).min(1))));
       vNight.assign(lightOn(shading, cell, touch.w as unknown as Float));
       // In the wind with the seeds, the pale undersides of the blades show where a wave bends them.
       vTint.assign(greenOf(shading, cell).mul(gust.mul(wind.blow).mul(CONFIG.weather.wind.wave.sheen).add(1)));
@@ -111,7 +113,7 @@ export const createGrassMaterial = (shading: PlantShading, o: Ring & { broad: nu
   const grain = detail ? texture(detail, vec2(side.mul(0.5).add(0.5), height)) : undefined;
   const surface = grain ? blade.mul(grain.r.mul(0.8).add(0.6)).mul(grain.a.mul(0.25).add(0.77)) : blade;
   const slope = grain ? side.mul(0.5 * near).add(grain.b.sub(0.5).mul(0.25)) : side.mul(0.5 * near);
-  m.colorNode = vec4(mix(surface, colour(F.plume), smoothstep(0.45, 1, vLook.x).mul(vLook.w).mul(0.8)), 1);
+  m.colorNode = vec4(mix(surface, season.plume as unknown as Vec3, smoothstep(season.tipsFrom, 1, vLook.x).mul(vLook.w).mul(0.8)), 1);
   m.normalNode = cameraViewMatrix.mul(vec4(vNormal.add(vAcross.mul(slope)).normalize(), 0)).xyz.normalize();
   m.roughnessNode = mix(grain ? grain.g.mul(0.65).add(0.24) : float(0.7), float(0.35), wetness);
   m.glint = mix(float(G.mossShine * 2.6), float(1), wetness.max(atmosphere.stars)) as unknown as Float;
@@ -127,33 +129,36 @@ export const createGrassMaterial = (shading: PlantShading, o: Ring & { broad: nu
 };
 
 /**
- * Clover that covers the ground in patches, or small flowers that stand together in drifts. The geometry comes from
+ * Clover that covers the ground in patches, small flowers that stand together in drifts, or mushrooms in rings. The geometry comes from
  * grass.ts: `position` is a corner around the end of the stalk, `aBit` says how far up the stalk it sits (x), how far out in its
  * leaf (y), whether it belongs to a petal (z), and which leaf it is (w).
  */
-export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clover' | 'flower'): TranslucentMaterial => {
-  const { atmosphere, wind, noise } = shading, m = new TranslucentMaterial({ metalness: 0, side: DoubleSide }), flower = kind === 'flower';
+export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clover' | 'flower' | 'cap'): TranslucentMaterial => {
+  const { atmosphere, wind, noise } = shading, m = new TranslucentMaterial({ metalness: 0, side: DoubleSide }), flower = kind !== 'clover', cap = kind === 'cap';
   m.name = kind;
   const detail = vegetationTexture('meadow'), vSurface = passed('vec2', 'vMeadowSurface');
   const vNormal = passed('vec3', 'vMeadowNormal'), vTint = passed('vec3', 'vMeadowTint'), vNight = passed('vec3', 'vMeadowNight'), vLook = passed('vec4', 'vMeadowLook');
-  const P = flower ? M.flowers : M.clover;
+  const P = cap ? M.caps : flower ? M.flowers : M.clover;
 
   m.positionNode = Fn(() => {
     const cell = cellOf(shading, o), { xz, random, ground, moor, fen, fertile, fade } = cell;
-    const drift = texture(noise, xz.div(P.patches).add(flower ? 0.31 : 0.67)).level(int(0)).toVar(), here = smoothstep(P.where[0], P.where[1], drift.g).mul(P.most).add(P.least).toVar();
-    const grow = step(random.z, here).mul(smoothstep(0.12, 0.45, fertile)).mul(fade).mul(flower ? 1 : moor.mul(0.8).oneMinus()).mul(touchField.free(xz)).toVar(), out = vec3(xz.x, ground.r.sub(1), xz.y).toVar();
+    const drift = texture(noise, xz.div(P.patches).add(cap ? 0.83 : flower ? 0.31 : 0.67)).level(int(0)).toVar(), [low, high] = P.where;
+    // Mushrooms stand along the lines of the same height in the noise, and those close up to rings.
+    const thick = cap ? hill(drift.g.sub((low + high) / 2).div((high - low) / 2) as unknown as Float) : smoothstep(flower ? season.flowers.sub(1).max(0).mul(-0.045).add(low) : low, high, drift.g), here = thick.mul(P.most).add(P.least).mul(cap ? season.caps : flower ? season.flowers : 1).add(flower && !cap ? season.flowers.sub(1).max(0).mul(0.11) : 0).toVar();
+    const grow = (flower ? smoothstep(0, 0.05, here.sub(random.z)) : step(random.z, here)).mul(smoothstep(0.12, 0.45, fertile)).mul(fade).mul(flower ? 1 : moor.mul(0.8).oneMinus()).mul(touchField.free(xz)).toVar(), out = vec3(xz.x, ground.r.sub(1), xz.y).toVar();
     If(grow.greaterThan(0.001), () => {
       const bit = attr('aBit', 'vec4'), touch = touchField.at(xz).toVar(), bent = touch.xy.length().min(1).toVar(), own = random.w;
       const a = own.mul(6.283), c = cos(a).toVar(), s = sin(a).toVar(), turn = (v: Vec3) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)));
       const open = flowering.open(xz, random.z as unknown as Float).mul(flower ? 0.4 : 0.15);
-      const size = mix(P.size[0], P.size[1], random.x).mul(grow).mul(open.add(1)), tall = mix(P.height[0], P.height[1], own).mul(mix(mix(1, P.fen, fen), P.moor, moor)).mul(grow).toVar();
-      const gust = wind.gust(xz).toVar(), push = gust.mul(flower ? 0.24 : 0.5).add(sin(time.mul(flower ? 1.1 : 1.9).add(own.mul(6.283)).add(xz.x)).mul(0.05).mul(wind.strength)).mul(bit.x.mul(bit.x)).mul(tall);
+      const size = mix(P.size[0], P.size[1], random.x).mul(grow).mul(open.add(1)).mul(flower && !cap ? season.flowers.clamp(1, 1.45) : 1), tall = mix(P.height[0], P.height[1], own).mul(mix(mix(1, P.fen, fen), P.moor, moor)).mul(grow).toVar();
+      const gust = wind.gust(xz).toVar(), push = gust.mul(cap ? 0.04 : flower ? 0.24 : 0.5).add(sin(time.mul(flower ? 1.1 : 1.9).add(own.mul(6.283)).add(xz.x)).mul(cap ? 0.01 : 0.05).mul(wind.strength)).mul(bit.x.mul(bit.x)).mul(tall);
       const lean = wind.direction.mul(push).add(touch.xy.mul(bit.x.mul(tall)).mul(0.9)).toVar();
       const n = turn(attr('normal', 'vec3')).normalize().toVar();
       vNormal.assign(n);
       const tone = texture(noise, xz.div(29)).level(int(0)).b.add(own.sub(0.5).mul(0.24)).toVar(), petals = P.colours.map(colour);
       const petal = mix(mix(petals[0], petals[1], smoothstep(0.42, 0.5, tone)), petals[2], smoothstep(0.56, 0.62, tone));
       vTint.assign(mix(greenOf(shading, cell).mul(flower ? 0.9 : 1.5).add(flower ? vec3(0) : vec3(0.03, 0.06, 0.012).mul(atmosphere.verdure)), petal, bit.z));
+      if (!cap) vTint.assign(mix(vTint, season.white, season.rime.mul(bit.y).mul(own.mul(0.5).add(0.3))));
       vLook.assign(vec4(bit.y, ground.a, bit.z, own));
       if (detail) vSurface.assign(attr('aSurface', 'vec2'));
       const glow = nightHue(xz.x as unknown as Float, ground.r, shadeOf(xz, own as unknown as Float)).mul(breathe(time as unknown as Float, random.z as unknown as Float)).mul(atmosphere.stars).mul(bit.z).mul(open.mul(2).add(1)).mul(P.glow);
@@ -167,7 +172,8 @@ export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clov
   const far = within(vLook.x as unknown as Float), petal = within(vLook.z as unknown as Float), own = within(vLook.w as unknown as Float);
   // Clover wears a pale band, and is darker where its leaves meet. Flowers have a warm heart.
   const green = vTint.mul(far.mul(0.55).add(0.6)).mul(own.mul(0.3).add(0.85)).add(flower ? vec3(0) : vTint.add(vec3(0.05, 0.07, 0.04)).mul(hill(far.sub(0.52).div(0.12) as unknown as Float).mul(0.5)));
-  const bright = mix(colour(M.heart), vTint.mul(far.mul(0.25).add(0.75)), smoothstep(0.2, 0.36, far));
+  // A mushroom is deep in colour on top and nearly white at its rim, its gills and its stalk.
+  const bright = cap ? mix(vTint.mul(0.85), vec3(0.93, 0.95, 0.9), smoothstep(0.62, 1.02, far).mul(0.75).max(smoothstep(0.44, 0.42, far))) : mix(colour(M.heart), vTint.mul(far.mul(0.25).add(0.75)), smoothstep(0.2, 0.36, far));
   const grain = detail ? texture(detail, vSurface.clamp(0, 1)) : undefined;
   const base = flower ? mix(green, bright, petal) : green;
   const variation = grain ? mix(float(1), grain.r.mul(0.85).add(0.58).mul(grain.a.mul(0.2).add(0.82)), flower ? float(0.45) : float(0.85)) : float(1);
@@ -176,7 +182,7 @@ export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clov
   m.roughnessNode = mix(grain ? grain.g.mul(0.55).add(0.36) : float(0.65), float(0.35), wetness);
   m.glint = mix(float(G.mossShine * 2.6), float(1), wetness.max(atmosphere.stars)) as unknown as Float;
   m.aoNode = mix(float(0.75), float(1), petal).mul(vLook.y.mul(0.36).oneMinus());
-  m.emissiveNode = vTint.mul(colour(G.leafLightColour)).mul(vLook.y.mul(G.leafLight * 0.6).mul(atmosphere.daylight)).add(vNight.mul(far.mul(0.8).add(0.2)));
+  m.emissiveNode = vTint.mul(colour(G.leafLightColour)).mul(vLook.y.mul(G.leafLight * 0.6).mul(atmosphere.daylight)).add(vNight.mul(cap ? far.pow(3).mul(1.1).add(0.12) : far.mul(0.8).add(0.2)));
   m.receivedShadowPositionNode = positionWorld.add(atmosphere.lampDirection.mul(0.05));
   m.transmission = ({ lightDirection, lightColor }) => {
     const glare = dot(positionViewDirection, lightDirection).negate().max(0).pow(4);

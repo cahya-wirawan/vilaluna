@@ -40,8 +40,9 @@ export const lampSpots = (ground: (x: number, z: number) => number): (LampForm &
 
 /** Circles that animals walk around, and where nothing should be planted. */
 export const lampBodies = (spots: readonly { x: number; z: number }[]): { x: number; z: number; r: number }[] => spots.map(({ x, z }) => ({ x, z, r: 0.2 }));
-/** Everything that somebody has put up on the land: stones, carved stones and lamps. */
-export const upright = (ground: (x: number, z: number) => number): { x: number; z: number; r: number }[] => [...standing(ground), ...lampBodies(lampSpots(ground))];
+const { at: TREE } = CONFIG.seasons.tree;
+/** Everything that stands on the land and is not in the plan of the forest: stones, carved stones, lamps and the tree of the year. */
+export const upright = (ground: (x: number, z: number) => number): { x: number; z: number; r: number }[] => [...standing(ground), ...lampBodies(lampSpots(ground)), { x: TREE[0], z: TREE[1], r: 0.24 }];
 
 export class Lamps {
   readonly old: readonly OldLamp[];

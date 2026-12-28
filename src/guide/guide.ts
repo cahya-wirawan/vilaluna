@@ -20,6 +20,7 @@ import type { Reach, Touching } from '../player/touching.ts';
 import type { Cap } from '../ui/guidePanel.ts';
 import type { Interface } from '../ui/interface.ts';
 import type { Spot } from '../wildlife/paths.ts';
+import type { Season } from '../world/seasons.ts';
 import type { Sky } from '../world/weather.ts';
 import type { Wonder } from '../world/wonders.ts';
 import type { World } from '../world/world.ts';
@@ -57,6 +58,8 @@ export interface Scene {
   sky?: Sky;
   /** The rare day or night that it is. Usually none. */
   rare?: Wonder;
+  /** The time of the year. Usually that of deep green. */
+  season?: Season;
   /** Runs in the dark, once the visitor stands there. */
   ready?: () => void;
 }
@@ -388,6 +391,9 @@ export class Guide implements Pilot {
       if (s.hour !== undefined) world.clock.set(s.hour);
       world.weather.only = s.sky ?? 'none';
       world.weather.set(s.rain ?? false);
+      world.seasons.only = s.season ?? 'green';
+      world.seasons.settle(world.clock.hour, world.clock.day, s.rain ? 1 : 0);
+      world.wildlife.migrants.settle();
       player.place(s.x, s.z, s.yaw, s.pitch ?? -4, s.aloft, s.from);
       // The herd is where it would be at this hour.
       if (s.hour !== undefined) world.wildlife.herd.rhythm?.settle({ hour: s.hour, rain: 0 }, this.feet);

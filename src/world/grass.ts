@@ -4,6 +4,7 @@ import { CONFIG } from '../config.ts';
 import { quality } from '../core/quality.ts';
 import { createGrassMaterial, createMeadowMaterial, type Ring } from '../rendering/grassMaterials.ts';
 import type { PlantShading } from '../rendering/plantMaterials.ts';
+import { season } from '../rendering/season.ts';
 
 /** How wide a blade is at which height, from the ground up. It ends in a point. */
 const BLADE = { 3: [[0, 0.5], [0.42, 1], [0.78, 0.68]], 2: [[0, 0.7], [0.55, 1]], 1: [[0, 1]] } as const;
@@ -59,6 +60,16 @@ class Bits {
     this.index.push(base, base + 1, base + 2);
   }
 
+  /** A thicker stalk of three sides, pale like what it carries. The simple one runs out in a point. */
+  stem(x: number, z: number, top: number, radius: number, fine: boolean): void {
+    for (let k = 0; k < 3; k++) {
+      const base = this.position.length / 3, a = (k / 3) * Math.PI * 2, b = ((k + 1) / 3) * Math.PI * 2, m = (a + b) / 2;
+      for (const [t, up, r] of [[a, 0, 1], [b, 0, 1], [b, top, 0.7], [a, top, 0.7]]) { this.position.push(x + Math.cos(t) * radius * r, 0, z + Math.sin(t) * radius * r); this.normal.push(Math.cos(m), 0.3, Math.sin(m)); this.bit.push(up, 0.42, 1, k / 3); this.surface.push(0.5, up); }
+      this.index.push(base, base + 1, base + 2);
+      if (fine) this.index.push(base, base + 2, base + 3);
+    }
+  }
+
   build(): InstancedBufferGeometry {
     return geometryOf({ position: [this.position, 3], normal: [this.normal, 3], aBit: [this.bit, 4], aSurface: [this.surface, 2] }, this.index);
   }
@@ -87,21 +98,42 @@ const blossom = (petals: number): InstancedBufferGeometry => {
   return bits.build();
 };
 
-/** Rings of small plants that follow the camera: curved blades close by, simpler and wider ones further out, clover, and flowers. */
+/** Two mushrooms of different heights. Their stalks are petals to the shader as well, so they are as pale as the hats. From further away a few sides are enough. */
+const caps = (fine: boolean): InstancedBufferGeometry => {
+  const bits = new Bits(), SIDES = fine ? 8 : 6;
+  for (const [x, z, up, size] of [[0, 0, 1, 1], [1.5, 0.7, 0.56, 0.62]]) {
+    bits.stem(x, z, up, 0.2 * size, fine);
+    for (let k = 0; k < SIDES; k++) {
+      const corner = (i: number, r: number, y: number, out: number): [number, number, number, number] => { const a = (i / SIDES) * Math.PI * 2; return [x + Math.cos(a) * r * size, y * size, z + Math.sin(a) * r * size, out]; }, m = ((k + 0.5) / SIDES) * Math.PI * 2;
+      if (!fine) { bits.leaf([[x, 0.62 * size, z, 0.5], corner(k, 1, 0.04, 0.95), corner(k + 1, 1, 0.04, 0.95)], [Math.cos(m) * 0.6, 0.8, Math.sin(m) * 0.6], up, 1, k / SIDES); continue; }
+      // The dome, and its gills from below.
+      bits.leaf([corner(k, 0.62, 0.42, 0.62), corner(k + 1, 0.62, 0.42, 0.62), corner(k + 1, 1, -0.02, 1), corner(k, 1, -0.02, 1)], [Math.cos(m) * 0.8, 0.6, Math.sin(m) * 0.8], up, 1, k / SIDES);
+      bits.leaf([[x, 0.66 * size, z, 0.5], corner(k, 0.62, 0.42, 0.62), corner(k + 1, 0.62, 0.42, 0.62)], [Math.cos(m) * 0.3, 0.95, Math.sin(m) * 0.3], up, 1, k / SIDES);
+      bits.leaf([[x, 0.12 * size, z, 0.9], corner(k, 1, -0.02, 1), corner(k + 1, 1, -0.02, 1)], [Math.cos(m) * 0.2, -1, Math.sin(m) * 0.2], up, 1, k / SIDES);
+    }
+  }
+  return bits.build();
+};
+
+/** Rings of small plants that follow the camera: curved blades close by, simpler and wider ones further out, clover, flowers and mushrooms. */
 export class Grass {
   readonly group = new Group();
   private readonly rings: { centre: Vector2; spacing: number; reach: number }[] = [];
   private readonly ahead = new Vector3();
+  private readonly caps: readonly Mesh[];
 
   constructor(shading: PlantShading) {
     this.group.name = 'grass';
-    const { rings, blade } = CONFIG.forest.grass, { clover: C, flowers: S } = CONFIG.forest.meadow, k = Math.min(1.25, quality.lodScale), shapes = [tuft(4, 3, blade), tuft(3, 2, blade), tuft(3, 1, blade)];
+    const { rings, blade } = CONFIG.forest.grass, { clover: C, flowers: S, caps: M } = CONFIG.forest.meadow, k = Math.min(1.25, quality.lodScale), shapes = [tuft(4, 3, blade), tuft(3, 2, blade), tuft(3, 1, blade)];
     rings.forEach((r, i) => this.addRing(shapes[i], i ? rings[i - 1].to * k * 0.92 : 0, r.to * k, r.spacing, i, (o) => createGrassMaterial(shading, { ...o, broad: r.broad })));
     this.addRing(clover(), 0, C.to * k, C.spacing, 5, (o) => createMeadowMaterial(shading, o, 'clover'));
     this.addRing(blossom(5), 0, S.to * k, S.spacing, 6, (o) => createMeadowMaterial(shading, o, 'flower'));
+    // The same mushrooms twice: those close by in full, and simpler ones beyond them.
+    const to = M.to * k, near = M.near * k;
+    this.caps = [[true, 0, near], [false, near, Infinity]].map(([fine, least, most]) => this.addRing(caps(fine as boolean), 0, fine ? near : to, M.spacing, 8, (o) => createMeadowMaterial(shading, { ...o, to, share: [least as number, Math.min(most as number, 1e4)] }, 'cap')));
   }
 
-  private addRing(geometry: InstancedBufferGeometry, from: number, to: number, spacing: number, seed: number, material: (o: Ring) => Material): void {
+  private addRing(geometry: InstancedBufferGeometry, from: number, to: number, spacing: number, seed: number, material: (o: Ring) => Material): Mesh {
     // Centred ahead of the camera, so fewer plants are spent behind it. The square just holds what a wide picture can show.
     const reach = to * 0.5, side = Math.ceil((to * 1.5) / spacing), centre = new Vector2();
     geometry.instanceCount = side * side;
@@ -111,9 +143,11 @@ export class Grass {
     mesh.receiveShadow = true;
     this.rings.push({ centre, spacing, reach });
     this.group.add(mesh);
+    return mesh;
   }
 
   update(camera: PerspectiveCamera): void {
+    for (const c of this.caps) c.visible = season.caps.value > 0.02;
     camera.getWorldDirection(this.ahead).setY(0).normalize();
     for (const r of this.rings) r.centre.set(Math.round((camera.position.x + this.ahead.x * r.reach) / r.spacing), Math.round((camera.position.z + this.ahead.z * r.reach) / r.spacing));
   }

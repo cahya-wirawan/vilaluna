@@ -20,10 +20,13 @@ import { WeatherSounds } from './weather.ts';
 import { WonderSounds } from './wonders.ts';
 import type { Find, Why } from '../world/finds.ts';
 import type { SkySecret, SkyWhy } from '../world/skyRocks.ts';
+import type { Season } from '../world/seasons.ts';
+import type { YearWhy } from '../world/yearTree.ts';
 import type { CarvedStone } from '../world/carvedStones.ts';
 import { CarvingSounds } from './carvings.ts';
 import { FindSounds } from './finds.ts';
 import { SkyRockSounds } from './skyRocks.ts';
+import { SeasonSounds } from './seasons.ts';
 import { FlightSounds, type FlightSound } from './flight.ts';
 import { LampSounds, type LampSound } from './lamps.ts';
 
@@ -47,6 +50,7 @@ export class Soundscape {
   private weather!: WeatherSounds;
   private finds!: FindSounds;
   private skyRocks!: SkyRockSounds;
+  private seasons!: SeasonSounds;
   private carvings!: CarvingSounds;
   private lamps!: LampSounds;
   private flights!: FlightSounds;
@@ -110,6 +114,7 @@ export class Soundscape {
     this.weather = new WeatherSounds(e, harmony);
     this.finds = new FindSounds(e, harmony);
     this.skyRocks = new SkyRockSounds(e, harmony);
+    this.seasons = new SeasonSounds(e, harmony);
     const { skyRocks } = world, near = (at: Place, far: number) => Math.hypot(at.x - this.ears.x, at.y - this.ears.y, at.z - this.ears.z) < far;
     skyRocks.onString = (i, at, loud) => { if (near(at, 60)) this.skyRocks.string(i, at, loud); };
     skyRocks.onCup = (i, at, tips) => { if (near(at, 40)) this.skyRocks.cup(i, at, tips); };
@@ -193,8 +198,8 @@ export class Soundscape {
   }
 
   /** The touch key. Animals, lamps and hidden places have voices of their own. */
-  touch(kind: 'animal' | 'ride' | 'find' | 'sky' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
-    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol') return;
+  touch(kind: 'animal' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
+    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol') return;
     if (kind === 'surface' || kind === 'whale' || kind === 'drifter' || kind === 'waterbell' || kind === 'anemone' || kind === 'shelf' || kind === 'weed' || kind === 'sap' || kind === 'sand') return this.depths.touch(kind, at);
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
@@ -238,6 +243,21 @@ export class Soundscape {
   skyRock(secret: SkySecret, why?: SkyWhy): void {
     if (!this.engine) return;
     if (why) this.skyRocks.answer(secret, why); else this.skyRocks.found(secret);
+  }
+
+  /** The tree of the year wakes. */
+  yearTree(at: Place, season: Season, why: YearWhy): void {
+    if (this.engine) this.seasons.wakes({ x: at.x, y: at.y + 1.6, z: at.z }, season, why);
+  }
+
+  /** A drop, a pod or a chime of the tree of the year. */
+  yearNote(season: Season, index: number, at: Place, loud: number): void {
+    if (this.engine) this.seasons.note(season, index, at, loud);
+  }
+
+  /** Somebody has turned the year on. */
+  yearTurns(at: Place, next: Season): void {
+    if (this.engine) this.seasons.turns({ x: at.x, y: at.y + 1.6, z: at.z }, next);
   }
 
   /** The picture on a carved stone begins to show, or somebody sees it for the first time. */
