@@ -6,7 +6,7 @@ A quiet walk through an alien forest, in your web browser. You explore a canyon 
 
 | At night the plants make their own light | Two grazers and their young one | The bridge to the floating garden |
 |---|---|---|
-| ![The same clearing at night, with glowing plants](docs/images/night.jpg) | ![Three moss-backed grazers, one of them young](docs/images/grazers.jpg) | ![A bridge of living roots that leads to a floating garden](docs/images/bridge.jpg) |
+| ![The same view at night, with glowing plants and a shooting star](docs/images/night.jpg) | ![Three moss-backed grazers, one of them young](docs/images/grazers.jpg) | ![A bridge of living roots that leads to a floating garden](docs/images/bridge.jpg) |
 
 **[Play Vilaluna in your browser](https://cahya-wirawan.github.io/vilaluna/)**. It runs on computers, phones and tablets. You need a current version of Chrome, Edge or Safari. The first visit loads about 80 MB, so on a phone a wireless network is best.
 
