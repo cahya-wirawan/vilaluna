@@ -1,3 +1,4 @@
+import { fibres, wildlifeDetail } from './surfaceGrain.ts';
 import { DoubleSide } from 'three/webgpu';
 import { cameraPosition, cos, dot, float, Fn, fwidth, mix, normalLocal, output, positionGeometry, positionWorld, property, sin, smoothstep, step, texture, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
@@ -69,6 +70,10 @@ export const createRayMaterial = ({ atmosphere, waves, noise }: AnimalShading): 
     skin.assign(mix(skin, mix(amber, belly, 0.45), freckle.mul(0.85)));
     skin.assign(mix(skin, amber, smoothstep(0.0155, 0.0135, eye)));
     skin.assign(mix(skin, vec3(0.006), smoothstep(0.0115, 0.0095, eye)));
+    if (wildlifeDetail) {
+      wing.mulAssign(fibres(fan.mul(170), p.z.mul(100)).mul(pupil.oneMinus()).mul(0.09).add(1));
+      skin.mulAssign(fibres(p.x.mul(230), p.z.mul(110)).mul(smoothstep(0.012, 0.018, eye)).mul(0.10).add(1));
+    }
     skin.assign(mix(wing, skin, trunk));
     const silk = mix(mix(amber, leaf, 0.25), belly, smoothstep(0.25, 1, v)).toVar();
 

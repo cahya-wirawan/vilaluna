@@ -1,3 +1,4 @@
+import { fibres, wildlifeDetail } from './surfaceGrain.ts';
 import { Color, DoubleSide, type Node, type TextureNode } from 'three/webgpu';
 import {
   attribute, cameraPosition, cameraViewMatrix, cross, dot, exp, float, Fn, fwidth, instanceIndex, int, ivec2, mix, normalLocal, normalView, output, positionGeometry, positionViewDirection,
@@ -57,6 +58,10 @@ export const createFishMaterial = ({ atmosphere, waves }: AnimalShading, spine: 
     const height = smoothstep(-0.025, 0.03, vBody.w), sheen = sin(vec3(0, 2.1, 4.2).add(along.mul(9)).add(edge.mul(5)).add(hue.mul(6))).mul(0.5).add(0.5).toVar();
     const skin = mix(pearl, back, height.mul(0.75).add(0.1)).mul(scales.mul(0.45).add(0.75)).toVar();
     skin.assign(mix(skin, sheen, 0.22));
+    if (wildlifeDetail) {
+      const ridge = fibres(u.mul(2).add(v.mul(0.35)), v);
+      skin.mulAssign(ridge.mul(scales).mul(0.14).add(1));
+    }
     skin.mulAssign(smoothstep(0.62, 0.7, sin(along.mul(26).add(hue.mul(9))).mul(0.5).add(0.5)).mul(0.45).oneMinus()); // soft bars
     const rays = sin(along.mul(230)).mul(0.5).add(0.5).toVar(), film = mix(silk, pearl, smoothstep(0.55, 1, out).mul(0.8)).mul(mix(float(0.8), rays, smoothstep(1.5, 0.4, fwidth(along.mul(230)))).mul(0.5).add(0.6)).toVar();
     // Eye: gold ring, dark middle.
@@ -70,6 +75,7 @@ export const createFishMaterial = ({ atmosphere, waves }: AnimalShading, spine: 
     const night = atmosphere.stars.add(waves.around(positionWorld.xz).mul(1.5));
     outFilm.assign(film.mul(fin).mul(lift));
     outRough.assign(mix(float(0.24), float(0.42), fin));
+    if (wildlifeDetail) outRough.assign(outRough.add(scales.sub(0.5).mul(0.12).mul(body).mul(smoothstep(0.008, 0.012, eye))).clamp(0.08, 1));
     outGlow.assign(mix(pearl, silk, 0.4).mul(beads.mul(1.7).add(line.mul(0.25))).add(film.mul(fin).mul(smoothstep(0.3, 1, out)).mul(0.22)).add(skin.mul(body).mul(0.05)).mul(night).mul(lift).mul(F.nightGlow));
     return vec4(mix(skin, film.mul(0.55), fin).mul(lift).min(1.5), 1);
   })();

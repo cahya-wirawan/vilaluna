@@ -12,6 +12,11 @@ export const flags = {
   plainTerrain: params.has('plainterrain'),
   /** Keep original glass bark for testing or troubleshooting. */
   plainBark: params.has('plainbark'),
+  /** Keep original natural rock and cliff shading. */
+  plainRock: params.has('plainrock'),
+  plainWater: params.has('plainwater'),
+  plainWildlife: params.has('plainwildlife'),
+  plainSkin: params.has('plainskin'),
   bench: params.has('bench'),
   stats: params.has('stats'),
   time: number('time'),

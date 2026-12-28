@@ -272,6 +272,10 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `touch` | Shows the game as on a phone. The mouse takes the place of a finger |
 | `webgl` | Uses WebGL 2 instead of WebGPU |
 | `plainterrain` | Uses the original ground material blending, for comparison or troubleshooting |
+| `plainrock` | Uses the original natural rock and cliff shading, for comparison or troubleshooting |
+| `plainwater` | Original pool, stream and waterfall surface shading |
+| `plainwildlife` | Original fish, feather, coat and shell detail |
+| `plainskin` | Original thin plant skins, cave crystal and underwater root/weed detail |
 | `plainbark` | Uses the original glass-bark shading, for comparison or troubleshooting |
 | `stats` | Shows the statistics |
 

@@ -1,3 +1,4 @@
+import { fibres, wildlifeDetail } from './surfaceGrain.ts';
 import { DoubleSide, type UniformArrayNode } from 'three/webgpu';
 import { cameraPosition, cos, cross, dot, float, Fn, mix, normalLocal, output, positionGeometry, positionWorld, property, sin, smoothstep, step, texture, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
@@ -63,6 +64,12 @@ export const createStriderMaterial = ({ atmosphere, waves, wind, noise }: Animal
     const pale = step(1, vChance), luck = vChance.sub(pale), quill = smoothstep(0.32, 0.05, across.abs()), blade = mix(mix(dusk, colour(S.plume), smoothstep(0, 0.45, along)), colour(S.plumeTip), smoothstep(0.55, 1, along.add(luck.sub(0.5).mul(0.35)))).mul(luck.mul(0.45).add(0.72)).mul(quill.mul(0.28).oneMinus()).toVar();
     blade.assign(mix(blade, pearl.mul(luck.mul(0.3).add(0.74)), pale));
 
+    if (wildlifeDetail) {
+      const grain = fibres(across.mul(105), along.mul(55));
+      blade.mulAssign(grain.mul(0.14).add(1));
+      skin.mulAssign(fibres(p.y.mul(145).add(p.z.mul(65)), p.x.mul(92)).mul(bill.oneMinus()).mul(0.11).add(1));
+      shin.mulAssign(fibres(along.mul(260), across.mul(20)).mul(0.10).add(1));
+    }
     // Fans: thin skin between ribs, coral with an amber rim.
     const rib = cos(across.mul(37.7)).mul(0.5).add(0.5).toVar(), spots = smoothstep(0.16, 0.05, vec2(across.mul(6).add(0.5).fract().sub(0.5).mul(0.8), along.sub(0.8).mul(1.4)).length()).toVar();
     const fan = mix(mix(back, coral, smoothstep(0.02, 0.4, along)), mix(amber, pearl, 0.35), smoothstep(0.4, 0.95, along)).mul(rib.pow(3).mul(-0.35).add(1)).toVar(), edge = dot(vNormal.normalize(), cameraPosition.sub(positionWorld).normalize()).abs().oneMinus().toVar(), sac = mix(mix(amber, pearl, 0.45), coral.mul(0.75), edge.mul(0.85).add(sin(p.y.mul(420).add(p.z.mul(90))).mul(0.12))).toVar();

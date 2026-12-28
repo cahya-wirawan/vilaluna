@@ -4,7 +4,8 @@ import {
   property, screenUV, smoothstep, step, sin, texture, uint, uniform, uv, varying, varyingProperty, vec2, vec3, vec4, viewportSharedTexture,
 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
-import { quality } from '../core/quality.ts';
+import { quality, qualityName } from '../core/quality.ts';
+import { flags } from '../core/flags.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import { lightRings } from './lightRings.ts';
 import type { LightWaves } from './lightWaves.ts';
@@ -51,6 +52,7 @@ const surroundings = (atmosphere: Atmosphere, dir: Vec3): Vec3 => {
 export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, reflection, clock, rings, ringCount }: WaterShading): TranslucentMaterial => {
   const m = new TranslucentMaterial({ metalness: 0, transparent: true, depthWrite: true });
   m.name = 'water';
+  const detail = qualityName !== 'light' && !flags.plainWater;
   m.alphaTest = 0.012; // water that has thinned out to nothing must not hide the fall behind it
   m.mirrorsSky = false;
   // The mirror image already shows the planet, so only the sun adds a glint of its own.
@@ -72,6 +74,11 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
     const lively = mix(speed.mul(2.6).add(0.9), gust.mul(0.85).add(0.3), calm).toVar();
     const slope = broad.xy.mul(2).sub(1).add(fine.xy.mul(2).sub(1).mul(0.55)).mul(lively).mul(W.ripples).mul(smoothstep(0, 0.12, depth)).toVar();
 
+    if (detail) {
+      // Capillary waves are visible only near the viewer, with less amplitude in still pools.
+      const close = smoothstep(4, 24, range).oneMinus();
+      slope.addAssign(fine.xy.mul(2).sub(1).mul(close).mul(gust.mul(0.45).add(0.15)).mul(W.ripples).mul(smoothstep(0.02, 0.16, depth)));
+    }
     // Rings spread from falls and footsteps.
     const stirred = float(0).toVar(), woken = float(0).toVar();
     for (let i = 0; i < ringCount; i++) {
@@ -127,6 +134,12 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
     const shore = smoothstep(0.0, 0.012, depth).mul(smoothstep(lap, lap.add(0.035), depth).oneMinus()).mul(0.42);
     const amount = max(vWater.y, shore).toVar(), foam = smoothstep(amount.oneMinus(), amount.oneMinus().add(0.42), fine.w.mul(0.85).add(broad.w.mul(0.3))).mul(amount.min(1).mul(0.55).add(0.4)).mul(step(0.01, amount)).toVar();
 
+    if (detail) {
+      // Break up uniform foam using the two existing bubble fields; keep its silhouette.
+      const close = smoothstep(3, 24, range).oneMinus();
+      foam.mulAssign(fine.w.mul(0.35).add(0.75).mul(broad.w.mul(0.18).add(0.9)).sub(1).mul(close).add(1));
+      foam.assign(foam.clamp(0, 1));
+    }
     // After dark, living light drifts in the water. It gathers in slow webs, along the shore, and wherever something stirs.
     const living = vec3(0).toVar();
     If(atmosphere.stars.greaterThan(0.01), () => {
@@ -138,6 +151,7 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
 
     outNormal.assign(n);
     outRough.assign(mix(float(W.roughness), float(0.6), foam).add(smoothstep(10, 70, range).mul(0.12)));
+    if (detail) outRough.assign(outRough.add(smoothstep(4, 24, range).oneMinus().mul(fine.w.sub(0.5)).mul(0.10).mul(foam.oneMinus())).clamp(0.04, 1));
     const clear = foam.oneMinus();
     const soft = smoothstep(0, 0.045, depth).toVar();
     if (quality.refraction) {
@@ -227,6 +241,7 @@ export const createUndersideMaterial = ({ atmosphere, ripples, clock, rings, rin
 export const createFallMaterial = ({ atmosphere, noise, clock, poured }: WaterShading): TranslucentMaterial => {
   const m = new TranslucentMaterial({ metalness: 0, transparent: true, depthWrite: false, side: DoubleSide });
   m.name = 'fall';
+  const detail = qualityName !== 'light' && !flags.plainWater;
   const vFall = passed('vec4', 'vFall'), vMore = passed('vec3', 'vFallMore'); // across -1..1, seconds since the lip, layer, seconds in total | half width, layer, 1 for the spring aloft
   m.positionNode = Fn(() => {
     const fall = attribute('aFall', 'vec4') as unknown as Vec4, side = attribute('aSide', 'vec4') as unknown as Vec4;
@@ -246,6 +261,12 @@ export const createFallMaterial = ({ atmosphere, noise, clock, poured }: WaterSh
     const veil = smoothstep(2.3, 3.4, total).mul(smoothstep(0.12, 0.75, torn)).toVar(), gusts = texture(noise, vec2(metres.mul(0.13).add(0.37), flow.mul(0.12))).r;
     const need = mix(float(0.22), float(0.43), torn.pow(0.7)).add(across.abs().pow(3).mul(0.2)).add(veil.mul(0.07));
     const body = smoothstep(need, need.add(0.22), strands).toVar();
+    if (detail) {
+      // Existing fine noise forms smaller ribbons in the falling sheet.
+      const close = smoothstep(5, 28, cameraPosition.sub(positionWorld).length()).oneMinus();
+      body.mulAssign(thread.mul(0.28).add(0.86).sub(1).mul(close).add(1));
+      body.assign(body.clamp(0, 1));
+    }
     const edge = smoothstep(0.72, 1, across.abs()).oneMinus();
     // Clear water bends over the lip. It takes most of a second of falling to fill with air and turn white.
     const air = smoothstep(0.12, 0.85, t).toVar(), glass = body.mul(0.3).add(0.12).mul(smoothstep(0, 0.16, t));

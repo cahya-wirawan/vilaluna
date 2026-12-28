@@ -1,3 +1,4 @@
+import { fibres, wildlifeDetail } from './surfaceGrain.ts';
 import { DoubleSide } from 'three/webgpu';
 import { cos, dot, float, Fn, mix, normalLocal, output, positionGeometry, positionWorld, property, sin, smoothstep, step, texture, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
@@ -66,6 +67,11 @@ export const createTumblerMaterial = ({ atmosphere, waves, wind, noise }: Animal
     const ball = mix(vec3(0.007, 0.006, 0.01), mix(amber, coral, 0.4).mul(0.55), smoothstep(0.62, 0.95, ring)), close = vLook.x, lid = smoothstep(-0.06, 0.06, o.y.sub(close.mul(-1.35).add(0.98))).max(smoothstep(-0.06, 0.06, close.mul(0.62).sub(1).sub(o.y))).toVar();
     const eye = mix(ball, down.mul(0.5), lid);
 
+    if (wildlifeDetail) {
+      // Down and feather barbs are attached to the resting body, never to the world.
+      skin.mulAssign(fibres(p.x.mul(230).add(p.z.mul(84)), p.y.mul(95)).mul(nose.oneMinus()).mul(0.14).add(1));
+      feather.mulAssign(fibres(across.mul(100), along.mul(70)).mul(0.16).add(1));
+    }
     const base = skin.mul(isSkin).add(feather.mul(isTuft)).add(ear.mul(isEar)).add(paw.mul(isFoot)).add(eye.mul(isEye)).toVar();
     outFilm.assign(feather.mul(isTuft).mul(along.mul(0.55).add(0.12)).add(ear.mul(vec3(1.3, 0.95, 0.7)).mul(isEar)));
     const night = atmosphere.stars.mul(T.nightGlow).toVar(), happy = vLook.z, pulse = sin(time.mul(2.4).add(p.y.mul(7))).mul(0.25).add(0.75);

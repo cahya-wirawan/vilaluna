@@ -52,12 +52,13 @@ export interface GroundShading {
  *
  * `bare`: where nothing grows on the rock, 0..1, and time has worn it smooth. `finish` changes a pixel after all else is done.
  */
-export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, garden }: GroundShading, kind: 'terrain' | 'rock' | 'island' | 'cave' | 'deep', { drift, lamps, water, bare, finish }: { drift?: Pick<Drift, 'position' | 'rest' | 'restNormal' | 'turn'>; lamps?: CaveLight; water?: Underwater; bare?: Float; finish?: (pixel: GroundPixel) => void } = {}): MeshStandardNodeMaterial => {
+export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, garden }: GroundShading, kind: 'terrain' | 'rock' | 'island' | 'cave' | 'deep', { drift, lamps, water, bare, finish, naturalRock = false }: { naturalRock?: boolean; drift?: Pick<Drift, 'position' | 'rest' | 'restNormal' | 'turn'>; lamps?: CaveLight; water?: Underwater; bare?: Float; finish?: (pixel: GroundPixel) => void } = {}): MeshStandardNodeMaterial => {
   const material = new SoftMaterial({ metalness: 0 });
   material.name = kind;
   const island = kind === 'island', cave = kind === 'cave', deep = kind === 'deep';
-  // Leave the lightest preset and all special rock/cave/island materials on their original shader.
+  // Leave Light and unopted special landmark materials on their original shader.
   const detail = kind === 'terrain' && qualityName !== 'light' && !flags.plainTerrain, D = G.detail;
+  const rockDetail = (kind === 'terrain' || naturalRock) && qualityName !== 'light' && !flags.plainRock, R = G.rockDetail;
   if (drift) material.positionNode = drift.position();
 
   // Sampling inside a branch needs explicit gradients, so each projection carries its own.
@@ -90,6 +91,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
     const range = positionWorld.sub(cameraPosition).length().toVar();
     const near = smoothstep(12, 46, range).oneMinus().toVar();
     const contact = detail ? float(0).toVar() : null;
+    const runoff = rockDetail ? float(0).toVar() : null;
 
     const stepX = dFdx(p).toVar(), stepY = dFdy(p).toVar();
 
@@ -129,7 +131,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       const bands = texture(noise, vec2(0.21, bandY.div(37))).grad(bandStep, bandStep).r.mul(0.6)
         .add(texture(noise, vec2(0.63, bandY.div(9.5))).grad(bandStep, bandStep).g.mul(0.4)).toVar();
       const palette = mix(mix(tint(G.cliffUmber), tint(G.cliffStone), smoothstep(0.3, 0.52, bands)), tint(G.cliffCream), smoothstep(0.54, 0.74, bands));
-      const base = mix(albedo.rgb, vec3(luminance(albedo.rgb)), 0.78);
+      const base = mix(albedo.rgb, vec3(luminance(albedo.rgb)), rockDetail ? near.mul(-R.colourRetention).add(0.78) : 0.78);
       colour.assign(base.mul(kind === 'rock' ? mix(tint(G.cliffStone), vec3(1), 0.45).mul(1.15) : palette.mul(3.1)));
       if (island) colour.assign(mix(colour, vec3(luminance(albedo.rgb)).mul(tint(G.rootWood)).mul(3.4), wood));
       if (deep) colour.assign(vec3(luminance(albedo.rgb)).mul(tint(CONFIG.deep.rock)).mul(2.6));
@@ -142,10 +144,21 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       const drip = { uv: vec2(mix(p.x, p.z, flip).div(13), p.y.div(58)), dx: vec2(mix(stepX.x, stepX.z, flip).div(13), stepX.y.div(58)), dy: vec2(mix(stepY.x, stepY.z, flip).div(13), stepY.y.div(58)) };
       // Walls of the deep are round. There a hard change from one side to the other would show as a straight edge.
       const drips = (h: 'x' | 'z') => (texture(noise, vec2(p[h].div(13), p.y.div(58))).grad(vec2(stepX[h].div(13), stepX.y.div(58)), vec2(stepY[h].div(13), stepY.y.div(58))) as unknown as Node<'vec4'>).b;
-      const streak = deep ? mix(drips('x'), drips('z'), alongX).toVar() : (texture(noise, drip.uv).grad(drip.dx, drip.dy) as unknown as Node<'vec4'>).b;
-      const moss = (deep ? mix(albedoOf('moss', scaled(fromZ, m)), albedoOf('moss', scaled(fromX, m)), alongX) : over ? mix(albedoOf('moss', face), albedoOf('moss', scaled(fromTop, m)), over) : albedoOf('moss', face)).toVar();
+      const streak = (deep || rockDetail) ? mix(drips('x'), drips('z'), alongX).toVar() : (texture(noise, drip.uv).grad(drip.dx, drip.dy) as unknown as Node<'vec4'>).b;
+      const moss = ((deep || rockDetail) ? mix(albedoOf('moss', scaled(fromZ, m)), albedoOf('moss', scaled(fromX, m)), alongX) : over ? mix(albedoOf('moss', face), albedoOf('moss', scaled(fromTop, m)), over) : albedoOf('moss', face)).toVar();
+      if (rockDetail && over) moss.assign(mix(moss, albedoOf('moss', scaled(fromTop, m)), over));
       const cling = smoothstep(0.56, 0.68, streak.mul(0.42).add(wide.g.mul(0.26)).add(mid.r.mul(0.2)).add(n.y.max(0).mul(0.34)).add(wood.mul(n.y.mul(0.3).add(0.12))).add(moss.a.sub(albedo.a).mul(0.16))).mul(deep ? mossAmount.mul(0.95) : bare ? bare.oneMinus().mul(G.cliffMoss) : G.cliffMoss).max(leafage).toVar();
       const leafy = mix(tint(deep ? CONFIG.deep.moss[0] : G.mossDeep), tint(deep ? CONFIG.deep.moss[1] : G.mossFresh), smoothstep(0.4, 0.66, mid.g.mul(0.5).add(streak.mul(0.5)).add(leafage.mul(0.1)))).mul(verdure);
+      const recess = rockDetail ? smoothstep(0.24, 0.62, albedo.a).oneMinus().mul(surface.w.oneMinus().mul(0.5).add(0.5)).toVar() : null;
+      if (recess && runoff) {
+        // Mineral staining, erosion and pale lichen use the scans already in memory.
+        const stain = smoothstep(0.54, 0.78, streak).mul(near).mul(cling.oneMinus()).mul(R.mineralShare);
+        colour.assign(mix(colour, colour.mul(vec3(...R.mineralTint)), stain));
+        const lichen = smoothstep(0.58, 0.78, moss.a).mul(smoothstep(0.44, 0.72, mid.b)).mul(cling.oneMinus()).mul(near).mul(R.lichenShare);
+        colour.assign(mix(colour, vec3(luminance(colour)).mul(vec3(1.16, 1.22, 0.96)), lichen));
+        colour.mulAssign(recess.mul(near).mul(R.recessDark).oneMinus());
+        runoff.assign(smoothstep(0.45, 0.78, streak).mul(0.55).add(recess.mul(0.45)));
+      }
       colour.assign(mix(colour, leafy.mul(luminance(moss.rgb)).mul(2.3), cling));
       surface.z.assign(mix(surface.z, 0.86, cling));
       clings.assign(cling.mul(smoothstep(0.5, 0.8, streak)));
@@ -153,6 +166,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       bend.assign(mix(vec3(bZ.x, bZ.y, 0), vec3(0, bX.y, bX.x), alongX));
       if (over && nTop) bend.assign(mix(bend, vec3(nTop.x.mul(2).sub(1), 0, nTop.y.mul(-2).add(1)), over));
       bend.mulAssign(farShare.oneMinus().mul(G.normalStrength.cliff));
+      if (recess) bend.mulAssign(near.mul(recess.mul(R.reliefBoost)).add(1).mul(near.mul(cling).mul(R.mossReliefReduction).oneMinus()));
       rocky.assign(smoothstep(steep, flat, lean.sub(albedo.a.sub(0.5).mul(relief))).oneMinus());
     });
 
@@ -238,6 +252,10 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       // A dry surface stays dry; flat/convex surfaces retain more of their dry texture.
       const recess = surface.w.oneMinus().mul(D.recessAo).add(contact.mul(D.recessContact)).clamp(0, 1);
       wet.mulAssign(mix(float(1), mix(float(D.wetDry), float(D.wetRecess), recess), near.mul(rocky.oneMinus())));
+      wet.assign(wet.clamp(0, 1));
+    }
+    if (runoff) {
+      wet.mulAssign(mix(float(1), mix(float(R.wetDry), float(R.wetRecess), runoff), near.mul(rocky)));
       wet.assign(wet.clamp(0, 1));
     }
     colour.mulAssign(wet.mul(0.42).oneMinus());

@@ -1,3 +1,4 @@
+import { fibres, wildlifeDetail } from './surfaceGrain.ts';
 import { DoubleSide } from 'three/webgpu';
 import { cameraPosition, dot, float, Fn, fwidth, mix, normalLocal, output, positionGeometry, positionWorld, property, sin, smoothstep, step, texture, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
@@ -52,6 +53,11 @@ export const createSnailMaterial = ({ atmosphere, waves, noise }: AnimalShading)
 
     const moist = texture(noise, p.xz.mul(2.3).add(p.y)).toVar(), skirt = mix(colour(S.skin), one, 0.35), hide = mix(mix(colour(S.skinDark), colour(S.skin), smoothstep(0.35, 0.65, moist.g.add(p.y.mul(0.5)))), skirt.mul(1.25), round.mul(0.8)).toVar();
     hide.mulAssign(smoothstep(0.55, 0.75, moist.b).mul(0.35).oneMinus());
+    if (wildlifeDetail) {
+      // Alternating shell lamellae and soft skin pores, preserving transparency and glow.
+      glass.mulAssign(fibres(vTurns.mul(260), round.mul(14)).mul(0.08).add(1));
+      hide.mulAssign(fibres(p.x.mul(170).add(p.z.mul(130)), p.y.mul(145)).mul(0.10).add(1));
+    }
     const tip = isEye.mul(smoothstep(-0.1, 0.3, along)).toVar(), flesh = mix(hide, mix(pearl, vec3(0.015), smoothstep(0.35, 0.6, along)), isEye).toVar();
 
     const night = atmosphere.stars.toVar(), lit = vLook.y;

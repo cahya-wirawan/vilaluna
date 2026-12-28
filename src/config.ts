@@ -2131,6 +2131,8 @@ export const CONFIG = {
     farScale: 4.7,
     /** Near-field blending of the existing scans. No extra texture samples or geometry. */
     detail: { blendWindow: 0.16, nearWindow: 0.095, edgeCurve: 0.55, contactDark: 0.06, contactAo: 0.13, wetDry: 0.90, wetRecess: 1.16, recessAo: 1.3, recessContact: 0.45 },
+    /** Natural rock weathering: bounded, close-range and based on existing packed scans. */
+    rockDetail: { colourRetention: 0.18, mineralShare: 0.24, mineralTint: [1.12, 0.95, 0.78] as [number, number, number], lichenShare: 0.22, recessDark: 0.15, reliefBoost: 0.28, mossReliefReduction: 0.3, wetDry: 0.92, wetRecess: 1.18 },
     normalStrength: { ground: 1.0, cliff: 1.15 },
     mossDeep: '#175c3a',
     mossFresh: '#54852f',

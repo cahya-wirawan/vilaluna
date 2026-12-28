@@ -1,3 +1,4 @@
+import { fibres, wildlifeDetail } from './surfaceGrain.ts';
 // The animals below the ponds of the fen: a shoal of small fish, drifting lanterns, and the moonwhale. Light comes from
 // underwater.ts, like for everything down there.
 import { Color, DoubleSide, MeshBasicNodeMaterial, type DataTexture, type Node } from 'three/webgpu';
@@ -74,6 +75,7 @@ export const createLanternMaterial = (water: Underwater, noise: DataTexture): Me
     // A light shines through from the top, and small ones sit along the hem.
     const rings = hill(s.div(0.3)).mul(0.8).add(smoothstep(0.35, 0.95, sin(a.mul(12))).mul(hill(s.sub(0.86).div(0.05))));
     const glow = mix(hue.mul(float(1).sub(vMore.y.abs()).mul(0.5).add(0.35)).mul(s.oneMinus().max(0).pow(1.4)), hue.mul(rim.mul(0.85).add(ribs.mul(0.42)).add(0.06).add(clouds.mul(0.1))).add(pale.mul(hem.mul(0.8).add(rings.mul(0.75)))), bell).toVar();
+    if (wildlifeDetail) glow.mulAssign(fibres(a.mul(48), s.mul(34)).mul(bell).mul(0.09).add(1));
     const hidden = mix(s.oneMinus().mul(0.5).add(0.1), rim.mul(0.55).add(hem.mul(0.5)).add(rings.mul(0.35)).add(0.13), bell).clamp(0.03, 0.95).toVar();
     const lit = glow.mul(level).mul(water.dim(p).mul(0.6).add(0.4)).mul(mix(1, CONFIG.deep.night.lanterns, water.night)).add(water.light(p, n, v, mix(hue, vec3(1), 0.5).mul(0.3), float(0.4), float(0.2)).mul(hidden)).add(lightRings.at(p).mul(rim.add(hem).add(0.1)));
     return vec4(lit.div(hidden), hidden);
@@ -123,6 +125,7 @@ export const createWhaleMaterial = (water: Underwater, noise: DataTexture, state
     const shoulder = smoothstep(0.3, 0.1, out).mul(step(1.5, part)).toVar(); // the fins grow out of the pale belly
     const skin = mix(tint(M.back), tint(M.belly), belly.max(under.mul(0.7)).max(shoulder.mul(0.72))).mul(fine.g.mul(0.5).add(0.72)).mul(groove.mul(0.55).oneMinus()).toVar();
     skin.mulAssign(smoothstep(0.55, 0.75, wide.g.mul(0.6).add(fine.a.mul(0.4))).mul(0.5).mul(belly.oneMinus()).add(0.9));
+    if (wildlifeDetail) skin.mulAssign(fibres(rest.z.mul(75), a.mul(62)).mul(0.12).add(1));
     // The mouth is a long, quiet line.
     const smile = hill(rest.y.add(L * 0.03).sub(u.sub(0.02).mul(u.sub(0.02)).mul(L * 0.5)).div(L * 0.0035)).mul(smoothstep(0.185, 0.165, u)).mul(body);
     skin.mulAssign(smile.mul(0.7).oneMinus());
