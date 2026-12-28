@@ -2123,6 +2123,8 @@ export const CONFIG = {
     /** Rock switches to a scan enlarged this much with distance, which hides the repeats. */
     cliffFarScale: 5.3,
     farScale: 4.7,
+    /** Near-field blending of the existing scans. No extra texture samples or geometry. */
+    detail: { blendWindow: 0.16, nearWindow: 0.095, edgeCurve: 0.55, contactDark: 0.06, contactAo: 0.13, wetDry: 0.90, wetRecess: 1.16, recessAo: 1.3, recessContact: 0.45 },
     normalStrength: { ground: 1.0, cliff: 1.15 },
     mossDeep: '#175c3a',
     mossFresh: '#54852f',

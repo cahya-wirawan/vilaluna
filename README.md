@@ -271,6 +271,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `fresh` | Ignores your saved forest and journal, and doesn't change them |
 | `touch` | Shows the game as on a phone. The mouse takes the place of a finger |
 | `webgl` | Uses WebGL 2 instead of WebGPU |
+| `plainterrain` | Uses the original ground material blending, for comparison or troubleshooting |
 | `stats` | Shows the statistics |
 
 ## Assets and licences

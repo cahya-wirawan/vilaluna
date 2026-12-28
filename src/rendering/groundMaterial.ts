@@ -4,6 +4,8 @@ import {
   property, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4, select,
 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
+import { flags } from '../core/flags.ts';
+import { qualityName } from '../core/quality.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import type { CaveLight } from './caveLight.ts';
 import type { Underwater } from './underwater.ts';
@@ -54,6 +56,8 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
   const material = new SoftMaterial({ metalness: 0 });
   material.name = kind;
   const island = kind === 'island', cave = kind === 'cave', deep = kind === 'deep';
+  // Leave the lightest preset and all special rock/cave/island materials on their original shader.
+  const detail = kind === 'terrain' && qualityName !== 'light' && !flags.plainTerrain, D = G.detail;
   if (drift) material.positionNode = drift.position();
 
   // Sampling inside a branch needs explicit gradients, so each projection carries its own.
@@ -85,6 +89,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
     const mid = texture(noise, p.xz.div(19).add(wide.rg.mul(0.4))).toVar();
     const range = positionWorld.sub(cameraPosition).length().toVar();
     const near = smoothstep(12, 46, range).oneMinus().toVar();
+    const contact = detail ? float(0).toVar() : null;
 
     const stepX = dFdx(p).toVar(), stepY = dFdy(p).toVar();
 
@@ -188,15 +193,32 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
         const stones = smoothstep(0.24, 0.5, luminance(a.rgb)).mul(0.55).oneMinus(); // calm the brightest ones
         // Under water the ground between the stones is fine, pale sand.
         gravelColour.assign(deep ? mix(vec3(luminance(a.rgb)), vec3(0.42), 0.62).mul(tint(CONFIG.deep.sand)).mul(1.5) : colourOf('gravel', a).mul(tint(G.gravelTint)).mul(stones));
-        gravelSurface.assign(mix(surfaceOf('gravel', uv), vec4(0.5, 0.5, surfaceOf('gravel', other).zw), patch.mul(0.7)));
+        if (detail) {
+          // Rotate the second scan's tangent-space normal back with its UVs (turn above).
+          // The old shader flattened this copy; matching the colour and normal blend reveals gravel relief again.
+          const rotated = surfaceOf('gravel', other).toVar(), n = rotated.xy.sub(0.5);
+          const corrected = vec2(n.x.mul(0.8).sub(n.y.mul(0.6)), n.x.mul(0.6).add(n.y.mul(0.8))).add(0.5).clamp(0, 1);
+          gravelSurface.assign(mix(surfaceOf('gravel', uv), vec4(mix(vec2(0.5), corrected, near), rotated.zw), patch.mul(near.mul(0.3).add(0.7))));
+        } else gravelSurface.assign(mix(surfaceOf('gravel', uv), vec4(0.5, 0.5, surfaceOf('gravel', other).zw), patch.mul(0.7)));
         heights.z.assign(a.a.mul(0.6).mul(smoothstep(0.02, 0.2, gravelAmount)).add(gravelAmount.mul(0.95)));
       });
 
       // Height blending: whichever layer stands tallest wins, with a soft contact zone.
-      const w = heights.sub(max(heights.x, max(heights.y, heights.z)).sub(0.16)).max(0).toVar();
+      const window = detail ? mix(float(D.blendWindow), float(D.nearWindow), near).toVar() : float(D.blendWindow);
+      const w = heights.sub(max(heights.x, max(heights.y, heights.z)).sub(window)).max(0).toVar();
+      // A narrower, softly curved contact zone near the visitor. The old blend returns in the distance.
+      // A layer whose height never won gets no weight, even if its texture was not sampled.
+      if (detail) w.mulAssign(mix(vec3(1), w.div(window).clamp(0, 1), near.mul(D.edgeCurve)));
       w.divAssign(w.x.add(w.y).add(w.z).max(1e-4));
       const soilColour = colourOf('soil', soil).mul(tint(G.soilTint)).mul(1.15);
-      const ground = soilColour.mul(w.x).add(mossColour.mul(w.y)).add(gravelColour.mul(w.z));
+      const mixedGround = soilColour.mul(w.x).add(mossColour.mul(w.y)).add(gravelColour.mul(w.z));
+      const ground = detail ? mixedGround.toVar() : mixedGround;
+      if (contact) {
+        // Bounded contact shading: zero on a pure layer, strongest where two or three meet.
+        contact.assign(w.x.mul(w.y).add(w.y.mul(w.z)).add(w.z.mul(w.x)).mul(3).mul(near).clamp(0, 1));
+        ground.mulAssign(contact.mul(D.contactDark).oneMinus());
+        contact.mulAssign(rocky.oneMinus()); // no contact shading on the cliff-only part
+      }
       const groundSurface = surfaceOf('soil', scaled(above, 1 / G.scale.soil)).mul(w.x).add(mossSurface.mul(w.y)).add(gravelSurface.mul(w.z)).toVar();
       const groundBend = vec3(groundSurface.x.mul(2).sub(1), 0, groundSurface.y.mul(-2).add(1)).mul(G.normalStrength.ground);
       colour.assign(mix(ground, colour, rocky));
@@ -211,6 +233,13 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
 
     // Damp ground is darker and smoother. Rain adds to the same term.
     const wet = max(damp.mul(0.38), wetness).mul(rocky.mul(0.35).oneMinus()).toVar();
+    if (contact) {
+      // Reuse the scan's occlusion as a proxy for microscopic recesses. Moisture settles there first.
+      // A dry surface stays dry; flat/convex surfaces retain more of their dry texture.
+      const recess = surface.w.oneMinus().mul(D.recessAo).add(contact.mul(D.recessContact)).clamp(0, 1);
+      wet.mulAssign(mix(float(1), mix(float(D.wetDry), float(D.wetRecess), recess), near.mul(rocky.oneMinus())));
+      wet.assign(wet.clamp(0, 1));
+    }
     colour.mulAssign(wet.mul(0.42).oneMinus());
     const roughness = mix(surface.z, surface.z.mul(0.45), wet).sub(crusted.mul(0.12)).clamp(0.12, 1);
 
@@ -225,6 +254,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
     // Rock of the deep: near the seam it is lit like the bed of the pond, further down only by what the water lets through.
     const above = deep ? smoothstep(CONFIG.world.deep.seam - 2.6, CONFIG.world.deep.seam, p.y).toVar() : float(1);
     outOcclusion.assign(surface.w.mul(sky).mul(shade.mul(0.36).oneMinus()).mul(above));
+    if (contact) outOcclusion.mulAssign(contact.mul(D.contactAo).oneMinus());
     // Sunlight filtered by the crowns brings green into the shade below them.
     outLeafLight.assign(colour.mul(tint(G.leafLightColour)).mul(shade.mul(G.leafLight).mul(atmosphere.daylight)));
     // At night, light from the crowns falls on whatever faces up. Floating rocks catch it from below.

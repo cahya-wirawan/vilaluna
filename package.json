@@ -53,7 +53,8 @@
     "test:guests": "node tools/run-parallel.ts tools/test-guests.ts 5",
     "assets:grazer": "node tools/encode-grazer-texture.mjs",
     "test:grazer-texture": "node tools/test-grazer-texture.mjs",
-    "test:vegetation-texture": "node tools/test-vegetation-texture.ts"
+    "test:vegetation-texture": "node tools/test-vegetation-texture.ts",
+    "test:terrain-material": "node tools/test-terrain-material.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
