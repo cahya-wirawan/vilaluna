@@ -1,3 +1,4 @@
+import { fibres, skinDetail } from './surfaceGrain.ts';
 // Crystals, roots, the pool and the drifting lights of the hidden cave. None of them is reached by the sun, so all of them
 // work out their own light and skip the rest.
 import { AdditiveBlending, Color, MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
@@ -43,6 +44,7 @@ export const createCrystalMaterial = (light: CaveLight, { noise }: Pick<WaterSha
     const veil = (texture(noise, vec2(inside.x.add(inside.z).mul(1.3).add(own), inside.y.mul(0.55).add(own.mul(3)))) as unknown as Vec4).toVar(), fine = (texture(noise, inside.xz.mul(2.7).add(inside.y.mul(1.9))) as unknown as Vec4).a;
     const cloud = smoothstep(0.35, 0.72, veil.g.mul(0.6).add(fine.mul(0.4))).toVar(), rim = facing.oneMinus().max(0).pow(2.5).toVar(), foot = smoothstep(0, 0.3, vIn.z).mul(0.75).add(0.25);
     const facet = dot(n, vec3(0.45, 0.75, 0.38)).mul(0.6).add(0.72), near = vMore.y.min(vMore.z).toVar(), line = smoothstep(near.fwidth().mul(1.5).add(0.05), 0, near).mul(near.fwidth().mul(-5).add(1).clamp(0, 1)).toVar();
+    if (skinDetail) cloud.assign(cloud.add(fibres(inside.y.mul(38), inside.x.mul(12).add(inside.z.mul(12))).mul(0.09)).clamp(0, 1));
     const glow = level.mul(foot).mul(facet.mul(cloud.mul(1.35).add(0.28).add(rim.mul(1.1))).add(line.mul(0.75))).toVar();
     const lit = hue.mul(glow).add(vec3(1).mul(glow.mul(glow).mul(0.16))).mul(C.crystal).toVar();
     // A ring of light that passes makes every crystal flash for a moment.
@@ -61,12 +63,13 @@ export const createCaveRootMaterial = (light: CaveLight, { noise }: Pick<WaterSh
     const bark = (texture(noise, vec2(around.x.add(around.y.mul(0.7)).add(at.w.mul(0.37)), at.y.mul(0.045)).mul(2.4)) as unknown as Vec4).toVar(), grain = (texture(noise, vec2(at.x.mul(0.31).add(at.w), at.y.mul(0.07))) as unknown as Vec4).b.toVar();
     const n = n0.normalize().add(vec3(bark.r.sub(0.5), bark.g.sub(0.5), bark.b.sub(0.5)).mul(0.9)).normalize().toVar();
     const colour = mix(vec3(0.075, 0.052, 0.042), vec3(0.16, 0.115, 0.085), smoothstep(0.25, 0.75, bark.a.mul(0.5).add(bark.r.mul(0.5))));
+    const woodColour = skinDetail ? colour.mul(fibres(at.x.mul(32), at.y.mul(3)).mul(0.15).add(1)) : colour;
     // Sap: narrow veins that wind around the root, with slow pulses in them.
     const wind = sin(at.x.add(at.y.mul(2.1)).add(grain.mul(5)).add(at.w.mul(2.3))).mul(0.5).add(0.5), vein = smoothstep(0.8, 0.985, wind).add(smoothstep(0.66, 0.8, bark.g).mul(0.25)).toVar();
     const fibre = smoothstep(0.32, 0.62, (texture(noise, vec2(at.x.mul(0.9).add(grain.mul(0.3)), at.y.mul(0.11).add(at.w))) as unknown as Vec4).a).mul(0.75).add(0.25);
     const pulse = sin(at.y.mul(1.7).add(flow).add(at.w.mul(1.9))).mul(0.5).add(0.5).pow(3).toVar(), rim = dot(n, v).abs().oneMinus().max(0).pow(3);
     const sap = mix(tint(C.root), tint('#ff7c8c'), smoothstep(0.3, 0.8, at.w.mul(0.23).fract())).toVar();
-    const lit = light.at(p, n, v, colour, float(C.gloss * 0.6)).add(sap.mul(vein.mul(fibre).mul(pulse.mul(1.5).add(0.18)).add(rim.mul(0.1))).mul(awake.mul(1.7).add(0.3)).mul(C.roots)).toVar();
+    const lit = light.at(p, n, v, woodColour, float(C.gloss * 0.6)).add(sap.mul(vein.mul(fibre).mul(pulse.mul(1.5).add(0.18)).add(rim.mul(0.1))).mul(awake.mul(1.7).add(0.3)).mul(C.roots)).toVar();
     lit.addAssign(lightRings.at(p).mul(vein.mul(0.8).add(0.1)));
     return vec4(lit, 1);
   })();

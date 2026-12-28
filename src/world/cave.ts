@@ -52,7 +52,7 @@ export class Cave {
   constructor(gltf: GLTF, plan: CavePlan, ground: GroundShading, water: WaterShading) {
     this.plan = plan;
     this.group.name = 'cave';
-    const light = (this.light = new CaveLight(plan.voices.length)), rock = createGroundMaterial(ground, 'cave', { lamps: light });
+    const light = (this.light = new CaveLight(plan.voices.length)), rock = createGroundMaterial(ground, 'cave', { lamps: light, naturalRock: true });
     const put = (mesh: Mesh, name: string, into: Group, mirrored = false) => {
       mesh.name = name;
       mesh.updateMatrixWorld(true);

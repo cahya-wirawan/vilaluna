@@ -236,7 +236,7 @@ export class World {
     this.flanks = flanksOf(assets.islandPlan, SKY_ROCKS.length, isle(1));
     this.skyRocks = new SkyRocks(spots);
     this.terrain = new Terrain(assets.terrain, land0, physics);
-    this.rocks = new Rocks(assets.rockShapes, assets.rockRows.rocks, createGroundMaterial(ground, 'rock'), physics);
+    this.rocks = new Rocks(assets.rockShapes, assets.rockRows.rocks, createGroundMaterial(ground, 'rock', { naturalRock: true }), physics);
     this.wind = new Wind(noise);
     this.forest = new Forest(assets.forest, plan, { ...ground, wind: this.wind }, assets.islandPlan.trees);
     this.islands = new Islands(assets.islands, assets.islandLeaves, assets.islandPlan, { ...ground, wind: this.wind }, spots);

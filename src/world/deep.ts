@@ -62,7 +62,7 @@ export class Deep {
     this.water = water;
     this.physics = physics;
     this.group.name = 'deep';
-    const rock = createGroundMaterial(ground, 'deep', { water });
+    const rock = createGroundMaterial(ground, 'deep', { water, naturalRock: true });
     gltf.scene.updateMatrixWorld(true);
     const parts: Mesh[] = [];
     gltf.scene.traverse((o) => { if ((o as Mesh).isMesh) parts.push(o as Mesh); });

@@ -1,3 +1,4 @@
+import { fibres, skinDetail } from './surfaceGrain.ts';
 import { DoubleSide, type Node } from 'three/webgpu';
 import {
   cameraPosition, cameraViewMatrix, cos, dot, float, Fn, fwidth, mix, normalLocal, positionGeometry, positionWorld, property, sin, smoothstep, step, vec3, vec4,
@@ -74,6 +75,10 @@ export const createSkinMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     const vein = main.max(fork.mul(0.75)).mul(skin).toVar();
     const cells = sin(r.mul(25)).mul(sin(edge.mul(46).add(r.mul(3)))).mul(smoothstep(5, 14, range).oneMinus()).mul(skin).mul(0.07);
     const body = base.mul(cells.add(1)).toVar();
+    if (skinDetail) {
+      const micro = fibres(r.mul(63), edge.mul(45)).mul(skin).mul(smoothstep(4, 16, range).oneMinus());
+      body.mulAssign(micro.mul(0.12).add(1));
+    }
     outThrough.assign(mix(body, body.mul(colour(K.through)).mul(2.4), 0.75).mul(skin).mul(vein.mul(0.55).oneMinus()));
     // At night the veins and the rim carry the light.
     const pulse = sin(time.mul(0.7).add(vLook.y.mul(40)).add(vLook.z.mul(9)).sub(edge.mul(2.4))).mul(0.28).add(0.72);
@@ -86,6 +91,7 @@ export const createSkinMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     const n = vNormal.normalize().toVar();
     outNormal.assign(n.mul(step(0, dot(n, toEye)).mul(2).sub(1)));
     outRough.assign(mix(float(0.66), float(0.48), skin).add(matt.mul(0.36)).sub(wetness.mul(0.25)));
+    if (skinDetail) outRough.assign(outRough.add(cells.mul(0.4)).clamp(0.12, 1));
     return vec4(mix(body, body.mul(1.35).add(vec3(0.05, 0.07, 0.03)), vein.mul(0.6)).mul(stars.mul(CONFIG.night.skinShade).oneMinus()), 1);
   })();
   m.normalNode = cameraViewMatrix.mul(vec4(outNormal, 0)).xyz.normalize();

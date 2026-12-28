@@ -1,3 +1,4 @@
+import { fibres, skinDetail } from './surfaceGrain.ts';
 // Everything that grows, shines and drifts below the ponds of the fen. The light comes from underwater.ts, and the water
 // between them and the eye is added to the finished picture, see post.ts.
 import { AdditiveBlending, Color, DoubleSide, MeshBasicNodeMaterial, type DataTexture, type Node, type UniformNode } from 'three/webgpu';
@@ -57,6 +58,7 @@ export const createWeedMaterial = (water: Underwater, noise: DataTexture): MeshB
     const p = positionWorld, v = cameraPosition.sub(p).normalize().toVar(), n0 = vN.normalize().toVar(), n = mix(n0.mul(dot(n0, v).sign()), vec3(0, 1, 0), 0.4).normalize().toVar(), edge = vIn.x.abs().toVar(), s = vIn.y, own = vIn.z;
     const streak = noiseOf(noise, vec2(vIn.x.mul(0.21).add(own.mul(3)), s.mul(1.3).add(own))).toVar(), rib = smoothstep(0.16, 0.02, edge);
     const colour = mix(tint(D.weed[0]), tint(D.weed[1]), s.mul(0.62).add(streak.g.mul(0.6)).sub(0.12).clamp(0, 1)).mul(rib.mul(0.45).add(0.8)).mul(0.5).toVar();
+    if (skinDetail) colour.mulAssign(fibres(vIn.x.mul(70), s.mul(24)).mul(0.13).add(1));
     const lit = water.light(p, n, v, colour, float(0.05), vIn.w).toVar();
     // Thin leaves let light through from behind.
     lit.addAssign(colour.mul(tint(D.weed[1])).mul(water.beam(p)).mul(water.sun).mul(water.left(water.level.sub(p.y))).mul(0.5));
@@ -187,9 +189,10 @@ export const createDeepRootMaterial = (water: Underwater, noise: DataTexture): M
     const bark = noiseOf(noise, vec2(around.x.add(around.y.mul(0.7)).add(at.w.mul(0.37)), at.y.mul(0.045)).mul(2.4)).toVar(), grain = noiseOf(noise, vec2(at.x.mul(0.31).add(at.w), at.y.mul(0.07))).b.toVar();
     const n = n0.normalize().add(vec3(bark.r.sub(0.5), bark.g.sub(0.5), bark.b.sub(0.5)).mul(0.9)).normalize().toVar();
     const colour = mix(vec3(0.11, 0.08, 0.06), vec3(0.24, 0.19, 0.13), smoothstep(0.25, 0.75, bark.a.mul(0.5).add(bark.r.mul(0.5))));
+    const woodColour = skinDetail ? colour.mul(fibres(at.x.mul(32), at.y.mul(3)).mul(0.15).add(1)) : colour;
     const wind = sin(at.x.add(at.y.mul(2.1)).add(grain.mul(5)).add(at.w.mul(2.3))).mul(0.5).add(0.5), vein = smoothstep(0.82, 0.985, wind).add(smoothstep(0.66, 0.8, bark.g).mul(0.2)).toVar();
     const pulse = sin(at.y.mul(1.5).sub(worldTime.mul(0.55)).add(at.w.mul(1.9))).mul(0.5).add(0.5).pow(3).toVar(), rim = dot(n, v).abs().oneMinus().max(0).pow(3), sap = mix(tint('#ffb35c'), tint('#ff8a7a'), smoothstep(0.3, 0.8, at.w.mul(0.23).fract())).toVar();
-    const lit = water.light(p, n, v, colour, float(0.1), float(0)).add(sap.mul(vein.mul(pulse.mul(1.5).add(0.22)).add(rim.mul(0.1))).mul(D.glows.root)).toVar();
+    const lit = water.light(p, n, v, woodColour, float(0.1), float(0)).add(sap.mul(vein.mul(pulse.mul(1.5).add(0.22)).add(rim.mul(0.1))).mul(D.glows.root)).toVar();
     lit.addAssign(lightRings.at(p).mul(vein.mul(0.8).add(0.1)));
     return vec4(lit, 1);
   })();

@@ -1,3 +1,4 @@
+import { fibres, wildlifeDetail } from './surfaceGrain.ts';
 import { Color, DoubleSide, type Node, type TextureNode } from 'three/webgpu';
 import {
   attribute, cameraPosition, cameraViewMatrix, cos, cross, dot, float, Fn, fwidth, hash, int, ivec2, mix, normalLocal, normalView, output, positionGeometry, positionViewDirection,
@@ -80,6 +81,10 @@ export const createMothMaterial = ({ atmosphere, waves }: AnimalShading, state: 
 
     // Body: dark velvet with pale bands.
     const velvet = mix(vec3(0.035, 0.022, 0.03), colour(M.pearl).mul(0.55), smoothstep(0.25, 0.6, sin(vLook.z.mul(70))).mul(0.6)).toVar();
+    if (wildlifeDetail) {
+      // Fine scales soften the pane without breaking the stained-glass motif.
+      pane.mulAssign(fibres(across.mul(185), along.mul(64)).mul(lead.oneMinus()).mul(0.09).add(1));
+    }
     outPane.assign(pane.mul(lead.mul(0.94).oneMinus()).mul(isWing));
     outRough.assign(mix(float(0.75), mix(float(0.22), float(0.6), lead), isWing));
     // Sky seen through the glass, and at night a light of its own that answers the trees.

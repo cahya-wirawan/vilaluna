@@ -1,3 +1,4 @@
+import { fibres, wildlifeDetail } from './surfaceGrain.ts';
 import { DoubleSide } from 'three/webgpu';
 import { cos, cross, dot, float, Fn, mix, normalLocal, output, positionGeometry, positionWorld, property, sin, smoothstep, step, texture, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
@@ -113,6 +114,10 @@ export const createBloomtailMaterial = ({ atmosphere, waves, wind, noise }: Anim
     const o = vec3(p.x.sub(p.x.sign().mul(EYES[0])), p.y.sub(EYES[1]), p.z.sub(EYES[2])).div(EYES_RADIUS).toVar(), spark = smoothstep(0.3, 0.16, o.sub(vec3(p.x.sign().mul(0.6).sub(0.2), 0.45, -0.66)).length()).toVar(), close = vLook.x, lid = smoothstep(-0.08, 0.08, o.y.sub(close.mul(-1.4).add(1.02))).max(smoothstep(-0.08, 0.08, close.mul(0.62).sub(1.02).sub(o.y))).toVar();
     const eye = mix(mix(vec3(0.006, 0.007, 0.008), gold.mul(0.3), smoothstep(0.75, 1.1, o.sub(vec3(p.x.sign().mul(0.5), 0, -0.8)).length())), leaf.mul(0.6), lid);
 
+    if (wildlifeDetail) {
+      coat.mulAssign(fibres(p.x.mul(255).add(p.z.mul(70)), p.y.mul(115)).mul(nose.oneMinus()).mul(0.13).add(1));
+      petal.mulAssign(fibres(across.mul(100), along.mul(40)).mul(0.09).add(1));
+    }
     const base = coat.mul(isSkin).add(leg.mul(isLeg)).add(ear.mul(isEar)).add(stem.mul(isStem)).add(petal.mul(isPetal)).add(gold.mul(isHeart)).add(eye.mul(isEye)).toVar();
     outFilm.assign(petal.mul(isPetal).mul(1.15).add(ear.mul(isEar).mul(0.9)));
     // By night the blossom is a small lamp. It breathes slowly, and shines more when the animal is pleased.

@@ -69,7 +69,7 @@ const shaderSource = (query,kind='terrain') => {
   assert.equal(result.status,0,result.stderr);assert.ok(!result.stderr.includes('THREE.'),result.stderr);
   return JSON.parse(result.stdout);
 };
-const original=shaderSource('?quality=medium&plainterrain'), improved=shaderSource('?quality=medium'), light=shaderSource('?quality=light'), lightOff=shaderSource('?quality=light&plainterrain');
+const original=shaderSource('?quality=medium&plainterrain&plainrock'), improved=shaderSource('?quality=medium&plainrock'), light=shaderSource('?quality=light'), lightOff=shaderSource('?quality=light&plainterrain');
 for(let i=0;i<2;i++){
   const a=original[i], b=improved[i];
   assert.notEqual(a.source,b.source,'detail changes shader');

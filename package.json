@@ -55,7 +55,9 @@
     "test:grazer-texture": "node tools/test-grazer-texture.mjs",
     "test:vegetation-texture": "node tools/test-vegetation-texture.ts",
     "test:terrain-material": "node tools/test-terrain-material.mjs",
-    "test:bark-material": "node tools/test-bark-material.mjs"
+    "test:bark-material": "node tools/test-bark-material.mjs",
+    "test:rock-material": "node tools/test-rock-material.mjs",
+    "test:surface-detail": "node tools/test-surface-detail.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

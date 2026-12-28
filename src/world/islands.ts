@@ -146,7 +146,7 @@ export class Islands {
     });
 
     const drift = new Drift(plan.stones.map(([x, y, z, , , , phase, bob, riseSeconds, turnSeconds]) => ({ x, y, z, phase, bob, riseSeconds, turnSeconds })));
-    const material = createGroundMaterial(shading, 'island', { drift }), all = body.index, shared = body.attributes(['color']);
+    const material = createGroundMaterial(shading, 'island', { drift, naturalRock: true }), all = body.index, shared = body.attributes(['color']);
     const geometry = (attributes: Record<string, BufferAttribute>) => { const g = new BufferGeometry(); for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, a); return g; };
     this.rock = new Bundle('islands', geometry(shared), all, most(this.items.map((i) => i.lods)), material);
     this.rock.mesh.receiveShadow = true;
