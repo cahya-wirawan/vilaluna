@@ -1,4 +1,4 @@
-// The way up into the crown of the great fan tree: where each of its broad leaves lies, where people can rest, and what holds them
+// The way up into the crown of the great fan tree: the braid of branches that carries it, its leaves, where people can rest, and what holds them
 // there. No browser code, so the tools that grow the tree and tools/test-crown.ts use it as well.
 import { CONFIG } from '../config.ts';
 import type { ForestPlan } from './forestPlan.ts';
@@ -59,29 +59,66 @@ export const crownRoost: readonly (Place & { yaw: number; sx: number; sz: number
   });
 })();
 
-/** A leaf that carries people. `share`: how far up it lies, 0..1. */
-export interface CrownStep extends Place { yaw: number; size: number; flat: boolean; share: number; /** Part of a place to rest or of the landing. It does not ring by itself. */ still?: boolean }
+/** A branch of the braid below the feet: its middle and how thick it is there. */
+export interface CrownBough { points: [number, number, number][]; radii: number[] }
+/** From where a branch runs along the way to where it ends below the landing. How they come out of the ground is up to the tree, see tools/heroTree.ts. */
+export const crownBraid = (): CrownBough[] => {
+  const B = C.braid, W = crownWay, all: CrownBough[] = [], every = 3, count = B.boughs + B.runners;
+  for (let j = 0; j < count; j++) {
+    const runs = j >= B.boughs, k = runs ? j - B.boughs : j, phase = (k / (runs ? B.runners : B.boughs)) * Math.PI * 2, own = (j * 0.618) % 1, [low, high] = runs ? B.thin : B.thick, swing = runs ? B.swing * (0.52 + 0.1 * k) : B.swing, points: CrownBough['points'] = [], radii: number[] = [];
+    for (let i = 4; i < W.length; i += every) {
+      const p = W[i], t = i / (W.length - 1), angle = (p.far / swing) * Math.PI * 2 + phase + 0.35 * Math.sin(p.far * 0.55 + own * 20), thick = (low + (high - low) * t) * (0.84 + 0.32 * own + 0.07 * Math.sin(p.far * 1.7 + own * 30));
+      // From one edge of the way to the other. Where people rest some of the branches part from the others, and carry the leaves further out.
+      const more = (p.out - C.half) * (j % 3 === 1 ? 0.92 : j % 3 === 2 ? 0.5 : 0.12), middle = more / 2, wide = C.half + more / 2 - thick * 0.6 + (runs ? 0.12 : 0.05 * Math.sin(p.far * 0.9 + own * 12)), aside = middle + wide * Math.sin(angle);
+      const under = runs ? 0.13 + 0.17 * Math.cos(angle * 2) + 0.1 * own : B.under * (0.5 + 0.5 * Math.sin(angle * 2 + 0.6));
+      points.push([p.x + p.sx * aside, p.y - 0.025 - thick - under, p.z + p.sz * aside]);
+      radii.push(thick);
+    }
+    // Below the landing they spread out and carry its leaves.
+    const [ex, ey, ez] = points.at(-1)!, a = ((j + 0.5) / count) * Math.PI * 2, far = T.radius * (0.5 + 0.32 * own);
+    for (let q = 1; q <= 5; q++) { const t = q / 5, bow = Math.sin(t * Math.PI) * 0.3; points.push([ex + (T.x + Math.sin(a + bow) * far - ex) * t, ey + (T.y - 0.2 - ey) * t - 0.12 * Math.sin(t * Math.PI), ez + (T.z + Math.cos(a + bow) * far - ez) * t]); radii.push(high * (1 - 0.72 * t)); }
+    all.push({ points, radii });
+  }
+  return all;
+};
+
+/** A leaf of the way. `share`: how far up it lies, 0..1. `side`: 1 it points away from the trunk, -1 toward it, 0 it belongs to the landing. */
+export interface CrownStep extends Place { yaw: number; size: number; flat: boolean; side: number; share: number; /** Part of a place to rest or of the landing. It does not ring by itself. */ still?: boolean }
+/** Leaves turn this far up the way, in radians. */
+export const STEP_TURN = 0.5;
+/** They lie almost as steep as the way: metres up for each metre ahead. */
+export const STEP_SLOPE = 0.33;
 export const crownSteps: readonly CrownStep[] = (() => {
   const out: CrownStep[] = [], n = Math.round((CROWN_LENGTH - 0.6) / C.every), wild = (i: number) => ((i * 0.618) % 1) - 0.5;
   for (let i = 0; i <= n; i++) {
-    const p = crownWay[Math.min(crownWay.length - 1, Math.round((i * C.every + 0.1) / STEP))], flat = p.steep < 0.2;
-    out.push({ x: p.x, y: p.y - 0.005 - (flat ? 0.012 * (i % 2) : 0), z: p.z, yaw: Math.atan2(p.sx, p.sz) + wild(i) * 0.16, size: 1 + 0.12 * wild(i + 7), flat, share: p.far / CROWN_LENGTH });
-    // A second row of leaves grows out below the first where people rest.
-    if (p.out > C.half + 0.7) out.push({ x: p.x + p.sx * 1.32, y: p.y - 0.045 - 0.014 * (i % 2), z: p.z + p.sz * 1.32, yaw: Math.atan2(p.sx, p.sz) + wild(i + 3) * 0.3, size: 1.06, flat: true, share: p.far / CROWN_LENGTH, still: true });
+    const p = crownWay[Math.min(crownWay.length - 1, Math.round((i * C.every + 0.1 + 0.3 * wild(i + 2)) / STEP))], flat = p.steep < 0.2, side = i % 2 ? -1 : 1, aside = side * (0.16 + 0.12 * wild(i + 5)), turn = STEP_TURN + 0.5 * wild(i);
+    // Its stalk comes out of the braid. The leaf points to one side and a little up the way.
+    out.push({ x: p.x + p.sx * aside, y: p.y - 0.008 * (i % 3), z: p.z + p.sz * aside, yaw: Math.atan2(p.sx * side, p.sz * side) + turn * side, size: 0.98 + 0.34 * wild(i + 7), flat, side, share: p.far / CROWN_LENGTH });
+  }
+  // More of them grow at the outside where people rest.
+  for (const [k, p] of crownRests.entries()) for (const [i, [along, away]] of [[-1.15, 1.02], [-0.55, 1.5], [0.1, 1.16], [0.7, 1.52], [1.2, 0.98]].entries()) {
+    const aside = away + 0.2 * wild(i + k * 3 + 1);
+    out.push({ x: p.x + p.sx * aside + p.sz * along, y: p.y - 0.03 - 0.012 * i, z: p.z + p.sz * aside - p.sx * along, yaw: Math.atan2(p.sx, p.sz) + (i - 2) * 0.35 + 0.5 * wild(i + 3 + k), size: 1.22 + 0.3 * wild(i + k + 4), flat: true, side: 1, share: p.far / CROWN_LENGTH, still: true });
   }
   for (let i = 0; i < T.leaves; i++) {
-    const a = ((i + 0.3) / T.leaves) * Math.PI * 2, size = 1.34 + 0.06 * wild(i), off = 0.86 * size + 0.12;
-    out.push({ x: T.x + Math.sin(a) * off, y: T.y - 0.01 - 0.018 * (i % 3), z: T.z + Math.cos(a) * off, yaw: a, size, flat: true, share: 1, still: true });
+    const a = ((i + 0.3 + 0.35 * wild(i + 1)) / T.leaves) * Math.PI * 2, size = 1.3 + 0.24 * wild(i), off = 0.86 * size + 0.12;
+    out.push({ x: T.x + Math.sin(a) * off, y: T.y - 0.01 - 0.018 * (i % 3), z: T.z + Math.cos(a) * off, yaw: a, size, flat: true, side: 0, share: 1, still: true });
   }
   return out;
 })();
+
+/** The outer rim of the leaf that points away from the trunk nearest to a height, for somebody small who sits there. */
+export const crownRim = (height: number): Place & { ox: number; oz: number } => {
+  const s = crownSteps.filter((q) => q.side > 0 && !q.still).reduce((best, q) => (Math.abs(q.y - height) < Math.abs(best.y - height) ? q : best)), ox = Math.sin(s.yaw), oz = Math.cos(s.yaw), far = 0.42 * s.size;
+  return { x: s.x + ox * far, y: s.y + (s.flat ? 0 : 0.42 * s.size * STEP_SLOPE * Math.sin(STEP_TURN)), z: s.z + oz * far, ox, oz };
+};
 
 export interface Parasol extends Place { yaw: number; size: number }
 export const crownParasols: readonly Parasol[] = C.parasols.at.map((deg, i) => { const a = (deg * Math.PI) / 180; return { x: T.x + Math.cos(a) * C.parasols.out, y: T.y - 0.05, z: T.z + Math.sin(a) * C.parasols.out, yaw: Math.PI / 2 - a, size: C.parasols.size[i] }; });
 
 /** All that grows there in the form of the forest's plan, with the name of its kind at the end. The parasols are not among them, since they come and go. */
 export const crownPlants = (foot: Place): (number | string)[][] => [
-  ...crownSteps.map((s, i) => [foot.x + s.x, foot.y + s.y, foot.z + s.z, s.yaw, s.size, 1, (i * 0.381) % 1, 0.95, 0, s.flat ? 'step1' : 'step0']),
+  ...crownSteps.map((s, i) => [foot.x + s.x, foot.y + s.y, foot.z + s.z, s.yaw, s.size, 1, (i * 0.381) % 1, 0.95, 0, s.side === 0 ? 'step1' : s.flat ? 'step3' : s.side > 0 ? 'step0' : 'step2']),
   ...C.plants.map(([kind, height, out, size], i) => { const p = crownAt(height); return [foot.x + p.x + p.sx * out, foot.y + p.y - 0.03, foot.z + p.z + p.sz * out, i * 2.1, size, 1, (i * 0.618) % 1, 0.9, 0.03, kind]; }),
 ];
 

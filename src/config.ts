@@ -735,8 +735,15 @@ export const CONFIG = {
     way: [[43.2, 55.4], [39.2, 60.2], [32, 63.2], [22, 63.9], [15, 65.8], [11.4, 69.4], [10.8, 74]] as [number, number][],
     /** Width of the way, and how much higher one stone lies than the one before, in metres. */
     width: 1.9, rise: 0.42,
-    /** Until then the stones hover in front of the wall: how high above their place, and how much of it differs from stone to stone. */
-    asleep: { up: 23, spread: 6, low: 1.5, bob: 0.22 },
+    /**
+     * Until then the stones hover above their places, so that one can guess where they lead: how high at the foot of the way and at its
+     * end, how far each may be from there (up or down, along X, along Z), and how much further from the wall than toward it.
+     */
+    asleep: { up: [11, 5.5], spread: 1.7, aside: 2.2, out: 1.9, away: 0.5, bob: 0.22, /** They drift out of the way of somebody who flies toward them: from how far, how far aside, and in how many seconds. */ yields: { from: 8, room: 3, seconds: 0.45 } },
+    /** Their undersides, which one sees from the terraces: colour, how much of it covers the rock, and the light that comes up from the ground by day. `worn`: how much of it shows around a sign. */
+    below: { colour: '#95a388', share: 0.72, light: 0.13, worn: 0.75 },
+    /** Moss that hangs from their edges: tufts for each stone and strands in a tuft, their length and width in metres, and how far the tips sway. */
+    strands: { tufts: [2, 4], count: [3, 6], length: [0.3, 1.05], width: [0.03, 0.075], sway: 0.05, colours: ['#25501f', '#6fa044'] },
     /** They begin once somebody who knows the other pictures comes this close to the first one, in metres, and wait for so many seconds. */
     wakes: { within: 62, after: 2.5 },
     /** Seconds from one stone to the next, and how long each is on its way. */
@@ -751,7 +758,7 @@ export const CONFIG = {
     plants: [['bell0', 28, 0.8, 1], ['bell0', 38, 0.72, 0.85], ['bell0', 158, 0.78, 1.05], ['bell0', 148, 0.7, 0.8], ['fern0', 45, 0.86, 1.1], ['fern0', 142, 0.88, 1.15], ['fern1', 168, 0.86, 0.9], ['fern1', 18, 0.88, 0.9], ['fern0', -12, 0.88, 0.8], ['fern1', -146, 0.9, 0.7]] as [string, number, number, number][],
   },
   /**
-   * The way up into the crown of the great fan tree. Its oldest leaves have grown so broad that they carry people. They wind around
+   * The way up into the crown of the great fan tree. Some of its branches have grown into a braid that carries people. It winds around
    * the trunk, past two places to rest, to a round landing above the crown. All of it is measured from the foot of the tree.
    */
   crown: {
@@ -765,8 +772,14 @@ export const CONFIG = {
       [6.88, 12.69, 0.63], [6.78, 13.38, -1.02], [6.36, 14.12, -2.7], [6.02, 14.81, -4.26], [5.82, 15.5, -6.02], [5, 16.19, -7.46], [3.5, 16.62, -8.08], [1.94, 16.62, -8.42], [0.24, 17.03, -8.17], [-1.14, 17.72, -7.38],
       [-2.61, 18.44, -6.65], [-3.52, 19.13, -5.39], [-3.8, 19.88, -3.69], [-4.2, 20.62, -1.99], [-4.38, 21.28, -0.42], [-4.26, 22.02, 1.31], [-3.64, 22.76, 2.87], [-2.37, 23.46, 3.81], [-0.8, 24.15, 3.8], [0.58, 24.3, 3.03], [1.57, 24.3, 1.78], [1.97, 24.3, 0.65],
     ] as [number, number, number][],
-    /** Half the width of the way, and metres from one leaf to the next. */
-    half: 0.75, every: 0.6,
+    /** Half the width of the way, and metres from one of its leaves to the next. They grow to the left and right by turns. */
+    half: 0.75, every: 1.05,
+    /**
+     * [shapes] The branches that carry it: how many, how thick at the bottom and at the top, metres from one crossing to the same one again,
+     * and how far the lower ones pass below the upper ones. `runners`: thin shoots that wind around them.
+     * `keeps`: how far forward in the list the leaves on its twigs stand (0–1). Presets with fewer leaves use the first part of that list.
+     */
+    braid: { boughs: 7, thick: [0.155, 0.095], swing: 4.6, under: 0.17, runners: 3, thin: [0.042, 0.026], keeps: 0.4 },
     /** Places to rest: the height at which they lie, how far they reach out from the middle of the way, and how long they are. */
     rests: [{ y: 8.93, out: 2.15, long: 2.1 }, { y: 16.62, out: 2.2, long: 2.3 }],
     /** The landing above the crown: its middle, height, radius, and the number of its leaves. */

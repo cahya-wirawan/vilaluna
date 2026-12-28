@@ -2,7 +2,7 @@
 import { CONFIG } from '../src/config.ts';
 import { Gliding } from '../src/player/gliding.ts';
 import { Crown } from '../src/world/crown.ts';
-import { CROWN_LENGTH, crownParasols, crownPlants, crownRests, crownRoot, crownSteps, crownWay, onCrown } from '../src/world/crownPlan.ts';
+import { CROWN_LENGTH, crownBraid, crownParasols, crownPlants, crownRests, crownRoot, crownSteps, crownWay, onCrown } from '../src/world/crownPlan.ts';
 import { CharacterBody } from '../src/world/physics.ts';
 import type { PlantRow } from '../src/world/plantField.ts';
 import { roaming } from '../src/world/terrainShape.ts';
@@ -24,8 +24,16 @@ const far = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z);
   check('it is never steeper than people like to walk', steep < Math.tan(30 * RAD), `${(Math.atan(steep) / RAD).toFixed(1)} degrees`);
   check('there are two places to rest', crownRests.length === 2 && crownRests.every((r) => r.out > 1.8), crownRests.map((r) => `${r.y.toFixed(1)} m up`).join(', '));
   check('every leaf has a kind that has been baked', crownPlants(foot).every((p) => plan.kinds.some((k) => k.name === p[9])) && plan.kinds.some((k) => k.name === 'parasol0'));
-  const bare = crownWay.filter((p) => !crownSteps.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < 0.75 && Math.abs(s.y - p.y) < 0.4));
-  check('there is a leaf below every step', bare.length === 0, `${crownSteps.length} leaves, ${bare.length} gaps`);
+  // The branches begin a little after the first leaf, and spread out below the landing.
+  const boughs = crownBraid(), middle = crownWay.slice(4, -3), wood = boughs.flatMap((b) => b.points.slice(0, -5).flatMap(([x, y, z], i, all) => [0, 0.5].map((t) => { const [u, v, w] = all[Math.min(i + 1, all.length - 1)]; return { x: x + (u - x) * t, y: y + (v - y) * t + b.radii[i], z: z + (w - z) * t }; })));
+  const below = middle.map((p) => wood.filter((w) => Math.hypot(w.x - p.x, w.z - p.z) < 0.45 && Math.abs(w.y - p.y) < 0.6));
+  check('branches carry every step', below.every((near) => near.length > 1), `${boughs.length} branches, at least ${Math.min(...below.map((near) => near.length))} points of them below a step`);
+  const high = Math.max(...wood.map((w) => { const p = middle.reduce((a, b) => (Math.hypot(b.x - w.x, b.y - w.y, b.z - w.z) < Math.hypot(a.x - w.x, a.y - w.y, a.z - w.z) ? b : a)), ahead = (w.x - p.x) * p.sz * -1 + (w.z - p.z) * p.sx; return w.y - p.y - Math.abs(ahead * p.steep); }));
+  check('none of them sticks out where people walk', high < 0.05, `${high.toFixed(2)} m above it at most`);
+  const between = middle.map((p) => Math.min(...crownSteps.filter((s) => Math.abs(s.y - p.y) < 0.6).map((s) => Math.hypot(s.x - p.x, s.z - p.z))));
+  check('from each leaf the next one is one step away', Math.max(...between) < 1, `${crownSteps.length} leaves, never further than ${Math.max(...between).toFixed(2)} m`);
+  const row = crownSteps.filter((s) => s.side);
+  check('they grow on both sides', [-1, 1].every((side) => row.filter((s) => s.side === side).length > row.length * 0.35));
 }
 const walker = (): CharacterBody => new CharacterBody(physics);
 /** Follows the points, and says how far it strayed and how long it took. */

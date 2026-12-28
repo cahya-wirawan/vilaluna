@@ -16,8 +16,8 @@ import { raftSpots } from '../src/world/rafts.ts';
 import { stoneSpots } from '../src/world/stoneCircle.ts';
 import { GroundMap } from './groundMap.ts';
 import { heroTree, pad } from './heroTree.ts';
-import { growCushion, growElder, growGlobe, growLantern, growLily, growPads, growRaft, growParasol, growRush, growSail, growStep, type SkinPlant } from './membranes.ts';
-import { growBell, growFern, growReed, growTree, growVine, meshWood, type Plant, type Strand, type TreeSpec } from './plants.ts';
+import { growCushion, growElder, growGlobe, growLantern, growLily, growPads, growRaft, growParasol, growRush, growLandingLeaf, growSail, growStep, type SkinPlant } from './membranes.ts';
+import { growBell, growFern, growReed, growTree, growVine, meshWood, type Plant, type Strand, type TreeSpec, type WoodDetail } from './plants.ts';
 
 const W = CONFIG.world, F = CONFIG.forest;
 const OUT = new URL('../public/assets/', import.meta.url).pathname, SHAPES = process.argv.includes('--shapes');
@@ -52,11 +52,11 @@ const species: ((rnd: () => number) => TreeSpec)[] = [
   () => ({ strands: 2, fork: [0.1, 2.2, 0], braid: 0.12, twist: 3, rootLength: 0.8, rootRadius: 0.6, pads: [pad(0.15, 3.9, 0, 1.15, 0.7), pad(0.9, 2.9, 0.5, 0.7, 0.3)], leafSize: [0.16, 0.26], leavesPerTip: 6, attractorsPerSquareMetre: 20, hanging: 3, tipRadius: 0.006 }),
 ];
 
-interface Kind { name: string; plant: Plant; detail: { minRadius: number; sides: number; step: number }[] }
+interface Kind { name: string; plant: Plant; detail: WoodDetail[] }
 const TREE = [{ minRadius: 0, sides: 12, step: 0.34 }, { minRadius: 0.018, sides: 7, step: 0.8 }, { minRadius: 0.032, sides: 6, step: 1.5 }, { minRadius: 0.042, sides: 3, step: 1.8 }];
 const SMALL = [{ minRadius: 0, sides: 14, step: 0.2 }, { minRadius: 0, sides: 3, step: 0.6 }];
 const kinds: Kind[] = [
-  { name: 'hero', plant: growTree(heroSpec, seeded(0), heroGround), detail: [{ minRadius: 0, sides: 13, step: 0.42 }, { minRadius: 0.022, sides: 7, step: 1 }, { minRadius: 0.06, sides: 5, step: 1.5 }] },
+  { name: 'hero', plant: growTree(heroSpec, seeded(0), heroGround), detail: [{ minRadius: 0, sides: 13, step: 0.42, fine: { sides: 11, step: 0.8 } }, { minRadius: 0.022, sides: 7, step: 1 }, { minRadius: 0.06, sides: 5, step: 1.5, fine: { sides: 5, step: 1.5, skip: 2 } }] },
   ...species.map((make, i): Kind => ({ name: `tree${i}`, plant: growTree(make(seeded(20 + i)), seeded(10 + i), () => 0), detail: TREE })),
   ...[0, 1].map((i): Kind => ({ name: `fern${i}`, plant: growFern(seeded(30 + i)), detail: SMALL })),
   ...[0, 1].map((i): Kind => ({ name: `reed${i}`, plant: growReed(seeded(40 + i)), detail: SMALL })),
@@ -82,11 +82,14 @@ const skins: { name: string; plant: SkinPlant }[] = [
   { name: 'cushion1', plant: growCushion(() => seeded(85)) },
   { name: 'raft0', plant: growRaft(() => seeded(90)) },
   // The way up into the crown. The game sets them where they belong (src/world/crownPlan.ts).
-  { name: 'step0', plant: growStep(() => seeded(91), true) },
-  { name: 'step1', plant: growStep(() => seeded(92), false) },
+  { name: 'step0', plant: growStep(() => seeded(91), 1) },
+  { name: 'step1', plant: growLandingLeaf(() => seeded(92)) },
   { name: 'parasol0', plant: growParasol(() => seeded(93)) },
   // They grow on one of the floating rocks (src/world/skyPlan.ts), and in gardens. New kinds come last.
   { name: 'lily0', plant: growLily(() => seeded(94)) },
+  // More leaves of the way up: those that point toward the trunk, and level ones.
+  { name: 'step2', plant: growStep(() => seeded(95), -1) },
+  { name: 'step3', plant: growStep(() => seeded(96), 0) },
 ];
 const names = [...kinds.map((k) => k.name), ...skins.map((k) => k.name)];
 /** Whether a kind has a trunk, or gives way easily. */
@@ -305,6 +308,9 @@ scatter({
     // Shuffled, so that any first part of the list is an even thinning of the whole crown.
     const leaves = [...plant.leaves], pick = seeded(99);
     for (let i = leaves.length - 1; i > 0; i--) { const j = Math.floor(pick() * (i + 1)); [leaves[i], leaves[j]] = [leaves[j], leaves[i]]; }
+    // Those that must stay move forward, into the first part of it.
+    const place = new Map(leaves.map((q, i) => [q, q.keep ? i * CONFIG.crown.braid.keeps : i]));
+    leaves.sort((a, b) => place.get(a)! - place.get(b)!);
     // The shader draws leaves with random > 0.96 as petals, so only bell flowers may have them.
     const prim = doc.createPrimitive().setMode(Primitive.Mode.POINTS)
       .setAttribute('POSITION', acc(T.VEC3, leaves.flatMap((q) => q.at)))

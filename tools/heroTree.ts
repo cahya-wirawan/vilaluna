@@ -1,6 +1,6 @@
 // The great fan tree: how it grows, and the branch that carries the way up into its crown (src/world/crownPlan.ts).
 import { CONFIG } from '../src/config.ts';
-import { crownFree, crownRests, crownRoost, crownWay } from '../src/world/crownPlan.ts';
+import { crownBraid, crownFree, crownRests, crownRoost, crownWay } from '../src/world/crownPlan.ts';
 import { add, growTree, len, norm, sub, type Pad, type Rnd, type Spray, type Strand, type TreeSpec, type V3 } from './plants.ts';
 
 export const pad = (x: number, y: number, z: number, r: number, h = r * 0.27): Pad => ({ c: [x, y, z], r, h });
@@ -19,27 +19,21 @@ const SPEC: TreeSpec = {
 /** Thick wood of the tree as it grows by itself, as points with a radius. */
 const limbsOf = (strands: Strand[], least: number): { p: V3; r: number; flow: number }[] => strands.flatMap((s) => s.points.flatMap((p, i) => (s.radii[i] > least && i % 2 === 0 ? [{ p, r: s.radii[i], flow: s.flow[i] }] : [])));
 
-/** Two shoots that wind around each other and carry the leaves of the way, and arms that hold them to the trunk. */
+/** The braid of branches that carries the way, and arms that hold it to the trunk. */
 const shoots = (limbs: { p: V3; r: number; flow: number }[], ground: (x: number, z: number) => number): Strand[] => {
-  const W = crownWay, T = CONFIG.crown.top, all: Strand[] = [], every = 2, turn = 2.1;
-  /** The middle of the pair: on the side of the trunk, a little below the leaves. */
-  const middle = (i: number): V3 => { const p = W[i]; return [p.x - p.sx * 0.86, p.y - 0.36, p.z - p.sz * 0.86]; };
-  for (const half of [0, 1]) {
-    const points: V3[] = [], radii: number[] = [], [x0, y0, z0] = middle(0), { sx, sz } = W[0];
-    // They come out of the ground beside the first leaf, like the roots of the tree.
-    for (const [back, down] of [[2.6, 0.35], [1.7, 0.12], [0.8, -0.02]]) { const x = x0 + sz * -back - sx * (0.25 + half * 0.3), z = z0 + sx * back - sz * (0.25 + half * 0.3); points.push([x, ground(x, z) - down, z]); radii.push(0.05 + 0.03 * (2.6 - back)); }
-    for (let i = every * 2; i < W.length; i += every) {
-      const m = middle(i), t = i / (W.length - 1), r = mix(0.115, 0.07, t), a = i * 0.2 * turn + half * Math.PI, { sx: ax, sz: az } = W[i];
-      points.push([m[0] + ax * Math.cos(a) * r * 1.05, Math.max(m[1] + Math.sin(a) * r * 1.05, y0 - 0.1), m[2] + az * Math.cos(a) * r * 1.05]);
-      radii.push(r);
-    }
-    // Below the landing they part and curl up under its leaves.
-    const end = points.at(-1)!;
-    for (let k = 1; k <= 6; k++) { const a = half * Math.PI + k * 0.75, R = 0.5 + 0.12 * k; points.push([mix(end[0], T.x + Math.sin(a) * R, Math.min(1, k / 2)), T.y - 0.34 + 0.02 * k, mix(end[2], T.z + Math.cos(a) * R, Math.min(1, k / 2))]); radii.push(0.066 - 0.007 * k); }
+  const W = crownWay, all: Strand[] = [];
+  /** Where an arm meets the braid: on the side of the trunk, a little below the leaves. */
+  const middle = (i: number): V3 => { const p = W[i]; return [p.x - p.sx * 0.6, p.y - 0.3, p.z - p.sz * 0.6]; };
+  crownBraid().forEach((b, j) => {
+    const { x, z, sx, sz } = W[0], points: V3[] = [], radii: number[] = [], spread = ((j * 0.618) % 1) * 2 - 1, long = 1.5 + ((j * 0.382) % 1) * 1.7;
+    // They come out of the ground before the first leaf, like the roots of the tree, each from its own side.
+    for (const [back, down] of [[1, 0.42], [0.62, 0.1], [0.28, -0.03]]) { const px = x - sz * long * back + sx * spread * (0.6 + 1.1 * back), pz = z + sx * long * back + sz * spread * (0.6 + 1.1 * back); points.push([px, ground(px, pz) - down, pz]); radii.push(b.radii[0] * (0.55 + 0.45 * (1 - back))); }
+    points.push(...b.points.map((p): V3 => [...p]));
+    radii.push(...b.radii);
     let flow = 0;
     const flows = points.map((p, i) => (flow += i ? len(sub(p, points[i - 1])) : 0));
-    all.push({ points, radii, flow: flows, flex: points.map(() => 0), ao: points.map(() => 0.85), phase: 0.3 + half * 0.4 });
-  }
+    all.push({ points, radii, flow: flows, flex: points.map(() => 0), ao: points.map(() => 0.7), phase: 0.3 + ((j * 0.29) % 0.6), fine: true });
+  });
   // Arms: from the nearest limb below or beside, wherever one is close and the way is free.
   let last = -99;
   for (let i = 12; i < W.length - 8; i++) {
@@ -52,7 +46,7 @@ const shoots = (limbs: { p: V3; r: number; flow: number }[], ground: (x: number,
     for (let k = 0; k <= M; k++) { const t = k / M, p = add(from, sub(to, from), t); points.push(add([p[0], p[1] - Math.sin(t * Math.PI) * d * 0.16, p[2]], out, Math.sin(t * Math.PI) * d * 0.05)); }
     if (points.slice(2, -2).some((p) => crownFree(p[0], p[1] + 0.1, p[2]))) continue;
     last = W[i].far;
-    all.push({ points, radii: points.map((_, k) => mix(Math.min(0.12, best.r * 0.8), 0.06, k / M)), flow: points.map((_, k) => best.flow + (d * k) / M), flex: points.map(() => 0), ao: points.map(() => 0.8), phase: (i * 0.137) % 1 });
+    all.push({ points, radii: points.map((_, k) => mix(Math.min(0.14, best.r * 0.8), 0.075, k / M)), flow: points.map((_, k) => best.flow + (d * k) / M), flex: points.map(() => 0), ao: points.map(() => 0.8), phase: (i * 0.137) % 1 });
   }
   // The bough of the noddlings leaves the shoots below the place to rest, runs along it, and ends in a curl.
   {
@@ -67,17 +61,27 @@ const shoots = (limbs: { p: V3; r: number; flow: number }[], ground: (x: number,
   return all;
 };
 
-/** Twigs on those shoots, on the side of the trunk and below the leaves, so that the way is a part of the crown and no stair beside it. */
+/** Twigs on the braid, on both sides of it and below the leaves, so that the way is a part of the crown and no stair beside it. */
 const twigs = (): Spray[] => {
   const all: Spray[] = [], T = CONFIG.crown.top, wild = (i: number, k: number) => ((i * k) % 1) - 0.5;
   let last = -9;
   for (let i = 30, n = 0; i < crownWay.length - 4; i++) {
     const p = crownWay[i], high = Math.min(1, Math.max(0, (p.y - 3) / 9));
     // Down at the trunk there are few of them. In the crown they are as dense as everywhere.
-    if (p.far - last < mix(2.6, 0.5, high)) continue;
+    if (p.far - last < mix(1.3, 0.45, high)) continue;
     last = p.far;
-    const out = n % 3 === 2, turn = wild(n, 0.618) * 1.5, side = out ? 0.8 : -1, dx = p.sx * side + p.sz * turn, dz = p.sz * side - p.sx * turn, back = out ? 0.5 : 0.92;
+    const out = n % 2 === 1, turn = wild(n, 0.618) * 1.5, side = out ? 0.8 : -1, dx = p.sx * side + p.sz * turn, dz = p.sz * side - p.sx * turn, back = out ? -0.6 : 0.78;
     all.push({ from: [p.x - p.sx * back, p.y - 0.42, p.z - p.sz * back], towards: [dx, out ? -0.62 : -0.1 + 0.5 * wild(n, 0.381), dz], long: mix(0.5, 1.15, high) * (1 + 0.6 * wild(n, 0.275)), leaves: Math.round(mix(6, 13, high)), flow: 14 + p.far, phase: (n * 0.29) % 1, hangs: high > 0.6 && n % 3 === 0 ? 0.9 + 1.1 * (wild(n, 0.755) + 0.5) : 0 });
+    n++;
+  }
+  // Small ones grow out of the braid's underside, close together, so that from below one sees leaves and not only bark.
+  last = -9;
+  for (let i = 12, n = 0; i < crownWay.length - 6; i++) {
+    const p = crownWay[i], every = 0.42 + 0.25 * wild(n, 0.618);
+    if (p.y < 1.2 || p.far - last < every) continue;
+    last = p.far;
+    const aside = [-0.55, 0.62, 0.1, -0.2, 0.45][n % 5] + 0.2 * wild(n, 0.381), along = wild(n, 0.755) * 1.6;
+    all.push({ from: [p.x + p.sx * aside, p.y - 0.54, p.z + p.sz * aside], towards: [p.sx * aside * 1.4 + p.sz * along, -0.55 - 0.3 * wild(n, 0.275), p.sz * aside * 1.4 - p.sx * along], long: 0.42 + 0.3 * wild(n, 0.445), leaves: 7, flow: 14 + p.far, phase: (n * 0.37) % 1, hangs: p.y > 4 && n % 5 === 2 ? 0.7 + 0.8 * (wild(n, 0.531) + 0.5) : 0 });
     n++;
   }
   // Leaves at the end of the bough where the noddlings sit.

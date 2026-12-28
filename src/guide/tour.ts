@@ -453,11 +453,11 @@ function* intoCrown(g: Guide): Act {
   crown.onStep = (...step) => { rung++; onStep(...step); };
   try {
     yield* g.scene({ x: way.start.x, z: way.start.z, yaw: 150, pitch: 6, hour: 9.1 });
-    yield* g.say('Broad leaves wind up around the great fan tree, one a little higher than the other. They are strong enough for you.');
+    yield* g.say('Young branches of the great fan tree wind around each other, all the way up into its crown. They are strong enough for you.');
     yield* g.wait(1);
     yield* g.walk(way.low, onto(rests[0].y));
     if (!g.plain) g.check(`leaves ring below the feet (${rung})`, rung > 12);
-    yield* g.say('Each rings when you step on it, and their notes go up with you.');
+    yield* g.say('Their leaves ring when you step on them, and the notes go up with you.');
     yield* g.wait(1.6);
     // The rest of the way looks much the same.
     const [a, b] = way.middle;

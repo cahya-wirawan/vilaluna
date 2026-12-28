@@ -2,6 +2,7 @@
 //
 // Unlike the trees of the terraces, each of these is a single mesh per level of detail. Every vertex
 // carries its colour, its place on the veins and how the wind moves it (see createSkinMaterial).
+import { STEP_SLOPE, STEP_TURN } from '../src/world/crownPlan.ts';
 import { add, cross, len, norm, sub, type Rnd, type V3 } from './plants.ts';
 
 const TAU = Math.PI * 2;
@@ -305,25 +306,41 @@ export const growCushion = (seed: () => Rnd): SkinPlant => ({
 
 // ---------------------------------------------------------------- the crown of the great fan tree
 
-const CROWN = { deep: hex('#14502f'), leaf: hex('#2c7a38'), rim: hex('#a5cf6c'), stalk: hex('#6b8a52'), young: hex('#4f9a3c'), pale: hex('#d8e79a'), heart: hex('#ffdf9a') };
+const CROWN = { deep: hex('#14502f'), leaf: hex('#2c7a38'), fresh: hex('#6fae45'), stalk: hex('#6b8a52'), young: hex('#4f9a3c'), pale: hex('#d8e79a'), heart: hex('#ffdf9a') };
 
 /**
- * A leaf that carries people. It grows out along +z and stands with its middle on the way, which climbs along +x. `leans`: it is
- * nearly as steep as the way, so that each leaf lies on the next like a scale. Otherwise it is level.
+ * A leaf of the way: a fan like all leaves of this tree, only much larger. It lies on the braid and points along +z, away from its stalk,
+ * with the middle of the way below its own. `side`: 1 the way climbs along +x, -1 along -x, 0 it is level there.
  */
-export const growStep = (seed: () => Rnd, leans: boolean): SkinPlant => ({
+export const growStep = (seed: () => Rnd, side: number): SkinPlant => ({
+  height: 0.6, radius: 1.05, trunk: 0,
+  levels: levels(seed, (b, level, rnd) => {
+    const turn = rnd() * 6, cleft = (rnd() - 0.5) * 0.5, open = 1.22, long = 1.02, ribs = 13, still: Move = { phase: 0.3, dip: 0.55 }, slope: [number, number] = side ? [side * STEP_SLOPE * Math.cos(STEP_TURN), STEP_SLOPE * Math.sin(STEP_TURN)] : [0, 0];
+    const at = (u: number, v: number): V3 => {
+      // Two lobes with a cleft between them, not quite in the middle, and a rim that is nowhere straight.
+      const k = u * 2 - 1, a = k * open, lobes = 1 - 0.2 * Math.exp(-(((k - cleft) / 0.1) ** 2)) - 0.17 * k ** 6 + 0.045 * Math.sin(a * 4.3 + turn) + 0.02 * Math.sin(a * 11 + turn * 2), r = v * long * lobes, x = Math.sin(a) * r * 0.94, z = -0.5 + Math.cos(a) * r;
+      // It hangs over the branches a little, and its rim curls.
+      const curl = 0.075 * smooth(0.66, 1, v) * Math.sin(a * 3.1 + turn * 1.7) - 0.05 * Math.abs(k) ** 2.4 * v;
+      return [x, x * slope[0] + z * slope[1] + curl + 0.045 * (1 - v) + 0.009 * Math.cos(a * ribs * 2.4) * v * (1 - v) * 2, z];
+    };
+    b.sheet([22, 10, 5][level], [7, 3, 2][level], at, (u, v) => ({ tint: blend(blend(CROWN.deep, CROWN.leaf, smooth(0, 0.7, v + 0.12 * Math.sin(u * 17 + turn))), CROWN.fresh, smooth(0.7, 1, v) * 0.55), glow: 0.08 + 0.3 * smooth(0.86, 1, v), thin: 1.6, rib: (u - 0.5) * ribs, edge: v ** 1.4, ao: 0.66 + 0.34 * v }), () => still);
+    // Its stalk comes up between the branches.
+    const foot = -0.5 * slope[1], stalk = curve([5, 2, 1][level], (t) => [0.05 * Math.sin(t * 3) * (1 - t), foot - 0.3 + 0.33 * Math.sin(t * 1.57), -0.72 + 0.26 * t * t]);
+    b.tube(stalk, stalk.map((_, i) => mix(0.034, 0.016, i / (stalk.length - 1))), [6, 4, 3][level], (t) => ({ tint: blend(CROWN.stalk, CROWN.leaf, t), glow: 0.1, ao: 0.6 + 0.3 * t }), () => still);
+  }),
+});
+
+/** A leaf of the landing above the crown. It grows out along +z and is level. */
+export const growLandingLeaf = (seed: () => Rnd): SkinPlant => ({
   height: 0.6, radius: 1.25, trunk: 0,
   levels: levels(seed, (b, level, rnd) => {
-    const turn = rnd() * 6, open = leans ? 1.02 : 1.12, long = 1.82, ribs = 11, tilt = leans ? 0.34 : 0, still: Move = { phase: 0.3, dip: 0.55 };
+    const turn = rnd() * 6, open = 1.12, long = 1.82, ribs = 11, still: Move = { phase: 0.3, dip: 0.55 };
     const at = (u: number, v: number): V3 => {
-      const k = u * 2 - 1, a = k * open, rim = 1 - 0.1 * k ** 4 + 0.022 * Math.cos(a * ribs * 2.8) * v + 0.02 * Math.sin(a * 5 + turn), r = v * long * rim, x = Math.sin(a) * r * 0.74, z = -0.86 + Math.cos(a) * r;
+      const k = u * 2 - 1, a = k * open, rim = 1 - 0.1 * k ** 4 + 0.022 * Math.cos(a * ribs * 2.8) * v + 0.045 * Math.sin(a * 5 + turn) - 0.12 * Math.exp(-(((k - 0.12) / 0.09) ** 2)), r = v * long * rim, x = Math.sin(a) * r * 0.74, z = -0.86 + Math.cos(a) * r;
       // A shallow bowl: its edge turns up, and the ribs stand out a little.
-      return [x, x * tilt + 0.1 * smooth(0.8, 1, v) * (0.7 + 0.3 * Math.sin(a * 6 + turn)) + 0.035 * (1 - v) + 0.011 * Math.cos(a * ribs * 2.8) * v * (1 - v) * 2 - 0.02, z];
+      return [x, 0.1 * smooth(0.8, 1, v) * (0.6 + 0.4 * Math.sin(a * 6 + turn)) + 0.035 * (1 - v) + 0.011 * Math.cos(a * ribs * 2.8) * v * (1 - v) * 2 - 0.02, z];
     };
-    b.sheet([24, 10, 5][level], [8, 4, 2][level], at, (u, v) => ({ tint: blend(blend(CROWN.deep, CROWN.leaf, smooth(0.05, 0.65, v)), CROWN.rim, smooth(0.86, 1, v) * 0.8), glow: 0.1 + 0.45 * smooth(0.86, 1, v), thin: 1.8, rib: (u - 0.5) * ribs, edge: v ** 1.4, ao: 0.7 + 0.3 * v }), () => still);
-    // A strong stalk that comes up from the shoot below.
-    const stalk = curve([5, 2, 1][level], (t) => [0, -0.36 + 0.38 * Math.sin(t * 1.57), -0.9 + 0.62 * t * t + 0.04 * t]);
-    b.tube(stalk, stalk.map((_, i) => mix(0.055, 0.02, i / (stalk.length - 1))), [7, 4, 3][level], (t) => ({ tint: blend(CROWN.stalk, CROWN.leaf, t), glow: 0.1, ao: 0.6 + 0.3 * t }), () => still);
+    b.sheet([24, 10, 5][level], [8, 4, 2][level], at, (u, v) => ({ tint: blend(blend(CROWN.deep, CROWN.leaf, smooth(0.05, 0.65, v)), CROWN.fresh, smooth(0.8, 1, v) * 0.6), glow: 0.1 + 0.4 * smooth(0.86, 1, v), thin: 1.8, rib: (u - 0.5) * ribs, edge: v ** 1.4, ao: 0.7 + 0.3 * v }), () => still);
     // Ribs below the leaf. One sees them from the way underneath.
     if (level < 2) for (const u of level ? [0.5] : [0.14, 0.32, 0.5, 0.68, 0.86]) {
       const line = curve(level ? 2 : 4, (t) => { const p = at(u, 0.08 + 0.84 * t); return [p[0], p[1] - 0.018, p[2]]; });

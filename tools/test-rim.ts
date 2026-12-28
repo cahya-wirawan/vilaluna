@@ -3,6 +3,10 @@ import { CONFIG } from '../src/config.ts';
 import { carvedSpots } from '../src/world/carvedStones.ts';
 import { obstaclesOf } from '../src/world/colliders.ts';
 import { CharacterBody } from '../src/world/physics.ts';
+import { Rim } from '../src/world/rim.ts';
+import { addRimStone } from '../src/world/rimStone.ts';
+import { Skin } from '../src/world/lampShape.ts';
+import type { Visitor } from '../src/wildlife/calm.ts';
 import { addRimWay, onRim, onRimWay, RIM_AROUND, RIM_TOP, rimAt, rimHeight, rimLamps, rimPlants, rimShape, rimShare, rimSteps, rimWay, stepUnder } from '../src/world/rimPlan.ts';
 import { waysOfTheGreatRay } from '../src/wildlife/greatRay.ts';
 import type { Bearing } from '../src/wildlife/skyway.ts';
@@ -130,9 +134,50 @@ check((physics.groundHeight(way[80][0], way[80][2], 80, true) ?? 99) < ground(wa
 // ---------------------------------------------------------------- before that, and what is up there
 
 {
-  const low = Math.min(...steps.map((s) => s.y + s.up - ground(s.x, s.z)));
-  check(low > 14, `until then the stones hover high above everybody (${low.toFixed(0)} m at least)`);
+  const air = steps.map((s) => ({ x: s.x + s.aside, y: s.y + s.up, z: s.z + s.out })), low = Math.min(...air.filter((p) => rimShare(p.x, p.z) > 1.05).map((p) => p.y - 1 - (physics.groundHeight(p.x, p.z, p.y - 1) ?? -99)));
+  check(low > 7, `until then the stones hover above everybody (${low.toFixed(0)} m at least)`);
+  const crowns = plan.plants.filter((p) => plan.kinds[p[9]].trunk > 0).map((p) => ({ x: p[0], z: p[2], top: p[1] + plan.kinds[p[9]].height * p[4], r: 3 * p[4] })), branches = Math.min(...air.map((p) => Math.min(...crowns.filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r + 1).map((c) => p.y - 1.9 - c.top))));
+  check(branches > 0.3, `and above the trees (${branches === Infinity ? 'none stands below' : `${branches.toFixed(1)} m`})`);
+  const apart = Math.min(...air.flatMap((p, i) => air.slice(i + 1).map((q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z))));
+  check(apart > 1.5, `none sticks in another (${apart.toFixed(1)} m from middle to middle at least)`);
+  const inRock = air.filter((p) => [[0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, -1, 0]].some(([dx, dy, dz]) => (physics.distance(p, { x: dx, y: dy, z: dz }, 1.3) ?? 9) < 1.3)).length;
+  check(inRock === 0, `and none in the canyon wall (${inRock})`);
+  const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length, climbs = mean(air.slice(-8).map((p) => p.y)) - mean(air.slice(0, 8).map((p) => p.y)), strays = Math.max(...steps.map((s) => Math.hypot(s.aside, s.out)));
+  check(climbs > 9 && strays < 3.5, `one can guess where they lead: they climb ${climbs.toFixed(0)} m, and none is more than ${strays.toFixed(1)} m beside its place`);
   check(steps.every((s) => Math.hypot(s.x - garden.x, s.z - garden.z) > garden.radius + 8), 'and far from the garden in the sky');
+}
+{
+  const skin = new Skin(), from: number[] = [];
+  steps.forEach((s, i) => { from.push(skin.position.length / 3); addRimStone(skin, s, i, i > 4); });
+  const { position, normal, sign, index } = skin;
+  let inward = 0, moss = 0, buried = 0;
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => position.slice(index[t + k] * 3, index[t + k] * 3 + 3)), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], o = index[t] * 3;
+    if (n[0] * normal[o] + n[1] * normal[o + 1] + n[2] * normal[o + 2] < -1e-6) inward++;
+  }
+  for (let v = 0; v < sign.length / 4; v++) if (sign[v * 4 + 3] === -1) {
+    moss++;
+    const i = sign[v * 4 + 2], [x, y, z] = position.slice(v * 3, v * 3 + 3);
+    for (const s of steps.slice(Math.max(0, i - 3), i)) { const dx = x - s.x, dz = z - s.z, c = Math.cos(s.yaw), n = Math.sin(s.yaw); if (y < s.y && y > s.y - s.thick && Math.abs(dx * c - dz * n) < s.wide * 0.8 && Math.abs(dx * n + dz * c) < s.long * 0.6) buried++; }
+  }
+  check(position.every(Number.isFinite) && normal.every(Number.isFinite) && inward === 0 && index.length / 3 < 16000, `the stones are whole: ${index.length / 3} triangles and ${position.length / 3} corners`);
+  check(moss > 1000 && buried < moss * 0.02, `moss hangs beside the stones, not in the next one (${buried} of ${moss} points)`);
+}
+{
+  // Somebody sails through the middle of them, along the way and across it.
+  let least = Infinity, jump = 0;
+  for (const speed of [CONFIG.glide.speed, CONFIG.glide.quick]) for (const s of [6, 15, 24, 33, 42].map((i) => steps[i])) for (const [vx, vz] of [[1, 0], [-1, 0], [0, 1], [0.7, -0.7]]) {
+    const rim = new Rim(physics, ground), seen = { x: s.x + s.aside - vx * 14, y: s.y + s.up - 1, z: s.z + s.out - vz * 14, eye: 0, yaw: 0, speed, calm: 0, alarm: 0, sitting: false, level: 'aloft', flies: true } as Visitor;
+    let last = rim.steps.map((_, i) => rim.off(i));
+    for (let t = 0; t < 28 / speed; t += DT) {
+      seen.x += vx * speed * DT; seen.z += vz * speed * DT;
+      rim.update(DT, seen, { left: 6, night: 0, known: new Set() });
+      const now = rim.steps.map((_, i) => rim.off(i));
+      now.forEach((o, i) => { const q = rim.steps[i]; least = Math.min(least, Math.hypot(q.x + o[0] - seen.x, q.y + o[1] - seen.y - 1, q.z + o[2] - seen.z)); jump = Math.max(jump, Math.hypot(o[0] - last[i][0], o[1] - last[i][1], o[2] - last[i][2]) / DT); });
+      last = now;
+    }
+  }
+  check(least > 1.7 && jump < 9, `nobody who flies runs into one: they drift aside (${least.toFixed(1)} m at least, at ${jump.toFixed(1)} m/s at most)`);
 }
 {
   const spots = [...rimPlants().map((p) => ({ x: p[0] as number, y: p[1] as number, z: p[2] as number })), ...rimLamps()], near = (p: { x: number; z: number }) => Math.min(...way.filter((w) => rimShare(w[0], w[2]) < 1.1).map((w) => Math.hypot(w[0] - p.x, w[2] - p.z)));

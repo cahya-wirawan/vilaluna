@@ -8,9 +8,9 @@ import { carve } from './carvingMap.ts';
 import { signs } from './carvings.ts';
 import { staticGeometry } from './geometry.ts';
 import { addLamp, Skin } from './lampShape.ts';
-import { noise3 } from './noise.ts';
 import type { Rim } from './rim.ts';
-import { rimShape, type RimStep } from './rimPlan.ts';
+import { rimShape } from './rimPlan.ts';
+import { addRimStone } from './rimStone.ts';
 
 export class RimMesh {
   readonly group = new Group();
@@ -75,19 +75,8 @@ const signMap = (): DataTexture => {
 
 const shapes = (rim: Rim): BufferGeometry => {
   const skin = new Skin();
-  // The stones: flat above, broken and thinner below.
-  const SIDES = 14, OUT = [0, 0.5, 0.86, 1, 1.03, 0.82, 0.42, 0], DOWN = [0, 0, 0.02, 0.16, 0.5, 0.92, 1.4, 1.62];
-  rim.steps.forEach((s: RimStep, i) => {
-    const c = Math.cos(s.yaw), n = Math.sin(s.yaw), q = i * 3.7;
-    skin.grid(OUT.length - 1, SIDES, (r, k) => {
-      const a = -(k / SIDES) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), p = 3.2, edge = (1 / (Math.abs(ca) ** p + Math.abs(sa) ** p) ** (1 / p)) * (1 + 0.1 * noise3(ca * 1.4 + q, sa * 1.4, 2.2) + 0.05 * noise3(ca * 4 + q, sa * 4, 6.1)), top = r < 3;
-      const x = ca * edge * OUT[r] * s.wide, z = sa * edge * OUT[r] * s.long, rough = top ? 0.012 : 0.09, down = DOWN[r] * s.thick * (r > 4 ? 1 + 0.5 * noise3(ca + q, sa, 9) : 1), bump = rough * noise3(x * 3 + q, down * 5, z * 3);
-      // The sign lies in the middle of the stone, as somebody sees it who comes up.
-      const u = Math.min(0.98, Math.max(0.02, 0.5 + (x / s.long) * 0.55)), v = Math.min(0.98, Math.max(0.02, 0.5 - (z / s.long) * 0.55));
-      return { at: [s.x + x * c + z * n + (top ? 0 : ca * bump), s.y - down + (top ? bump : 0), s.z - x * n + z * c + (top ? 0 : sa * bump)], sign: [(s.sign % 2) * 0.5 + u * 0.5, Math.floor(s.sign / 2) * 0.5 + v * 0.5, i, r < 2 ? 1 : 0], sky: top ? 1 : 0.8 - r * 0.05 };
-    });
-  });
-
+  // The first few lie close to the ground, where moss has no room to hang.
+  rim.steps.forEach((s, i) => addRimStone(skin, s, i, i > 4));
   rim.lamps.forEach((l, j) => addLamp(skin, l, rim.steps.length + j, { rows: 24, around: 6, leaves: 'ledge' }));
   const { position, normal, sign, sky, index } = skin;
   return staticGeometry({ position: [position, 3], normal: [normal, 3], aSign: [sign, 4], aSky: [sky, 1], color: [sky.flatMap(() => [1, 0, 0, 0]), 4] }, index);

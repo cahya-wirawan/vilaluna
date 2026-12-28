@@ -113,13 +113,32 @@ export const rimWay = (ground: Ground): number[][] => {
 export interface RimStep extends Place { yaw: number; wide: number; long: number; thick: number; /** Which of the four signs is cut into it. */ sign: number; up: number; aside: number; out: number }
 
 export const rimSteps = (ground: Ground): RimStep[] => {
-  const way = rimWay(ground), rnd = random(SEED + 7), rise = way[flatFrom][1] - way[0][1], n = Math.round(rise / R.rise), A = R.asleep;
-  return Array.from({ length: n }, (_, i) => {
-    const [x, , z, sx, sz] = way[Math.round(((i + 0.5) / n) * flatFrom)], off = (rnd() - 0.5) * 0.16, asleep = A.up + (rnd() - 0.5) * 2 * A.spread;
+  const way = rimWay(ground), rnd = random(SEED + 7), rise = way[flatFrom][1] - way[0][1], n = Math.round(rise / R.rise);
+  const steps = Array.from({ length: n }, (_, i): RimStep => {
+    const [x, , z, sx, sz] = way[Math.round(((i + 0.5) / n) * flatFrom)], off = (rnd() - 0.5) * 0.16;
     return {
       x: x + sx * off, y: way[0][1] + (rise * (i + 0.62)) / n, z: z + sz * off, yaw: Math.atan2(-sz, sx) + (rnd() - 0.5) * 0.16, wide: (R.width / 2) * (0.98 + 0.16 * rnd()), long: ((flatFrom * LENGTH) / n / 2) * (0.96 + 0.12 * rnd()), thick: 0.2 + 0.12 * rnd(), sign: Math.floor(rnd() * 4),
-      up: asleep * (A.low + (0.65 - A.low) * (i / n)), aside: (rnd() - 0.5) * 9, out: (rnd() - 0.7) * 8,
+      up: 0, aside: 0, out: 0,
     };
+  });
+  scatter(steps);
+  return steps;
+};
+
+/** Finds a place in the air for each stone: near its own, and as far from the others as it can be, so that none sticks in another. */
+const scatter = (steps: RimStep[]): void => {
+  const A = R.asleep, rnd = random(SEED + 17), either = () => (rnd() - 0.5) * 2, taken: Place[] = [];
+  steps.forEach((s, i) => {
+    const up = A.up[0] + (A.up[1] - A.up[0]) * (i / (steps.length - 1));
+    let most = -1, at = { x: 0, y: 0, z: 0 };
+    for (let tries = 0; tries < 24; tries++) {
+      const t = { x: s.x + either() * A.aside, y: s.y + up + either() * A.spread, z: s.z + either() * A.out - A.away }, room = Math.min(9, ...taken.map((q) => Math.hypot(q.x - t.x, (q.y - t.y) * 1.5, q.z - t.z)));
+      if (room > most) { most = room; at = t; }
+    }
+    taken.push(at);
+    s.up = at.y - s.y;
+    s.aside = at.x - s.x;
+    s.out = at.z - s.z;
   });
 };
 

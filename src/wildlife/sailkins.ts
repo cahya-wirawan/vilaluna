@@ -2,7 +2,7 @@
 // people who fly by. No browser code, so tools/test-treetop.ts can run them.
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
-import { crownAt } from '../world/crownPlan.ts';
+import { crownRim } from '../world/crownPlan.ts';
 import { random } from '../world/noise.ts';
 import type { Visitor } from './calm.ts';
 import { soon, wrapAngle } from './easing.ts';
@@ -22,7 +22,7 @@ export type SailkinSound = 'trill' | 'chirp' | 'purr' | 'wings';
 interface Curve { a: Place; b: Place; c: Place; d: Place; t: number; seconds: number }
 
 export const sailkinPerches = (foot: Place): Perch[] => [
-  ...K.perches.map((height) => { const p = crownAt(height), out = p.out - 0.02; return { x: foot.x + p.x + p.sx * out, y: foot.y + p.y + 0.035, z: foot.z + p.z + p.sz * out, ox: p.sx, oz: p.sz, yaw: Math.atan2(p.sx, p.sz), who: null }; }),
+  ...K.perches.map((height) => { const { x, y, z, ox, oz } = crownRim(height); return { x: foot.x + x, y: foot.y + y + 0.035, z: foot.z + z, ox, oz, yaw: Math.atan2(ox, oz), who: null }; }),
   ...K.ledge.map((deg) => { const a = (deg * Math.PI) / 180, ox = Math.cos(a), oz = Math.sin(a), out = T.radius - 0.04; return { x: foot.x + T.x + ox * out, y: foot.y + T.y + 0.035, z: foot.z + T.z + oz * out, ox, oz, yaw: Math.atan2(ox, oz), who: null }; }),
 ];
 

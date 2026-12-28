@@ -8,6 +8,13 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.9.4 (2026-12-28)
+
+### Better
+
+- The way up the great fan tree looks grown. Young branches come out of the ground beside its roots, wind around each other up into the crown, and carry single leaves to step on
+- The small stones that hover over the canyon have broken edges, a lighter underside and a little hanging moss. They keep closer together, and drift aside for anyone who flies through them
+
 ## 1.9.3 (2026-12-28)
 
 More to see when you come close. From further away, the forest looks as it did.

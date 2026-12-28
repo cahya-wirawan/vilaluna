@@ -20,8 +20,9 @@ const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / 
 const bezier = (a: V3, b: V3, c: V3, d: V3, t: number): V3 => mix3(mix3(mix3(a, b, t), mix3(b, c, t), t), mix3(mix3(b, c, t), mix3(c, d, t), t), t);
 
 /** One tube. `flow` is the distance from the root tip, `flex` how freely a point moves in the wind. */
-export interface Strand { points: V3[]; radii: number[]; flow: number[]; flex: number[]; ao: number[]; phase: number }
-export interface Leaf { at: V3; facing: V3; stem: V3; size: number; random: number; flex: number; phase: number; ao: number }
+export interface Strand { points: V3[]; radii: number[]; flow: number[]; flex: number[]; ao: number[]; phase: number; /** Its points lie close together already, see `fine` in WoodDetail. */ fine?: boolean }
+/** `keep`: a leaf on thin wood that would look bare without it. Such leaves are the last to go where the game draws only a share of them. */
+export interface Leaf { at: V3; facing: V3; stem: V3; size: number; random: number; flex: number; phase: number; ao: number; keep?: boolean }
 export interface Plant { strands: Strand[]; leaves: Leaf[]; height: number; radius: number; trunk: number }
 export interface Pad { c: V3; r: number; h: number }
 
@@ -270,7 +271,7 @@ export const growTree = (s: TreeSpec, rnd: Rnd, ground: (x: number, z: number) =
       const t = 1 - 0.75 * ((n + 0.5) / q.leaves) ** 1.3, k = Math.min(M - 1, Math.floor(t * M)), at = mix3(points[k], points[k + 1], t * M - k), a = n * 2.39996 + range(-0.4, 0.4), open = range(0.7, 1.35), [u, v] = basis(dir);
       const stem = norm(add(add(add([0, 0.1, 0], dir, Math.cos(open)), u, Math.sin(open) * Math.cos(a)), v, Math.sin(open) * Math.sin(a) * 0.7)), size = mix(s.leafSize[0], s.leafSize[1], rnd() ** 1.2);
       if (clear(add(at, stem, size * 1.4)) || clear(add(at, stem, size * 0.7))) continue;
-      leaves.push({ at, facing: norm(add([range(-0.35, 0.35), 0.95, range(-0.35, 0.35)], dir, 0.45)), stem, size, random: rnd(), flex: mix(0.12, 0.6, t), phase: q.phase, ao: mix(0.6, 1, t) });
+      leaves.push({ at, facing: norm(add([range(-0.35, 0.35), 0.95, range(-0.35, 0.35)], dir, 0.45)), stem, size, random: rnd(), flex: mix(0.12, 0.6, t), phase: q.phase, ao: mix(0.6, 1, t), keep: true });
     }
     if (!q.hangs || clear(add(end, [0, -q.hangs, 0])) || clear(add(end, [0, -q.hangs / 2, 0]))) continue;
     const t = thread(end, q.hangs, s.tipRadius * 0.8, s.leafSize[0] * 0.75, flex[M], q.phase, q.flow + q.long, rnd);
@@ -381,9 +382,18 @@ export const growVine = (rnd: Rnd): Plant => {
 export interface WoodMesh { position: number[]; normal: number[]; along: number[]; uv: number[]; wood: number[]; sway: number[]; index: number[] }
 
 /** Tubes around the strands. Coarser levels use fewer sides, longer steps and leave out thin twigs. */
-export const meshWood = (strands: Strand[], o: { minRadius: number; sides: number; step: number }): WoodMesh => {
+/** The same strand with every so many of its points, and with its end. */
+const sparse = (s: Strand, every: number): Strand => {
+  const some = <T>(list: T[]): T[] => list.filter((_, i) => i % every === 0 || i === list.length - 1);
+  return { ...s, points: some(s.points), radii: some(s.radii), flow: some(s.flow), flex: some(s.flex), ao: some(s.ao) };
+};
+
+/** How finely wood is drawn. `sides` of a tube 30 cm in radius, and metres from ring to ring. `fine`: for strands whose points lie close together, with only every `skip`-th of them. */
+export interface WoodDetail { minRadius: number; sides: number; step: number; fine?: { sides: number; step: number; skip?: number } }
+export const meshWood = (strands: Strand[], detail: WoodDetail): WoodMesh => {
   const m: WoodMesh = { position: [], normal: [], along: [], uv: [], wood: [], sway: [], index: [] };
-  for (const s of strands) {
+  for (const whole of strands) {
+    const o = whole.fine ? { ...detail, ...detail.fine } : detail, s = whole.fine && detail.fine?.skip ? sparse(whole, detail.fine.skip) : whole;
     const biggest = Math.max(...s.radii), thickest = s.radii.indexOf(biggest);
     if (biggest < o.minRadius) continue;
     // Resample along the curve: short steps on thick or curved parts.
@@ -400,8 +410,7 @@ export const meshWood = (strands: Strand[], o: { minRadius: number; sides: numbe
         R.push(mix(s.radii[i], s.radii[i + 1], t)); F.push(mix(s.flow[i], s.flow[i + 1], t)); X.push(mix(s.flex[i], s.flex[i + 1], t)); A.push(mix(s.ao[i], s.ao[i + 1], t));
       }
     }
-    const whole = s.radii[n - 1] >= o.minRadius || P.length < 2;
-    if (whole) { P.push(pt(n - 1)); R.push(s.radii[n - 1] * 0.5); F.push(s.flow[n - 1]); X.push(s.flex[n - 1]); A.push(s.ao[n - 1]); }
+    if (s.radii[n - 1] >= o.minRadius || P.length < 2) { P.push(pt(n - 1)); R.push(s.radii[n - 1] * 0.5); F.push(s.flow[n - 1]); X.push(s.flex[n - 1]); A.push(s.ao[n - 1]); }
     if (P.length < 2) continue;
     const sides = Math.round(clamp(o.sides * Math.sqrt(biggest / 0.3), 3, 18));
     const around = Math.max(1, Math.round((2 * Math.PI * biggest) / 1.15)); // bark repeats around the tube

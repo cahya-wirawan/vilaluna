@@ -43,6 +43,9 @@ export class Rim {
   /** Seconds since somebody has hummed up there, or since the last picture has been seen. */
   private stirred = Infinity;
   private readonly lit: boolean[];
+  /** How far each stone has drifted out of the way of somebody who flies. */
+  private readonly yielded: [number, number, number][];
+  private before: Place | null = null;
 
   constructor(physics: Physics, ground: Ground) {
     this.physics = physics;
@@ -52,6 +55,7 @@ export class Rim {
     this.shine = this.steps.map(() => 0);
     this.light = this.lamps.map(() => 0);
     this.lit = this.lamps.map(() => false);
+    this.yielded = this.steps.map(() => [0, 0, 0]);
   }
 
   /** Somebody is on the ledge, or on the way there. */
@@ -70,8 +74,9 @@ export class Rim {
   off(i: number): [x: number, y: number, z: number, turn: number] {
     const s = this.steps[i], left = 1 - this.come(i), beat = this.clock * 0.42 + i * 2.4;
     if (left <= 0) return [0, 0, 0, 0];
+    const [ax, ay, az] = this.yielded[i];
     // It comes down in a slow bend.
-    return [s.aside * left + Math.sin(beat * 0.7) * 0.2 * left, s.up * left + Math.sin(beat) * R.asleep.bob * left, s.out * left * left, left * (s.aside * 0.35 + Math.sin(beat * 0.31) * 0.12)];
+    return [(s.aside + ax) * left + Math.sin(beat * 0.7) * 0.2 * left, (s.up + ay) * left + Math.sin(beat) * R.asleep.bob * left, (s.out * left + az) * left, left * (s.aside * 0.35 + Math.sin(beat * 0.31) * 0.12)];
   }
 
   /** The stones are down already, because they were when somebody left. */
@@ -119,9 +124,27 @@ export class Rim {
   /** All lamps light up, one after another. */
   feast(): void { this.stirred = 0; }
 
+  /** Nobody flies into a stone that hovers: it drifts aside, away from the line they fly along. */
+  private yield(dt: number, { x, y, z, flies }: Visitor): void {
+    const { from, room, seconds } = R.asleep.yields, last = this.before ?? { x, y, z }, v = [x - last.x, y - last.y, z - last.z], l = Math.hypot(...v), k = 1 - Math.exp(-dt / seconds);
+    this.before = { x, y, z };
+    this.steps.forEach((s, i) => {
+      const own = this.yielded[i], to = [s.x + s.aside - x, s.y + s.up - y - 1, s.z + s.out - z];
+      let want = 0, side = [0, 1, 0];
+      if (flies && this.state !== 'there' && Math.hypot(...to) < from) {
+        // How far ahead it is, and how far beside the line.
+        const ahead = l > 1e-4 ? to.reduce((m, c, n) => m + (c * v[n]) / l, 0) : 0, beside = to.map((c, n) => c - (l > 1e-4 ? (v[n] / l) * ahead : 0)), d = Math.hypot(...beside);
+        if (ahead > -2) want = Math.max(0, room - d);
+        if (d > 0.05) side = beside.map((c) => c / d);
+      }
+      if (want || own[0] || own[1] || own[2]) for (let n = 0; n < 3; n++) { own[n] += (side[n] * want - own[n]) * k; if (!want && Math.abs(own[n]) < 1e-4) own[n] = 0; }
+    });
+  }
+
   /** `left`: how many pictures nobody has seen yet, besides the last one. */
   update(dt: number, visitor: Visitor, { left, night, known }: { left: number; night: number; known: ReadonlySet<CarvingName> }): void {
     this.clock += dt;
+    this.yield(dt, visitor);
     const [x0, , z0] = this.way[0], near = visitor.level === 'land' ? Math.hypot(visitor.x - x0, visitor.z - z0) : Infinity, ready = left === 0;
     if (this.state === 'asleep') {
       this.waited = ready && near < R.wakes.within ? this.waited + dt : 0;

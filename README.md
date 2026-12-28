@@ -73,7 +73,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 ## Things to discover
 
 - **The terraces:** the great fan tree, pools and waterfalls, and the grazers. They walk away from people in a hurry. Sit still, and the young one may come to see who you are. Once it trusts you, it has [something to show you](#what-the-young-grazer-knows).
-- **The crown of the great fan tree:** a way of broad leaves winds up around the trunk. At the top, something waits for the wind, [and for you](#up-the-great-tree-and-down-on-a-leaf).
+- **The crown of the great fan tree:** young branches have grown together into a way that winds up around the trunk, with leaves to step on. At the top, something waits for the wind, [and for you](#up-the-great-tree-and-down-on-a-leaf).
 - **The floating garden:** follow the bridge of roots. A great sky ray circles out there. Sit still or hum, and it comes to the edge and lets you ride around the whole canyon.
 - **Eight floating rocks:** nobody has ever walked there, and each keeps [something of its own](#the-eight-floating-rocks).
 - **The Lowfen:** a wetland with lantern trees, floating pads that ring under your feet, and long-legged mist-striders.
@@ -91,7 +91,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 
 ### Up the great tree, and down on a leaf
 
-Beside the roots of the great fan tree, a broad leaf lies close to the ground, and the next one a little higher. They carry you up through the crown, and each rings when you step on it. Nobody can fall off. Up there live animals that never come down. There are places to sit, too, with a view over the canyon.
+Beside the roots of the great fan tree, young branches come out of the ground and wind around each other. They carry you up through the crown, from leaf to leaf, and each leaf rings when you step on it. Nobody can fall off. Up there live animals that never come down. There are places to sit, too, with a view over the canyon.
 
 ![Below a wide green leaf, somebody sails over the canyon; three small animals with leafy sails fly along, and floating rocks and the ringed planet lie ahead](docs/images/leaf.jpg)
 
