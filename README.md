@@ -211,7 +211,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 77 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 34 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 38 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -271,6 +271,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `fresh` | Ignores your saved forest and journal, and doesn't change them |
 | `touch` | Shows the game as on a phone. The mouse takes the place of a finger |
 | `webgl` | Uses WebGL 2 instead of WebGPU |
+| `plainvegetation` | Uses the original leaves, grass and small plants, without their fine veins and fibres, for comparison or troubleshooting |
 | `plainterrain` | Uses the original ground material blending, for comparison or troubleshooting |
 | `plainrock` | Uses the original natural rock and cliff shading, for comparison or troubleshooting |
 | `plainwater` | Original pool, stream and waterfall surface shading |

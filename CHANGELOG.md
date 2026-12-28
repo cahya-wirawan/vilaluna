@@ -8,6 +8,19 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.9.3 (2026-12-28)
+
+More to see when you come close. From further away, the forest looks as it did.
+
+### Better
+
+- Moss grows on the thick roots of the glass trees, and the cracks in their bark are deeper
+- Earth, moss and gravel meet in finer, softer edges, and water gathers in the hollows first
+- Rocks and canyon walls carry stains, pale lichen and darker crevices, and so do the floating rocks and the cave
+- Pools and streams have small ripples near you, and foam and falling water are less even
+- Fur, feathers, shells and wings show fine fibres, and so do thin plants, crystals and roots under water
+- The lightest picture, which phones use, leaves all of this out and stays as fast as before
+
 ## 1.9.2 (2026-12-28)
 
 ### Better
