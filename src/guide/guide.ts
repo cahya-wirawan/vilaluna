@@ -18,6 +18,7 @@ import type { Riding } from '../player/riding.ts';
 import type { Singing } from '../player/singing.ts';
 import type { Reach, Touching } from '../player/touching.ts';
 import type { Cap } from '../ui/guidePanel.ts';
+import type { Dreaming } from '../player/dreaming.ts';
 import type { Interface } from '../ui/interface.ts';
 import type { Spot } from '../wildlife/paths.ts';
 import type { Season } from '../world/seasons.ts';
@@ -79,7 +80,7 @@ export interface Walk {
 }
 
 export interface Game {
-  world: World; camera: PerspectiveCamera; player: Player; input: Input; touching: Touching; riding: Riding; singing: Singing; photo: PhotoMode; book: Book; journal: Journal; ui: Interface; gifts: Gifts; giving: Giving;
+  world: World; camera: PerspectiveCamera; player: Player; input: Input; touching: Touching; riding: Riding; singing: Singing; photo: PhotoMode; book: Book; journal: Journal; ui: Interface; gifts: Gifts; giving: Giving; dreaming: Dreaming;
 }
 
 /** One line of what happened, for tests. */
@@ -199,8 +200,10 @@ export class Guide implements Pilot {
 
   /** Puts away whatever a chapter has opened. */
   private quit(): void {
-    const { photo, book, ui, singing, gifts, giving, world, player } = this.game;
+    const { photo, book, ui, singing, gifts, giving, world, player, dreaming } = this.game;
     this.act = null;
+    dreaming.abort();
+    world.dreams.only = world.dreams.lies = null; // a dream belongs to its chapter
     singing.song.asleep = true; // it has a chapter of its own
     if (book.isOpen) book.onClose();
     giving.cancel();

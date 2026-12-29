@@ -1133,6 +1133,8 @@ export const CONFIG = {
     /** What waits on the floating rocks. */
     skyRocks: { string: 0.085, wind: 0.06, step: 0.06, star: 0.05, moths: 0.05, cup: 0.075, tip: 0.05, breath: 0.12, puff: 0.05, sea: 0.045, peep: 0.04, round: 0.05 },
     /** The tree of the year in each season, and the moment in which the year turns. */
+    /** Falling asleep, the run into a dream and out of it, its chords, and what answers a hand. */
+    dreams: { sinks: 0.035, run: 0.05, opens: 0.03, bed: 0.028, bowl: 0.05, drops: 0.022, planet: 0.16, keeps: 0.07, sea: 0.16 },
     seasons: { wakes: 0.06, drop: 0.055, pod: 0.05, chime: 0.034, turns: 0.05 },
     /** The animals that come for one season only. */
     migrants: { flute: 0.055, thrum: 0.085, keeper: 0.085, wing: 0.05, glass: 0.04 },
@@ -1418,6 +1420,72 @@ export const CONFIG = {
     },
     /** What drifts through the air: petals by day in the time of buds, and glittering ice in the time of frost. `box`: metres around the camera. */
     flurry: { count: 340, box: [30, 9], petals: { size: 0.026, fall: 0.42, colours: ['#fff3ee', '#f7b6d6'] }, ice: { size: 0.007, fall: 0.11, glint: 2.4 } },
+  },
+  /** Somebody who sits still beside the sleeping grazers at night falls asleep as well, and dreams. */
+  dreams: {
+    sleep: {
+      /** Metres to the nearest one that is fast asleep, and seconds of stillness until the eyes begin to close. */
+      within: 7, after: 26,
+      /** Seconds of drowsiness, and how often the lids sink during them. Then seconds for the lids to close, and to stay closed. */
+      drowsy: 11, nods: 3, shuts: 1.8, dark: 0.7,
+      /** Seconds in which they open in the dream, in which they close at its end, or when somebody ends it, and in which they open in the morning. */
+      opens: 3.2, fades: 3, starts: 0.8, wakes: 4.2,
+      /** The hour at which one wakes up. */
+      morning: 6.9,
+      /** How far one's head is bowed then, in radians. */
+      bowed: -0.32,
+    },
+    /** How one drifts where one looks. */
+    moves: {
+      /** Seconds in which a step does not wake anybody yet, in which one gets going, and to settle into another direction. */
+      deaf: 1.2, begins: 7, settle: 1.6,
+      /** Metres per second: up and down by itself, and what a hum lifts. `plain`: share of all speed that is left with reduced motion. */
+      sway: 0.16, lifts: 0.7, plain: 0.3,
+      /** Lowest height above the ground or the water, greatest height, and the part of the canyon that one never leaves: its middle and half its size (x, z), in metres. */
+      low: 2.6, high: 46, room: { middle: [0, -40], half: [58, 120] },
+      /** Seconds until somebody who keeps looking at the planet is there. */
+      comes: 62,
+      /** Somebody very small sits on a petal: their eyes above it, how far it floats above the ground, how much higher it goes for those who look up, and within how many metres of where they sit it begins. */
+      small: { eye: 0.24, above: 0.12, up: 1.4, room: 3 },
+    },
+    /**
+     * Each dream: how long it lasts, in seconds, where it begins (x, height, z, and the way one looks, in degrees), how fast one
+     * drifts, and its light: the hour whose sky lights the land, where the sun stands (azimuth and height in degrees), and all colours.
+     */
+    planet: {
+      seconds: 95, from: [-2, 30.5, 43, 11, 8], pace: 1.7,
+      hour: 20.2, sun: [150, 34], light: { zenith: '#10286a', middle: '#1f7f94', horizon: '#8fe0cc', glow: '#ffd9a0', brightness: 0.34, lamp: '#f4ffdc', power: 0.52, ambient: 2.2, exposure: 1.25, mist: 0.8, stars: 0.75, waves: 0.9, planetGlow: 0.12 },
+      /** Where the planet stands, and how large it looks: at the beginning, and when one is close to it. Degrees. */
+      near: { azimuthDeg: -12, elevationDeg: [21, 25], radiusDeg: [25, 43] },
+    },
+    sea: {
+      seconds: 95, from: [-13.5, 35, 37, -6, -4], pace: 1.5,
+      /** Height of the surface, and the share of its murk that the water keeps. */
+      level: 58, clear: 0.13,
+      /** The colour of the water: far down, and near the surface. */
+      water: ['#083f80', '#4cc4dc'] as [string, string],
+      /** The moonwhale: how large it is, its speed in metres per second, how far behind it starts, how far ahead of the dreamer it swims, the room it leaves between them (at least, and when they don't come nearer), how far below their eyes it swims, and how far it may leave its way for that. */
+      whale: { size: 1.7, speed: [0.5, 2.7], behind: 17, lead: 5, room: [1.2, 3.6] as [number, number], below: 1.1, most: 5 },
+      /** The shoal: how large the fish are, and how far apart. The lanterns: metres to the first one, from one to the next, and to the side of the way, and the size of their bells. */
+      glints: { size: 2.6, wide: 1.9 }, lanterns: { first: 12, apart: 17, aside: 7, size: [0.7, 1.5] },
+      hour: 7.8, sun: [-30, 60], light: { zenith: '#0f5f8f', middle: '#3fa7b0', horizon: '#9fe8d8', glow: '#e8ffe8', brightness: 0.3, lamp: '#c8fff0', power: 0.9, ambient: 0.9, exposure: 1, mist: 0.4, stars: 0.2, waves: 0.3, planetGlow: 0 },
+    },
+    small: {
+      seconds: 85, from: [0, 0, 0, 0, 0], pace: 0.55,
+      hour: 6.6, sun: [100, 30], light: { zenith: '#2a7393', middle: '#7fd0b4', horizon: '#bfeec6', glow: '#e9ffd2', brightness: 0.62, lamp: '#f4ffdc', power: 0.85, ambient: 1.15, exposure: 1, mist: 0.7, stars: 0.1, waves: 0.2, planetGlow: 0 },
+    },
+    /** What a hand reaches: how near the planet has to be, 0..1, and in metres its voice, the whale, the lanterns, and flowers for somebody very small, within so many radians of the look. */
+    touch: { near: 0.25, planet: 40, whale: 5.5, lantern: 6, flower: 2.6, aim: 0.3 },
+    /** What lies there in the morning. */
+    keepsakes: {
+      /** Metres from whoever sat there, to the front, and radians to the side. `counts`: seconds one has to have dreamt. `reach`: of a hand, and how closely one has to look at it. */
+      ahead: 1, aside: 0.5, counts: 8, reach: [2.8, 0.2] as [number, number],
+      /** Its size as a share of what the shapes say, and how far the grass lies down around it. */
+      size: 1.25, bed: 0.42, glow: 0.3,
+      /** Once it is touched it rises, for so many seconds and metres. */
+      rises: 5, lifts: 0.42,
+      colours: { planet: ['#f0a860', '#c8683c', '#ffe2b0'] as [string, string, string], shell: ['#f3ead8', '#b9654a'] as [string, string], cup: ['#3f8a3c', '#a9d46a', '#e6f2b4'] as [string, string, string], dew: '#a8f4ff', glow: '#9fdcff', petal: ['#e98bb8', '#b93a7c', '#ffd3e6'] as [string, string, string] },
+    },
   },
   weather: {
     /** What the first six days of a new visitor bring. A night belongs to the day before it. */

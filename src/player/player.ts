@@ -3,6 +3,7 @@ import { CONFIG } from '../config.ts';
 import { CharacterBody, type Physics } from '../world/physics.ts';
 import { settings } from '../core/settings.ts';
 import { Diving } from './diving.ts';
+import { Drifting } from './drifting.ts';
 import { Gliding } from './gliding.ts';
 import type { Input } from './input.ts';
 import { Stillness } from './stillness.ts';
@@ -23,6 +24,8 @@ export class Player {
   readonly stillness = new Stillness();
   readonly diving: Diving;
   readonly gliding: Gliding;
+  /** Asleep, and somewhere else. */
+  readonly drifting: Drifting;
   /** They hold the key that lets them rise. The press that took them under does not count. */
   private rises = false;
   /** Speed over the ground in m/s, as animals see it. */
@@ -38,6 +41,7 @@ export class Player {
     this.body = new CharacterBody(physics);
     this.diving = new Diving(this.body, physics, water);
     this.gliding = new Gliding(this.body, physics);
+    this.drifting = new Drifting(this.body, physics);
     this.camera = camera;
     camera.rotation.order = 'YXZ';
     this.home();
@@ -79,6 +83,14 @@ export class Player {
     this.apply();
   }
 
+  /** Sits there already, with the view as it was. */
+  seated(x: number, z: number, look: { yaw: number; pitch: number }): void {
+    this.body.teleport(x, z);
+    this.face(look.yaw, look.pitch);
+    this.eye = this.body.position.y + CONFIG.stillness.eyeHeight;
+    this.apply();
+  }
+
   /** The key for sitting down, in water that is deep enough. */
   slip(): boolean {
     this.rises = false;
@@ -92,7 +104,7 @@ export class Player {
 
   /** Share of a turn that is left while someone sits still. */
   get gentle(): number {
-    return 1 - (1 - CONFIG.stillness.lookSpeed) * this.stillness.value;
+    return this.drifting.active ? 1 : 1 - (1 - CONFIG.stillness.lookSpeed) * this.stillness.value;
   }
 
   /** Turns the view at once. Radians. */
@@ -111,7 +123,8 @@ export class Player {
   update(input: Input, dt: number): void {
     const P = CONFIG.player, I = CONFIG.input, limit = I.pitchLimitDeg * RAD;
     const still = this.stillness, { gentle } = this;
-    if (still.sitting && Math.hypot(input.x, input.y) > 0.3) still.set(false);
+    const { drifting } = this;
+    if (still.sitting && !drifting.active && Math.hypot(input.x, input.y) > 0.3) still.set(false);
     still.update(dt);
     this.yaw += input.yaw * gentle;
     this.pitch = Math.max(-limit, Math.min(limit, this.pitch + input.pitch * gentle));
@@ -119,6 +132,12 @@ export class Player {
     this.viewYaw += (this.yaw - this.viewYaw) * look;
     this.viewPitch += (this.pitch - this.viewPitch) * look;
 
+    if (drifting.active) {
+      drifting.update(dt, { yaw: this.viewYaw, pitch: this.viewPitch, steps: Math.hypot(input.x, input.y) });
+      this.eye = this.body.position.y + drifting.eye;
+      this.speed = this.bob = 0;
+      return this.apply();
+    }
     const { seat: carried } = this;
     if (carried) {
       // The view turns along with whatever carries it, and stays level.

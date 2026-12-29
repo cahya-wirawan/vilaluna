@@ -53,6 +53,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 | The four seasons: colours, frost, ice, drifting petals and down, glowing mushrooms | `src/world/seasons.ts`, `src/rendering/season.ts`, `src/rendering/flurry.ts` |
 | The small tree that shows them, and everything it carries | `src/world/yearShape.ts`, `src/world/yearMesh.ts`, `src/rendering/yearMaterial.ts` |
 | Whirlets, thrums, seedkeepers and the frostwing, who come for one season | `src/wildlife/migrantShapes.ts`, `src/wildlife/migrants.ts`, `src/rendering/migrantMaterial.ts` |
+| The dreams: the planet close by, the sea above the trees, the petal, and what lies beside you in the morning | `src/world/dreams.ts`, `src/world/dreamShapes.ts`, `src/world/dreamMesh.ts`, `src/wildlife/seaDream.ts`, `src/rendering/dream.ts`, `src/rendering/dreamMaterials.ts` |
 | Bloomtail, traces and nests of the guests in a garden | `src/wildlife/`, see `company.ts` |
 | The great sky ray that carries you, and its way through the air (the same body as the small ones, finer) | `src/wildlife/greatRay.ts`, `src/wildlife/skyway.ts`, `src/rendering/rayMaterial.ts` |
 | Footprints and folding plants | `src/world/floor.ts`, `src/rendering/footprints.ts`, `src/rendering/touchField.ts` |

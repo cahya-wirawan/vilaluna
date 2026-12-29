@@ -12,7 +12,7 @@ type Vec2 = Node<'vec2'>;
 type Vec3 = Node<'vec3'>;
 type Vec4 = Node<'vec4'>;
 type Float = Node<'float'>;
-const D = CONFIG.deep, W = CONFIG.world.deep, SLOTS = 12;
+const D = CONFIG.deep, W = CONFIG.world.deep, S = CONFIG.dreams.sea, SLOTS = 12;
 const colour = (hex: string) => uniform(new Color(hex)) as unknown as Vec3;
 
 export class Underwater {
@@ -29,6 +29,10 @@ export class Underwater {
   readonly glow = uniform(0);
   /** 1 at night, 0 as soon as the day gets into the water. */
   readonly night = uniform(0);
+  /** Share of its murk that is left. In a dream one can see much further. */
+  readonly clear = uniform(1);
+  /** 1 in the dream in which the sky is an ocean: then the sun reaches everything, and there is a surface far above. */
+  readonly wide = uniform(0);
   /** 1 while the sun shines on the wells, 0 while a cliff stands before it. */
   readonly open = uniform(1);
   private readonly atmosphere: Atmosphere;
@@ -70,9 +74,21 @@ export class Underwater {
     return p.xz.add(this.slant.mul(this.level.sub(p.y))) as unknown as Vec2;
   }
 
-  /** Slow webs of light that the ripples draw, about 0 to 2. They get softer further down. */
-  web(spot: Vec2, depth: Float): Float {
-    const { clock, ripples } = this, soft = depth.mul(0.22).clamp(0, 2.6);
+  /** Metres to the surface of the ocean in the sky, along a way that leads up. Far away while nobody dreams of it. */
+  top(eye: Vec3, dir: Vec3): Float {
+    return mix(1e6, this.level.sub(eye.y).max(0.1).div(dir.y.max(1e-4)), this.wide) as unknown as Float;
+  }
+
+  /** That surface from below. `far`: metres to it. Straight above one sees through it, and further out it mirrors the water. */
+  roof(eye: Vec3, dir: Vec3, far: Float): Vec3 {
+    const at = eye.xz.add(dir.xz.mul(far)), web = this.web(at.div(4.6) as unknown as Vec2, far.mul(0.14) as unknown as Float).toVar(), sun = dot(dir, this.toward).max(0).toVar();
+    const through = smoothstep(0.42, 0.86, dir.y.add(web.sub(0.5).mul(0.22))), water = this.tint(eye).mul(this.glow).mul(D.haze);
+    return mix(water.mul(web.mul(0.3).add(0.6)), (this.sky as unknown as Vec3).mul(web.mul(1.1).add(0.8)), through).add((this.sun as unknown as Vec3).mul(sun.pow(60).mul(1.7).add(sun.pow(9).mul(web).mul(0.5)))) as unknown as Vec3;
+  }
+
+  /** Slow webs of light that the ripples draw, about 0 to 2. They get softer further down, and in the dream also with the distance to the eye. */
+  web(spot: Vec2, depth: Float, far?: Float): Float {
+    const { clock, ripples } = this, near = depth.mul(0.22).clamp(0, 2.6), soft = far ? near.add(far.mul(0.05).min(3.4).mul(this.wide)) : near;
     const a = texture(ripples, spot.div(2.9).add(vec2(clock.mul(0.017), clock.mul(0.011)))).level(soft) as unknown as Vec4, b = texture(ripples, vec2(spot.y, spot.x.negate()).div(2.3).add(vec2(clock.mul(-0.013), clock.mul(0.018)))).level(soft) as unknown as Vec4;
     return a.b.min(b.b).mul(3.4) as unknown as Float;
   }
@@ -87,7 +103,7 @@ export class Underwater {
         // It has to clear the rim at the top and the edge at the foot.
         sum.addAssign(past(DEEP_LEVEL - 0.6).mul(past(-16)).mul(past(m.to)));
       }
-      return sum.min(1).mul(this.open);
+      return sum.min(1).mul(this.open).max(this.wide);
     })() as unknown as Float;
   }
 
@@ -98,7 +114,7 @@ export class Underwater {
       W.mouths.forEach((m, i) => sum.addAssign(exp(p.sub(vec3(m.x, m.to + 2.5, m.z)).mul(vec3(1, 0.7, 1)).length().sub(m.r).max(0).div(-D.spread[i]))));
       // A little of it finds its way into the wide blue, from somewhere high up.
       sum.addAssign(smoothstep(-19, -27, p.x).mul(smoothstep(-33, -19, p.y).mul(0.29).add(0.075)));
-      return mix(sum.min(1), 1, smoothstep(W.seam - 2.5, W.seam + 0.5, p.y));
+      return mix(sum.min(1), 1, smoothstep(W.seam - 2.5, W.seam + 0.5, p.y).max(this.wide));
     })() as unknown as Float;
   }
 
@@ -110,12 +126,14 @@ export class Underwater {
   /** The colour of the water at a place. */
   tint(p: Vec3): Vec3 {
     const [near, down, wide] = D.water.map(colour);
-    return mix(mix(near, down, smoothstep(-15, -25, p.y)), wide, smoothstep(-20, -34, p.x).mul(smoothstep(-20, -25, p.y))) as unknown as Vec3;
+    const water = mix(mix(near, down, smoothstep(-15, -25, p.y)), wide, smoothstep(-20, -34, p.x).mul(smoothstep(-20, -25, p.y)));
+    const [low, high] = S.water.map(colour);
+    return mix(water, mix(low, high, smoothstep(-4, S.level * 0.95, p.y)), this.wide) as unknown as Vec3;
   }
 
   /** What `depth` metres of water leave of the light that comes from above. */
   left(depth: Float): Vec3 {
-    return exp(vec3(...D.absorption).mul(depth.max(0)).negate()) as unknown as Vec3;
+    return exp(vec3(...D.absorption).mul(depth.max(0)).mul(this.clear).negate()) as unknown as Vec3;
   }
 
   /** The light that a surface in the deep sends to the eye. `sky`: how much of a mouth it can see, `v`: the way to the eye. */
@@ -123,7 +141,7 @@ export class Underwater {
     return Fn(() => {
       const depth = this.level.sub(p.y).max(0).toVar(), left = this.left(depth).toVar(), sum = vec3(0).toVar(), beam = this.beam(p).toVar();
       If(beam.greaterThan(0.002), () => {
-        const web = this.web(this.spot(p), depth);
+        const web = this.web(this.spot(p), depth).mul(mix(1, 0.12, this.wide)).add(this.wide.mul(0.42));
         sum.addAssign(albedo.mul(this.sun).mul(left).mul(beam).mul(dot(n, this.toward).max(0).mul(0.8).add(0.2)).mul(web.mul(D.web).add(0.35)).mul(D.sunlit));
       });
       sum.addAssign(albedo.mul(this.sky).mul(left).mul(sky).mul(n.y.mul(0.35).add(0.65)).mul(D.sky));

@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 24 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 25 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -86,6 +86,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **A garden of your own:** plant a few seeds close together, go for a walk, and look at the ground when you come back.
 - **A gift for a friend:** a seed from your garden travels in a link, together with a tune that you hum.
 - **The animals' day:** they sleep, wake, drink and shelter from the rain, each at its own time.
+- **Dreams:** if you sit with those who sleep, [you may fall asleep too](#dreams).
 - **Four seasons:** each lasts three days in the canyon, a little over half an hour, and each brings [its own visitors](#the-seasons).
 - **Weather:** mist on some mornings, a warm wind on some afternoons, a storm far away on some nights, and a rainbow after rain.
 - **Rare days and nights:** every few days, the sky or the forest does something it usually doesn't. Nothing announces it, so look up now and then.
@@ -142,6 +143,14 @@ Every evening, the grazers walk to the same tree and lie down close together, wi
 
 When it rains, they wait under the leaves, and shake themselves dry afterwards. The mist-striders sleep in the shallow water of the Lowfen, with one leg drawn up. If you find somebody asleep, stay a while. They sometimes have a visitor.
 
+### Dreams
+
+Sit down beside the sleeping grazers at night and keep still. After a while your eyes fall shut, and you're back in the canyon, only it isn't quite the one you know. You don't walk there. You drift slowly wherever you look.
+
+![The ringed planet fills half the sky and hangs so low over the green canyon that its rings pass behind the floating rocks](docs/images/dream.jpg)
+
+What you dream of depends on what you've done before. Reach out for things, or hum to them. Any step wakes you, and then it's morning. Before you walk on, look at the ground beside you.
+
 ### The song of the forest
 
 The grazers, the mist-striders, the great sky ray, the singing stones and the crystals in the cave each know a short piece of one old melody. Sit still near them, and they sing it to you. The notes then hang in the air as lights: hold `H`, follow them with your eyes, and your voice rises and falls with where you look. You can't sing a wrong note, because the forest helps you find the next one.
@@ -194,13 +203,13 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 88 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 91 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
 ### Seeds and time
 
-Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, your leaf, what you've found on the floating rocks, how you've seen the little tree, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, your leaf, what you've found on the floating rocks, how you've seen the little tree, what you've dreamed, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
 
 ## Browsers and speed
 
@@ -219,10 +228,10 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the development server |
-| `npm run build` | Checks the types and writes the finished game to `dist/` (about 77 MB) |
+| `npm run build` | Checks the types and writes the finished game to `dist/` (about 78 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 39 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 40 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -279,6 +288,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `stone=rain`, `mist`, `song`, `arrival`, `tree`, `deep` or `farewell` | Starts in front of one of the old stones, just before its picture shows. This gives the story away |
 | `lamp` | You have a lamp flower from the start |
 | `leaf` or `leaf=top` | You have a parasol leaf from the start. With `top`, you begin on the landing above the great fan tree |
+| `dream=planet`, `sea` or `small` | Starts at night beside the sleeping grazers, and this dream comes at once. This gives the dreams away |
 | `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
 | `fresh` | Ignores your saved forest and journal, and doesn't change them |
 | `touch` | Shows the game as on a phone. The mouse takes the place of a finger |

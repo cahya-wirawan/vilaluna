@@ -39,6 +39,8 @@ export type Reach =
   | { kind: 'ember' | 'handlamp'; at: Place }
   /** The great sky ray waits at the edge. */
   | { kind: 'ride'; at: Place }
+  /** What a dream has left there. */
+  | { kind: 'keepsake'; at: Place }
   /** Something in the world below the fen. */
   | DeepReach
   /** The surface of the water, from below. */
@@ -141,6 +143,9 @@ export class Touching {
     if (world.submerged !== null) return this.below(eye, ahead, solid, world.submerged);
     const animal = world.wildlife.hit(eye, ahead);
     if (animal && animal.distance < R.grazer && animal.distance < solid + 0.4) return { kind: 'animal', at: on(animal.distance), who: animal.who };
+
+    const kept = world.dreams.find(eye, ahead, solid);
+    if (kept !== null) return { kind: 'keepsake', at: on(kept) };
 
     // The surface of the water, if it comes before the ground.
     let water = Infinity;
@@ -315,6 +320,10 @@ export class Touching {
       case 'year':
         this.reach = null;
         world.yearTree.touch();
+        break;
+      case 'keepsake':
+        this.reach = null;
+        world.dreams.take();
         break;
       case 'stone':
         world.stones.round.touch(reach.index);

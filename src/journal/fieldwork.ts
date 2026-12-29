@@ -88,7 +88,7 @@ export class Fieldwork {
     this.busy = true;
     const { clock } = world, picture = await this.photo.snap(J.longEdge, J.quality);
     if (picture) {
-      const lasting = await this.journal.keep({ page, ...picture, at: Date.now(), hour: clock.hour, time: clock.name, where: whereabouts(world, this.camera.position) }), kept = this.journal.get(page);
+      const lasting = await this.journal.keep({ page, ...picture, at: Date.now(), hour: clock.hour, time: clock.name, where: world.dreams.look ? 'in a dream' : whereabouts(world, this.camera.position) }), kept = this.journal.get(page);
       if (kept) this.onKept(kept, lasting);
     }
     this.busy = false;

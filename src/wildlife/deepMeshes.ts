@@ -50,15 +50,16 @@ export class DeepMeshes {
     const { glints: g, whale: w, state: s, fish, bells } = this;
     for (let i = 0; i < g.count; i++) {
       fish.at.iAt.setXYZW(i, g.at[i * 3], g.at[i * 3 + 1], g.at[i * 3 + 2], g.beat[i]);
-      fish.at.iGo.setXYZW(i, g.go[i * 3], g.go[i * 3 + 1], g.go[i * 3 + 2], g.size[i]);
+      fish.at.iGo.setXYZW(i, g.go[i * 3], g.go[i * 3 + 1], g.go[i * 3 + 2], g.size[i] * g.grown);
     }
     fish.at.iAt.needsUpdate = fish.at.iGo.needsUpdate = true;
     this.lanterns.all.forEach((l, i) => { bells.at.iAt.setXYZW(i, l.x, l.y, l.z, l.r); bells.at.iMore.setXYZW(i, l.closed, l.leanX, l.leanZ, l.flash); });
     bells.at.iAt.needsUpdate = bells.at.iMore.needsUpdate = true;
     this.body.position.set(w.x, w.y, w.z);
     this.body.rotation.set(w.pitch, w.yaw, w.roll);
+    this.body.scale.setScalar(w.size);
     this.body.updateMatrix();
-    s.bend.value = w.bend; s.beat.value = w.beat; s.effort.value = w.effort; s.blink.value = w.blink; s.light.value = w.song.light;
+    s.bend.value = w.bend * w.size; s.beat.value = w.beat; s.effort.value = w.effort; s.blink.value = w.blink; s.light.value = w.song.light;
     // The light runs along it again and again, as long as it sings.
     s.front.value = ((Math.min(w.song.since, 60) * 2.6) % (L * 1.35)) - 0.8;
   }

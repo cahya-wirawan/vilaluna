@@ -9,7 +9,8 @@ type Place = { x: number; y: number; z: number };
 
 export class Lantern implements Place {
   x = 0; y = 0; z = 0;
-  readonly r: number;
+  /** Size of its bell. */
+  r: number;
   /** Which part of its beat it is in, 0..1: it closes in the first quarter. */
   beat: number;
   /** How far it leans, along x and z. */
@@ -17,7 +18,7 @@ export class Lantern implements Place {
   /** Light that answers a hand or a hum, 0..1. */
   flash = 0;
   readonly own: number;
-  private readonly round: readonly number[];
+  private round: readonly number[];
   private readonly every: number;
   private angle: number;
   private way = 0;
@@ -31,6 +32,15 @@ export class Lantern implements Place {
     this.every = L.beat[0] + (L.beat[1] - L.beat[0]) * rnd();
     this.beat = rnd(); this.angle = rnd() * TURN; this.own = rnd(); this.way = rnd() * 9;
     this.settle();
+  }
+
+  /** Another round. The answer brings it back to this one. */
+  move(round: readonly number[]): () => void {
+    const was = this.round, off = { ...this.off };
+    this.round = round; this.r = round[4];
+    Object.assign(this.off, { x: 0, y: 0, z: 0 }); Object.assign(this.push, { x: 0, y: 0, z: 0 });
+    this.settle();
+    return () => { this.move(was); Object.assign(this.off, off); this.settle(); };
   }
 
   /** How far the bell is closed, 0..1. */
@@ -89,6 +99,12 @@ export class Lanterns {
     const rnd = random(CONFIG.world.seed + 6301);
     this.all = L.rounds.map((r) => new Lantern(r, rnd));
   }
+
+  private back: (() => void)[] = [];
+  /** Lends them to a dream. The answer puts them back to where they were. */
+  lend(): () => void { return () => { for (const b of this.back) b(); this.back = []; this.left = 0; }; }
+  /** Each one on a new round: middle, radius, and size of the bell. */
+  hang(rounds: readonly (readonly number[])[]): void { this.back = this.all.map((l, i) => l.move(rounds[i])); }
 
   /** How much they beat together, 0..1. */
   get together(): number { return Math.min(1, this.left / 3); }

@@ -9,6 +9,7 @@ import { CONFIG } from '../config.ts';
 import { quality } from '../core/quality.ts';
 import { planetFrame } from '../world/planet.ts';
 import type { Atmosphere, Vec3 } from './atmosphere.ts';
+import { dream } from './dream.ts';
 import type { FallingStars } from './fallingStars.ts';
 import { season } from './season.ts';
 import { StormSky } from './stormSky.ts';
@@ -29,6 +30,8 @@ export class Sky {
   private from!: PMREMNode;
   private to!: PMREMNode;
   private readonly share = uniform(0);
+  /** How large the planet is, see planet.ts. */
+  private readonly size = uniform(planetFrame.size);
   private readonly falling: FallingStars;
   /** The clouds of a storm far away. */
   readonly storm: StormSky;
@@ -57,6 +60,7 @@ export class Sky {
 
   follow(position: Vector3): void {
     this.mesh.position.copy(position);
+    this.size.value = planetFrame.size;
   }
 
   /**
@@ -174,7 +178,7 @@ export class Sky {
     const A = this.atmosphere, noise = this.noise;
     const { centre, along: U, above: V } = planetFrame;
     const c = uniform(centre), u = uniform(U), v = uniform(V);
-    const size = uniform(planetFrame.size);
+    const { size } = this;
     const axis = uniform(new Vector3(0, Math.sqrt(1 - P.ringOpening ** 2), P.ringOpening));
 
     const dark = uniform(new Color(P.dark)), amber = uniform(new Color(P.amber));
@@ -247,6 +251,11 @@ export class Sky {
         const fire = mix(inner, outer, smoothstep(0, W * 3, off)).mul(air.add(wide)).mul(near.pow(48).mul(0.75).add(near.pow(420).mul(1.6)).add(0.06)).mul(E.rim.glow);
         const shine = mix(ringTint, cream, 0.4).mul(density.mul(density.mul(0.8).oneMinus())).mul(covered.oneMinus()).mul(shade).mul(near.pow(9)).mul(E.ringGlow);
         colour.addAssign(fire.mul(ringAlpha.mul(0.7).oneMinus()).add(shine).mul(A.eclipse).div(P.brightness));
+      });
+      // In a dream it is near enough to be touched, and rings like a bowl.
+      If(dream.share.greaterThan(0.5), () => {
+        const { rung } = dream, age = time.sub(rung.z).max(0).toVar(), off = q.sub(rung.xy).length().toVar(), wave = (k: number) => hill(off.sub(age.mul(0.42).sub(k * 0.24)).div(age.mul(0.02).add(0.045))).mul(exp(age.mul(-0.42))).mul(1 - k * 0.3);
+        colour.addAssign(mix(cream, vec3(1, 0.96, 0.9), 0.5).mul(wave(0).add(wave(1)).add(wave(2))).mul(disc.max(ringAlpha)).mul(rung.w).mul(1.5));
       });
       return vec4(colour.mul(P.brightness).mul(front), disc.max(ringAlpha).mul(front));
     })();

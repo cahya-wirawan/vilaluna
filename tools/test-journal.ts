@@ -11,6 +11,7 @@ import { crownRoot } from '../src/world/crownPlan.ts';
 import { FIND_TITLES, FINDS } from '../src/world/finds.ts';
 import { placesOf } from '../src/world/places.ts';
 import { raftSpots } from '../src/world/rafts.ts';
+import { DREAMS } from '../src/world/dreams.ts';
 import { SEASONS } from '../src/world/seasons.ts';
 import { freshLamps, garden, physics, plan } from './testWorld.ts';
 
@@ -36,6 +37,7 @@ const J = CONFIG.journal, RAD = Math.PI / 180;
   check(places.every((p) => pageOf(`at-${p.name}`)?.title === p.title) && PAGES.filter((p) => p.name.startsWith('at-')).length === places.length && PAGES.every((p) => !p.name.startsWith('at-') || p.chapter === (['at-deep', 'at-blue'].includes(p.name) ? 'deep' : p.name === 'at-rim' ? 'carvings' : p.name === 'at-crown' ? 'crown' : p.name === 'at-rock' ? 'rocks' : p.name === 'at-year' ? 'seasons' : 'places')), `all ${places.length} places have a page with the same title`);
   check(FINDS.every((f) => pageOf(`find-${f}`)?.title === FIND_TITLES[f]) && PAGES.filter((p) => p.chapter === 'secrets').length === FINDS.length, `and so has each of the ${FINDS.length} things that only the young grazer knows`);
   check(SEASONS.every((s) => pageOf(`year-${s}`)?.chapter === 'seasons') && ['whirlet', 'thrum', 'keeper', 'frostwing'].every((w) => pageOf(w)?.chapter === 'seasons'), 'each season has a page for its animal and one for what its tree carries');
+  check(DREAMS.every((d) => pageOf(`dream-${d}`)?.chapter === 'dreams') && PAGES.filter((p) => p.chapter === 'dreams').length === DREAMS.length, 'and each dream has one, where whatever was photographed in it goes');
   check(['eclipse', 'stars', 'bloom'].every((w) => pageOf(w)?.chapter === 'sky'), 'so have the rare days and nights');
 }
 { // Sketches

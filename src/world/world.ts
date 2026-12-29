@@ -3,7 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CONFIG } from '../config.ts';
 import { trianglesIn } from '../core/thrift.ts';
-import { Atmosphere } from '../rendering/atmosphere.ts';
+import { Atmosphere, direction } from '../rendering/atmosphere.ts';
 import { createGroundMaterial } from '../rendering/groundMaterial.ts';
 import { loadGroundTextures, TEXTURE_FILES, type GroundTextures } from '../rendering/groundTextures.ts';
 import { LightWaves } from '../rendering/lightWaves.ts';
@@ -34,7 +34,11 @@ import { FarStorm } from './farStorm.ts';
 import { SeedWind, type Foreign } from './seedWind.ts';
 import { leafLight } from '../rendering/plantMaterials.ts';
 import { Wind } from '../rendering/wind.ts';
-import { between, DayClock, eclipsed, emptyLight, keyHours, lightAt, starFrame, sunAt, sunIsLamp } from './day.ts';
+import { between, DayClock, eclipsed, emptyLight, keyHours, lightAt, lightOf, starFrame, sunAt, sunIsLamp } from './day.ts';
+import { DreamMesh } from './dreamMesh.ts';
+import { Dreams } from './dreams.ts';
+import { dream } from '../rendering/dream.ts';
+import { planetFrame, placePlanet } from './planet.ts';
 import { createMapTexture, Forest } from './forest.ts';
 import { heir, SCARCE } from './growth.ts';
 import { OpenNight } from './openNight.ts';
@@ -106,6 +110,9 @@ interface Assets {
   deepPlan: DeepPlan;
 }
 
+/** The weather of dreams. */
+const FAIR = { rain: 0, mist: 0, storm: 0, lift: 0, parted: 0, bow: 0 };
+
 /** Lifts a light in the sky by up to so many degrees. Close to the horizon it stays where it is, as sunrise and sunset should. */
 const raise = (light: Vector3, degrees: number): void => {
   const up = Math.asin(light.y), k = Math.min(1, Math.max(0, up / 0.16)), to = up + degrees * (Math.PI / 180) * k * k * (3 - 2 * k), flat = Math.cos(to) / Math.cos(up);
@@ -124,6 +131,9 @@ export class World {
   readonly weather = new Weather();
   /** The time of the year. */
   readonly seasons = new Seasons();
+  /** What somebody dreams who has fallen asleep here. */
+  readonly dreams = new Dreams();
+  private readonly dreamMesh: DreamMesh;
   /** The small tree on the high meadow, which shows it. */
   readonly yearTree: YearTree;
   private readonly yearMesh: YearMesh;
@@ -203,6 +213,7 @@ export class World {
   /** Moths come to those that burn. */
   private readonly haunted = new Map<string, () => void>();
   private fishing = 0;
+  private close = false;
   private fallen = 0;
   private sung = 0;
   readonly trees: Plant[];
@@ -252,6 +263,7 @@ export class World {
     this.skyRocks = new SkyRocks(spots);
     this.terrain = new Terrain(assets.terrain, land0, physics);
     this.rocks = new Rocks(assets.rockShapes, assets.rockRows.rocks, createGroundMaterial(ground, 'rock', { naturalRock: true }), physics);
+    this.dreamMesh = new DreamMesh(atmosphere, noise);
     this.wind = new Wind(noise);
     this.forest = new Forest(assets.forest, plan, { ...ground, wind: this.wind }, assets.islandPlan.trees);
     this.islands = new Islands(assets.islands, assets.islandLeaves, assets.islandPlan, { ...ground, wind: this.wind }, spots);
@@ -349,7 +361,7 @@ export class World {
     physics.commit();
     this.scene.fogNode = this.atmosphere.fogNode();
     this.outdoors.name = 'outdoors';
-    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far);
+    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far);
     this.scene.add(this.outdoors, this.lampMesh.hand, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
     // The last one is the darkness of an eclipse.
     this.sky.bakeDay(renderer, this.scene, keyHours.length + 1, (i) => (i < keyHours.length ? this.lightFor(keyHours[i]) : this.lightFor(12.5, { low: 1, sunlight: 0, dark: 1 })));
@@ -399,17 +411,19 @@ export class World {
 
   /** Sets sky, sun, planet light, stars and exposure for an hour of the day. `rare`: what the planet does to the light of the sun. */
   private lightFor(hour: number, rare: Pick<Wonders, 'low' | 'sunlight' | 'dark'> = { low: 0, sunlight: 1, dark: 0 }): void {
-    const A = this.atmosphere, light = eclipsed(lightAt(hour, this.light), rare.sunlight, rare.dark);
+    const A = this.atmosphere, { look } = this.dreams, light = look ? lightOf(look, this.light) : eclipsed(lightAt(hour, this.light), rare.sunlight, rare.dark);
     A.sunlight.value = rare.sunlight;
     A.eclipse.value = rare.dark;
     // Rain clouds take most of the sun and a little of the sky, and mist rises.
-    const R = CONFIG.rain, { rain, mist, storm } = this.weather, S = CONFIG.weather.storm, W = CONFIG.weather.mist;
+    const R = CONFIG.rain, { rain, mist, storm } = look ? FAIR : this.weather, S = CONFIG.weather.storm, W = CONFIG.weather.mist;
     light.power *= 1 - R.sun * rain;
     light.brightness *= 1 - R.sky * rain;
     const E = CONFIG.wonders.eclipse, front = rare.low * (1 - rare.dark);
     const { share } = this.seasons, Y = CONFIG.seasons.look, [r, g, b] = [0, 1, 2].map((i) => SEASONS.reduce((sum, s) => sum + Y.light[s][i] * share[s], 0));
-    light.lamp.r *= r; light.lamp.g *= g; light.lamp.b *= b;
-    light.mist *= SEASONS.reduce((sum, s) => sum + Y.mist[s] * share[s], 0);
+    if (!look) {
+      light.lamp.r *= r; light.lamp.g *= g; light.lamp.b *= b;
+      light.mist *= SEASONS.reduce((sum, s) => sum + Y.mist[s] * share[s], 0);
+    }
     light.mist *= (1 + R.mist * rain) * (1 - (1 - E.day.mist) * front);
     if (sunIsLamp(hour)) {
       light.power *= 1 - (1 - E.day.sun) * front;
@@ -426,11 +440,13 @@ export class World {
     A.bounce.value.multiplyScalar(1 + (E.day.bounce - 1) * front);
     sunAt(hour, A.sunDirection.value, rare.low);
     starFrame(hour, A.starFrame.value);
+    A.planetDirection.value.copy(planetFrame.centre);
     A.lampDirection.value.copy(sunIsLamp(hour) ? A.sunDirection.value : A.planetDirection.value);
+    if (look) A.lampDirection.value.copy(A.sunDirection.value.copy(direction(...(CONFIG.dreams[look].sun as [number, number]))));
     if (rare.low > 0 && sunIsLamp(hour)) raise(A.lampDirection.value, E.day.liftDeg * rare.low);
     A.lampDirection.value.y = Math.max(0.03, A.lampDirection.value.y); // never from below, while it fades out
     A.lampDirection.value.normalize();
-    A.weather(this.weather, this.lowland ?? 0);
+    A.weather(look ? FAIR : this.weather, this.lowland ?? 0);
     A.clouds(this.skyRocks.sea, this.skyRocks.of('seat').y - CONFIG.skyRocks.sea.below);
     this.scene.environmentIntensity = CONFIG.light.environment * light.ambient * (1 - R.sky * 0.6 * rain) * (1 + S.sky * this.farStorm.light);
     // Eyes get used to the dark of the cave.
@@ -561,13 +577,18 @@ export class World {
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     worldTime.value += dt;
-    this.clock.advance(dt);
+    // While somebody dreams, the night stands still, and whatever falls rises.
+    const { look } = this.dreams, D = CONFIG.dreams;
+    if (!look) this.clock.advance(dt);
+    dream.share.value = look ? 1 : 0;
+    dream.lids.value = this.dreams.lids;
+    dream.falls.value += look ? -dt * 0.62 : dt;
     this.wonders.update();
     this.weather.fair = this.wonders.fair;
     this.weather.update(dt, this.clock.hour, this.clock.day);
     this.seasons.update(dt, this.clock.hour, this.clock.day, this.weather.rain);
     season.update(this.seasons);
-    this.rain.update(this.weather.rain);
+    this.rain.update(look ? 0 : this.weather.rain);
     wetness.value = Math.max(CONFIG.ground.wetness, this.weather.wet * CONFIG.rain.wetness);
     humField.update();
     touchLight.update();
@@ -577,11 +598,15 @@ export class World {
     this.stones.update(dt);
     this.cave.update(camera.position, dt);
     const eye = camera.position;
-    this.submerged = inDeep(eye.x, eye.y, eye.z) || inWell(eye.x, eye.y, eye.z) ? DEEP_LEVEL : this.water.over(eye, this.land.height(eye.x, eye.z) - 0.1);
+    const sea = look === 'sea', W = D.sea;
+    this.underwater.wide.value = sea ? 1 : 0;
+    this.underwater.clear.value = sea ? W.clear : 1;
+    this.submerged = sea ? W.level : inDeep(eye.x, eye.y, eye.z) || inWell(eye.x, eye.y, eye.z) ? DEEP_LEVEL : this.water.over(eye, this.land.height(eye.x, eye.z) - 0.1);
     this.atmosphere.under.value = this.submerged === null ? 0 : 1;
     if (this.submerged !== null) this.underwater.level.value = this.submerged;
     const eyes = { x: feet.x, y: feet.y + feet.eye, z: feet.z };
-    this.deep.update(eye, this.frustum, this.submerged !== null, dt, inDeep(eyes.x, eyes.y, eyes.z) ? { ...eyes, speed: feet.speed, still: feet.sitting ? 1 : 0 } : null);
+    if (sea) this.deep.dreamt(dt, { x: eye.x, y: eye.y, z: eye.z, yaw: this.dreams.yaw, speed: this.dreams.speed });
+    else this.deep.update(eye, this.frustum, this.submerged !== null, dt, inDeep(eyes.x, eyes.y, eyes.z) ? { ...eyes, speed: feet.speed, still: feet.sitting ? 1 : 0 } : null);
     this.hideOutdoors(this.cave.deep || this.deep.hidden);
     if (dt > 0) this.step(feet);
     if (dt > 0) this.crown.update(dt, feet.level === 'aloft' && !feet.flies ? feet : null);
@@ -592,10 +617,12 @@ export class World {
     const land = this.land.height(feet.x, feet.z);
     this.lowland = this.lowland === null || Math.hypot(feet.x - this.lastFeet.x, feet.z - this.lastFeet.z) > 6 ? land : this.lowland + (land - this.lowland) * (1 - Math.exp(-dt / CONFIG.weather.mist.follow));
     this.lastFeet.x = feet.x; this.lastFeet.z = feet.z;
-    this.lightFor(this.clock.hour, wonders);
+    const hour = look ? D[look].hour : this.clock.hour;
+    this.bringPlanet(look === 'planet');
+    this.lightFor(hour, look ? undefined : wonders);
     // An eclipse comes at midday, when two entries of the table are the same. So one of the two maps is free for the dark.
-    const { from, to, share } = between(this.clock.hour);
-    if (wonders.dark > 0) this.sky.light(from, keyHours.length, wonders.dark);
+    const { from, to, share } = between(hour);
+    if (wonders.dark > 0 && !look) this.sky.light(from, keyHours.length, wonders.dark);
     else this.sky.light(from, to, share);
     if (dt > 0 && !this.cave.inside && !this.deep.inside) this.falling.update(dt, wonders.shower, feet.yaw);
     this.openNight.update(dt, Math.max(wonders.bloom, this.serenade), feet, this.cave.inside || this.deep.inside);
@@ -603,7 +630,8 @@ export class World {
     // While the grass is in seed, its down is in the air on every day.
     const { seasons } = this, dry = 1 - this.weather.rain;
     this.down.update(Math.max(this.wind.blow.value, seasons.share.seeds * CONFIG.seasons.down) * (1 - this.night));
-    this.flurry.update(seasons.share.buds * (1 - 0.85 * this.night) * dry, Math.max(seasons.ice, seasons.rime * 0.6, seasons.share.frost * this.night * 0.5) * dry);
+    if (look) this.flurry.update(look === 'planet' ? 1 : 0, 0);
+    else this.flurry.update(seasons.share.buds * (1 - 0.85 * this.night) * dry, Math.max(seasons.ice, seasons.rime * 0.6, seasons.share.frost * this.night * 0.5) * dry);
     this.seedWind.update(dt, this.weather.wind * (1 - this.night), feet, this.wind.direction.value, sheltered || this.submerged !== null);
     // Neither rain nor fireflies fall or fly below the surface.
     if (this.submerged !== null) this.rain.mesh.visible = this.motes.mesh.visible = this.down.mesh.visible = this.flurry.mesh.visible = false;
@@ -615,7 +643,7 @@ export class World {
     if (this.outdoors.visible) this.sun.update();
     this.rocks.update(camera, this.frustum);
     leafLight.update(this.atmosphere.sunDirection.value, dt);
-    this.water.update(camera, this.frustum, feet, dt, this.cave.deep, this.submerged);
+    this.water.update(camera, this.frustum, feet, dt, this.cave.deep, sea ? null : this.submerged);
     const mirror = this.water.reflection.active ? this.water.reflection.frustum : null;
     this.terrain.update(camera.position, mirror);
     this.islands.update(camera, this.frustum, mirror, this.atmosphere.lampDirection.value);
@@ -630,11 +658,21 @@ export class World {
     this.skyMesh.update(camera, this.frustum);
     this.skyMesh.shine(camera, this.night, (1 - this.weather.rain * 0.7) * (1 - 0.6 * this.weather.mist * (1 - this.weather.parted)));
     if (dt > 0) this.remember(dt);
+    this.dreamMesh.update(dt, this.dreams);
     this.carvedMesh.update(camera, this.frustum);
     this.rimMesh.update(camera, this.frustum);
     this.lampMesh.update(camera, this.frustum, mirror, { dark: this.dark, night: this.night, now: worldTime.value, wind: this.wind.blow.value, thick: Math.min(1, this.weather.mist * (1 - this.weather.parted) + this.weather.rain * 0.7), hidden: !this.outdoors.visible });
     this.floor.update(feet, this.deep.inside ? Infinity : this.water.depthAt(feet), this.dark, dt);
     this.seeds.update(dt, this.night, this.air, dt > 0 ? camera : null);
+  }
+
+  /** The planet stands where it always stands, or comes near in a dream. */
+  private bringPlanet(near: boolean): void {
+    if (!near && !this.close) return;
+    this.close = near;
+    const { planet: P } = CONFIG.sky, { azimuthDeg, elevationDeg: e, radiusDeg: r } = CONFIG.dreams.planet.near, k = this.dreams.near;
+    if (near) placePlanet(azimuthDeg, e[0] + (e[1] - e[0]) * k, r[0] + (r[1] - r[0]) * k);
+    else placePlanet(P.azimuthDeg, P.elevationDeg, P.radiusDeg);
   }
 
   /** What the carved stones wait for, and where they lead to. */

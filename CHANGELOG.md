@@ -8,6 +8,22 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.11.0 (2026-12-29)
+
+The grazers aren't the only ones who sleep at night.
+
+### New
+
+- Sit still beside the sleeping grazers at night, and you fall asleep too. You dream of the canyon, but it's a different one, and you drift through it instead of walking. Any step wakes you, and then it's morning
+- There's more than one dream. Which one comes depends on what you've done before
+- After a dream, something small lies in the grass beside you
+- A new chapter in the field journal, "Dreams", with three new pages
+- A new chapter in the guided walk
+
+### Better
+
+- The skin of the great animal in the deep water no longer has an edge along its side
+
 ## 1.10.0 (2026-12-28)
 
 Four seasons now pass through the canyon. It stays green in all of them, but never the same green.

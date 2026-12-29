@@ -10,6 +10,7 @@ import { DeepMeshes } from '../wildlife/deepMeshes.ts';
 import { Glints, type Swimmer } from '../wildlife/glints.ts';
 import { Lanterns } from '../wildlife/lanterns.ts';
 import { Moonwhale } from '../wildlife/moonwhale.ts';
+import { SeaDream, type Dreamer } from '../wildlife/seaDream.ts';
 import { deepColour, DeepAnswers } from './deepAnswers.ts';
 import { bellHeart, type DeepPlan } from './deepPlan.ts';
 import { DeepPlants } from './deepPlants.ts';
@@ -31,6 +32,8 @@ export class Deep {
   readonly lanterns = new Lanterns();
   readonly whale = new Moonwhale();
   readonly answers: DeepAnswers;
+  /** In one dream its animals swim through the canyon. */
+  readonly sea = new SeaDream(this.glints, this.lanterns, this.whale);
   /** Everything that gives light, also what moves. */
   readonly glows: Glow[] = [];
   private readonly bells: Glow[];
@@ -82,8 +85,7 @@ export class Deep {
     this.answers = new DeepAnswers(plan, this.plants, this.glints, this.lanterns, this.whale);
     this.answers.onStir = (at) => this.plants.bubble(at, at.y + 2.2, 7, 0.25, 0.006);
     this.animals = new DeepMeshes(this.glints, this.lanterns, this.whale, water, ground.noise);
-    this.rest.add(this.animals.group);
-    this.group.add(this.mouths, this.rest, this.plants.drifting);
+    this.group.add(this.mouths, this.rest, this.animals.group, this.plants.drifting);
     this.bells = plan.bells.slice(0, plan.voices).map((b) => ({ ...bellHeart(b), colour: deepColour(b[6] * 2.7), level: 0, reach: D.reach }));
     // Where a sunbeam meets the ground, the ground lights the walls.
     this.patch = { x: 0, y: 0, z: 0, colour: new Color(), level: 0, reach: 12, dull: true };
@@ -108,12 +110,24 @@ export class Deep {
     return this.shells.map(collisionMesh);
   }
 
+  /** The same animals in a dream. Nothing else of the deep is there. */
+  dreamt(dt: number, who: Dreamer): void {
+    this.inside = this.hidden = this.mouths.visible = this.rest.visible = false;
+    this.group.visible = this.animals.group.visible = this.plants.drifting.visible = true;
+    this.water.update();
+    this.water.open.value = 1;
+    this.sea.update(dt, who);
+    this.animals.update();
+    this.shine(who, [...this.soft, this.whaleLight]);
+  }
+
   /** `eye`: the camera, also in photo mode. `under`: it is below the surface of a pool. `who`: the player, while they are in the deep. Must run before anything outside is updated. */
   update(eye: Place, frustum: Frustum, under: boolean, dt: number, who: Swimmer | null): void {
     const inside = under && inDeep(eye.x, eye.y, eye.z), off = W.mouths.map((m) => Math.hypot(eye.x - m.x, eye.z - m.z));
     this.inside = inside;
     this.mouths.visible = inside || Math.min(...off) < 48;
     this.rest.visible = inside || (under && Math.min(...off) < 14) || (!under && eye.y < DEEP_LEVEL + D.above.height && this.grounds.some((s, i) => off[i] < D.above.within && frustum.intersectsSphere(s)));
+    this.animals.group.visible = this.rest.visible;
     this.plants.drifting.visible = under;
     this.group.visible = this.mouths.visible || under;
     this.hidden = inside && !this.spheres.some((s, i) => off[i] < 17 && frustum.intersectsSphere(s));
@@ -131,13 +145,13 @@ export class Deep {
       this.answers.update(dt, who);
       this.animals.update();
     }
-    this.shine(eye);
+    if (this.rest.visible) this.shine(eye, this.glows);
+    else this.water.lamps.count.value = 0;
   }
 
   /** The lamps nearest to the eyes, for the shaders. */
-  private shine(eye: Place): void {
+  private shine(eye: Place, glows: readonly Glow[]): void {
     const { lamps, sun, slant, open } = this.water, [well] = W.mouths, floor = W.rooms[0].floor, depth = DEEP_LEVEL - floor, s = sun.value, now = worldTime.value;
-    if (!this.rest.visible) return void (lamps.count.value = 0);
     this.bells.forEach((b, i) => {
       const [, , , , , , own] = this.plan.bells[i], last = this.plants.states[i], since = now - last.x, sung = since < 0 ? 0 : Math.min(1, since / 0.1) * Math.exp(-since / D.bell.fade) * last.y;
       b.level = D.bell.rest * (0.7 + 0.3 * Math.sin(now * (((own * 7.7) % 1) * 0.17 + 0.2) + own * 40)) + sung * D.bell.sung;
@@ -149,7 +163,7 @@ export class Deep {
     const { whale } = this;
     Object.assign(this.whaleLight, { x: whale.x, y: whale.y + 3, z: whale.z, level: 0.08 + 0.4 * whale.song.light });
     // There are more lights than lamps. The first one that gets none sets the distance where the others fade out, so none of them ever jumps.
-    const near = this.glows.map((g) => ({ g, far: Math.hypot(g.x - eye.x, g.y - eye.y, g.z - eye.z) })).filter(({ g, far }) => far < D.fades[0] && g.level > 0.002).sort((a, b) => a.far - b.far), slots = lamps.places.length, none = near[slots]?.far ?? D.fades[0], all = none * (D.fades[1] / D.fades[0]);
+    const near = glows.map((g) => ({ g, far: Math.hypot(g.x - eye.x, g.y - eye.y, g.z - eye.z) })).filter(({ g, far }) => far < D.fades[0] && g.level > 0.002).sort((a, b) => a.far - b.far), slots = lamps.places.length, none = near[slots]?.far ?? D.fades[0], all = none * (D.fades[1] / D.fades[0]);
     near.length = Math.min(near.length, slots);
     near.forEach(({ g, far }, i) => lamps.put(i, g, g.colour, g.level * Math.min(1, Math.max(0, (none - far) / (none - all))), g.reach, !g.dull));
     lamps.count.value = near.length;

@@ -7,6 +7,7 @@ import { CONFIG } from '../config.ts';
 import { quality, qualityName } from '../core/quality.ts';
 import { flags } from '../core/flags.ts';
 import type { Atmosphere } from './atmosphere.ts';
+import { dream } from './dream.ts';
 import { lightRings } from './lightRings.ts';
 import type { LightWaves } from './lightWaves.ts';
 import { nightGround, nightHue, shadeOf } from './night.ts';
@@ -262,7 +263,7 @@ export const createFallMaterial = ({ atmosphere, noise, clock, poured }: WaterSh
   const outAlpha = property('float', 'fallAlpha'), outLight = property('vec3', 'fallLight');
   m.colorNode = Fn(() => {
     const across = vFall.x, t = vFall.y, layer = vFall.z, total = vFall.w, metres = across.mul(vMore.x);
-    const flow = t.sub(clock).add(layer.mul(3.7)).toVar();
+    const flow = t.sub(dream.falls).add(layer.mul(3.7)).toVar();
     const coarse = texture(noise, vec2(metres.mul(0.42).add(layer.mul(0.31)), flow.mul(0.23))).g, thread = texture(noise, vec2(metres.mul(1.15).add(layer.mul(0.63)).add(coarse.mul(0.05)), flow.mul(0.31))).a;
     const strands = coarse.mul(0.45).add(thread.mul(0.55)).toVar(), torn = t.div(total).toVar();
     // A very long fall comes apart: it opens into veils, and the water arrives in soft gusts.
@@ -299,13 +300,13 @@ export const createFallMaterial = ({ atmosphere, noise, clock, poured }: WaterSh
 };
 
 /** Drops thrown up where a fall lands. Each one flies the same short arc again and again. */
-export const createDropMaterial = ({ clock }: WaterShading): TranslucentMaterial => {
+export const createDropMaterial = (): TranslucentMaterial => {
   const m = new TranslucentMaterial({ metalness: 0, transparent: true, depthWrite: false });
   m.name = 'drops';
   const vFade = passed('float', 'vDropFade');
   m.positionNode = Fn(() => {
     const foot = attribute('iFoot', 'vec4') as unknown as Vec4, r = attribute('iRandom', 'vec4') as unknown as Vec4; // foot xyz, spread | four random numbers
-    const life = r.x.mul(0.35).add(0.5).toVar(), t = clock.div(life).add(r.y).fract().toVar(), turn = r.z.mul(6.283).add(clock.div(life).add(r.y).floor().mul(2.4)).toVar();
+    const life = r.x.mul(0.35).add(0.5).toVar(), t = dream.falls.div(life).add(r.y).fract().toVar(), turn = r.z.mul(6.283).add(dream.falls.div(life).add(r.y).floor().mul(2.4)).toVar();
     const out = vec2(turn.cos(), turn.sin()).mul(r.w.mul(0.55).add(0.15)).mul(foot.w).toVar(), up = r.x.mul(1.3).add(0.9).mul(foot.w.mul(0.5).add(0.6)).toVar();
     const seconds = t.mul(life).toVar(), centre = vec3(foot.x.add(out.x.mul(seconds.mul(2).add(0.25))), foot.y.add(up.mul(seconds)).sub(seconds.mul(seconds).mul(W.fall.gravity * 0.5)), foot.z.add(out.y.mul(seconds.mul(2).add(0.25)))).toVar();
     vFade.assign(smoothstep(0, 0.12, t).mul(smoothstep(0.7, 1, t).oneMinus()));

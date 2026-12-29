@@ -1,11 +1,12 @@
 // What the field journal has pages for, and what it says there. Each has a sketch of the same name in sketches.ts, and
 // something that can be photographed in subjects.ts.
 
+import type { Dream } from '../world/dreams.ts';
 import { FIND_TITLES, type FindName } from '../world/finds.ts';
 import { SKY_TITLES, type SkyName } from '../world/skyPlan.ts';
 
 /** Two chapters fill in another way than with pictures: the carvings by being seen (carvingBook.ts), and the song by singing (songbook.ts). */
-export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'crown' | 'rocks' | 'sky' | 'seasons' | 'secrets' | 'carvings' | 'song';
+export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'crown' | 'rocks' | 'sky' | 'seasons' | 'dreams' | 'secrets' | 'carvings' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -17,12 +18,13 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'crown', title: 'Crown' }, { name: 'rocks', title: 'Rocks' }, { name: 'sky', title: 'Sky' }, { name: 'seasons', title: 'Seasons' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
+  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'crown', title: 'Crown' }, { name: 'rocks', title: 'Rocks' }, { name: 'sky', title: 'Sky' }, { name: 'seasons', title: 'Seasons' }, { name: 'dreams', title: 'Dreams' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
 const animal = page('animals'), habit = page('habits'), plant = page('plants'), guest = page('guests'), place = page('places'), deep = page('deep'), high = page('crown'), sky = page('sky'), season = page('seasons');
 const rock = (name: SkyName, text: string, hint: string): Page => page('rocks')(`rock-${name}`, SKY_TITLES[name], text, hint);
+const dream = (name: Dream, title: string, text: string, hint: string): Page => page('dreams')(`dream-${name}`, title, text, hint);
 const secret = (name: FindName, text: string, hint: string): Page => page('secrets')(`find-${name}`, FIND_TITLES[name], text, hint);
 
 export const PAGES: readonly Page[] = [
@@ -115,6 +117,11 @@ export const PAGES: readonly Page[] = [
   season('year-frost', 'Chimes of ice', 'When its leaves are gone, the little tree hangs itself with ice. The wind plays on it softly, and a hand plays louder.', 'Something rings on the hill by the bridge while there is frost on the pools.'),
   season('whirlet', 'Whirlet', 'They arrive with the first blossoms and leave with the last. Five ribbons trail behind each of them, and at night these lie on the water like the rays of a star.', 'While everything is in bud, somebody dances over the warm pool. After dark they float there, fast asleep.'),
   season('year-buds', 'The first blossoms', 'The little tree doesn\'t wait for its leaves, and blossoms on bare twigs. Lay a hand on its trunk, and the blossoms open wider from the middle outwards, until petals rain down.', 'The small one on the hill by the bridge is the first of all, and the pinkest.'),
+
+  // These pages fill with pictures that were taken in a dream, whatever they show.
+  dream('planet', 'Close enough to touch', 'It came down until it filled half the sky, and the falls rose to meet it. It is warm, and it rings when you lay a hand on it.', 'The grazers sleep on the terraces every night, and there is room beside them. Sit still for long enough, and see what your eyes do.'),
+  dream('sea', 'The sea above the trees', 'Water stood higher than the highest rocks, and those who live in the deep swam between the crowns. Breathing was easy, as long as you didn\'t think about it.', 'Whoever has been far down in the water by day takes a little of it along into the night.'),
+  dream('small', 'Travelling by petal', 'The grass was a forest, and the grazers were hills that breathed. It took a whole morning to pass a single flower, and nobody minded.', 'Hang below a large leaf by day, and somebody asleep may wonder what it would be like to be carried by something smaller.'),
 
   secret('moths', 'They lie below the moss, wing over wing, and keep each other warm. Hum, and they rise, turn a few times above your head, and lie down again as if nothing had happened.', 'Not every moth belongs to a flock. A small friend knows where some of them sleep.'),
   secret('grove', 'Its trees are fully grown, and the tallest is as high as a hand. Light runs through them from the root to the crown, as it does in the great ones. It only has less far to go.', 'On the terraces there is a forest that you could step over without noticing. It takes someone with their nose close to the ground.'),

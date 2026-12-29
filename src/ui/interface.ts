@@ -24,6 +24,7 @@ const PROMISES: Record<string, string> = {
   'lamp-dark': 'wake it with your light', 'lamp-lit': 'trade your colour for its colour', handlamp: 'take the lamp flower',
   parasol: 'take the leaf along', aboard: 'sail away', step: 'let it ring',
   'sky-harp': 'pluck the string', 'sky-nest': 'hold out your hand', 'sky-pool': 'stir the stars', 'sky-sleepers': 'wake them softly', 'sky-seat': 'sit down here', 'sky-cups': 'tip the cup', 'sky-vent': 'ask for a deep breath',
+  planet: 'lay a hand on the planet', keepsake: 'pick it up',
   waterbell: 'let it ring', drifter: 'light it up', whale: 'lay a hand on it',
 };
 
@@ -237,8 +238,16 @@ export class Interface {
     this.welcome.querySelector('output')!.textContent = clockText(clock.hour);
   }
 
-  /** A short line at the bottom of the screen that fades by itself. */
-  note(text: string, seconds = 2.6): void {
+  /** Nobody speaks in a dream. */
+  private hushed = false;
+  hush(on: boolean): void {
+    this.hushed = on;
+    if (on) this.notice.classList.remove('on');
+  }
+
+  /** A short line at the bottom of the screen that fades by itself. `anyway`: also in a dream. */
+  note(text: string, seconds = 2.6, anyway = false): void {
+    if (this.hushed && !anyway) return;
     this.notice.textContent = text;
     this.notice.classList.add('on');
     clearTimeout(this.noticeTimer);

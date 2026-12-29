@@ -442,6 +442,58 @@ function* familyAsleep(g: Guide): Act {
   yield* g.wait(3);
 }
 
+/** One of the dreams, for a little while. */
+function* aDream(g: Guide): Act {
+  const { world, dreaming, player } = g.game, { dreams, wildlife: { herd } } = world, [bold, mother] = herd.all, { drifting } = player;
+  const all = (): Place => ({ x: (bold.x + mother.x) / 2, y: bold.y + 0.8, z: (bold.z + mother.z) / 2 });
+  // They would lie down somewhere else if somebody stood there already.
+  const settle = () => herd.rhythm!.settle({ hour: 22.6, rain: 0 }, { x: 1e3, z: 1e3 });
+  yield* g.scene(() => {
+    settle();
+    const at = all(), paths = world.wildlife.onFoot, a = bold.walker.yaw, spots = Array.from({ length: 30 }, (_, i) => { const b = a + (i % 2 ? 1 : -1) * i * 0.1, d = 3.6 + (i % 3) * 0.4; return { x: at.x - Math.sin(b) * d, z: at.z - Math.cos(b) * d }; }), seat = spots.find((s) => paths.free(s.x, s.z)) ?? paths.nearest(at, at, 6) ?? LAND.clearing;
+    return { x: seat.x, z: seat.z, yaw: Math.atan2(seat.x - at.x, seat.z - at.z) / RAD, hour: 22.6, ready: settle };
+  });
+  g.look(all);
+  yield* g.say('Sit still beside them for long enough, and your own eyes grow heavy as well.', 'sit');
+  yield* g.wait(0.6);
+  yield* g.tap('sit');
+  yield* g.wait(2.5);
+  dreams.only = 'planet';
+  dreams.tire();
+  g.check('falls asleep beside the grazers', yield* g.until(() => dreams.stage === 'dreams', 22));
+  // It is already on its way.
+  drifting.near = 0.34;
+  g.look(() => { const { x, y, z } = drifting.toward; return { yaw: Math.atan2(-x, -z) - 0.05, pitch: Math.asin(y) * 0.62 }; });
+  yield* g.wait(3);
+  yield* g.say('In a dream you drift where you look. Here the water falls upwards, and the planet comes to visit.');
+  yield* g.wait(4.5);
+  const { toward } = drifting;
+  g.look({ yaw: Math.atan2(-toward.x, -toward.z), pitch: Math.asin(toward.y) * 0.9 });
+  yield* g.silence();
+  yield* g.until(() => dreaming.reach?.kind === 'planet', 6);
+  yield* g.say('Lay a hand on it.', 'touch');
+  yield* g.wait(0.7);
+  const before = drifting.time;
+  yield* g.tap('touch');
+  g.check('the planet rings', dreaming.reach?.kind === 'planet' && drifting.time >= before);
+  yield* g.wait(3.5);
+  yield* g.say('What you dream comes from your day, so not every night is like this one. Any step wakes you.', 'forward');
+  yield* g.wait(3);
+  for (const end = drifting.time + 4; dreams.stage === 'dreams' && drifting.time < end;) { g.y = 0.8; yield; }
+  g.look(null);
+  g.check('a step ends it, and it is morning', (yield* g.until(() => dreams.stage === 'awake', 6)) && world.clock.hour > 6 && world.clock.hour < 8);
+  yield* g.wait(2.6);
+  const { lies } = dreams;
+  g.check('something lies there', lies !== null);
+  if (lies) {
+    const there: Place = { x: lies.x, y: lies.y + 0.07, z: lies.z };
+    yield* g.say('And sometimes, something small lies beside you.');
+    yield* g.touch('keepsake', there);
+    g.look({ ...there, y: there.y + CONFIG.dreams.keepsakes.lifts * 0.6 });
+  }
+  yield* g.wait(4.5);
+}
+
 // ---------------------------------------------------------------- up the great tree, and down again
 
 function* intoCrown(g: Guide): Act {
@@ -1236,6 +1288,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'young', title: 'The young grazer', seconds: 60, run: youngGrazer },
   { name: 'secret', title: 'What only it knows', seconds: 45, run: aSecret },
   { name: 'family', title: 'The family asleep', seconds: 55, run: familyAsleep },
+  { name: 'dream', title: 'A dream', seconds: 45, run: aDream },
   { name: 'crown', title: 'Up into the crown', seconds: 44, run: intoCrown },
   { name: 'leaf', title: 'A leaf that flies', seconds: 53, run: aLeaf },
   { name: 'rocks', title: 'Where nobody walks', seconds: 39, run: skyRocks },

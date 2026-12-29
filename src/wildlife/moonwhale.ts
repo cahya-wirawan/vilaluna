@@ -28,6 +28,8 @@ export class Moonwhale implements Place {
   /** Eyes closed, 0..1. */
   blink = 0;
   mood: WhaleMood = 'roam';
+  /** How large it is. In a dream it is larger. */
+  size = 1;
   /** Its song: seconds since it began, how long it lasts, and how strong the light is that runs along with it. */
   readonly song = { since: 1e9, lasts: 1, light: 0 };
   /** It sings. `why`: on its own, as an answer to a hum, or because somebody has laid a hand on it. */
@@ -87,12 +89,12 @@ export class Moonwhale implements Place {
 
   /** Points along its body with the radius around them, for hands, for swimmers and for the lens. */
   *balls(): Generator<Place & { r: number }> {
-    for (const u of [0.1, 0.24, 0.38, 0.52, 0.66, 0.8]) { const p = this.along(u); yield { ...p, r: whaleWidth(u) * 1.02 }; }
+    for (const u of [0.1, 0.24, 0.38, 0.52, 0.66, 0.8]) { const p = this.along(u); yield { ...p, r: whaleWidth(u) * 1.02 * this.size }; }
   }
 
   /** A place on its spine. */
   along(u: number): Place {
-    const d = (WHALE_FRONT - u) * M.length, side = (this.bend * d * d) / 2, s = Math.sin(this.yaw), c = Math.cos(this.yaw), cp = Math.cos(this.pitch), sway = Math.sin(this.beat - u * 3.2) * (0.05 + 0.62 * u * u) * 0.5 * this.effort;
+    const d = (WHALE_FRONT - u) * M.length * this.size, side = (this.bend * d * d) / 2, s = Math.sin(this.yaw), c = Math.cos(this.yaw), cp = Math.cos(this.pitch), sway = Math.sin(this.beat - u * 3.2) * (0.05 + 0.62 * u * u) * 0.5 * this.effort * this.size;
     return { x: this.x - s * d * cp - c * side, y: this.y + Math.sin(this.pitch) * d + sway, z: this.z - c * d * cp + s * side };
   }
 
@@ -102,11 +104,8 @@ export class Moonwhale implements Place {
   update(dt: number, who: Swimmer | null): void {
     if (dt <= 0) return;
     this.time += dt;
-    const { song } = this, near = who && who.x < -17.5 && who.y < -16, gap = who ? Math.hypot(who.x - this.x, who.y - this.y, who.z - this.z) : 1e9;
-    song.since += dt;
-    if ((this.answer -= dt) <= 0) { this.answer = 1e9; this.sing(8.5, 'answer'); }
-    else if (who && (this.alone -= dt) <= 0 && song.since > song.lasts + 8 && this.answer > 1e8) this.sing(9.5, 'alone');
-    song.light += ((song.since < song.lasts ? 1 : 0) - song.light) * (1 - Math.exp(-dt / 0.9));
+    const near = who && who.x < -17.5 && who.y < -16, gap = who ? Math.hypot(who.x - this.x, who.y - this.y, who.z - this.z) : 1e9;
+    this.voice(dt, who !== null);
 
     this.goodwill = Math.max(0, this.goodwill - dt);
     this.rest = Math.max(0, this.rest - dt);
@@ -154,12 +153,46 @@ export class Moonwhale implements Place {
     if (who && gap < 9) for (const b of this.balls()) { const dx = this.x - who.x, dz = this.z - who.z, d = Math.hypot(b.x - who.x, b.y - who.y, b.z - who.z) - b.r - 0.7; if (d < 0) { const m = Math.min(0.5, -d) * 0.5 * dt, l = Math.hypot(dx, dz) || 1; this.x += (dx / l) * m; this.z += (dz / l) * m; } }
     Object.assign(this, Moonwhale.within(this, 1.04));
 
-    const effort = clamp(0.24 + s * 0.62 + Math.abs(rate) * 0.8, 0.24, 1);
+    this.live(dt, clamp(0.24 + s * 0.62 + Math.abs(rate) * 0.8, 0.24, 1));
+  }
+
+  /** Its songs. `heard`: there is somebody who could hear it. */
+  private voice(dt: number, heard: boolean): void {
+    const { song } = this;
+    song.since += dt;
+    if ((this.answer -= dt) <= 0) { this.answer = 1e9; this.sing(8.5, 'answer'); }
+    else if (heard && (this.alone -= dt) <= 0 && song.since > song.lasts + 8 && this.answer > 1e8) this.sing(9.5, 'alone');
+    song.light += ((song.since < song.lasts ? 1 : 0) - song.light) * (1 - Math.exp(-dt / 0.9));
+  }
+
+  /** Its tail and its eyes. */
+  private live(dt: number, effort: number): void {
     this.effort += (effort - this.effort) * (1 - Math.exp(-dt / 1.6));
     this.beat = (this.beat + dt * (0.75 + 0.85 * this.effort)) % (TURN * 100);
     this.closes = Math.max(0, this.closes - dt);
     if ((this.lids -= dt) < -0.28) this.lids = 5 + 7 * Math.abs(Math.sin(this.time * 1.7));
     this.blink += ((this.lids < 0 || this.closes > 0 ? 1 : 0) - this.blink) * (1 - Math.exp(-dt / 0.09));
+  }
+
+  /** Lends it to a dream. The answer puts it back to where it was. */
+  lend(): () => void {
+    const { x, y, z, yaw, pitch, roll, speed, bend, effort, mood, size, answer, alone } = this, song = { ...this.song };
+    this.answer = 1e9;
+    this.alone = 18;
+    return () => { Object.assign(this, { x, y, z, yaw, pitch, roll, speed, bend, effort, mood, size, answer, alone }); Object.assign(this.song, song); };
+  }
+
+  /** In a dream somebody else says where it is. `way`: where it leads, and how it bends for each metre. */
+  carry(dt: number, at: Place, way: { dx: number; dy: number; dz: number; curve: number }): void {
+    this.time += dt;
+    this.voice(dt, true);
+    const k = 1 - Math.exp(-dt / 0.9);
+    this.x = at.x; this.y = at.y; this.z = at.z;
+    this.yaw = Math.atan2(-way.dx, -way.dz);
+    this.pitch = Math.asin(clamp(way.dy, -1, 1));
+    this.bend += (clamp(way.curve, -0.06, 0.06) - this.bend) * k;
+    this.roll += (clamp(way.curve * this.speed * 1.6, -0.25, 0.25) - this.roll) * k;
+    this.live(dt, clamp(0.3 + this.speed * 0.3, 0.3, 1));
   }
 
   /** On which side of it somebody is: 1 left, -1 right. */

@@ -1,6 +1,7 @@
 import { Color, Matrix3, Matrix4, Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
 import { direction } from '../rendering/atmosphere.ts';
+import { DREAMS, type Dream } from './dreams.ts';
 import { planetFrame } from './planet.ts';
 
 const D = CONFIG.day, E = CONFIG.wonders.eclipse;
@@ -14,6 +15,8 @@ export interface DayLight {
 const COLOURS = ['zenith', 'middle', 'horizon', 'glow', 'lamp'] as const;
 const NUMBERS = ['brightness', 'power', 'ambient', 'exposure', 'mist', 'stars', 'waves', 'planetGlow'] as const;
 const entry = (k: typeof E.light) => ({ ...Object.fromEntries(COLOURS.map((c) => [c, new Color(k[c])])), ...Object.fromEntries(NUMBERS.map((n) => [n, k[n]])) }) as unknown as DayLight;
+/** The light of each dream. */
+const dreamt = Object.fromEntries(DREAMS.map((d) => [d, entry(CONFIG.dreams[d].light)])) as Record<Dream, DayLight>;
 const keys = D.keys.map((k) => ({ hour: k.hour, ...entry(k) })), shade = entry(E.light);
 
 /** Hours at which the table has an entry. The sky light is baked once for each. */
@@ -38,6 +41,13 @@ export const lightAt = (hour: number, out: DayLight): DayLight => {
   // The lamp changes from the sun to the planet and back while it is dark, so the switch is never seen.
   const gap = Math.min(...D.lampChange.map((c) => Math.abs(wrap(hour - c + 12) - 12))), t = Math.min(1, gap / D.lampFade);
   out.power *= t * t * (3 - 2 * t);
+  return out;
+};
+
+/** The light of a dream. */
+export const lightOf = (dream: Dream, out: DayLight): DayLight => {
+  for (const c of COLOURS) out[c].copy(dreamt[dream][c]);
+  for (const n of NUMBERS) out[n] = dreamt[dream][n];
   return out;
 };
 

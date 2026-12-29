@@ -3,7 +3,7 @@ import { fibres, wildlifeDetail } from './surfaceGrain.ts';
 // underwater.ts, like for everything down there.
 import { Color, DoubleSide, MeshBasicNodeMaterial, type DataTexture, type Node } from 'three/webgpu';
 import {
-  abs, attribute, cameraPosition, cos, cross, dot, exp, float, Fn, fract, min, mix, modelNormalMatrix, normalLocal, positionGeometry, positionWorld, sin, smoothstep, step, texture, uniform, varyingProperty, vec2, vec3, vec4,
+  abs, asin, attribute, cameraPosition, cos, cross, dot, exp, float, Fn, fract, min, mix, modelNormalMatrix, normalLocal, positionGeometry, positionWorld, sin, smoothstep, step, texture, uniform, varyingProperty, vec2, vec3, vec4,
 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import { deepHue } from './deepMaterials.ts';
@@ -118,14 +118,16 @@ export const createWhaleMaterial = (water: Underwater, noise: DataTexture, state
   })();
   m.fragmentNode = Fn(() => {
     const p = positionWorld, v = cameraPosition.sub(p).normalize().toVar(), n0 = modelNormalMatrix.mul(vN.normalize()).normalize().toVar(), rest = vRest, u = vBody.x, a = vBody.y, out = vBody.z, part = vBody.w, body = step(part, 0.5).toVar(), limb = body.oneMinus().toVar();
-    const wide = (texture(noise, vec2(rest.z.mul(0.09), a.mul(0.12).add(rest.y.mul(0.05)))) as unknown as Vec4).toVar(), fine = (texture(noise, vec2(rest.z.mul(0.42).add(rest.x.mul(0.2)), a.mul(0.5).add(rest.y.mul(0.3)))) as unknown as Vec4).toVar();
+    // From belly to back on both sides alike. `a` itself begins and ends in the middle of one flank, where any pattern would break off.
+    const up = mix(a, asin(sin(a).clamp(-1, 1)), body).toVar();
+    const wide = (texture(noise, vec2(rest.z.mul(0.09), up.mul(0.12).add(rest.y.mul(0.05)))) as unknown as Vec4).toVar(), fine = (texture(noise, vec2(rest.z.mul(0.42).add(rest.x.mul(0.2)), up.mul(0.5).add(rest.y.mul(0.3)))) as unknown as Vec4).toVar();
     // Dark above, pale below, with a soft and uneven border. Long grooves run along the throat.
     const height = sin(a).toVar(), belly = smoothstep(0.02, -0.42, height.add(wide.r.sub(0.5).mul(0.55)).add(smoothstep(0.55, 0.9, u).mul(0.35))).mul(body).toVar(), under = smoothstep(0.1, -0.3, n0.y).mul(limb);
     const groove = smoothstep(0.55, 1, sin(a.mul(34)).abs()).mul(smoothstep(-0.12, -0.35, height)).mul(smoothstep(0.03, 0.09, u)).mul(smoothstep(0.5, 0.36, u)).mul(body).toVar();
     const shoulder = smoothstep(0.3, 0.1, out).mul(step(1.5, part)).toVar(); // the fins grow out of the pale belly
     const skin = mix(tint(M.back), tint(M.belly), belly.max(under.mul(0.7)).max(shoulder.mul(0.72))).mul(fine.g.mul(0.5).add(0.72)).mul(groove.mul(0.55).oneMinus()).toVar();
     skin.mulAssign(smoothstep(0.55, 0.75, wide.g.mul(0.6).add(fine.a.mul(0.4))).mul(0.5).mul(belly.oneMinus()).add(0.9));
-    if (wildlifeDetail) skin.mulAssign(fibres(rest.z.mul(75), a.mul(62)).mul(0.12).add(1));
+    if (wildlifeDetail) skin.mulAssign(fibres(rest.z.mul(75), up.mul(62)).mul(0.12).add(1));
     // The mouth is a long, quiet line.
     const smile = hill(rest.y.add(L * 0.03).sub(u.sub(0.02).mul(u.sub(0.02)).mul(L * 0.5)).div(L * 0.0035)).mul(smoothstep(0.185, 0.165, u)).mul(body);
     skin.mulAssign(smile.mul(0.7).oneMinus());

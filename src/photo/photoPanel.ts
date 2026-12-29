@@ -34,7 +34,8 @@ export class PhotoPanel {
     root.append(this.element);
   }
 
-  open(o: { zoom: number; hour: number; large: boolean }): void {
+  /** `hour`: null where the time can't be turned. */
+  open(o: { zoom: number; hour: number | null; large: boolean }): void {
     const h = this.hooks, title = el('h2'), rows: HTMLElement[] = [], zoom = slider({ label: 'Zoom', min: P.fov[0], max: P.fov[1], step: 0.5, value: o.zoom, show: (v) => `${Math.round(v)}°`, onInput: h.zoom });
     title.textContent = 'Photo';
     this.zoom = zoom;
@@ -46,7 +47,8 @@ export class PhotoPanel {
       const box = toggle('Focus on the middle', true, (on) => { auto = on; h.focus(on ? null : distance); focus.set(Math.log(distance)); });
       rows.push(focus.row, box, slider({ label: 'Blur', min: 0, max: 4, step: 0.05, value: 1, show: (v) => v.toFixed(1), onInput: h.blur }).row);
     }
-    rows.push(slider({ label: 'Time of day', min: 0, max: 23.95, step: 0.05, value: o.hour, show: clock, onInput: h.time }).row, toggle(`Large picture (${edge} pixels)`, o.large, h.large));
+    if (o.hour !== null) rows.push(slider({ label: 'Time of day', min: 0, max: 23.95, step: 0.05, value: o.hour, show: clock, onInput: h.time }).row);
+    rows.push(toggle(`Large picture (${edge} pixels)`, o.large, h.large));
     const save = el('button', 'quiet'), back = el('button', 'quiet back'), actions = el('div', 'actions'), help = el('p');
     save.type = back.type = 'button';
     save.textContent = SAVE();

@@ -27,6 +27,8 @@ import { CarvingSounds } from './carvings.ts';
 import { FindSounds } from './finds.ts';
 import { SkyRockSounds } from './skyRocks.ts';
 import { SeasonSounds } from './seasons.ts';
+import { DreamSounds } from './dreams.ts';
+import type { Dream } from '../world/dreams.ts';
 import { FlightSounds, type FlightSound } from './flight.ts';
 import { LampSounds, type LampSound } from './lamps.ts';
 
@@ -51,6 +53,7 @@ export class Soundscape {
   private finds!: FindSounds;
   private skyRocks!: SkyRockSounds;
   private seasons!: SeasonSounds;
+  private dreams!: DreamSounds;
   private carvings!: CarvingSounds;
   private lamps!: LampSounds;
   private flights!: FlightSounds;
@@ -115,6 +118,7 @@ export class Soundscape {
     this.finds = new FindSounds(e, harmony);
     this.skyRocks = new SkyRockSounds(e, harmony);
     this.seasons = new SeasonSounds(e, harmony);
+    this.dreams = new DreamSounds(e, harmony);
     const { skyRocks } = world, near = (at: Place, far: number) => Math.hypot(at.x - this.ears.x, at.y - this.ears.y, at.z - this.ears.z) < far;
     skyRocks.onString = (i, at, loud) => { if (near(at, 60)) this.skyRocks.string(i, at, loud); };
     skyRocks.onCup = (i, at, tips) => { if (near(at, 40)) this.skyRocks.cup(i, at, tips); };
@@ -198,8 +202,8 @@ export class Soundscape {
   }
 
   /** The touch key. Animals, lamps and hidden places have voices of their own. */
-  touch(kind: 'animal' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
-    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol') return;
+  touch(kind: 'animal' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'keepsake' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
+    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol' || kind === 'keepsake') return;
     if (kind === 'surface' || kind === 'whale' || kind === 'drifter' || kind === 'waterbell' || kind === 'anemone' || kind === 'shelf' || kind === 'weed' || kind === 'sap' || kind === 'sand') return this.depths.touch(kind, at);
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
@@ -260,6 +264,24 @@ export class Soundscape {
     if (this.engine) this.seasons.turns({ x: at.x, y: at.y + 1.6, z: at.z }, next);
   }
 
+  /** Somebody falls asleep, dreams, and wakes up. */
+  slumber(what: 'drowsy' | 'begin' | 'wake', soft = true): void {
+    if (!this.engine) return;
+    if (what === 'drowsy') this.dreams.drowsy();
+    else if (what === 'begin') this.dreams.begin();
+    else this.dreams.wake(soft);
+  }
+
+  /** The planet of the dream rings. `soft`: it answers a hum. */
+  planet(at: Place, soft = false): void {
+    if (this.engine) this.dreams.rings(at, soft);
+  }
+
+  /** Somebody picks up what a dream has left. */
+  keepsake(dream: Dream, at: Place): void {
+    if (this.engine) this.dreams.keep(dream, at);
+  }
+
   /** The picture on a carved stone begins to show, or somebody sees it for the first time. */
   carving(stone: CarvedStone, seen: boolean): void {
     if (!this.engine) return;
@@ -304,6 +326,7 @@ export class Soundscape {
     if (!e || dt <= 0) return;
     e.listen(h.eye, h.ahead);
     this.ears = h.eye;
+    this.dreams.tick(world.dreams.look, dt);
     this.stride += h.speed * dt;
     const pace = h.brisk ? 1.05 : 0.8;
     if (h.speed < 0.2 || world.submerged !== null) this.stride = pace * 0.6;

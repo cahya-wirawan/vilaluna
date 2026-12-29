@@ -81,7 +81,7 @@ export class PhotoMode {
     this.blur = 1;
     this.world.exposure = 1;
     this.held.clear();
-    this.panel.open({ zoom: this.fov, hour: this.world.clock.hour, large: this.large });
+    this.panel.open({ zoom: this.fov, hour: this.world.dreams.look ? null : this.world.clock.hour, large: this.large }); // a dream has its own light
   }
 
   close(): void {

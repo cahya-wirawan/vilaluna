@@ -23,7 +23,7 @@ for t in $(node -p "Object.keys(require('./package.json').scripts).filter((s) =>
 Tests are plain Node scripts that print `pass` or `FAIL` lines. They need no browser and load the real assets from `public/assets` through `tools/testWorld.ts`, which builds the complete collision world. Whatever is drawn or heard has to be checked in the browser:
 
 - `?bench` measures the viewpoints in `CONFIG.bench.views`. The dev and preview servers save its results and pictures in `.reports/`. Run it on its own, nothing else beside it.
-- `?fresh` keeps your saved forest out of a test. Combine it with `?time=22&hold`, `?quality=…`, `?webgl`, `?touch`, `?leaf`, `?tour=<chapter>` and so on (`src/core/flags.ts`).
+- `?fresh` keeps your saved forest out of a test. Combine it with `?time=22&hold`, `?quality=…`, `?webgl`, `?touch`, `?leaf`, `?dream=<name>`, `?tour=<chapter>` and so on (`src/core/flags.ts`).
 - In dev builds, `window.vilaluna` holds the world, player, input, settings and more. `player.place(x, z, yawDeg, pitchDeg, aloft?)` moves you anywhere; `aloft` is needed for everything above the land.
 
 ## Architecture

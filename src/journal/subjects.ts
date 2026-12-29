@@ -60,6 +60,8 @@ export class Subjects {
   /** `eye`: where the camera is. */
   now(eye: Vector3): Scenery {
     const { world } = this, { wildlife, wonders, cave, weather, atmosphere, falling, garden } = world, { herd, young, shoal, newcomers, great } = wildlife;
+    // Whatever a dream shows, a picture of it is one of the dream.
+    if (world.dreams.look) return { subjects: [], aloft: [], around: [{ page: `dream-${world.dreams.look}`, weight: 1 }] };
     if (cave.inside) return { subjects: [], aloft: [], around: [{ page: 'at-cave', weight: 1 }] };
     if (world.deep.inside) return this.below(eye);
     const subjects: Subject[] = [...this.places], aloft: Aloft[] = [], around: Around[] = [], weight = W.animal;

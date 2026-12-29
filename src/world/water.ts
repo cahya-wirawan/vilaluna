@@ -86,7 +86,7 @@ export class Water {
     };
     this.surface = add('surface', geometry, createWaterMaterial(all), 30);
     reflectIn(add('falls', sheets(falls, this.spring), createFallMaterial(all), 31));
-    add('drops', drops(falls.filter((f) => f.y - f.end < 12)), createDropMaterial(all), 32);
+    add('drops', drops(falls.filter((f) => f.y - f.end < 12)), createDropMaterial(), 32);
     this.spray = add('spray', spray(), createBurstMaterial(all, sharedArray(this.bursts, 'vec4') as never, sharedArray(this.throws, 'vec4') as never), 33);
     reflectIn(this.spray);
     this.spray.visible = false;
