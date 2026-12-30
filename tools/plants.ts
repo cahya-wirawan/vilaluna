@@ -20,7 +20,7 @@ const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / 
 const bezier = (a: V3, b: V3, c: V3, d: V3, t: number): V3 => mix3(mix3(mix3(a, b, t), mix3(b, c, t), t), mix3(mix3(b, c, t), mix3(c, d, t), t), t);
 
 /** One tube. `flow` is the distance from the root tip, `flex` how freely a point moves in the wind. */
-export interface Strand { points: V3[]; radii: number[]; flow: number[]; flex: number[]; ao: number[]; phase: number; /** Its points lie close together already, see `fine` in WoodDetail. */ fine?: boolean }
+export interface Strand { points: V3[]; radii: number[]; flow: number[]; flex: number[]; ao: number[]; phase: number; /** Its points lie close together already, see `fine` in WoodDetail. */ fine?: boolean; /** A hanging thread. */ hangs?: boolean }
 /** `keep`: a leaf on thin wood that would look bare without it. Such leaves are the last to go where the game draws only a share of them. */
 export interface Leaf { at: V3; facing: V3; stem: V3; size: number; random: number; flex: number; phase: number; ao: number; keep?: boolean }
 export interface Plant { strands: Strand[]; leaves: Leaf[]; height: number; radius: number; trunk: number }
@@ -41,6 +41,8 @@ export interface TreeSpec {
   attractorsPerSquareMetre: number;
   /** Weeping strands hanging from the pads. */
   hanging: number;
+  /** How much longer they are than usual. */
+  threads?: number;
   tipRadius: number;
   /** Where people walk through the crown. Twigs that reach in there are cut off, with all that grows on them. */
   clear?: (p: V3) => boolean;
@@ -251,7 +253,7 @@ export const growTree = (s: TreeSpec, rnd: Rnd, ground: (x: number, z: number) =
   // Weeping strands: thin threads of small leaves that hang from the pads.
   const tips = nodes.map((_, k) => k).filter((k) => k >= grownFrom && !gone[k] && !kids[k].length && nodes[k].p[1] < s.pads[nodes[k].pad].c[1] + 0.2 * s.pads[nodes[k].pad].h);
   for (let n = 0; n < s.hanging && tips.length; n++) {
-    const a = nodes[tips.splice(Math.floor(rnd() * tips.length), 1)[0]], L = Math.min(range(0.8, 3.4) * (s.braid > 0.8 ? 1.25 : 0.55), a.p[1] - ground(a.p[0], a.p[2]) - 2.3);
+    const a = nodes[tips.splice(Math.floor(rnd() * tips.length), 1)[0]], L = Math.min(range(0.8, 3.4) * (s.threads ?? (s.braid > 0.8 ? 1.25 : 0.55)), a.p[1] - ground(a.p[0], a.p[2]) - (s.threads ? 1.5 : 2.3));
     // None hangs down into the way.
     if (L < 0.5 || Array.from({ length: 12 }, (_, i) => clear(add(a.p, [0, (-L * (i + 1)) / 12, 0]))).some(Boolean)) continue;
     const t = thread(a.p, L, s.tipRadius * 0.8, s.leafSize[0] * 0.75, a.flex, a.phase, a.flow, rnd);
@@ -302,7 +304,7 @@ const thread = (at: V3, L: number, r: number, leaf: number, flex0: number, phase
     const t = n / N, a = n * 2.39996 + drift, side: V3 = [Math.cos(a), -0.55, Math.sin(a)];
     leaves.push({ at: pos(t), stem: norm(side), facing: norm([Math.cos(a) * 0.8, 0.7, Math.sin(a) * 0.8]), size: leaf * (1.05 - 0.5 * t) * (0.8 + 0.4 * rnd()), random: rnd(), flex: clamp(flex0 + (1 - flex0) * t, 0, 1), phase, ao: 0.9 });
   }
-  return { strand: { points, radii, flow, flex, ao, phase }, leaves };
+  return { strand: { points, radii, flow, flex, ao, phase, hangs: true }, leaves };
 };
 
 // ---------------------------------------------------------------- undergrowth
@@ -389,11 +391,11 @@ const sparse = (s: Strand, every: number): Strand => {
 };
 
 /** How finely wood is drawn. `sides` of a tube 30 cm in radius, and metres from ring to ring. `fine`: for strands whose points lie close together, with only every `skip`-th of them. */
-export interface WoodDetail { minRadius: number; sides: number; step: number; fine?: { sides: number; step: number; skip?: number } }
+export interface WoodDetail { minRadius: number; sides: number; step: number; fine?: { sides: number; step: number; skip?: number }; /** Hanging threads are drawn however thin they are, but with only half their points. */ threads?: boolean }
 export const meshWood = (strands: Strand[], detail: WoodDetail): WoodMesh => {
   const m: WoodMesh = { position: [], normal: [], along: [], uv: [], wood: [], sway: [], index: [] };
   for (const whole of strands) {
-    const o = whole.fine ? { ...detail, ...detail.fine } : detail, s = whole.fine && detail.fine?.skip ? sparse(whole, detail.fine.skip) : whole;
+    const hangs = whole.hangs && detail.threads, o = whole.fine ? { ...detail, ...detail.fine } : hangs ? { ...detail, minRadius: 0 } : detail, s = whole.fine && detail.fine?.skip ? sparse(whole, detail.fine.skip) : hangs ? sparse(whole, 2) : whole;
     const biggest = Math.max(...s.radii), thickest = s.radii.indexOf(biggest);
     if (biggest < o.minRadius) continue;
     // Resample along the curve: short steps on thick or curved parts.

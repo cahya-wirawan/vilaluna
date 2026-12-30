@@ -106,8 +106,9 @@ export class Banks {
         for (let r = edge - 0.4; r < edge + 3.4; r += 0.3) {
           const p = { x: pool.x + dx * r, z: pool.z + dz * r };
           if (!paths.free(p.x, p.z)) continue;
-          const yaw = headingTo(p, pool), at = frame(p, yaw), lips = at(0, -LIPS_AHEAD * size), water = this.level(lips.x, lips.z), rise = (water - this.land.height(p.x, p.z)) / size, from = at(0, 2.2 * size + 0.8);
-          if (water - this.land.height(lips.x, lips.z) > 0.05 && rise > REACH[0] && rise < REACH[1] && paths.clear(p, from)) { out.push({ ...p, yaw, from, out: null, water }); break; }
+          const yaw = headingTo(p, pool), at = frame(p, yaw), lips = at(0, -LIPS_AHEAD * size), neck = at(0, -LIPS_AHEAD * 0.87 * size), water = this.level(lips.x, lips.z), rise = (water - this.land.height(p.x, p.z)) / size, from = at(0, 2.2 * size + 0.8);
+          // Water below the whole muzzle: on a flat bank the chin would lie on the ground before the lips are wet.
+          if (water - this.land.height(lips.x, lips.z) > 0.05 && water - this.land.height(neck.x, neck.z) > 0.02 && rise > REACH[0] && rise < REACH[1] && paths.clear(p, from)) { out.push({ ...p, yaw, from, out: null, water }); break; }
         }
       }
     }

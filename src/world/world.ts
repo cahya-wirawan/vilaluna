@@ -1,4 +1,4 @@
-import { DataUtils, Frustum, Group, Matrix4, Scene, Vector3, type Color, type Mesh, type Object3D, type DataTexture, type PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
+import { DataUtils, Frustum, Group, MathUtils, Matrix4, Scene, Vector3, type Color, type Mesh, type Object3D, type DataTexture, type PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CONFIG } from '../config.ts';
@@ -620,6 +620,9 @@ export class World {
     const hour = look ? D[look].hour : this.clock.hour;
     this.bringPlanet(look === 'planet');
     this.lightFor(hour, look ? undefined : wonders);
+    const V = CONFIG.haze.valley, vale = look || sheltered ? 0 : MathUtils.smoothstep(-eye.z, -V.from, -V.to);
+    this.atmosphere.valley.value = vale;
+    this.scene.environmentIntensity *= 1 + V.fill * vale * this.atmosphere.daylight.value;
     // An eclipse comes at midday, when two entries of the table are the same. So one of the two maps is free for the dark.
     const { from, to, share } = between(hour);
     if (wonders.dark > 0 && !look) this.sky.light(from, keyHours.length, wonders.dark);

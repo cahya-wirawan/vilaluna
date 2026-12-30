@@ -171,7 +171,8 @@ export class Post {
         lamps.mulAssign(CONFIG.waves.mist / 3);
       });
       const rim = smoothstep(0.32, 0.95, at.sub(0.5).mul(vec2(1.25, 1.1)).length().mul(1.35)).mul(this.stillness).mul(CONFIG.stillness.vignette).oneMinus();
-      const seen = colour.mul(layer.a).add(atmosphere.lampColour.mul(layer.r)).add(shade.add(lamps).mul(layer.g)).toVar();
+      const cool = atmosphere.valley.mul(CONFIG.haze.valley.mist).toVar();
+      const seen = colour.mul(layer.a).add(atmosphere.cooled(atmosphere.lampColour as unknown as Vec3, cool.mul(0.75) as unknown as Float).mul(layer.r)).add(atmosphere.cooled(shade as unknown as Vec3, cool as unknown as Float).add(lamps).mul(layer.g)).toVar();
       If(atmosphere.under.greaterThan(0.5), () => {
         const ray = this.view.mul(vec4(point(at, float(1)), 0)).xyz.toVar(), long = ray.length().toVar(), dir = ray.div(long).toVar(), high = underwater.top(this.eye as unknown as Vec3, dir as unknown as Vec3).toVar(), range = depth.mul(long).toVar(), p = this.eye.add(dir.mul(range)).toVar();
         // While the eyes pass the surface, a part of the picture is still in the air. The border is where the front of the lens meets the water.
@@ -263,7 +264,7 @@ export class Post {
         const thick = land.b.max(span.mul(dir.y.abs()).mul(0.4)).toVar(), curls = smoothstep(0.34, 0.66, billow).mul(1.5).add(0.12);
         const layer = exp(above.max(0).div(thick).negate()).mul(land.b.div(thick)).mul(smoothstep(-2.4, -0.4, above)).toVar();
         const splash = exp(above.max(0).div(1.7).negate()).mul(land.a).mul(curls.mul(0.5).add(0.5)).mul(smoothstep(-1.5, 0, above));
-        const dense = layer.mul(land.g).mul(curls).mul(M.density).mul(atmosphere.mist).mul(atmosphere.beyond(t as unknown as Float)).add(splash.mul(M.spray)).toVar();
+        const dense = layer.mul(land.g).mul(curls).mul(M.density).mul(atmosphere.mist).mul(atmosphere.valley.mul(CONFIG.haze.valley.thin - 1).add(1)).mul(atmosphere.beyond(t as unknown as Float)).add(splash.mul(M.spray)).toVar();
         const kept = exp(dense.mul(span).negate()).toVar(), part = through.mul(kept.oneMinus()).toVar(), sunny = lit(q, t.mul(cosine)).toVar();
         bright.addAssign(part.mul(sunny));
         dim.addAssign(part);
@@ -273,7 +274,7 @@ export class Post {
       } });
       // Sunlit air only stands out where part of the way lies in shade. In the open it is simply haze, and the deep
       // shadow of a floating rock stays dark.
-      const share = shaded.div(end).toVar(), shafts = beams.mul(M.shafts).mul(atmosphere.beams).mul(smoothstep(0.08, 0.6, share)).mul(smoothstep(0.55, 0.95, share).mul(0.6).oneMinus()).min(0.5);
+      const share = shaded.div(end).toVar(), shafts = beams.mul(M.shafts).mul(atmosphere.beams).mul(atmosphere.valley.mul(CONFIG.haze.valley.beams - 1).add(1)).mul(smoothstep(0.08, 0.6, share)).mul(smoothstep(0.55, 0.95, share).mul(0.6).oneMinus()).min(0.5);
       const result = vec4(bright.add(shafts).mul(phase), dim, open, through).toVar();
       // In the water: sunbeams below the wells and between the leaves on the ponds, and the light of the water itself.
       If(atmosphere.under.greaterThan(0.5), () => {

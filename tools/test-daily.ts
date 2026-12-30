@@ -218,7 +218,7 @@ if (mine()) { // A stranger, somebody in a hurry, and a night that ends at once
   l.until(0.6);
   check(young.habit === 'asleep' && apart(young, bed) < 0.3, 'for a stranger nobody gets up');
   visitor.sitting = false;
-  const from = at(8, 0.9), to = at(8, -0.9);
+  const from = at(7, 0.9), to = at(7, -0.9);
   let up = 0, left = false;
   for (let i = 0; i <= 60 * 5; i++) {
     const k = i / 300, x = from.x + (to.x - from.x) * k, z = from.z + (to.z - from.z) * k;

@@ -7,6 +7,7 @@ import { caveFloor } from './caveShape.ts';
 import { crownFoot } from './crownPlan.ts';
 import type { ForestPlan } from './forestPlan.ts';
 import type { GardenPlan } from './garden.ts';
+import { onArch } from './archPlan.ts';
 import type { IslandPlan } from './islands.ts';
 import type { CollisionMesh, Physics } from './physics.ts';
 import type { RockRow } from './rocks.ts';
@@ -76,8 +77,9 @@ export const addGarden = (physics: Physics, { x, z, cell, half, heights, path, w
 /** Floating rocks that somebody with a leaf can get to. */
 export const islandsInReach = ({ items }: IslandPlan): number[] => items.flatMap(({ x, z }, i) => (roaming(x, z) > 0 ? [i] : []));
 
-/** Somebody is on one of them, or just beside it. */
-export const onIsland = ({ items }: IslandPlan, { x, y, z }: { x: number; y: number; z: number }): boolean => items.some((i) => Math.hypot(x - i.x, z - i.z) < i.radius && Math.abs(y - i.y) < i.radius + 2);
+/** Somebody is on one of them, or just beside it. The arch is too long for a round reach, so it is asked itself. */
+export const onIsland = ({ items }: IslandPlan, { x, y, z }: { x: number; y: number; z: number }): boolean =>
+  onArch({ x, y, z }) || items.some((i) => i.name !== 'arch' && Math.hypot(x - i.x, z - i.z) < i.radius && Math.abs(y - i.y) < i.radius + 2);
 
 /** Those rocks, and the trees on them. `shape`: what rock `i` looks like. The garden and its bridge have their own floors, so only what lies below those counts. */
 export const addIslands = (physics: Physics, plan: ForestPlan, islands: IslandPlan & { garden: GardenPlan }, shape: (i: number) => CollisionMesh): void => {

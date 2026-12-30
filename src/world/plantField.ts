@@ -4,6 +4,7 @@ import {
 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
 import { thrift } from '../core/thrift.ts';
+import { asIndex, inBytes, inShorts, LEAF_FAN, LEAF_SIZE } from '../rendering/leafPacking.ts';
 import { reflectIn } from '../rendering/reflection.ts';
 import { castIn } from '../rendering/sun.ts';
 import { individual } from './forestPlan.ts';
@@ -29,24 +30,24 @@ const fanOutline = (level: number): { points: [number, number][]; index: number[
 export const unfoldLeaves = (points: Points, level: number, share = 1, grow = 1): InstancedBufferGeometry => {
   const g = points.geometry, at = g.getAttribute('position'), facing = g.getAttribute('normal'), stem = g.getAttribute('_stem'), leaf = g.getAttribute('_leaf');
   const fan = fanOutline(level), count = Math.floor(at.count * share), n = fan.points.length, out = new InstancedBufferGeometry();
-  const position = new Float32Array(count * n * 3), normal = new Float32Array(count * n * 3), aStem = new Int8Array(count * n * 4), aLeaf = new Float32Array(count * n * 4), aFan = new Float32Array(count * n * 2);
-  const index = new Uint32Array(count * fan.index.length), byte = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 127);
+  const position = new Float32Array(count * n * 3), normal = new Float32Array(count * n * 3), aStem = new Float32Array(count * n * 4), aLeaf = new Float32Array(count * n * 4), aFan = new Float32Array(count * n * 2);
+  const index = new Uint32Array(count * fan.index.length);
   for (let i = 0, v = 0; i < count; i++) {
     fan.index.forEach((k, j) => { index[i * fan.index.length + j] = i * n + k; });
     for (let k = 0; k < n; k++, v++) {
       position.set([at.getX(i), at.getY(i), at.getZ(i)], v * 3);
       normal.set([facing.getX(i), facing.getY(i), facing.getZ(i)], v * 3);
-      aStem.set([byte(stem.getX(i)), byte(stem.getY(i)), byte(stem.getZ(i)), byte(stem.getW(i))], v * 4);
-      aLeaf.set([leaf.getX(i) * grow, leaf.getY(i), leaf.getZ(i), leaf.getW(i)], v * 4);
-      aFan.set(fan.points[k], v * 2);
+      aStem.set([stem.getX(i), stem.getY(i), stem.getZ(i), stem.getW(i)], v * 4);
+      aLeaf.set([(leaf.getX(i) * grow) / LEAF_SIZE, leaf.getY(i), leaf.getZ(i), leaf.getW(i)], v * 4);
+      aFan.set([fan.points[k][0] / LEAF_FAN, fan.points[k][1] / LEAF_FAN], v * 2);
     }
   }
-  out.setIndex(new BufferAttribute(index, 1));
+  out.setIndex(asIndex(index, count * n));
   out.setAttribute('position', new BufferAttribute(position, 3));
-  out.setAttribute('normal', new BufferAttribute(normal, 3));
-  out.setAttribute('aStem', new BufferAttribute(aStem, 4, true));
-  out.setAttribute('aLeaf', new BufferAttribute(aLeaf, 4));
-  out.setAttribute('aFan', new BufferAttribute(aFan, 2));
+  out.setAttribute('normal', inBytes(normal, 3));
+  out.setAttribute('aStem', inBytes(aStem, 4));
+  out.setAttribute('aLeaf', inShorts(aLeaf, 4));
+  out.setAttribute('aFan', inShorts(aFan, 2));
   return out;
 };
 
@@ -60,7 +61,7 @@ export const woodGeometry = (mesh: Mesh): InstancedBufferGeometry => {
   };
   copy('position', 'position', 3); copy('normal', 'normal', 3); copy('uv', 'uv', 2);
   copy('_along', 'aAlong', 4); copy('_wood', 'aWood', 3); copy('_sway', 'aSway', 2);
-  out.setIndex(new BufferAttribute(new Uint32Array(g.getIndex()!.array), 1));
+  out.setIndex(asIndex(g.getIndex()!.array, g.getAttribute('position').count));
   return out;
 };
 
@@ -77,7 +78,15 @@ export const skinGeometry = (mesh: Mesh): InstancedBufferGeometry => {
     for (let i = 0; i < a.count; i++) for (let c = 0; c < 4; c++) data[i * 4 + c] = Math.round(a.getComponent(i, c) * 255);
     out.setAttribute(to, new BufferAttribute(data, 4, true));
   }
-  out.setIndex(new BufferAttribute(new Uint32Array(g.getIndex()!.array), 1));
+  out.setIndex(asIndex(g.getIndex()!.array, g.getAttribute('position').count));
+  return out;
+};
+
+/** The same shape once more, for another list of plants. Both use the same memory. */
+export const sameShape = (g: InstancedBufferGeometry): InstancedBufferGeometry => {
+  const out = new InstancedBufferGeometry();
+  for (const name of ['position', 'normal', 'uv', 'aAlong', 'aWood', 'aSway', 'aVein', 'aTint']) if (g.hasAttribute(name)) out.setAttribute(name, g.getAttribute(name));
+  out.setIndex(g.getIndex());
   return out;
 };
 

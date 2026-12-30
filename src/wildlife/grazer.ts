@@ -105,7 +105,8 @@ export class Grazer {
   /** Straight out of the place where it has been, between the others, before it goes anywhere else. */
   protected out: Spot | null = null;
   /** Drinking: how often the head still goes down, whether it is down, and since when. */
-  private gulps = { left: 0, down: false, since: 0, sips: 4 };
+  /** `tries`: how long the head has been on its way down to the water. */
+  private gulps = { left: 0, down: false, since: 0, sips: 4, tries: 0 };
   /** While asleep: how the head lies, when it moves again, and an ear that twitches. */
   protected doze = { turn: 0, next: 0, ear: 0 };
   private breathing = 0;
@@ -451,7 +452,7 @@ export class Grazer {
   protected arrive(what: Errand['what']): void {
     const [least, most] = D.drink.times;
     this.there = true;
-    Object.assign(this.gulps, { left: least + Math.floor(this.rnd() * (most - least + 1)), down: true, since: 0, sips: 4 });
+    Object.assign(this.gulps, { left: least + Math.floor(this.rnd() * (most - least + 1)), down: true, since: 0, sips: 4, tries: 0 });
     this.begin(what, 0);
   }
 
@@ -582,7 +583,13 @@ export class Grazer {
       this.wantGaze.set(0, -1.5, -1);
       this.reachFor(0.02 * Math.sin(this.clock * 1.7), -LIPS_AHEAD, w, water);
       this.headSeconds = 2.1;
-      if (!g.since && this.pose.lips(p).y > water + 0.05) return;
+      if (!g.since && this.pose.lips(p).y > water + 0.05) {
+        // Something is in the way. It won't stand there bent for ever, but goes to graze.
+        g.tries += dt;
+        if (g.tries > 14) Object.assign(g, { down: false, left: 0, tries: 0 });
+        return;
+      }
+      g.tries = 0;
       const n = Math.floor(g.since / 1.35);
       g.since += dt;
       if (Math.floor(g.since / 1.35) !== n || g.since === dt) this.onSip(this.pose.lips(p).setY(water), 0.16);

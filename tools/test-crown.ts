@@ -214,7 +214,7 @@ g.own = true;
 {
   // Down onto every floating rock, from twelve places above it, and off again.
   const reach = islandsInReach(islands).map((i) => islands.items[i]), rocks = reach.filter((r) => r.name !== 'garden' && r.name !== 'walkway');
-  let landed = 0, hard = 0, held = 0, stayed = 0, through = 0;
+  let landed = 0, hard = 0, held = 0, stayed = 0, through = 0; // some end beside their rock, on the tower next to it
   const on = new Map<string, number>(), where: string[] = [];
   for (const [n, r] of rocks.entries()) for (let k = 0; k < 12; k++) {
     const a = k * 2.4 + n, off = r.radius * 0.45 * Math.sqrt((k + 0.5) / 12), x = r.x + Math.sin(a) * off, z = r.z + Math.cos(a) * off, below = physics.groundHeight(x, z, 78, true) ?? -99;
@@ -225,7 +225,7 @@ g.own = true;
     const f = fly(body, g, k * 30, (t) => ({ down: t > 0.96, y: -1 }), 60), p = body.position;
     hard = Math.max(hard, f.hard);
     const high = p.y > land.height(p.x, p.z) + 3;
-    if (!g.active && high) { landed++; on.set(r.name, (on.get(r.name) ?? 0) + 1); if (!onIsland(islands, p)) stayed++; }
+    if (!g.active && high) { landed++; on.set(r.name, (on.get(r.name) ?? 0) + 1); if (!onIsland(islands, p) && !CONFIG.world.spires.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < s.r + 3)) stayed++; }
     if (g.active) { through++; where.push(`${r.name} still in the air at ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`); continue; }
     if (!high) continue;
     const at = { ...p }, away = Math.atan2(-(at.x - r.x), -(at.z - r.z)) / RAD, next = Math.max(...[0, 90, 180, 270].map((turn) => { g.abort(); Object.assign(body.velocity, { x: 0, y: 0, z: 0 }); body.carry(at.x, at.y + 0.03, at.z); return fly(body, g, away + turn, () => ({}), 12).far; }));

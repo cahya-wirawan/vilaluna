@@ -63,7 +63,7 @@ export class Strider {
   private side = 1;
   /** How fast asleep it is, 0..1. */
   drowsy = 0;
-  private leg = { up: -1, next: 0 };
+  private leg = { up: -1, next: 0, was: -1 };
   /** Something in the distance that it looks at, for so many seconds. */
   private heeding: { at: { x: number; y: number; z: number }; left: number } | null = null;
 
@@ -204,7 +204,7 @@ export class Strider {
     }
     this.tries = 0;
     this.side = this.rnd() < 0.5 ? -1 : 1;
-    this.leg = { up: -1, next: this.clock + 5 };
+    this.leg = { up: -1, next: this.clock + 5, was: -1 };
     this.begin('sleep', 2 + this.index * 6 + this.rnd() * 5);
     this.woken = 0;
   }
@@ -216,7 +216,7 @@ export class Strider {
     this.face = null;
     if (this.clock > l.next) {
       // A hind leg, and after a while the other one.
-      l.up = l.up < 0 ? 2 + Math.floor(this.rnd() * 2) : -1;
+      l.up = l.up >= 0 ? -1 : (l.was = l.was < 0 ? 2 + Math.floor(this.rnd() * 2) : 5 - l.was);
       l.next = this.clock + (l.up < 0 ? 3 : from + this.rnd() * (to - from));
     }
     this.wantHead.set(s * 0.4, 2.36 + 0.012 * Math.sin(t * 0.8), 0.1);

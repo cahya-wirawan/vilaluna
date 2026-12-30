@@ -1,6 +1,7 @@
 // Everything that can be photographed for the journal, from the world as it is at this moment.
 import type { Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
+import { archAt } from '../world/archPlan.ts';
 import { quality } from '../core/quality.ts';
 import { Company } from '../wildlife/company.ts';
 import { reachOf } from '../wildlife/signs.ts';
@@ -18,11 +19,12 @@ const L = CONFIG.journal.least, W = CONFIG.journal.weight, RAD = Math.PI / 180;
 /** Things that don't move and are never gone: places, and the plants of the canyon. Planted ones are added as they are. */
 const placesIn = (world: World): Subject[] => {
   const { garden, stones } = world, { plan } = garden, tarn = CONFIG.world.pools.find((p) => p.name === 'tarn')!, foot = world.water.foot, circle = CONFIG.world.stones, middle = plan.path[Math.floor(plan.path.length / 2)], ends = [plan.path[0], plan.path.at(-1)!];
-  const { spots } = stones, level = spots.reduce((sum, s) => sum + s.y + s.height / 2, 0) / spots.length, weight = W.place;
+  const arch = archAt(0.5), { spots } = stones, level = spots.reduce((sum, s) => sum + s.y + s.height / 2, 0) / spots.length, weight = W.place;
   return [
     { page: 'at-bridge', at: { x: middle[0], y: middle[1], z: middle[2] }, r: Math.hypot(ends[0][0] - ends[1][0], ends[0][2] - ends[1][2]) * 0.3, least: L.bridge, weight },
     { page: 'at-garden', at: { x: plan.x, y: plan.level - 3, z: plan.z }, r: plan.radius, least: L.garden, weight },
     { page: 'at-foot', at: { x: foot.x, y: foot.y + 3, z: foot.z }, r: 4, least: L.foot, weight },
+    { page: 'at-arch', at: { x: arch.x, y: arch.y - 5, z: arch.z }, r: 17, least: L.arch, weight },
     { page: 'at-stones', at: { x: circle.x, y: level, z: circle.z }, r: circle.radius, least: L.stones, weight },
     { page: 'at-tarn', at: { x: tarn.x, y: tarn.level, z: tarn.z }, r: Math.min(tarn.rx, tarn.rz), least: L.tarn, weight },
   ];

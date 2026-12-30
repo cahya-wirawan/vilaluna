@@ -2,13 +2,14 @@ import { Color, MathUtils, Matrix3, Vector3, type DataTexture, type Node } from 
 import { cameraPosition, dot, exp, float, Fn, If, log2, mix, output, positionWorld, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import type { DayLight } from '../world/day.ts';
+import { inValley } from './regions.ts';
 import { season } from './season.ts';
 import { worldTime } from './worldTime.ts';
 
 export type Vec3 = Node<'vec3'>;
 type Float = Node<'float'>;
 
-const M = CONFIG.weather.mist, BOW = CONFIG.weather.bow, RAD = Math.PI / 180;
+const M = CONFIG.weather.mist, V = CONFIG.haze.valley, BOW = CONFIG.weather.bow, RAD = Math.PI / 180;
 const BRIGHTEST = Math.max(...CONFIG.day.keys.map((k) => k.brightness));
 
 /** Unit vector for a sky position. Azimuth 0 looks down the canyon (-Z), 90 is to the right (+X). */
@@ -57,6 +58,8 @@ export class Atmosphere {
   readonly sea = uniform(0);
   /** 0 on a usual day, 1 when the planet has taken all light from the sky. */
   readonly eclipse = uniform(0);
+  /** 1 while the eyes are in the valley of the lake, where the air is cool. */
+  readonly valley = uniform(0);
   readonly airDensity = uniform(CONFIG.haze.air.density);
   readonly mistDensity = uniform(CONFIG.haze.mist.density);
   /** The mist of the morning: how dense it is, at which height, and over how many metres it thins out above that. */
@@ -142,6 +145,16 @@ export class Atmosphere {
     return base.add(this.glow.mul(halo).mul(low.mul(0.6).add(0.4))).add(near).mul(this.brightness).add(this.flare.mul(storm));
   });
 
+  /** Light in the valley of the lake loses its warmth, but not its strength. */
+  cooled(light: Vec3, share: Float | Node<'float'>): Vec3 {
+    return mix(light, vec3(...V.tint).mul(dot(light, vec3(0.3, 0.6, 0.1))), share) as unknown as Vec3;
+  }
+
+  /** How much of its own colour the air of the valley has in a direction: least of it towards the sun. */
+  coolness(dir: Vec3): Float {
+    return mix(float(V.own), float(V.towards), dot(dir, this.lampDirection).max(0).pow(5).mul(this.daylight.min(1))) as unknown as Float;
+  }
+
   /** Turns the colour of the air into that of the mist. A part of it is its own, or a morning sky would dye the whole land. */
   private milky(air: Vec3): Vec3 {
     return mix(air, this.bankColour.mul(dot(air, vec3(0.3, 0.6, 0.1))), M.own) as unknown as Vec3;
@@ -199,7 +212,9 @@ export class Atmosphere {
         const slope = dy.abs().lessThan(1e-3).select(float(1), exp(dy.negate().max(-30)).oneMinus().div(dy.abs().lessThan(1e-3).select(float(1), dy)));
         return density.mul(exp(y0.negate().min(most))).mul(slope).mul(distance);
       };
-      const depth = layer(this.airDensity, 0, H.air.falloff).add(layer(this.mistDensity, H.mist.level, H.mist.falloff)).toVar(), white = float(0).toVar(), shade = float(1).toVar(), gleam = vec3(0).toVar();
+      // Of a way that is only partly in the valley, that part counts.
+      const vale = inValley(positionWorld.z as unknown as Float).add(this.valley).mul(0.5).mul(this.enclosed.oneMinus()).toVar();
+      const depth = layer(this.airDensity, 0, H.air.falloff).add(layer(this.mistDensity, H.mist.level, H.mist.falloff)).add(layer(vale.mul(V.density) as unknown as Float, V.level, V.falloff, 0.5)).toVar(), white = float(0).toVar(), shade = float(1).toVar(), gleam = vec3(0).toVar();
       If(this.bank.greaterThan(1e-5), () => {
         // Banks of it drift down the canyon. They are read halfway, so that they hang in the air and are not painted on what lies behind.
         const middle = cameraPosition.xz.add(ray.xz.mul(0.5)).div(M.bank).add(vec2(worldTime.mul(0.35), worldTime).mul(M.drift / M.bank));
@@ -211,6 +226,7 @@ export class Atmosphere {
       });
       const amount = exp(depth.negate()).oneMinus().min(H.maxOpacity).mul(this.under.oneMinus()); // water has a haze of its own, see underwater.ts
       const colour = this.radiance(vec3(dir.x, dir.y.max(0).add(0.04), dir.z).normalize()).toVar();
+      colour.assign(this.cooled(colour as unknown as Vec3, vale.mul(this.coolness(dir as unknown as Vec3)) as unknown as Float));
       colour.assign(mix(colour, this.milky(colour as unknown as Vec3).mul(shade).add(gleam), white));
       return vec4(mix(output.rgb, colour, amount), output.a);
     })();

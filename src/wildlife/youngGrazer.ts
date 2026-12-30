@@ -70,6 +70,8 @@ export class YoungGrazer extends Grazer {
   private space = 3;
   /** A straight way between two others who lie or stand still. It takes that without shying away from them. */
   private lane: Spot | null = null;
+  /** Where it steps to let a grown one pass. It goes there even when it is with its friend already. */
+  private yields: Spot | null = null;
   private sat = 0;
   /** Where it lies at night beside a friend, and which way. Not before their eyes: they came to see all of them. */
   private flank: (Spot & { yaw: number }) | null = null;
@@ -486,7 +488,7 @@ export class YoungGrazer extends Grazer {
     const near = this.distanceFor();
     if (this.path.length) {
       this.lookAt(visitor, smooth(12, 4, away) * 0.7);
-      if (away < near) { this.path = []; this.begin('visit', 1e9); return 0; }
+      if (away < near && this.path[0] !== this.yields) { this.path = []; this.begin('visit', 1e9); return 0; }
       return this.travel(Y.walk * (0.7 + 0.3 * this.trust));
     }
     this.regard(visitor);
@@ -504,7 +506,7 @@ export class YoungGrazer extends Grazer {
 
   private lieDown(visitor: Visitor, away: number): number {
     const near = Y.distance[1];
-    if (this.path.length) return away < near && !this.flank ? ((this.path = []), 0) : this.travel(away > 6 && !this.flank ? Y.play : Y.walk);
+    if (this.path.length) return away < near && !this.flank && this.path[0] !== this.yields ? ((this.path = []), 0) : this.travel(away > 6 && !this.flank ? Y.play : Y.walk);
     if (this.errand?.what === 'sleep' && !this.flank && this.low < 0.1 && this.rests.plan < 0 && !this.search && (this.flank = this.flankOf(visitor, near + 0.2))) { this.rests.plan = 2; this.plan(this.flank); return 0; }
     if (away > near + 1.1 && this.rests.plan < 0 && !this.search) { this.rests.plan = 2; this.plan(this.facingSpot(visitor, near + 0.15)); }
     if (this.low < 0.1) {
@@ -887,7 +889,7 @@ export class YoungGrazer extends Grazer {
       if (away < 6 && apart(p, visitor) < Math.min(away + 0.1, Y.distance[1])) continue;
       if (cost < least && !this.crowded(p, 0.35) && !this.ahead(p, 0.1) && this.paths.clear(w, p)) { best = p; least = cost; }
     }
-    if (best) this.set([best]);
+    if (best) this.set([(this.yields = best)]);
     return best !== null;
   }
 

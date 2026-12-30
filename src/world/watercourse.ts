@@ -143,14 +143,16 @@ export class Watercourse {
       const lip = (pool.open ? 0 : 0.12) * smooth(0.99, 1.1, r) * (1 - 0.55 * smooth(1.18, 1.4, r));
       // Cliffs next to a pool stay cliffs.
       const reach = (1 - smooth(1.22, 1.85, r)) * (1 - smooth(1.1, 3, h - pool.level)) * (1 - smooth(1, 2.5, pool.level - h));
-      h = lerp(h, pool.level - pool.depth * bowl + lip, reach);
+      const bed = lerp(h, pool.level - pool.depth * bowl + lip, reach);
+      h = pool.open ? Math.min(h, bed) : bed; // the lake goes on around it
     }
     const s = this.near(x, z);
     if (s) {
       const outside = near ? smooth(0.9, 1.04, near.r) : 1, fall = smooth(0.5, 1.2, s.steep), edge = s.half * 1.35;
       const profile = s.d < s.half ? -W.streamDepth * (1 - (s.d / s.half) ** 2) : 0.1 * smooth(s.half, edge, s.d);
       const share = outside * (1 - smooth(edge, edge + lerp(2.3, 0.5, fall), s.d)) * (1 - smooth(1.2, 3, Math.abs(land - s.y)));
-      h = lerp(h, s.y + profile, share);
+      const bed = lerp(h, s.y + profile, share);
+      h = s.y < W.fen.water + 0.02 ? Math.min(h, bed) : bed; // no banks where a stream has reached the lake
     }
     return h;
   }

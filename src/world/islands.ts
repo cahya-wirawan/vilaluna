@@ -8,6 +8,7 @@ import { quality } from '../core/quality.ts';
 import { Drift } from '../rendering/drift.ts';
 import { createGroundMaterial } from '../rendering/groundMaterial.ts';
 import { createLeafMaterial, type PlantShading } from '../rendering/plantMaterials.ts';
+import { inBytes, inShorts, LEAF_FAN, LEAF_SIZE } from '../rendering/leafPacking.ts';
 import { reflectIn } from '../rendering/reflection.ts';
 import { castIn } from '../rendering/sun.ts';
 import { plainGeometry, worldPositions } from './geometry.ts';
@@ -44,12 +45,12 @@ class Pile {
     return { start, count: index.length };
   }
 
-  /** `bytes`: attributes between 0 and 1 (or -1 and 1) that need no more than a byte. */
-  attributes(bytes: string[] = []): Record<string, BufferAttribute> {
+  /** `bytes`: attributes between 0 and 1 (or -1 and 1) that need no more than a byte. `shorts`: two bytes. */
+  attributes(bytes: string[] = [], shorts: string[] = []): Record<string, BufferAttribute> {
     return Object.fromEntries([...this.lists].map(([name, { size, values }]) => {
+      if (shorts.includes(name)) return [name, inShorts(values, size)];
       if (!bytes.includes(name)) return [name, new BufferAttribute(new Float32Array(values), size)];
-      const signed = values.some((v) => v < 0);
-      return [name, signed ? new BufferAttribute(Int8Array.from(values, (v) => Math.round(v * 127)), size, true) : new BufferAttribute(Uint8Array.from(values, (v) => Math.round(v * 255)), size, true)];
+      return [name, values.some((v) => v < 0) ? inBytes(values, size) : new BufferAttribute(Uint8Array.from(values, (v) => Math.round(v * 255)), size, true)];
     }));
   }
 
@@ -146,11 +147,11 @@ export class Islands {
     });
 
     const drift = new Drift(plan.stones.map(([x, y, z, , , , phase, bob, riseSeconds, turnSeconds]) => ({ x, y, z, phase, bob, riseSeconds, turnSeconds })));
-    const material = createGroundMaterial(shading, 'island', { drift, naturalRock: true }), all = body.index, shared = body.attributes(['color']);
+    const material = createGroundMaterial(shading, 'island', { drift, naturalRock: true }), all = body.index, shared = body.attributes(['color'], ['normal']);
     const geometry = (attributes: Record<string, BufferAttribute>) => { const g = new BufferGeometry(); for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, a); return g; };
     this.rock = new Bundle('islands', geometry(shared), all, most(this.items.map((i) => i.lods)), material);
     this.rock.mesh.receiveShadow = true;
-    this.shadow = new Bundle('islands-shade', geometry(shade.attributes()), shade.index, shade.index.length, material);
+    this.shadow = new Bundle('islands-shade', geometry(shade.attributes(['color'], ['normal'])), shade.index, shade.index.length, material);
     castIn(this.shadow.mesh, [0, 1, 2], false);
     if (quality.reflection > 0) {
       this.image = new Bundle('islands-image', geometry(shared), all, most(this.items.map((i) => (i.stone ? [] : [i.lods[2]]))), material);
@@ -161,7 +162,7 @@ export class Islands {
 
     // The leaf shader expects plants. Here every bush is one, and what all of them share is given once.
     const crown = new InstancedBufferGeometry();
-    for (const [name, a] of Object.entries(bush.attributes(['aStem', 'iForm']))) crown.setAttribute(name, a);
+    for (const [name, a] of Object.entries(bush.attributes(['aStem', 'iForm', 'normal'], ['aLeaf', 'aFan']))) crown.setAttribute(name, a);
     crown.setAttribute('iMore', new InstancedBufferAttribute(new Float32Array([8, 0.5, 0, 0]), 4));
     crown.instanceCount = 1;
     this.leaves = new Bundle('islands-leaves', crown, bush.index, most(this.items.map((i) => i.leaves)), createLeafMaterial(shading));
@@ -221,8 +222,8 @@ const addLeaves = (pile: Pile, points: Points, ribs: number, clear: readonly Sky
       out.position.values.set([at[i * 3] - root.getX(i), at[i * 3 + 1] - root.getY(i), at[i * 3 + 2] - root.getZ(i)], v * 3); // from the foot of the bush
       out.normal.values.set([facing.getX(i), facing.getY(i), facing.getZ(i)], v * 3);
       out.aStem.values.set([stem.getX(i), stem.getY(i), stem.getZ(i), stem.getW(i)], v * 4);
-      out.aLeaf.values.set([leaf.getX(i), leaf.getY(i), leaf.getZ(i), leaf.getW(i)], v * 4);
-      out.aFan.values.set(outline[k], v * 2);
+      out.aLeaf.values.set([leaf.getX(i) / LEAF_SIZE, leaf.getY(i), leaf.getZ(i), leaf.getW(i)], v * 4);
+      out.aFan.values.set([outline[k][0] / LEAF_FAN, outline[k][1] / LEAF_FAN], v * 2);
       out.iPlace.values.set([root.getX(i), root.getY(i), root.getZ(i), 0], v * 4);
       out.iForm.values.set([1, 1, root.getW(i), 1], v * 4);
     }

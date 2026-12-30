@@ -128,6 +128,7 @@ for (const [name, from, to, brisk] of legs) {
   const { stones: circle, fen } = CONFIG.world;
   been.push({ x: circle.x, y: land.height(circle.x, circle.z), z: circle.z }, { x: fen.elder.x + 3, y: land.height(fen.elder.x + 3, fen.elder.z), z: fen.elder.z });
   const foot = { x: -25.7, z: -9 }, hall = CONFIG.world.cave.halls[0];
+  been.push({ x: DEEP.shore.x, y: land.height(DEEP.shore.x, DEEP.shore.z), z: DEEP.shore.z });
   for (const p of [...DEEP.well, ...DEEP.hall, ...DEEP.blue]) been.push({ x: p.x, y: p.y - CONFIG.diving.eye, z: p.z });
   // Where the carved stones lead to is not told, and neither is what a leaf is good for beyond the first flight.
   for (const p of placesOf(garden, raftSpots(), foot, { tree: crownRoot(plan), onRock: () => false }).filter((q) => q.name !== 'rim' && q.name !== 'rock')) {

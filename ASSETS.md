@@ -24,16 +24,17 @@ Licence: MIT, see [LICENSE](LICENSE).
 |---|---|
 | Terrain, cliffs, boulders in all three regions | `src/world/terrainShape.ts`, `tools/bake-terrain.ts` |
 | Floating rocks with bushes, vines, roots and root bridges; hovering stones | `tools/islandShapes.ts`, `tools/bake-islands.ts`, `src/world/islands.ts`, `src/rendering/drift.ts` |
+| The great arch over the lake of the Lowfen, and the rock needles behind it | `src/world/archPlan.ts`, `tools/islandShapes.ts`, `tools/bake-islands.ts` |
 | Garden on a floating rock with its spring, and the root bridge that leads up to it | `tools/gardenShape.ts`, `tools/islandShapes.ts`, `src/world/garden.ts`, `src/rendering/gardenMap.ts` |
-| Trees, leaves, ferns, reeds, bell flowers, hanging vines | `tools/plants.ts`, `tools/bake-forest.ts` |
+| Trees, leaves, ferns, reeds, bell flowers, hanging vines | `tools/plants.ts`, `tools/bake-forest.ts`; where they stand on the Windmoor is kept in `tools/heath.json` |
 | The way up into the crown of the great fan tree, and the parasol leaves at its top | `src/world/crownPlan.ts`, `tools/heroTree.ts`, `tools/plants.ts`, `tools/membranes.ts` |
 | What waits on the eight floating rocks, the clouds below them, and the cloud lilies | `src/world/skyPlan.ts`, `src/world/skyShapes.ts`, `src/world/skyMesh.ts`, `src/rendering/skyMaterials.ts`, `src/rendering/atmosphere.ts`, `tools/membranes.ts` |
 | Lantern-caps, moon pads, bead rushes (Lowfen); sail trees, drift-globes, cushions (Windmoor) | `tools/membranes.ts`, `src/rendering/skinMaterial.ts` |
-| Great floating pads across the Lowfen's eye pond | `src/world/rafts.ts`, `tools/bake-forest.ts` |
+| Great floating pads across the deep water of the Lowfen | `src/world/rafts.ts`, `tools/bake-forest.ts` |
 | Circle of eight singing stones on the Windmoor | `src/world/stoneCircle.ts`, `src/world/singingStones.ts`, `src/rendering/stoneMaterial.ts` |
 | Hidden cave behind a waterfall: its rock, crystals, dripstones, roots and glowing pool | `src/world/caveShape.ts`, `src/world/cavePlan.ts`, `src/world/cave.ts`, `src/rendering/caveMaterials.ts`, `tools/bake-cave.ts` |
-| World below the ponds of the Lowfen: its rock, weed, bells, anemones, shelves, bubbles and light | `src/world/deepShape.ts`, `src/world/deepPlan.ts`, `src/world/deep.ts`, `src/rendering/underwater.ts`, `src/rendering/deepMaterials.ts`, `tools/bake-deep.ts` |
-| Moonwhale, drifting lanterns and the shoal below the ponds | `src/wildlife/`, see `deepMeshes.ts` |
+| World below the lake of the Lowfen: its rock, weed, bells, anemones, shelves, bubbles and light | `src/world/deepShape.ts`, `src/world/deepPlan.ts`, `src/world/deep.ts`, `src/rendering/underwater.ts`, `src/rendering/deepMaterials.ts`, `tools/bake-deep.ts` |
+| Moonwhale, drifting lanterns and the shoal below the lake | `src/wildlife/`, see `deepMeshes.ts` |
 | Moss sprouts, sedge, feather-grass | `src/world/grass.ts`, `src/rendering/plantMaterials.ts` |
 | Pools, streams and waterfalls | `src/world/watercourse.ts`, `tools/bake-water.ts` |
 | Ripple, caustic and foam texture | `src/rendering/waterTexture.ts` |

@@ -30,15 +30,14 @@ export const terraceEdge = (i: number, x: number, z: number): number => {
   return t.edge - t.wrap * Math.pow(side, 2.4) + wobble;
 };
 
-/** 0..1, how much a point belongs to a walkable ramp through step `i`. */
-export const rampMask = (i: number, x: number, z: number): number => {
+/** Metres to the middle of the nearest ramp through step `i`. */
+export const rampAside = (i: number, x: number, z: number): number => {
   const bend = 1.6 * noise2(z / 11, i * 3.7, S + 60);
-  let m = 0;
-  for (const rx of CLIFFS[i].ramps) {
-    m = Math.max(m, 1 - smooth(W.rampHalfWidth, W.rampHalfWidth + 2.6, Math.abs(x + bend - rx)));
-  }
-  return m;
+  return Math.min(...CLIFFS[i].ramps.map((rx) => Math.abs(x + bend - rx)));
 };
+
+/** 0..1, how much a point belongs to a walkable ramp through step `i`. */
+export const rampMask = (i: number, x: number, z: number): number => 1 - smooth(W.rampHalfWidth, W.rampHalfWidth + 2.6, rampAside(i, x, z));
 
 /** Half the length of the ramps through step `i`. Taller steps get longer ramps. */
 export const rampHalfLength = (i: number): number => CLIFFS[i].drop * W.rampLength;
@@ -110,17 +109,34 @@ export const inFen = (x: number, z: number): boolean => rimDistance(x, z) > 1 &&
 /** Distance to the nearest dry way through the fen. */
 export const causewayDistance = (x: number, z: number): number => wayDistance(x + 2.4 * noise2(x / 13, z / 13, S + 210), z + 2.4 * noise2(x / 13, z / 13, S + 211));
 
-/** Hummocks and shallow hollows, with dry causeways winding through. */
+/** The larger of two distances, with a soft seam `k` metres wide. */
+const join = (a: number, b: number, k: number): number => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
+
+/** How far a place in the fen lies from the shore of the lake, in metres: above 0 on land, below 0 in the water. */
+export const shoreDistance = (x: number, z: number): number => {
+  const F = W.fen, E = F.elder, bend = F.wander * (0.75 * noise2(x / 17, z / 17, S + 212) + 0.35 * noise2(x / 6.5, z / 6.5, S + 213));
+  // The ways, wide in some places and narrow in others.
+  let d = 4.5 + 3 * noise2(x / 21, z / 21, S + 216) - wayDistance(x, z);
+  for (const [ix, iz, r] of F.isles) { const far = Math.hypot(x - ix, z - iz); if (far < r + 14) d = join(d, r - far, 3); }
+  d = join(d, E.radius - 0.8 - Math.hypot(x - E.x, z - E.z), 3);
+  // A meadow below the falls, and a strip of land along some of the cliffs. Elsewhere they rise straight out of the lake.
+  d = join(d, 5.5 + 4.5 * noise2(x / 19, 3.1, S + 217) - rimDistance(x, z), 4);
+  d = join(d, 3.5 + 7 * noise2(x / 23, z / 23, S + 218) + wallDistance(x, z), 4);
+  d = join(d, 3.5 + farRimDistance(x, z), 4);
+  return d + bend;
+};
+
+/** A lake with a shallow shelf along its shores, and land that rises gently from it. */
 const fenGround = (x: number, z: number): number => {
-  let h = -0.03 + 1.6 * fbm2(x / 15, z / 15, 3, S + 212) + 0.32 * noise2(x / 3.6, z / 3.6, S + 213);
-  h = clamp(h, -0.75, 1.5);
-  const way = causewayDistance(x, z), dry = Math.exp(-((way / 3) ** 2));
-  h = lerp(h, Math.max(h, 0.5 + 0.12 * noise2(x / 5, z / 5, S + 214)), dry);
-  const E = W.fen.elder;
-  h = lerp(h, 0.55 + 0.1 * noise2(x / 3, z / 3, S + 215), Math.exp(-((((x - E.x) ** 2 + (z - E.z) ** 2) / E.radius ** 2) ** 2)));
+  const F = W.fen, d = shoreDistance(x, z);
+  let h = d < 0
+    ? -F.shallow * smooth(0, -2.6, d) - (F.deep - F.shallow) * smooth(-2.2, -F.shelf, d) + 0.1 * noise2(x / 5, z / 5, S + 214) * smooth(0, -1.5, d)
+    : 0.46 * smooth(0, 3.4, d) + 0.55 * smooth(3, 9, d) * (0.5 + noise2(x / 11, z / 11, S + 215)) + 0.09 * noise2(x / 3.4, z / 3.4, S + 219) * smooth(0.4, 2, d);
+  // Feet have kept the ways level.
+  h = lerp(h, Math.max(h, 0.42) * 0.4 + 0.27, Math.exp(-((causewayDistance(x, z) / 1.7) ** 2)));
   // Higher and drier toward the cliffs and the far rim.
-  h += 0.9 * smooth(9, 1, rimDistance(x, z)) + 0.8 * smooth(-9, -1, wallDistance(x, z)) + 0.7 * smooth(-8, -2, farRimDistance(x, z));
-  return W.fen.water + h;
+  if (d > 0) h += smooth(0, 3, d) * (0.7 * smooth(8, 1, rimDistance(x, z)) + 0.6 * smooth(-7, -1, wallDistance(x, z)) + 0.6 * smooth(-7, -2, farRimDistance(x, z)));
+  return F.water + h;
 };
 
 // ---------------------------------------------------------------- the Windmoor
@@ -247,21 +263,44 @@ const landHeight = (x: number, z: number): number => {
   let h = raiseHeath(x, z, Math.max(ground, side), level);
 
   for (const s of W.spires) {
+    if (s.canyon) { h = Math.max(h, towerHeight(s, x, z)); continue; }
     const r = Math.hypot(x - s.x, z - s.z) + s.r * 0.35 * noise2(x / (s.r * 1.3), z / (s.r * 1.3), S + 160);
     if (r > s.r * 4 + 12) continue;
-    const top = s.canyon ? s.top : level + s.top;
-    const slope = s.canyon ? 7 : 6;
-    const profile = top - 0.12 * Math.min(r, s.r) - Math.max(0, r - s.r) * slope;
-    h = Math.max(h, profile);
+    h = Math.max(h, level + s.top - 0.12 * Math.min(r, s.r) - Math.max(0, r - s.r) * 6);
   }
   return h;
 };
 
+type Spire = (typeof W.spires)[number];
+/** Radius of a tower at a share of its height, compared to `r`: a wide foot, a slight waist, and a round head. */
+const towerRadius = (s: number): number => (1 + 0.42 * (1 - s) ** 5 - 0.12 * Math.sin(Math.PI * clamp(s * 1.25, 0, 1))) * (1 - s ** 7) ** 0.62;
+/** How far a place lies from the axis of a tower, compared to its radius. Rain has drawn furrows down its sides. */
+const towerReach = (s: Spire, x: number, z: number): number => {
+  const dx = x - s.x, dz = z - s.z, off = Math.hypot(dx, dz), l = off || 1, own = s.x * 0.37 + s.z * 0.11;
+  const furrow = 1 - Math.abs(noise2((dx / l) * 2.3 + own, (dz / l) * 2.3, S + 161)) * 2, wide = noise2((dx / l) * 0.8 + own, (dz / l) * 0.8, S + 162);
+  return (off / s.r) * (1 - 0.1 * furrow - 0.24 * wide) + 0.1 * noise2(x / 4.6, z / 4.6, S + 160);
+};
+const towerHeight = (s: Spire, x: number, z: number): number => {
+  if (Math.abs(x - s.x) > s.r * 2.2 || Math.abs(z - s.z) > s.r * 2.2) return -1e9;
+  const foot = farRimDistance(x, z) > 0 ? -CANYON_DEPTH - 4 : W.fen.water - 3, reach = towerReach(s, x, z);
+  if (reach > towerRadius(0)) return -1e9;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (towerRadius(mid) > reach) lo = mid; else hi = mid; }
+  return foot + (s.top - foot) * lo;
+};
+/** How much a place belongs to one of these towers, 0..1. */
+export const onTower = (x: number, z: number): number => {
+  let on = 0;
+  for (const s of W.spires) if (s.canyon && Math.abs(x - s.x) < s.r * 2.2 && Math.abs(z - s.z) < s.r * 2.2) on = Math.max(on, smooth(1.7, 1.35, towerReach(s, x, z)));
+  return on;
+};
+
 /**
  * How far cliff rock sticks out (positive) or is undercut (negative) at a point, in metres.
- * Hard and soft layers, vertical buttresses and blocky fractures.
+ * Hard and soft layers, vertical buttresses and blocky fractures. `tower`: 1 for the slim towers, which rain has cut from top to
+ * bottom, so that their layers show less.
  */
-export const strata = (x: number, y: number, z: number, scale: number): number => {
+export const strata = (x: number, y: number, z: number, scale: number, tower = 0): number => {
   const tilt = y + 0.9 * noise2(x / 34, z / 34, S + 170) + 0.12 * noise2(x / 4, z / 4, S + 171);
   const l = tilt / (1.05 * scale) + 0.9 * noise2(tilt / 5, 1.7, S + 172);
   const k = Math.floor(l), f = l - k;
@@ -269,7 +308,8 @@ export const strata = (x: number, y: number, z: number, scale: number): number =
   const buttress = 0.5 - Math.abs(noise2(x / (6.5 * scale), z / (6.5 * scale), S + 173)) * 1.6;
   const block = Math.round(noise3(x / (2.4 * scale), y / (1.5 * scale), z / (2.4 * scale), S + 174) * 3) / 3;
   const rough = noise3(x / 0.9, y / 0.7, z / 0.9, S + 175);
-  return scale * (1.15 * layer + 0.7 * buttress + 0.6 * block) + 0.09 * rough;
+  const rib = tower > 0 ? 0.55 * (0.5 - Math.abs(noise3(x / 2.1, y / 11, z / 2.1, S + 176)) * 2.2) : 0;
+  return scale * ((1.15 - 0.6 * tower) * layer + 0.7 * buttress + (0.6 - 0.2 * tower) * block) + tower * rib + 0.09 * rough;
 };
 
 /** Size of strata by distance outside the walkable area: big walls have big layers. */

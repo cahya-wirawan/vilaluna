@@ -187,7 +187,7 @@ const stories: (() => void)[] = [
     // They hum from sixty metres away. It hears its friend from a little farther than that, and wanders about at home until they do.
     const { comes } = CONFIG.wildlife.grazers.young, off = (p: Spot) => Math.hypot(p.x - s.young.x, p.z - s.young.z);
     // Somewhere along the way to one of these places, wherever the herd has gone meanwhile.
-    const hill = [{ x: 1, z: -30 }, { x: 20, z: 24 }, { x: -20, z: -100 }].map((end) => { let last: Spot = s.young; return way(s.young, end).flatMap((p) => { const a = last, n = Math.ceil(Math.hypot(p.x - a.x, p.z - a.z)); last = p; return Array.from({ length: n }, (_, i) => ({ x: a.x + ((p.x - a.x) * (i + 1)) / n, z: a.z + ((p.z - a.z) * (i + 1)) / n })); }).find((p) => off(p) > comes - 10); }).find((p) => p)!;
+    const hill = [{ x: 1, z: -30 }, { x: 20, z: 24 }, { x: 4, z: -118 }].map((end) => { let last: Spot = s.young; return way(s.young, end).flatMap((p) => { const a = last, n = Math.ceil(Math.hypot(p.x - a.x, p.z - a.z)); last = p; return Array.from({ length: n }, (_, i) => ({ x: a.x + ((p.x - a.x) * (i + 1)) / n, z: a.z + ((p.z - a.z) * (i + 1)) / n })); }).find((p) => off(p) > comes - 10); }).find((p) => p)!;
     s.at(hill.x, hill.z);
     const from = s.away();
     let left = 1e9;

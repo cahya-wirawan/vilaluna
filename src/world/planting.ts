@@ -81,6 +81,22 @@ export class Planting {
     return refusal(kind, at, { fertility: green(at), slope, keep }, near, this.all);
   }
 
+  /** Takes in what was planted on earlier visits. */
+  restore(list: readonly Sown[]): void { for (const s of list) this.plant(this.settle(s)); }
+
+  /** The land may have changed since. Up to version 1.11, the valley of the Lowfen was a wetland with many small ponds; now there is a lake. What stood where
+   * the lake is, or a new tower, moves to the nearest place where somebody could plant it today. */
+  private settle(s: Sown): Sown {
+    const { valley, water } = P.moves, height = (x: number, z: number) => this.at.below({ x, y: s.y, z }), y = height(s.x, s.z), dry = y > water + 0.06;
+    if (s.z > valley || s.y > y + 3 || (dry && Math.abs(y - s.y) < 0.06)) return s;
+    if (dry && y < s.y + 2) return { ...s, y };
+    for (let r = 0.8; r < P.moves.most; r += 0.8) for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2 + s.own * 7, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, at = { x, y: height(x, z), z };
+      if (z < valley && at.y > water + 0.06 && at.y < s.y + 3 && this.refuse(s.kind, at) === null) return { ...s, ...at };
+    }
+    return { ...s, y };
+  }
+
   /** Puts a seed into the ground. `sown` may come from an earlier visit, and be grown already. */
   plant(sown: Sown): void {
     const index = this.kind(sown.kind), { kinds, fields } = this.at;

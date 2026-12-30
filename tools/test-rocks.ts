@@ -6,6 +6,7 @@ import { pageOf, PAGES, PLANT_PAGES } from '../src/journal/pages.ts';
 import type { Visitor } from '../src/wildlife/calm.ts';
 import { Nestlings } from '../src/wildlife/nestlings.ts';
 import { heir, SCARCE } from '../src/world/growth.ts';
+import { onArch } from '../src/world/archPlan.ts';
 import { crownRoot } from '../src/world/crownPlan.ts';
 import { CharacterBody } from '../src/world/physics.ts';
 import { cupPlan, harpPlan, poolPlan, SKY_ROCKS, SKY_TITLES, smallTree, type SkyName } from '../src/world/skyPlan.ts';
@@ -78,9 +79,11 @@ const sail = (goal: SkySecret, hums = 3, most = 200): { seconds: number; there: 
   let all = true;
   const go = (name: SkyName, start: Place, note = ''): void => {
     from(start);
-    const f = sail(sky.of(name));
+    let f = sail(sky.of(name)), rests = '';
+    // The great arch lies on the way to one of them. Whoever comes down on it goes on from there.
+    if (!f.there && onArch(f.end)) { const before = f.seconds; f = sail(sky.of(name)); f.seconds += before; rests = ' by way of the arch'; }
     all = all && f.there;
-    times.push(`${name}${note} ${f.there ? f.seconds.toFixed(0) + ' s' : `NOT: ${f.end.x.toFixed(0)},${f.end.y.toFixed(0)},${f.end.z.toFixed(0)}, high ${f.high.toFixed(0)}, ${f.seconds.toFixed(0)} s`}`);
+    times.push(`${name}${note}${rests} ${f.there ? f.seconds.toFixed(0) + ' s' : `NOT: ${f.end.x.toFixed(0)},${f.end.y.toFixed(0)},${f.end.z.toFixed(0)}, high ${f.high.toFixed(0)}, ${f.seconds.toFixed(0)} s`}`);
   };
   for (const name of SKY_ROCKS) if (name !== 'lily') go(name, top);
   check('from the crown of the great fan tree a leaf gets to seven of them', all, times.join(', '));

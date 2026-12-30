@@ -2,7 +2,7 @@
 import { CONFIG } from '../src/config.ts';
 import { noise2 } from '../src/world/noise.ts';
 import {
-  baseHeight, causewayDistance, clamp, CLIFFS, farRimDistance, heathDistance, inFen, onRamp, poolAt, rampHalfLength, rampMask, rimDistance, smooth, strata, strataScale, streamDistance, terraceEdge, wallDistance,
+  baseHeight, causewayDistance, clamp, CLIFFS, farRimDistance, heathDistance, inFen, onRamp, onTower, poolAt, rampAside, rampHalfLength, rampMask, rimDistance, smooth, strata, strataScale, streamDistance, terraceEdge, wallDistance,
 } from '../src/world/terrainShape.ts';
 
 const W = CONFIG.world;
@@ -71,7 +71,7 @@ export class Volume {
         const h = g.sample(g.h, x + gx * o * c, z + gz * o * c);
         lo = Math.min(lo, h); hi = Math.max(hi, h);
       }
-      const scale = steep > 0 ? strataScale(x, z) : 1;
+      const scale = steep > 0 ? strataScale(x, z) : 1, tower = steep > 0 ? onTower(x, z) : 0;
       // Falling water has worn the rock behind it smooth.
       const worn = steep > 0 ? 0.3 + 0.7 * smooth(0.9, 2.6, streamDistance(x, z)) : 1;
       const soften = 1 / Math.sqrt(1 + g.slope[a] * g.slope[a]);
@@ -81,7 +81,7 @@ export class Volume {
         if (y < lo - 1.5) { this.d[at] = -1; continue; }
         let h = g.h[a];
         if (steep > 0) {
-          const push = strata(x, y, z, scale) * detail * worn;
+          const push = strata(x, y, z, scale, tower) * detail * worn;
           h = g.sample(g.h, x + gx * push, z + gz * push);
         }
         this.d[at] = clamp((y - h) * soften, -1, 1);
@@ -170,9 +170,11 @@ export const bakeMasks = (occupied: Occupied, position: Float32Array, normal: Fl
     if (wall < 12 && moor < 1) for (let t = 0; t < CLIFFS.length; t++) {
       const e = z - terraceEdge(t, x, z), m = rampMask(t, x, z);
       if (e < 0.5) foot = Math.max(foot, (1 - m) * Math.exp(Math.min(0, e) / 3));
-      ramp = Math.max(ramp, m * smooth(rampHalfLength(t) + 4, rampHalfLength(t) - 2, Math.abs(e)));
+      // The ways down to the lake are green, with a footpath in their middle.
+      const trodden = t === CLIFFS.length - 1 && m > 0 ? 0.62 * Math.exp(-(((rampAside(t, x, z) + 0.7 * noise2(x / 2.3, z / 2.3, W.seed + 301)) / 0.95) ** 2)) : m;
+      ramp = Math.max(ramp, trodden * smooth(rampHalfLength(t) + 4, rampHalfLength(t) - 2, Math.abs(e)));
     }
-    const damp = Math.max(pool.rim, smooth(7, 1, stream), smooth(-6, 0, wall) * 0.7 * (1 - 0.8 * moor), foot * 0.8, fen ? smooth(0.75, 0, y - W.fen.water) : 0);
+    const damp = Math.max(pool.rim, smooth(7, 1, stream), smooth(-6, 0, wall) * 0.7 * (1 - 0.8 * moor), foot * 0.8, fen ? smooth(0.3, 0, y - W.fen.water) : 0);
     out[o + 2] = 255 * clamp(damp, 0, 1);
     const scree = foot * smooth(-0.1, 0.35, noise2(x / 6, z / 6, W.seed + 300));
     const edge = Math.max(smooth(-7, -1, rim) * smooth(6, 1, rim), smooth(-7, -1, farRimDistance(x, z)), moor * smooth(-5, -1, heath) * smooth(-10, -30, z)) * 0.6;

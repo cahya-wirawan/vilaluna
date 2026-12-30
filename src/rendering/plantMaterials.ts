@@ -12,6 +12,7 @@ import { wetness } from './groundMaterial.ts';
 import { LAYERS, type GroundTextures } from './groundTextures.ts';
 import { flowering } from './flowering.ts';
 import { humField } from './humField.ts';
+import { LEAF_FAN, LEAF_SIZE } from './leafPacking.ts';
 import { lightRings } from './lightRings.ts';
 import type { LightWaves } from './lightWaves.ts';
 import { breathe, nightHue, shadeOf } from './night.ts';
@@ -121,7 +122,7 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
   const vNormal = passed('vec3', 'vLeafNormal'), vSide = passed('vec3', 'vLeafSide'), vFan = passed('vec2', 'vLeafFan'), vLook = passed('vec4', 'vLeafLook');
 
   m.positionNode = Fn(() => {
-    const it = instance(), stemAo = attr('aStem', 'vec4'), leaf = attr('aLeaf', 'vec4').toVar(), fan = attr('aFan', 'vec2').toVar();
+    const it = instance(), stemAo = attr('aStem', 'vec4'), leaf = attr('aLeaf', 'vec4').mul(vec4(LEAF_SIZE, 1, 1, 1)).toVar(), fan = attr('aFan', 'vec2').mul(LEAF_FAN).toVar();
     const random = leaf.y, small = step(it.height, 4.2).toVar(), touched = touchLight.open(it.place.xz).mul(small).toVar(), fold = touchField.at(it.place.xz, small).z.mul(touched.min(1).oneMinus()).toVar(), rest = touchField.gather(it.rest(positionGeometry), it.place.xyz, it.height, fold).toVar();
     const gust = wind.gust(rest.xz).toVar();
     const anchor = wind.sway({ rest, root: it.place.xyz, height: it.height, flex: leaf.z, phase: leaf.w, individual: it.individual, gust });

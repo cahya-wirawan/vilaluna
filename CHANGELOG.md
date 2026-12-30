@@ -8,6 +8,31 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.12.0 (2026-12-30)
+
+The Lowfen has become a different place. Where many small ponds used to lie, there's now one wide, still lake.
+
+### New
+
+- The lake mirrors everything around it: towers of rock, trees, the ringed planet and the lights of the night. Green causeways and small islands lead through it
+- Slender towers of rock rise from the water. Behind them stand needles of stone that fade into blue air
+- A great arch of stone spans the lake, with trees on its back and vines hanging down. No path leads up there, but somebody who's patient may find a way
+- Two new kinds of trees. One leans far out over the water and lets long threads of leaves hang down to it, the other holds a flat roof high above the shore
+- A new page in the field journal
+
+### Changed
+
+- Seeds that you once planted in the Lowfen, where there's water now, have moved to the nearest shore
+- In the journal, the great fan tree now has its page in the chapter "Crown"
+
+### Better
+
+- The air above the lake is cool and blue, with thinner mist and broad beams of sunlight in the morning and evening
+- The slopes down to the lake are green, with a narrow footpath
+- Without a true mirror image, as on phones, the lake still shows the outlines of the rocks around it
+- The game needs less memory than before, also on phones
+- A grazer no longer stands bent over a pool for ever if its lips can't reach the water. When a grown one wants to pass, the young one really steps aside, and sleeping mist-striders change from one leg to the other
+
 ## 1.11.0 (2026-12-29)
 
 The grazers aren't the only ones who sleep at night.

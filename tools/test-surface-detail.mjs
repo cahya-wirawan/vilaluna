@@ -26,7 +26,7 @@ const build = query => {
     const {createBloomtailMaterial}=await import('./src/rendering/bloomtailMaterial.ts');
     const {ROWS}=await import('./src/wildlife/striderBody.ts');
     const noise=createNoiseTexture(32), ripples=noise, clock=uniform(0);
-    const atmosphere={verdure:vec3(1),stars:float(0),daylight:float(1),brightness:float(1),enclosed:float(0),fogNode:()=>vec3(.3),lampDirection:vec3(0,1,0),radiance:()=>vec3(.8)};
+    const atmosphere={verdure:vec3(1),stars:float(0),daylight:float(1),brightness:float(1),enclosed:float(0),fogNode:()=>vec3(.3),lampDirection:vec3(0,1,0),radiance:()=>vec3(.8),cooled:(light)=>light};
     const waves={around:()=>vec3(0),within:()=>vec3(0),amount:float(1)};
     const wind=new Wind(noise);
     const compressed=()=>new CompressedArrayTexture([{data:new Uint8Array(16*LAYERS.length),width:4,height:4}],4,4,LAYERS.length,RGBA_S3TC_DXT5_Format);

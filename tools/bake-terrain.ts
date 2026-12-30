@@ -18,7 +18,7 @@ import { CONFIG } from '../src/config.ts';
 import { CAVE_BOX, caveDistance, cavePart } from '../src/world/caveShape.ts';
 import { DEEP_BOX, deepDistance } from '../src/world/deepShape.ts';
 import { fbm2, noise2, noise3, random } from '../src/world/noise.ts';
-import { causewayDistance, clamp, farRimDistance, heathDistance, onRamp, poolAt, rimDistance, smooth, streamDistance, wallDistance } from '../src/world/terrainShape.ts';
+import { causewayDistance, clamp, farRimDistance, onRamp, poolAt, rimDistance, shoreDistance, smooth, streamDistance, wallDistance } from '../src/world/terrainShape.ts';
 import { createOccupancy, HeightGrid, skyVisibility, Volume } from './density.ts';
 import { addMesh as packMesh, compact, computeNormals, save as pack, simplify, simplifyShape, surfaceNets, type Mesh, type Surface } from './meshing.ts';
 
@@ -185,7 +185,7 @@ for (const [n, { name, box, owns, across, along }] of INNER.entries()) {
     const own = blocks.get(key) ?? { id: block++, list: [] };
     blocks.set(key, own);
     for (const v of list) own.list.push(v);
-    const l0 = simplify(full, 0.022);
+    const l0 = simplify(full, name === 'fen' ? 0.028 : 0.022); // most of the fen lies below its water
     const l1 = simplify(l0, 0.075);
     const l2 = simplify(l1, 0.24);
     [l0, l1, l2].forEach((m, l) => addMesh(doc, scene, buffer, material, `terrain_${i}_of${own.id}_lod${l}`, m));
@@ -324,8 +324,8 @@ if (caveMesh) {
 
   const occupied = createOccupancy(inner, middle, farGrid);
   const volumeAt = (x: number, z: number) => inner[INNER.findIndex((v) => v.owns(x, z))];
-  // The rocks of the terraces keep the places they were given before the land around them was added.
-  const placed = (JSON.parse(await readFile(new URL('./terraces.json', import.meta.url), 'utf8')) as { rocks: number[][] }).rocks.filter((r) => {
+  // The rocks of the terraces keep the places they were given before the land around them was added, and so do those of the heath.
+  const placed = (await Promise.all(['terraces', 'heath'].map(async (name) => (JSON.parse(await readFile(new URL(`./${name}.json`, import.meta.url), 'utf8')) as { rocks: number[][] }).rocks))).flat().filter((r) => {
     const off = volumeAt(r[0], r[2]).ground(r[0], r[2]) - r[1], fits = off > -0.1 && off < r[3] + 0.3;
     if (!fits) log(`left out the rock at ${r[0]}, ${r[2]}: the ground there has changed by ${off.toFixed(2)} m`);
     return fits;
@@ -333,24 +333,22 @@ if (caveMesh) {
   const old = placed.length;
   // Rubble below cliffs and along edges, clear of paths and pools.
   const rnd = random(W.seed + 999);
-  const tryPlace = (big: boolean, moor: boolean): boolean => {
-    const x = moor ? 78 + rnd() * 106 : -112 + rnd() * 248, z = moor ? -54 + rnd() * 126 : -206 + rnd() * 140;
-    const heath = heathDistance(x, z), wall = wallDistance(x, z), rim = rimDistance(x, z), far = farRimDistance(x, z), way = moor ? 1e9 : causewayDistance(x, z);
-    if (moor ? heath > -0.8 : wall > -0.5 || rim < 1.5 || far > -1.4) return false;
-    if (way < (big ? 3.4 : 1.6) || Math.abs(z - W.heath.pass.z) < 6 && x < 96) return false;
+  const tryPlace = (big: boolean): boolean => {
+    const x = -112 + rnd() * 248, z = -206 + rnd() * 140;
+    const wall = wallDistance(x, z), rim = rimDistance(x, z), far = farRimDistance(x, z), way = causewayDistance(x, z), shore = shoreDistance(x, z);
+    if (wall > -0.5 || rim < 1.5 || far > -1.4 || shore < (big ? -2.6 : -1.4)) return false;
+    if (way < (big ? 3.4 : 1.6)) return false;
     const pool = poolAt(x, z);
     if (pool.inside > (big ? 0 : 0.35) || (big && streamDistance(x, z) < 2.4)) return false;
     const v = volumeAt(x, z), slope = v.grid.sample(v.grid.slope, x, z);
     if (onRamp(x, z) > 0.02 || slope > 0.55) return false;
-    const cluster = smooth(0.05, 0.4, fbm2(x / 13, z / 13, 2, W.seed + (moor ? 520 : 510))), wet = smooth(4, 1.2, streamDistance(x, z));
-    // Below the rim and around the pillars of the fen; in loose groups on the heath.
-    let foot = moor ? 0 : Math.exp(-(rim - 1.5) / 3);
-    if (!moor) for (const p of W.spires) if (p.canyon) foot = Math.max(foot, smooth(p.r + 8, p.r + 2, Math.hypot(x - p.x, z - p.z)));
-    const chance = moor
-      ? Math.max(0.9 * cluster ** 2, 0.5 * smooth(-7, -1, heath), big ? 0 : 0.5 * wet, 0.02)
-      : Math.max(foot, 0.8 * smooth(-7, -1, wall), 0.7 * smooth(-6, -1.5, far), 0.08) * (0.35 + 0.65 * cluster);
+    const cluster = smooth(0, 0.35, fbm2(x / 11, z / 11, 2, W.seed + 510));
+    // Below the rim and around the towers, and in groups along the shore of the lake, some of them with their feet in the water.
+    let foot = 0.7 * Math.exp(-(rim - 1.5) / 3);
+    for (const p of W.spires) if (p.canyon) foot = Math.max(foot, 0.8 * smooth(p.r + 6, p.r + 2, Math.hypot(x - p.x, z - p.z)));
+    const chance = Math.max(foot, 0.5 * smooth(-7, -1, wall), 0.4 * smooth(-6, -1.5, far), 1.3 * smooth(-2.8, -0.6, shore) * smooth(2.4, 0.8, shore), 0.02) * (0.08 + 0.92 * cluster);
     if (rnd() > chance) return false;
-    const size = big ? 0.9 + rnd() ** 2 * 1.9 : 0.16 + rnd() ** 2 * 0.5;
+    const size = big ? 0.85 + rnd() ** 1.8 * 1.7 : 0.16 + rnd() ** 2 * 0.5;
     for (const p of placed) if (Math.hypot(p[0] - x, p[2] - z) < (p[3] + size) * 0.72) return false;
     const kind = Math.floor(rnd() * 4), squash = 0.75 + rnd() * 0.45;
     const y = v.ground(x, z) - size * (0.16 + rnd() * 0.22) * squash;
@@ -358,10 +356,10 @@ if (caveMesh) {
     placed.push([x, y, z, size, squash, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.5, (rnd() - 0.5) * 0.5, kind, vis].map((v) => +v.toFixed(3)));
     return true;
   };
-  for (const [where, count, big, moor] of [['fen', W.rocks.fen.large, true, false], ['fen', W.rocks.fen.small, false, false], ['heath', W.rocks.heath.large, true, true], ['heath', W.rocks.heath.small, false, true]] as const) {
+  for (const [count, big] of [[W.rocks.fen.large, true], [W.rocks.fen.small, false]] as const) {
     let made = 0;
-    for (let n = 0; n < 60000 && made < count; n++) if (tryPlace(big, moor)) made++;
-    log(`${where}: ${big ? 'large' : 'small'} rocks placed: ${made}/${count}, after ${old} on the terraces`);
+    for (let n = 0; n < 90000 && made < count; n++) if (tryPlace(big)) made++;
+    log(`fen: ${big ? 'large' : 'small'} rocks placed: ${made}/${count}, after ${old} on the terraces and the heath`);
   }
   await writeFile(OUT + 'rocks.json', JSON.stringify({ fields: ['x', 'y', 'z', 'size', 'squash', 'yaw', 'pitch', 'roll', 'kind', 'sky'], rocks: placed }));
 }

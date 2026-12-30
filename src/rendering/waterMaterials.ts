@@ -50,6 +50,14 @@ const surroundings = (atmosphere: Atmosphere, dir: Vec3): Vec3 => {
   return mix(atmosphere.radiance(dir), colour(CONFIG.light.bounce).mul(atmosphere.brightness).mul(0.55), wall);
 };
 
+/** The same from the lake: towers and cliffs stand all around it, blue with distance, and only between them is sky. It isn't the real outline, but ripples hide that. */
+const shores = (atmosphere: Atmosphere, noise: DataTexture, dir: Vec3, at: Vec2, around: Vec3): Vec3 => {
+  const S = W.lake.shores, flat = dir.xz.div(dir.xz.length().max(0.05)), place = flat.mul(S.turns).add(at.div(S.moves)).toVar();
+  const high = smoothstep(S.gaps[0], S.gaps[1], texture(noise, place).r).mul(S.high).add(texture(noise, place.mul(3.7)).g.mul(S.rough)).add(S.least);
+  const stone = smoothstep(high.add(S.soft), high.sub(S.soft), dir.y).mul(S.share), air = atmosphere.cooled(atmosphere.radiance(vec3(flat.x, 0.12, flat.y)), float(1)).mul(S.air);
+  return mix(around, mix(colour(S.colour).mul(atmosphere.brightness), air, S.haze), stone);
+};
+
 /** Pools and streams, in one mesh. Depth, flow and foam were worked out by tools/bake-water.ts. */
 export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, reflection, clock, rings, ringCount }: WaterShading): TranslucentMaterial => {
   const m = new TranslucentMaterial({ metalness: 0, transparent: true, depthWrite: true });
@@ -68,13 +76,14 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
     const toEye = cameraPosition.sub(p).toVar(), range = toEye.length().toVar(), v = toEye.div(range).toVar();
 
     // Waves ride on the flow. Two copies fade in and out in turn, so neither ever stretches too far.
+    const lake = step(p.y, CONFIG.world.fen.water + 0.4).mul(step(CONFIG.world.fen.water - 0.4, p.y)).toVar();
     const gust = smoothstep(0.34, 0.7, texture(noise, at.div(41).sub(wind.direction.mul(clock.mul(0.05)))).r).toVar();
     const flow = vFlow.add(wind.direction.mul(0.05)).toVar(), beat = clock.div(1.7).add(texture(noise, at.div(9)).g.mul(1.6)).toVar();
     const a = beat.fract().toVar(), b = beat.add(0.5).fract().toVar(), share = a.mul(2).sub(1).abs().toVar();
     const wave = (phase: Float, size: number, shift: number) => texture(ripples, at.sub(flow.mul(phase.sub(0.5).mul(1.7))).div(size).add(shift)) as unknown as Vec4;
     const broad = mix(wave(a, 3.1, 0), wave(b, 3.1, 0.37), share), fine = mix(wave(a, 0.93, 0.13), wave(b, 0.93, 0.71), share).toVar();
     const lively = mix(speed.mul(2.6).add(0.9), gust.mul(0.85).add(0.3), calm).toVar();
-    const slope = broad.xy.mul(2).sub(1).add(fine.xy.mul(2).sub(1).mul(0.55)).mul(lively).mul(W.ripples).mul(smoothstep(0, 0.12, depth)).toVar();
+    const slope = broad.xy.mul(2).sub(1).add(fine.xy.mul(2).sub(1).mul(0.55)).mul(lively).mul(W.ripples).mul(smoothstep(0, 0.12, depth)).mul(mix(float(1), float(W.lake.ripples), lake)).toVar();
 
     if (detail) {
       // Capillary waves are visible only near the viewer, with less amplitude in still pools.
@@ -109,7 +118,7 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
     slope.mulAssign(ice.mul(0.94).oneMinus());
     slope.addAssign(needles.rb.sub(0.5).mul(ice).mul(0.1));
     const n = vec3(slope.x.negate(), 1, slope.y.negate()).normalize().toVar();
-    const facing = dot(n, v).clamp(0.03, 1).toVar(), mirror = facing.oneMinus().max(0).pow(W.mirror.falloff).mul(1 - W.mirror.least).add(W.mirror.least).toVar();
+    const facing = dot(n, v).clamp(0.03, 1).toVar(), least = mix(float(W.mirror.least), float(W.lake.mirror.least), lake), mirror = facing.oneMinus().max(0).pow(mix(float(W.mirror.falloff), float(W.lake.mirror.falloff), lake)).mul(least.oneMinus()).add(least).toVar();
 
     // The bed, seen along the bent ray and dimmed by the water it crosses, on the way in and out.
     const bent = v.negate().refract(n, float(1 / 1.33)).toVar(), way = depth.div(bent.y.negate().max(0.25)).toVar(), bed = p.add(bent.mul(way.min(2.2))).toVar();
@@ -127,11 +136,13 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
     // The mirror image: the real scene for the nearest pool, the open sky for everything else.
     const bounce = v.negate().reflect(n).toVar();
     bounce.y.assign(bounce.y.abs().max(0.02));
-    const seen = surroundings(atmosphere, bounce.normalize()).toVar();
+    const mirrored = bounce.normalize().toVar(), seen = surroundings(atmosphere, mirrored).toVar();
+    If(lake.greaterThan(0.5), () => { seen.assign(shores(atmosphere, noise, mirrored, at, seen)); });
     if (reflection.enabled) {
       const straight = vec3(v.x.negate(), v.y, v.z.negate());
       const q = reflection.matrix.mul(vec4(p.add(straight.add(bounce.sub(straight).mul(0.8)).mul(7)), 1)).toVar(), place = q.xy.div(q.w.max(0.01)).mul(vec2(0.5, -0.5)).add(0.5).toVar();
-      const inside = smoothstep(0, 0.03, place.x).mul(smoothstep(0, 0.03, place.x.oneMinus())).mul(smoothstep(0, 0.02, place.y)).mul(smoothstep(0, 0.02, place.y.oneMinus()));
+      // Ripples look a little past the edge of the picture. There its last column goes on, or a stripe of another colour would run down the edge.
+      const inside = smoothstep(-0.14, -0.05, place.x).mul(smoothstep(-0.14, -0.05, place.x.oneMinus())).mul(smoothstep(0, 0.02, place.y)).mul(smoothstep(0, 0.02, place.y.oneMinus()));
       const same = smoothstep(0.02, 0.1, p.y.sub(reflection.level).abs()).oneMinus();
       seen.assign(mix(seen, texture(reflection.target.texture, place.clamp(0.002, 0.998)).rgb, inside.mul(same).mul(smoothstep(0.6, 0.95, calm)).mul(reflection.weight)));
     }

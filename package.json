@@ -1,7 +1,7 @@
 {
   "name": "vilaluna",
   "private": true,
-  "version": "1.11.0",
+  "version": "1.12.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -27,7 +27,7 @@
     "test:mood": "node tools/test-mood.ts",
     "test:islands": "node tools/test-islands.ts",
     "test:answers": "node tools/test-answers.ts",
-    "test:planting": "node tools/run-parallel.ts tools/test-planting.ts 4",
+    "test:planting": "node tools/run-parallel.ts tools/test-planting.ts 5",
     "test:carvings": "node tools/test-carvings.ts",
     "test:rim": "node tools/test-rim.ts",
     "test:lamps": "node tools/test-lamps.ts",

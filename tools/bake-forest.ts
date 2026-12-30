@@ -10,8 +10,9 @@ import { Accessor, Document, NodeIO, Primitive } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { CONFIG } from '../src/config.ts';
+import { alongArch, archAt } from '../src/world/archPlan.ts';
 import { fbm2, noise2, random } from '../src/world/noise.ts';
-import { causewayDistance, clamp, CLIFFS, farRimDistance, heathDistance, inFen, poolAt, rampHalfLength, rampMask, rimDistance, smooth, streamDistance, terraceEdge, wallDistance, watercourse } from '../src/world/terrainShape.ts';
+import { baseHeight, causewayDistance, clamp, CLIFFS, farRimDistance, inFen, poolAt, rampHalfLength, rampMask, rimDistance, shoreDistance, smooth, streamDistance, terraceEdge, wallDistance, watercourse } from '../src/world/terrainShape.ts';
 import { raftSpots } from '../src/world/rafts.ts';
 import { stoneSpots } from '../src/world/stoneCircle.ts';
 import { GroundMap } from './groundMap.ts';
@@ -38,7 +39,7 @@ const hero = W.heroTree, heroY = groundY(hero.x, hero.z) - 0.1, heroGround = (x:
 const seeded = (n: number) => random(F.seed + n * 131);
 const heroSpec = heroTree(() => seeded(0), heroGround);
 
-/** Five species. Each is drawn once; placement varies size, turn, lean and colour. */
+/** The species of the fan trees. Each is drawn once; placement varies size, turn, lean and colour. */
 const species: ((rnd: () => number) => TreeSpec)[] = [
   // Parasol: slender, with wide flat tiers.
   () => ({ strands: 3, fork: [0.25, 4.6, 0.1], braid: 0.2, twist: 2.6, rootLength: 1.3, rootRadius: 0.6, pads: [pad(0.4, 7.9, 0, 2.5, 0.55), pad(2, 6.2, 1.1, 1.5), pad(-1.7, 6.5, -0.9, 1.6), pad(0.3, 5.7, -2, 1.2)], leafSize: [0.17, 0.3], leavesPerTip: 6, attractorsPerSquareMetre: 15, hanging: 4, tipRadius: 0.008 }),
@@ -50,14 +51,20 @@ const species: ((rnd: () => number) => TreeSpec)[] = [
   () => ({ strands: 5, fork: [0, 1.5, 0], braid: 0.3, twist: 0.9, rootLength: 1.4, rootRadius: 0.55, pads: [pad(2.1, 5.2, 0.4, 1.45), pad(0.5, 6.4, -1.7, 1.55), pad(-1.9, 5.6, -0.8, 1.4), pad(-1.1, 4.7, 1.8, 1.3), pad(0.8, 7.1, 0.7, 1.5)], leafSize: [0.17, 0.29], leavesPerTip: 6, attractorsPerSquareMetre: 15, hanging: 8, tipRadius: 0.008 }),
   // Lantern: young, with one round crown.
   () => ({ strands: 2, fork: [0.1, 2.2, 0], braid: 0.12, twist: 3, rootLength: 0.8, rootRadius: 0.6, pads: [pad(0.15, 3.9, 0, 1.15, 0.7), pad(0.9, 2.9, 0.5, 0.7, 0.3)], leafSize: [0.16, 0.26], leavesPerTip: 6, attractorsPerSquareMetre: 20, hanging: 3, tipRadius: 0.006 }),
+  // Those of the lake come last. Bough: leans far out over the water, with a broad flat crown and long threads that nearly touch it.
+  () => ({ strands: 5, fork: [2.7, 4.5, 0.2], braid: 0.4, twist: 2.1, rootLength: 2.7, rootRadius: 0.68, pads: [pad(5.5, 7.4, 0.4, 2.7, 0.5), pad(2.6, 8.5, -1.7, 2.35, 0.55), pad(1.5, 7.7, 2.3, 1.95, 0.45), pad(-1.3, 6.7, -0.5, 1.6, 0.4), pad(7.9, 6.2, -1.3, 1.5, 0.35), pad(4.5, 6.3, 3.1, 1.35, 0.35)], leafSize: [0.2, 0.35], leavesPerTip: 6, attractorsPerSquareMetre: 9.5, hanging: 52, threads: 1.75, tipRadius: 0.009 }),
+  // Umbrella: tall and bare below, with a flat roof of leaves.
+  () => ({ strands: 4, fork: [0.5, 7.6, -0.2], braid: 0.27, twist: 3, rootLength: 1.9, rootRadius: 0.64, pads: [pad(0.6, 10.4, -0.1, 2.5, 0.42), pad(3, 9.4, 1, 1.75, 0.36), pad(-2, 9.6, -1.1, 1.8, 0.36), pad(-0.2, 9, 2.4, 1.45, 0.32), pad(1.4, 9.2, -2.5, 1.35, 0.3)], leafSize: [0.2, 0.34], leavesPerTip: 6, attractorsPerSquareMetre: 10, hanging: 16, tipRadius: 0.009 }),
 ];
 
 interface Kind { name: string; plant: Plant; detail: WoodDetail[] }
 const TREE = [{ minRadius: 0, sides: 12, step: 0.34 }, { minRadius: 0.018, sides: 7, step: 0.8 }, { minRadius: 0.032, sides: 6, step: 1.5 }, { minRadius: 0.042, sides: 3, step: 1.8 }];
+/** The big trees of the lake: longer steps, and no twigs that are thinner than their leaves are thick. Their threads stay. */
+const LAKE = [{ minRadius: 0.0105, sides: 9, step: 0.5, threads: true }, TREE[1], { minRadius: 0.044, sides: 5, step: 2 }, { minRadius: 0.06, sides: 3, step: 2.4 }];
 const SMALL = [{ minRadius: 0, sides: 14, step: 0.2 }, { minRadius: 0, sides: 3, step: 0.6 }];
 const kinds: Kind[] = [
   { name: 'hero', plant: growTree(heroSpec, seeded(0), heroGround), detail: [{ minRadius: 0, sides: 13, step: 0.42, fine: { sides: 11, step: 0.8 } }, { minRadius: 0.022, sides: 7, step: 1 }, { minRadius: 0.06, sides: 5, step: 1.5, fine: { sides: 5, step: 1.5, skip: 2 } }] },
-  ...species.map((make, i): Kind => ({ name: `tree${i}`, plant: growTree(make(seeded(20 + i)), seeded(10 + i), () => 0), detail: TREE })),
+  ...species.map((make, i): Kind => ({ name: `tree${i}`, plant: growTree(make(seeded(20 + i)), seeded(10 + i), () => 0), detail: i < 5 ? TREE : LAKE })),
   ...[0, 1].map((i): Kind => ({ name: `fern${i}`, plant: growFern(seeded(30 + i)), detail: SMALL })),
   ...[0, 1].map((i): Kind => ({ name: `reed${i}`, plant: growReed(seeded(40 + i)), detail: SMALL })),
   ...[0].map((i): Kind => ({ name: `bell${i}`, plant: growBell(seeded(50 + i)), detail: SMALL })),
@@ -130,13 +137,12 @@ const wet = (x: number, z: number) => W.fen.water - groundY(x, z);
   }
   log(`terraces: ${rows.length} plants kept, ${moved} set on new ground, ${lost} made way for the new ramps`);
 }
-for (const s of W.spires.filter((q) => q.canyon && (q.z < -160 || q.x > 70) && q.z > -200)) row(`tree${s.x > 70 ? 3 : 1}`, s.x, groundY(s.x, s.z) - 0.6, s.z, rnd() * 6.283, 1.2, 1, 0.4);
 
 interface Region { x0: number; x1: number; z0: number; z1: number }
-const FEN: Region = { x0: -112, x1: 136, z0: -206, z1: -60 }, MOOR: Region = { x0: 78, x1: 184, z0: -54, z1: 74 };
+const FEN: Region = { x0: -112, x1: 136, z0: -206, z1: -60 };
 const taken: [x: number, z: number, r: number][] = [];
 /** Scatters one kind over a region. `gap` keeps plants of a kind apart; those with a `room` keep everything else out too. */
-const scatter = (o: { name: string; variants: number; count: number; gap: number; room?: number; region: Region; chance: (x: number, z: number) => number; y?: (x: number, z: number) => number; scale: () => number; yaw?: () => number; steep?: number }) => {
+const scatter = (o: { name: string; variants: number; count: number; gap: number; room?: number; region: Region; chance: (x: number, z: number) => number; y?: (x: number, z: number) => number; scale: () => number; yaw?: (x: number, z: number) => number; steep?: number }) => {
   const placed: [number, number][] = [], R = o.region;
   for (let n = 0; n < 200000 && placed.length < o.count; n++) {
     const x = R.x0 + rnd() * (R.x1 - R.x0), z = R.z0 + rnd() * (R.z1 - R.z0);
@@ -144,7 +150,7 @@ const scatter = (o: { name: string; variants: number; count: number; gap: number
     if (placed.some((p) => Math.abs(p[0] - x) < o.gap && Math.hypot(p[0] - x, p[1] - z) < o.gap) || taken.some((t) => Math.hypot(t[0] - x, t[1] - z) < t[2] + (o.room ?? 0))) continue;
     placed.push([x, z]);
     if (o.room) taken.push([x, z, o.room]);
-    row(`${o.name}${Math.floor(rnd() * o.variants)}`, x, o.y?.(x, z) ?? groundY(x, z) - 0.02, z, o.yaw?.() ?? rnd() * 6.283, o.scale(), 0.88 + rnd() * 0.28, groveHue(x, z) + (rnd() - 0.5) * 0.25, (rnd() - 0.5) * 0.12);
+    row(o.variants ? `${o.name}${Math.floor(rnd() * o.variants)}` : o.name, x, o.y?.(x, z) ?? groundY(x, z) - 0.02, z, o.yaw?.(x, z) ?? rnd() * 6.283, o.scale(), 0.88 + rnd() * 0.28, groveHue(x, z) + (rnd() - 0.5) * 0.25, (rnd() - 0.5) * 0.12);
   }
   log(`${o.name}: ${placed.length}/${o.count}`);
 };
@@ -153,10 +159,66 @@ const scatter = (o: { name: string; variants: number; count: number; gap: number
 const E = W.fen.elder;
 row('elder0', E.x, groundY(E.x, E.z) - 0.05, E.z, 0.6, 1, 1, 0.35);
 taken.push([E.x, E.z, 5.4]);
+{
+  // Room for what stands or happens at a fixed place: the carved stone and those who look at it, lamps, landings, ways down, and good views.
+  const { mist } = CONFIG.carved.at, face = (mist.yawDeg * Math.PI) / 180, { elder, west, bay, far } = CONFIG.lamps.at, { outside } = W.deep;
+  taken.push([mist.x, mist.z, 2.1], ...[1.8, 3.4, 5].map((d): [number, number, number] => [mist.x + Math.sin(face) * d, mist.z + Math.cos(face) * d, 1.3]));
+  for (const s of [elder, west, bay, far]) taken.push([s.x, s.z, 1.3]);
+  for (const l of CONFIG.ride.landings) if (inFen(l.x, l.z)) taken.push([l.x, l.z, 1.6]);
+  taken.push([outside.x, outside.z, 1.4], [W.fen.shade[0], W.fen.shade[1], 1.6], [CONFIG.finds.at.print[0], CONFIG.finds.at.print[1], 1.7], [-30, -180, 2.6], [6, -122, 1.2]);
+}
+/** Metres to the way of the great sky ray, where it glides low over the lake. Nothing tall grows there. */
+const glideNear = (x: number, z: number): number => {
+  const { tour } = CONFIG.ride;
+  let best = Infinity;
+  for (let i = 0; i + 1 < tour.length; i++) {
+    const [ax, ay, az] = tour[i], [bx, by, bz] = tour[i + 1], t = clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1);
+    if (ay + (by - ay) * t < 7) best = Math.min(best, Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z));
+  }
+  return best;
+};
+/** Metres to the line of the great arch, seen from above. */
+const archNear = (x: number, z: number): number => { const p = archAt(alongArch(x, z)); return Math.hypot(p.x - x, p.z - z); };
+{
+  // Trees on the heads of the towers. Those beyond the far rim stand outside the map.
+  const top = (x: number, z: number) => (z > Z0 + 2 ? groundY(x, z) : baseHeight(x, z));
+  for (const s of W.spires) if (s.canyon) {
+    const n = s.r > 6 ? 3 : 2, turn = rnd() * 6.283;
+    for (let i = 0; i < n; i++) {
+      const a = turn + i * (6.283 / n) + rnd() * 0.6, off = i ? s.r * (0.3 + 0.14 * rnd()) : s.r * 0.12, x = s.x + Math.cos(a) * off, z = s.z + Math.sin(a) * off, y = top(x, z);
+      if (y < s.top - 5 || archNear(x, z) < 8) continue;
+      row(`tree${[0, 6, 3, 1][Math.floor(rnd() * 4)]}`, x, y - 0.35, z, rnd() * 6.283, (0.5 + 0.3 * rnd()) * Math.min(1.15, 0.7 + s.r / 18), 1, groveHue(x, z), (rnd() - 0.5) * 0.12);
+    }
+  }
+}
+/** The direction in which the lake lies, and how far out the water goes there. */
+const toLake = (x: number, z: number): { yaw: number; open: number } => {
+  let yaw = 0, open = 0;
+  for (let k = 0; k < 24; k++) { const a = (k / 24) * 6.283, dx = Math.cos(a), dz = Math.sin(a), far = [3, 6, 9, 13].reduce((s, d) => s + clamp(-shoreDistance(x + dx * d, z + dz * d), -2, 5), 0); if (far > open) { open = far; yaw = Math.atan2(-dz, dx); } }
+  return { yaw, open };
+};
+// The first ones are chosen for the view from the slopes that lead down, and from the ways.
+for (const [x, z, scale] of F.fen.boughs) { row('tree5', x, groundY(x, z) - 0.12, z, toLake(x, z).yaw, scale, 1, groveHue(x, z)); taken.push([x, z, 2.2]); }
+const airy = (x: number, z: number) => glideNear(x, z) > 7.5;
 const fenOpen = (x: number, z: number) => inFen(x, z) && wallDistance(x, z) < -0.6 && farRimDistance(x, z) < -2 && !rampNear(x, z, 0.5) && !rockNear(x, z, 0.1);
 scatter({
+  name: 'tree5', variants: 0, count: F.fen.leaning, gap: 15, room: 2, region: FEN, scale: () => 0.72 + 0.4 * rnd(), yaw: (x, z) => toLake(x, z).yaw + (rnd() - 0.5) * 0.5,
+  chance: (x, z) => { const d = shoreDistance(x, z); return fenOpen(x, z) && airy(x, z) && d > 0.6 && d < 2.6 && causewayDistance(x, z) > 2.2 && !rockNear(x, z, 0.7) && rimDistance(x, z) > 4 && Math.hypot(x - E.x, z - E.z) > 13 && toLake(x, z).open > 11 ? 0.5 : 0; },
+  y: (x, z) => groundY(x, z) - 0.12,
+});
+scatter({
+  name: 'tree6', variants: 0, count: F.fen.umbrellas, gap: 6.5, room: 1.4, region: FEN, scale: () => 0.66 + 0.42 * rnd(),
+  chance: (x, z) => (fenOpen(x, z) && airy(x, z) && shoreDistance(x, z) > 1.8 && causewayDistance(x, z) > 2.8 && !rockNear(x, z, 0.6) && Math.hypot(x - E.x, z - E.z) > 13 ? 0.15 + smooth(-0.1, 0.3, fbm2(x / 19, z / 19, 2, F.seed + 55)) : 0),
+  y: (x, z) => groundY(x, z) - 0.1,
+});
+scatter({
+  name: 'tree', variants: 5, count: F.fen.trees, gap: 4.4, room: 1.1, region: FEN, scale: () => 0.7 + 0.4 * rnd(),
+  chance: (x, z) => (fenOpen(x, z) && airy(x, z) && shoreDistance(x, z) > 1 && causewayDistance(x, z) > 2.5 && !rockNear(x, z, 0.5) && Math.hypot(x - E.x, z - E.z) > 12 ? 0.1 + smooth(-0.1, 0.35, fbm2(x / 16 + 9, z / 16, 2, F.seed + 56)) : 0),
+  y: (x, z) => groundY(x, z) - 0.08,
+});
+scatter({
   name: 'lantern', variants: 2, count: F.fen.lanterns, gap: F.fen.spacing, room: 1.1, region: FEN, scale: () => 0.58 + 0.62 * rnd() ** 1.3,
-  chance: (x, z) => (fenOpen(x, z) && wet(x, z) < 0.55 && wet(x, z) > -0.95 && causewayDistance(x, z) > 2.8 && !rockNear(x, z, 0.9) && poolAt(x, z).inside < 0.15 && rimDistance(x, z) > 7 && Math.hypot(x - E.x, z - E.z) > 12 ? smooth(-0.25, 0.3, fbm2(x / 24, z / 24, 2, F.seed + 51)) : 0),
+  chance: (x, z) => (fenOpen(x, z) && airy(x, z) && wet(x, z) < 0.55 && wet(x, z) > -0.95 && causewayDistance(x, z) > 2.8 && !rockNear(x, z, 0.9) && poolAt(x, z).inside < 0.15 && rimDistance(x, z) > 7 && Math.hypot(x - E.x, z - E.z) > 12 ? smooth(-0.25, 0.3, fbm2(x / 24, z / 24, 2, F.seed + 51)) : 0),
   y: (x, z) => groundY(x, z) - 0.05,
 });
 scatter({
@@ -169,34 +231,33 @@ scatter({
   chance: (x, z) => (fenOpen(x, z) && causewayDistance(x, z) > 1.1 ? smooth(0.42, 0.25, wet(x, z)) * smooth(-0.2, -0.05, wet(x, z)) * smooth(-0.05, 0.3, noise2(x / 6.5, z / 6.5, F.seed + 71)) : 0),
 });
 
-// ---- the Windmoor
-const moorOpen = (x: number, z: number, margin: number) => heathDistance(x, z) < -margin && !passNear(x, z) && !rockNear(x, z, 0.05) && poolAt(x, z).inside < 0.01 && poolAt(x, z).rim < 0.1;
-/** Sail trees grow the way the wind blows. */
-const downwind = Math.atan2(Math.cos((F.wind.towardsDeg * Math.PI) / 180), Math.sin((F.wind.towardsDeg * Math.PI) / 180));
+// A thick green edge along the water: ferns in the shade, bell flowers in the light, reeds with their feet in the lake.
 scatter({
-  name: 'sail', variants: 2, count: F.heath.sails, gap: F.heath.spacing, room: 0.8, region: MOOR, scale: () => 0.72 + 0.5 * rnd(), yaw: () => downwind + (rnd() - 0.5) * 0.7,
-  chance: (x, z) => (moorOpen(x, z, 3.5) && !rockNear(x, z, 0.7) && streamDistance(x, z) > 2.6 ? 0.08 + smooth(-0.1, 0.35, fbm2(x / 26, z / 26, 2, F.seed + 81)) : 0),
-  y: (x, z) => groundY(x, z) - 0.08,
+  name: 'fern', variants: 2, count: F.fen.ferns, gap: 0.62, region: FEN, scale: () => 0.9 + 0.75 * rnd(),
+  chance: (x, z) => (fenOpen(x, z) && shoreDistance(x, z) > 0.4 && causewayDistance(x, z) > 1.7 ? Math.max(0.9 * smooth(0.02, 0.35, noise2(x / 7, z / 7, F.seed + 111)), rockNear(x, z, 0.6) ? 0.8 : 0) : 0),
 });
 scatter({
-  name: 'globe', variants: 2, count: F.heath.globes, gap: 1.7, region: MOOR, scale: () => 0.75 + 0.55 * rnd(),
-  chance: (x, z) => (moorOpen(x, z, 1.5) && streamDistance(x, z) > 1.8 ? smooth(0.02, 0.4, noise2(x / 14, z / 14, F.seed + 91)) : 0),
+  name: 'bell', variants: 1, count: F.fen.bells, gap: 0.5, region: FEN, scale: () => 0.85 + 0.6 * rnd(),
+  chance: (x, z) => (fenOpen(x, z) && shoreDistance(x, z) > 0.3 && causewayDistance(x, z) > 1.2 ? smooth(0.08, 0.4, noise2(x / 6, z / 6, F.seed + 121)) : 0),
 });
 scatter({
-  name: 'cushion', variants: 2, count: F.heath.cushions, gap: 0.8, region: MOOR, steep: 0.3, scale: () => 0.55 + 0.95 * rnd() ** 1.6,
-  chance: (x, z) => (moorOpen(x, z, 0.4) && streamDistance(x, z) > 1.3 ? Math.max(rockNear(x, z, 0.9) ? 0.9 : 0, 0.8 * smooth(0.1, 0.45, noise2(x / 7, z / 7, F.seed + 101)), 0.03) : 0),
+  name: 'reed', variants: 2, count: F.fen.reeds, gap: 0.4, region: FEN, scale: () => 0.85 + 0.65 * rnd(),
+  chance: (x, z) => { const d = shoreDistance(x, z); return inFen(x, z) && wallDistance(x, z) < -0.8 && !rockNear(x, z, 0.05) && !rampNear(x, z, 0.5) && d < 0.15 && d > -2.4 && causewayDistance(x, z) > 1.5 ? smooth(0.05, 0.32, noise2(x / 5.5, z / 5.5, F.seed + 131)) : 0; },
 });
-scatter({
-  name: 'reed', variants: 2, count: F.heath.reeds, gap: 0.42, region: MOOR, scale: () => 0.7 + 0.5 * rnd(),
-  chance: (x, z) => { const p = poolAt(x, z), s = streamDistance(x, z); return heathDistance(x, z) < -1 ? Math.max(p.rim * smooth(0.16, 0.02, p.inside), 0.6 * smooth(1.9, 1.2, s) * smooth(0.5, 0.95, s)) * smooth(-0.1, 0.3, noise2(x / 4.5, z / 4.5, F.seed + 21)) : 0; },
-});
+
+// ---- the Windmoor keeps the plants it had before the Lowfen became a lake
+{
+  const kept = (JSON.parse(await readFile(new URL('./heath.json', import.meta.url), 'utf8')) as { plants: (number | string)[][] }).plants;
+  for (const p of kept) rows.push([...(p.slice(0, 9) as number[]), names.indexOf(p[9] as string)] as Row);
+  log(`heath: ${kept.length} plants kept`);
+}
 
 {
   // Hanging gardens on the new cliffs: walk outward from random points until the ground drops away, and hang a curtain there.
   let made = 0;
   const spots: [number, number][] = [];
   for (let n = 0; n < 300000 && made < F.fen.vines; n++) {
-    const x = -106 + rnd() * 250, z = -200 + rnd() * 260;
+    const x = -106 + rnd() * 250, z = -214 + rnd() * 152;
     if (groundY(x, z) < -9 || slopeAt(x, z) > 0.3 || rampNear(x, z, 1) || wallDistance(x, z) > 24 || groundY(x, z) > 40 || (rimDistance(x, z) < -6 && x < 64)) continue;
     if (rnd() > smooth(-0.15, 0.35, noise2(x / 12, z / 12, F.seed + 41))) continue;
     const a = rnd() * 6.283, dx = Math.cos(a), dz = Math.sin(a), y = groundY(x, z);

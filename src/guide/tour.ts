@@ -2,6 +2,7 @@
 // `check` notes whether what was shown has really happened; tests read these notes.
 import { Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
+import { archAt } from '../world/archPlan.ts';
 import { SINGERS } from '../world/forestSong.ts';
 import { heir } from '../world/growth.ts';
 import type { Bearing } from '../wildlife/skyway.ts';
@@ -797,7 +798,7 @@ function* ride(g: Guide): Act {
 function* lowfen(g: Guide): Act {
   const { world } = g.game, { newcomers } = world.wildlife, { elder } = CONFIG.world.fen, tree = treeOf(g, elder.x, elder.z);
   yield* g.scene({ ...LAND.fen, yaw: 100, hour: 20.05 });
-  yield* g.say('The Lowfen, a wetland at the foot of the falls. Its lantern trees are all of one family.');
+  yield* g.say('The Lowfen, a still lake at the foot of the falls. Its lantern trees are all of one family.');
   g.look({ x: tree.x, y: feet(g).y + 6, z: tree.z });
   yield* g.wait(2.5);
   yield* g.aim(bark(g, tree), 0.1);
@@ -809,13 +810,13 @@ function* lowfen(g: Guide): Act {
   yield* g.to(LAND.view, { look: { x: LAND.view.x - 8, y: feet(g).y + 3.5, z: LAND.view.z - 30 } });
   yield* g.wait(2);
   const { all } = newcomers.striders, strider = () => { const s = all.slice().sort((a, b) => distanceTo(a, feet(g)) - distanceTo(b, feet(g)))[0]; return { x: s.x, y: s.y + 2.2, z: s.z }; };
-  yield* g.say('Mist-striders wade through the ponds. They sleep here too, with one leg drawn up. Hum, and one of them calls back.', 'hum');
+  yield* g.say('Mist-striders wade along the shores. They sleep here too, with one leg drawn up. Hum, and one of them calls back.', 'hum');
   yield* g.to(LAND.striders, { pace: 0.9 });
   yield* g.aim(strider, 0.12);
   yield* g.hold('hum', 2.4);
   g.check('a strider calls back', yield* g.until(() => all.some((s) => s.mood === 'call'), 6));
   yield* g.wait(3.4);
-  yield* g.say('Great pads lie across the pond. Each one carries you, and has its own note.', 'forward');
+  yield* g.say('Great pads lie across the deep water. Each one carries you, and has its own note.', 'forward');
   yield* g.to(PADS[0]);
   yield* g.walk(PADS, { pace: 0.85 });
   g.check('cross the pond on the pads', (yield* g.found('pads')) && distanceTo(feet(g), PADS[PADS.length - 1]) < 1.5);
@@ -826,6 +827,10 @@ function* lowfen(g: Guide): Act {
     yield* g.touch('animal', () => ({ x: snail.x, y: snail.y + 0.12, z: snail.z }));
     yield* g.wait(1.8);
   }
+  const bow = archAt(0.5);
+  g.look({ x: bow.x, y: bow.y - 7, z: bow.z });
+  yield* g.say('Above the lake, a bow of stone reaches from one tower to another. Trees grow on its back, where only the wind comes by.');
+  yield* g.silence();
 }
 
 function* windmoor(g: Guide): Act {
@@ -1150,7 +1155,8 @@ function* yours(g: Guide): Act {
 function* singingDeep(g: Guide): Act {
   const { world, player, camera } = g.game, { deep } = world, { whale, glints, plan, plants } = deep, { diving } = player, eye = camera.position;
   yield* g.scene({ x: DEEP.shore.x, z: DEEP.shore.z, yaw: Math.atan2(DEEP.shore.x - DEEP.pond.x, DEEP.shore.z - DEEP.pond.z) / RAD, pitch: -8, hour: 10.4 });
-  yield* g.say('Two ponds of the Lowfen go down much further than the others. The water carries whoever walks in, so nobody falls.');
+  g.check('stand below the great arch', yield* g.found('arch'));
+  yield* g.say('In two places, the lake of the Lowfen goes down much further than it looks. The water carries whoever walks in, so nobody falls.');
   yield* g.walk([DEEP.pond], { near: 0.5 });
   g.look({ x: -15.6, y: -13.4, z: -135.4 });
   yield* g.say('Where it is deep, the key for sitting takes you under.', 'sit');
@@ -1296,7 +1302,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'bridge', title: 'The bridge of roots', seconds: 33, run: bridge },
   { name: 'garden', title: 'The garden in the sky', seconds: 56, run: garden },
   { name: 'ride', title: 'The great sky ray', seconds: 76, run: ride },
-  { name: 'fen', title: 'The Lowfen at night', seconds: 63, run: lowfen },
+  { name: 'fen', title: 'The Lowfen at night', seconds: 67, run: lowfen },
   { name: 'deep', title: 'The singing deep', seconds: 98, run: singingDeep },
   { name: 'moor', title: 'The Windmoor', seconds: 45, run: windmoor },
   { name: 'stones', title: 'The singing stones', seconds: 38, run: stones },

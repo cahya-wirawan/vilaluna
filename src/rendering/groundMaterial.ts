@@ -17,7 +17,7 @@ import { lightRings } from './lightRings.ts';
 import type { LightWaves } from './lightWaves.ts';
 import { mapUv } from './mapUv.ts';
 import { nightGround, shadeOf } from './night.ts';
-import { inFen, onMoor, regional } from './regions.ts';
+import { inFen, inValley, onMoor, regional } from './regions.ts';
 import { season } from './season.ts';
 import { SoftMaterial } from './translucent.ts';
 import { worldTime } from './worldTime.ts';
@@ -93,6 +93,8 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
     const near = smoothstep(12, 46, range).oneMinus().toVar();
     const contact = detail ? float(0).toVar() : null;
     const runoff = rockDetail ? float(0).toVar() : null;
+    // The valley of the lake has cooler stone.
+    const vale = cave || deep ? null : inValley(p.z as unknown as Float).toVar();
 
     const stepX = dFdx(p).toVar(), stepY = dFdy(p).toVar();
 
@@ -131,9 +133,10 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       const bandY = p.y.add(wide.r.mul(7)).add(mid.r.mul(1.4)), bandStep = vec2(0);
       const bands = texture(noise, vec2(0.21, bandY.div(37))).grad(bandStep, bandStep).r.mul(0.6)
         .add(texture(noise, vec2(0.63, bandY.div(9.5))).grad(bandStep, bandStep).g.mul(0.4)).toVar();
-      const palette = mix(mix(tint(G.cliffUmber), tint(G.cliffStone), smoothstep(0.3, 0.52, bands)), tint(G.cliffCream), smoothstep(0.54, 0.74, bands));
-      const base = mix(albedo.rgb, vec3(luminance(albedo.rgb)), rockDetail ? near.mul(-R.colourRetention).add(0.78) : 0.78);
-      colour.assign(base.mul(kind === 'rock' ? mix(tint(G.cliffStone), vec3(1), 0.45).mul(1.15) : palette.mul(3.1)));
+      const dark = vale ? mix(tint(G.cliffUmber), tint(G.valley.umber), vale) : tint(G.cliffUmber), middle = vale ? mix(tint(G.cliffStone), tint(G.valley.stone), vale).toVar() : tint(G.cliffStone), pale = vale ? mix(tint(G.cliffCream), tint(G.valley.cream), vale) : tint(G.cliffCream);
+      const palette = mix(mix(dark, middle, smoothstep(0.3, 0.52, bands)), pale, smoothstep(0.54, 0.74, bands));
+      const grey = rockDetail ? near.mul(-R.colourRetention).add(0.78) : float(0.78), base = mix(albedo.rgb, vec3(luminance(albedo.rgb)), vale ? mix(grey, float(0.96), vale) : grey);
+      colour.assign(base.mul(kind === 'rock' ? mix(middle, vec3(1), vale ? vale.mul(-0.2).add(0.45) : 0.45).mul(1.15) : palette.mul(3.1)));
       if (island) colour.assign(mix(colour, vec3(luminance(albedo.rgb)).mul(tint(G.rootWood)).mul(3.4), wood));
       if (deep) colour.assign(vec3(luminance(albedo.rgb)).mul(tint(CONFIG.deep.rock)).mul(2.6));
       surface.assign(mix(nZ, nX, alongX));
@@ -148,7 +151,7 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       const streak = (deep || rockDetail) ? mix(drips('x'), drips('z'), alongX).toVar() : (texture(noise, drip.uv).grad(drip.dx, drip.dy) as unknown as Node<'vec4'>).b;
       const moss = ((deep || rockDetail) ? mix(albedoOf('moss', scaled(fromZ, m)), albedoOf('moss', scaled(fromX, m)), alongX) : over ? mix(albedoOf('moss', face), albedoOf('moss', scaled(fromTop, m)), over) : albedoOf('moss', face)).toVar();
       if (rockDetail && over) moss.assign(mix(moss, albedoOf('moss', scaled(fromTop, m)), over));
-      const cling = smoothstep(0.56, 0.68, streak.mul(0.42).add(wide.g.mul(0.26)).add(mid.r.mul(0.2)).add(n.y.max(0).mul(0.34)).add(wood.mul(n.y.mul(0.3).add(0.12))).add(moss.a.sub(albedo.a).mul(0.16))).mul(deep ? mossAmount.mul(0.95) : bare ? bare.oneMinus().mul(G.cliffMoss) : G.cliffMoss).max(leafage).toVar();
+      const cling = smoothstep(0.56, 0.68, (vale ? vale.mul(G.valley.moss) : float(0)).add(streak.mul(0.42)).add(wide.g.mul(0.26)).add(mid.r.mul(0.2)).add(n.y.max(0).mul(0.34)).add(wood.mul(n.y.mul(0.3).add(0.12))).add(moss.a.sub(albedo.a).mul(0.16))).mul(deep ? mossAmount.mul(0.95) : bare ? bare.oneMinus().mul(G.cliffMoss) : G.cliffMoss).max(leafage).toVar();
       const leafy = mix(tint(deep ? CONFIG.deep.moss[0] : G.mossDeep), tint(deep ? CONFIG.deep.moss[1] : G.mossFresh), smoothstep(0.4, 0.66, mid.g.mul(0.5).add(streak.mul(0.5)).add(leafage.mul(0.1)))).mul(verdure);
       const recess = rockDetail ? smoothstep(0.24, 0.62, albedo.a).oneMinus().mul(surface.w.oneMinus().mul(0.5).add(0.5)).toVar() : null;
       if (recess && runoff) {

@@ -1,6 +1,7 @@
 // The floating rocks as solids: a faceted body that tapers to a point, slabs and ledges, bushes that spill over
 // the sides, and thick roots that sag from rock to rock. Below 0 is solid, distances are roughly in metres.
 import { CONFIG } from '../src/config.ts';
+import { alongArch, archAt } from '../src/world/archPlan.ts';
 import { hash1, noise2, noise3, random } from '../src/world/noise.ts';
 import { along as alongBridge, between, downstream, entrance, gardenFloor, LENGTH, step, walkway } from './gardenShape.ts';
 import type { Field } from './meshing.ts';
@@ -21,6 +22,7 @@ const PROFILES: Record<Rock['shape'], [share: number, radius: number][]> = {
   hammer: [[0, 0.03], [0.08, 0.2], [0.22, 0.4], [0.42, 0.62], [0.62, 0.8], [0.8, 0.94], [0.92, 0.78], [1, 0.36]],
   table: [[0, 0.02], [0.08, 0.14], [0.22, 0.27], [0.38, 0.47], [0.54, 0.73], [0.68, 0.94], [0.8, 1], [0.92, 0.98], [1, 0.93]],
   stack: [[0, 0.03], [0.1, 0.17], [0.24, 0.3], [0.42, 0.45], [0.6, 0.62], [0.76, 0.86], [0.88, 0.8], [1, 0.38]],
+  needles: [[0, 1], [1, 1]], // see needleSolid
 };
 
 const curve = (points: [number, number][], t: number): number => {
@@ -271,6 +273,107 @@ export const bridgeSolid = (index: number): Solid => {
     return hang([c[0] + range(-0.7, 0.7) * b.radius, c[1] - b.radius * 0.7, c[2] + range(-0.7, 0.7) * b.radius], range(1.2, 5.5), leafy ? 0.04 : range(0.025, 0.06), leafy, rnd);
   });
   return { field, stone, lumps, tubes, wood: 1 };
+};
+
+/** A group of slim towers that stand on the ground, each with a round, overgrown head. Seen from far away only. */
+export const needleSolid = (rock: Rock, index: number): Solid => {
+  const seed = CONFIG.world.islands.seed + index * 211, rnd = random(seed), range = (a: number, b: number) => a + (b - a) * rnd(), { x: X, z: Z, bottom: B, height: H, radius: R } = rock;
+  const field = makeField([[X - R * 1.5, B - 3, Z - R * 1.5], [X + R * 1.5, B + H * 1.08 + 6, Z + R * 1.5]], R / 30);
+  // The tallest stands near the middle, and lower ones around it.
+  const towers = Array.from({ length: 8 }, (_, i) => { const a = i * 2.39996 + range(-0.4, 0.4), off = i ? R * (0.3 + 0.085 * i) : 0; return { x: X + Math.cos(a) * off, z: Z + Math.sin(a) * off, r: R * (i ? range(0.13, 0.21) : 0.22), h: H * (i ? range(0.36, 0.86) : 1), lean: [range(-0.05, 0.05), range(-0.05, 0.05)] }; });
+  everywhere(field, (x, y, z, at) => {
+    let d = 1e3;
+    for (const t of towers) {
+      const s = (y - B) / t.h, dx = x - t.x - t.lean[0] * (y - B), dz = z - t.z - t.lean[1] * (y - B), off = Math.hypot(dx, dz);
+      if (off > t.r * 3) continue;
+      const a = Math.atan2(dz, dx), c = clamp(s, 0, 1), wide = (1 + 0.7 * (1 - c) ** 4 - 0.14 * Math.sin(Math.PI * clamp(c * 1.3, 0, 1)) + 0.16 * noise2(c * 5, t.x, seed + 1)) * (1 - c ** 6) ** 0.55;
+      const furrow = 0.12 * Math.abs(noise2(Math.cos(a) * 2.6 + t.x, Math.sin(a) * 2.6, seed + 2)) * 2;
+      d = melt(d, Math.max((off - t.r * wide * (1.06 - furrow)) * 0.9, (y - B - t.h) * 0.8), R * 0.06);
+    }
+    const layer = hash1(Math.floor((y + 1.5 * noise2(x / 14, z / 14, seed + 3)) / 2.6), seed) - 0.45;
+    field.d[at] = d < 6 ? d - 0.6 * layer - 0.9 * noise3(x / 4, y / 7, z / 4, seed + 4) : d;
+  });
+  const stone = field.d.slice(), lumps: Lump[] = [];
+  for (const t of towers) for (let n = 0; n < 15; n++) {
+    const s = n < 7 ? range(0.93, 1.01) : 1 - rnd() ** 1.4 * 0.75, a = rnd() * 6.283, r = t.r * range(0.3, 0.58) * (n < 7 ? 1 : 0.7), y = B + t.h * s, cx = t.x + t.lean[0] * (y - B), cz = t.z + t.lean[1] * (y - B);
+    let off = n < 7 ? t.r * range(0, 0.6) : t.r * 2;
+    if (n >= 7) while (off > 0 && probe(field, stone, cx + Math.cos(a) * off, y, cz + Math.sin(a) * off) > 0) off -= 0.4;
+    lumps.push({ c: [cx + Math.cos(a) * off, y, cz + Math.sin(a) * off], r, hue: clamp(0.3 + 0.3 * noise2(cx / 9, y / 12, seed + 20), 0.05, 0.6) });
+  }
+  addLumps(field, lumps, seed);
+  return { field, stone, lumps, tubes: [], wood: 0 };
+};
+
+/**
+ * The great arch over the lake. Its layers of stone follow the curve, as if a whole hill had once been around it, and pieces have
+ * broken off along its sides. People can walk on top. A single old root winds around it from foot to foot.
+ */
+export const archSolid = (): Solid => {
+  const seed = CONFIG.world.islands.seed + 12000, rnd = random(seed), range = (a: number, b: number) => a + (b - a) * rnd(), N = 96, line = Array.from({ length: N + 1 }, (_, i) => archAt(i / N));
+  const m = 8.5, field = makeField([[Math.min(...line.map((p) => p.x)) - m, -15, Math.min(...line.map((p) => p.z)) - m], [Math.max(...line.map((p) => p.x)) + m, Math.max(...line.map((p) => p.y)) + m, Math.max(...line.map((p) => p.z)) + m]], 0.42);
+  /** Along the arch, to its side, and out from its middle: `v` above 0 is its back, below 0 its underside. */
+  const local = (x: number, y: number, z: number): { i: number; k: number; u: number; v: number; r: number } => {
+    let best = 1e9, i = 0;
+    const from = Math.max(0, Math.floor((alongArch(x, z) - 0.17) * N)), to = Math.min(N, Math.ceil((alongArch(x, z) + 0.17) * N));
+    for (let j = from; j <= to; j++) { const p = line[j], d = (p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; i = j; } }
+    const p = line[i], a = line[Math.max(0, i - 1)], b = line[Math.min(N, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), tx = (b.x - a.x) / l, ty = (b.y - a.y) / l, tz = (b.z - a.z) / l, flat = Math.hypot(tx, tz);
+    const sx = -tz / flat, sz = tx / flat, nx = (-ty * tx) / flat, ny = flat, nz = (-ty * tz) / flat, dx = x - p.x, dy = y - p.y, dz = z - p.z;
+    return { i, k: dx * tx + dy * ty + dz * tz, u: dx * sx + dz * sz, v: dx * nx + dy * ny + dz * nz, r: p.r };
+  };
+  everywhere(field, (x, y, z, at) => {
+    const near = archAt(alongArch(x, z));
+    if (Math.hypot(x - near.x, z - near.z) > 14) return;
+    const { i, k, u, v, r } = local(x, y, z), t = i / N, end = i === 0 ? -k : i === N ? k : -1e3, high = r * 0.74;
+    // Layers that follow the curve, and blocks that have come loose from its sides and below.
+    const l = (v + 0.5 * noise2(t * 9, u / 5, seed + 1)) / 0.95, n = Math.floor(l), layer = mix(hash1(n, seed), hash1(n + 1, seed), smooth(0.76, 1, l - n)) - 0.45;
+    const w = t * 96, block = Math.round(noise3(w / 3.4, v / 2, u / 3.6, seed + 2) * 3) / 3, bite = smooth(0.32, 0.62, noise2(w / 7.5, u > 0 ? 3 : 9, seed + 3)) * 1.5;
+    const side = Math.abs(u) - r * (0.92 - 0.2 * (v / high)) + bite, top = v - high * (0.78 + 0.1 * noise2(w / 9, u / 4, seed + 4)), low = -v - high * (0.95 - 0.35 * (u / r) ** 2 + 0.25 * noise2(w / 6, u / 5, seed + 5));
+    let d = Math.max(-melt(-side, -top, 1.4), low);
+    d = -melt(-d, -low, 1.8);
+    // Feet find a level way along its back.
+    const back = smooth(0.35, 0.8, v / high);
+    d -= (0.55 * layer + 0.6 * block) * (1 - 0.85 * back) + 0.12 * noise3(x / 1.1, y / 1.1, z / 1.1, seed + 6);
+    field.d[at] = Math.max(d, end);
+  });
+  const stone = field.d.slice(), lumps: Lump[] = [], tubes: Tube[] = [];
+  const on = (t: number, u: number, v: number): P3 => {
+    const i = clamp(t, 0, 1), p = archAt(i), a = archAt(Math.max(0, i - 0.01)), b = archAt(Math.min(1, i + 0.01)), l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), tx = (b.x - a.x) / l, ty = (b.y - a.y) / l, tz = (b.z - a.z) / l, flat = Math.hypot(tx, tz);
+    return [p.x + (-tz / flat) * u + ((-ty * tx) / flat) * v, p.y + flat * v, p.z + (tx / flat) * u + ((-ty * tz) / flat) * v];
+  };
+  // Bushes in groups along both edges and down the sides, with a way left open in the middle.
+  for (let n = 0; n < 330; n++) {
+    const t = range(0.05, 0.95), p = archAt(t), s = n % 2 ? 1 : -1, thick = noise2(t * 13, s * 4, seed + 7) + 0.25 * noise2(t * 31, s * 7, seed + 8);
+    if (thick < -0.12 + 0.3 * rnd()) continue;
+    const down = rnd() ** 2.2 * 1.5, steep = Math.abs(2 * t - 1) ** 3, u = s * p.r * range(0.62, 0.98) * (1 - 0.1 * down), v = p.r * 0.74 * (0.72 - down);
+    lumps.push({ c: on(t, u, v), r: range(0.6, 1.5) * (1 - 0.25 * down) * (1 + 0.4 * steep), hue: clamp(0.34 + 0.5 * noise2(t * 8, s, seed + 20) + range(-0.1, 0.1), 0.05, 0.68) });
+  }
+  addLumps(field, lumps, seed);
+  // Curtains of vines below, long ones in the middle and none where people would run into them.
+  for (let n = 0; n < 130; n++) {
+    const t = range(0.12, 0.88), p = archAt(t), curtain = noise2(t * 17, 2.2, seed + 9);
+    if (curtain < -0.05 + 0.25 * rnd()) continue;
+    const u = range(-0.85, 0.85) * p.r, from = on(t, u, -p.r * 0.3);
+    let y = from[1];
+    while (y > from[1] - 9 && probe(field, field.d, from[0], y, from[2]) < 0) y -= 0.25;
+    const long = Math.min(y + 12 - 5.5, range(2, 10.5) * (0.55 + 0.9 * clamp(curtain + 0.3, 0, 1)));
+    if (long > 1.2) tubes.push(hang([from[0], y, from[2]], long, 0.055, rnd() < 0.72, rnd));
+  }
+  // The root lies close to the stone all the way.
+  const ropes: Tube[] = [0, 1].map((which) => {
+    const points: P3[] = [], radii: number[] = [], K = 120;
+    for (let i = 0; i <= K; i++) {
+      const t = 0.03 + (0.94 * i) / K, p = archAt(t), a = 1.2 + which * 0.5 + t * 11 + 0.5 * Math.sin(t * 23 + which * 2), out: P3 = on(t, Math.cos(a) * p.r * 1.35, Math.sin(a) * p.r * 1.2), mid = on(t, 0, 0);
+      let q = 1;
+      while (q > 0.3 && probe(field, stone, ...([0, 1, 2].map((c) => mid[c] + (out[c] - mid[c]) * q) as P3)) > 0.02) q -= 0.02;
+      q += (which ? 0.14 : 0.24) / Math.hypot(out[0] - mid[0], out[1] - mid[1], out[2] - mid[2]);
+      points.push([0, 1, 2].map((c) => mid[c] + (out[c] - mid[c]) * q) as P3);
+      radii.push((which ? 0.24 : 0.46) * (1 + 0.25 * Math.sin(t * 31 + which)) * (0.7 + 0.6 * Math.abs(2 * t - 1)));
+    }
+    // Evened out, so that it bridges small gaps instead of following every step of the stone.
+    for (let pass = 0; pass < 3; pass++) for (let i = 1; i < K; i++) for (let c = 0; c < 3; c++) points[i][c] = (points[i - 1][c] + points[i][c] * 2 + points[i + 1][c]) / 4;
+    return { points, radii, leafy: which === 1, phase: rnd() };
+  });
+  return { field, stone, lumps, tubes, ropes, wood: 0 };
 };
 
 /** Small hovering stones: pointed below, with a cap of moss. Unit size. */

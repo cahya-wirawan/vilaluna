@@ -87,9 +87,10 @@ export const CONFIG = {
     ],
 
     /**
-     * [bake] The Lowfen: a wide wetland below the front rim. `drop` is the step down from the lowest terrace,
-     * `water` the level of its shallow ponds. `bay` widens it to the right, below the cliffs of the heath.
-     * `causeways` are dry ways through it.
+     * [bake] The Lowfen: a wide lake below the front rim, with green shores and small islands. `drop` is the step down from the lowest
+     * terrace, `water` the level of the lake. `bay` widens it to the right, below the cliffs of the heath. `causeways` are dry ways
+     * through it, `isles` more land: x, z and radius. The shore wanders by `wander` metres. The lake is `shallow` near the shore and
+     * `deep` in the middle, which begins `shelf` metres from land.
      */
     fen: {
       drop: 12,
@@ -103,7 +104,20 @@ export const CONFIG = {
         [[24, -84], [19, -98], [8, -110], [3, -124], [2, -140], [-10, -152], [-22, -168], [-30, -184], [-34, -200]],
         [[-52, -84], [-50, -102], [-42, -116], [-34, -128], [-32, -142], [-22, -168]],
         [[19, -98], [36, -97], [50, -106], [64, -112], [74, -96], [92, -90], [108, -98]],
+        [[5, -118], [-3, -115.5]],
       ] as [number, number][][],
+      isles: [
+        // Where old lamps, stones and landings need dry ground.
+        [13.5, -107, 3.2], [4, -112, 4], [-51.5, -112, 3.6], [74.5, -100, 3.6], [-32, -187, 3.6], [-9, -148, 3.6], [-31, -134, 3.4], [-30, -148, 4], [2, -131, 3.4],
+        // Out in the lake.
+        [-23, -90, 3.4], [-19, -94, 2.2], [-17, -118.5, 1.8], [-47, -152, 4.4], [-54, -176, 5], [-63, -170, 3], [18, -141, 3.6], [24, -137, 2.4], [33, -170, 4.6], [27, -186, 3.4], [44, -186, 5.4], [-10, -182, 4.2], [-6, -192, 2.6],
+        [94, -124, 3], [100, -112, 4.4], [80, -116, 2.4], [22, -128, 2.2],
+        // Larger pieces of forest.
+        [-80, -182, 9], [-72, -192, 7], [-46, -194, 6], [55, -166, 8], [60, -180, 7], [52, -196, 6], [36, -92, 5], [44, -80, 6], [-14, -76, 5], [12, -150, 3.4], [-62, -84, 5], [116, -98, 6], [118, -118, 5], [70, -122, 4],
+      ] as [number, number, number][],
+      wander: 3.1, shallow: 0.34, deep: 0.8, shelf: 9,
+      /** Where a way passes below the great arch. Not baked. */
+      shade: [-12.5, -155.2] as [number, number],
     },
     /**
      * [bake] The Windmoor: a high, rolling heath to the right of the terraces, reached through a pass from the
@@ -159,20 +173,35 @@ export const CONFIG = {
     /** [bake] A raised clearing kept for the hero tree. */
     heroTree: { x: 9, z: 17, radius: 9, mound: 0.9 },
 
-    /** [bake] Rock spires. `top` is height above the terrace, or absolute when `canyon` is set. */
+    /**
+     * [bake] Rock spires. `top` is height above the terrace. With `canyon` it is absolute, and they are slim towers that rise out of
+     * the lake or the canyon beyond, with furrowed sides and round heads. Those that stand close together become one group.
+     */
     spires: [
       { x: 47, z: -36, r: 2.6, top: 9, canyon: false },
       { x: -53, z: 27, r: 3.0, top: 12, canyon: false },
       { x: 50, z: 24, r: 2.2, top: 7, canyon: false },
-      { x: -34, z: -98, r: 8, top: 15, canyon: true },
-      { x: 27, z: -116, r: 10, top: 5, canyon: true },
-      { x: 15, z: -166, r: 11, top: 26, canyon: true },
-      { x: 55, z: -92, r: 6, top: 4, canyon: true },
-      { x: -66, z: -140, r: 9, top: 4, canyon: true },
-      { x: -28, z: -212, r: 11, top: 12, canyon: true },
-      { x: -72, z: -262, r: 13, top: 16, canyon: true },
-      { x: 12, z: -270, r: 15, top: 4, canyon: true },
-      { x: 74, z: -132, r: 5, top: 9, canyon: true },
+      { x: -34, z: -98, r: 6.6, top: 19, canyon: true },
+      { x: -40.5, z: -94.5, r: 4.4, top: 7, canyon: true },
+      { x: 42, z: -120, r: 6.2, top: 17, canyon: true },
+      { x: 47.5, z: -115.5, r: 3.9, top: 5, canyon: true },
+      { x: 15, z: -166, r: 8.6, top: 33, canyon: true },
+      { x: 23.5, z: -170.5, r: 5.2, top: 17, canyon: true },
+      { x: 7.5, z: -172, r: 4.4, top: 9, canyon: true },
+      { x: 55, z: -90, r: 4.6, top: 11, canyon: true },
+      { x: -67, z: -141, r: 7, top: 21, canyon: true },
+      { x: -60, z: -147, r: 4.2, top: 8, canyon: true },
+      { x: 74, z: -132, r: 4.8, top: 17, canyon: true },
+      { x: 79, z: -136, r: 3.6, top: 6, canyon: true },
+      { x: -28, z: -212, r: 7.4, top: 27, canyon: true },
+      { x: -19.5, z: -214, r: 5, top: 12, canyon: true },
+      { x: 34, z: -216, r: 6.4, top: 20, canyon: true },
+      { x: -72, z: -262, r: 10, top: 34, canyon: true },
+      { x: -58, z: -268, r: 7, top: 17, canyon: true },
+      { x: -38, z: -246, r: 7, top: 12, canyon: true },
+      { x: 8, z: -262, r: 9, top: 30, canyon: true },
+      { x: 20, z: -268, r: 6.5, top: 12, canyon: true },
+      { x: -104, z: -276, r: 9, top: 22, canyon: true },
     ],
 
     /**
@@ -195,13 +224,22 @@ export const CONFIG = {
         { name: 'east', shape: 'bulb', x: 208, z: -62, bottom: 45, height: 40, radius: 13.5 },
         { name: 'dawn', shape: 'stack', x: 206, z: 42, bottom: 54, height: 29, radius: 9 },
         { name: 'garden', shape: 'table', x: -39, z: -9, bottom: 19.5, height: 17.5, radius: 10.5 },
-      ] as { name: string; shape: 'bulb' | 'carrot' | 'hammer' | 'stack' | 'table'; x: number; z: number; bottom: number; height: number; radius: number; turnDeg?: number; /** Too far away for anyone to come close. */ distant?: boolean }[],
+        // Groups of slim towers that stand far down the canyon.
+        { name: 'needles', shape: 'needles', x: -52, z: -345, bottom: -62, height: 108, radius: 27, distant: true },
+        { name: 'needles2', shape: 'needles', x: -128, z: -352, bottom: -62, height: 92, radius: 25, distant: true },
+        { name: 'needles3', shape: 'needles', x: -96, z: -430, bottom: -62, height: 134, radius: 33, distant: true },
+      ] as { name: string; shape: 'bulb' | 'carrot' | 'hammer' | 'stack' | 'table' | 'needles'; x: number; z: number; bottom: number; height: number; radius: number; turnDeg?: number; /** Too far away for anyone to come close. */ distant?: boolean }[],
       /** Sagging roots from one rock to another, or to a pillar. `at` is where they join, as a share of a rock's height. */
       bridges: [
         { from: 'great', at: 0.21, to: { x: -36, y: 11, z: -98 }, sag: 7, radius: 1.25 },
         { from: 'great', at: 0.3, to: 'twin', toAt: 0.2, sag: 9, radius: 1.05 },
-        { from: 'hammer', at: 0.1, to: { x: 29, y: 2.4, z: -118 }, sag: 4, radius: 1.3 },
+        { from: 'hammer', at: 0.1, to: { x: 43, y: 3.4, z: -122 }, sag: 4, radius: 1.3 },
       ] as { from: string; at: number; to: string | { x: number; y: number; z: number }; toAt?: number; sag: number; radius: number }[],
+      /** A great arch of stone over the lake, from the flank of one tower to that of another. `rise`: metres from its feet to its middle, `radius`: half its width. `trees`: where they stand on it, from 0 to 1, their kind and their size. */
+      arch: {
+        from: { x: -66, y: -4, z: -141.5 }, to: { x: 13.5, y: -5, z: -166 }, rise: 36, radius: 4.3,
+        trees: [[0.3, 'tree1', 0.72], [0.4, 'tree3', 0.8], [0.47, 'tree0', 0.95], [0.62, 'tree3', 0.66], [0.7, 'tree0', 0.78]] as [number, string, number][],
+      },
       /** Water that falls from a crown into a pool far below, and trees that grow up there. */
       springs: [{ from: 'twin', towardDeg: -8, width: 0.85, into: 'eye' }, { from: 'garden', towardDeg: 0, width: 0.6, into: 'main' }],
       trees: { great: 3, twin: 1, hammer: 2, stack: 1, terrace: 1, east: 2, dawn: 1 } as Record<string, number>,
@@ -279,7 +317,7 @@ export const CONFIG = {
     stones: { x: 124.5, z: 34, radius: 4.3, count: 8, height: [2.55, 1.35] },
 
     /** [bake] */
-    rocks: { fen: { large: 46, small: 130 }, heath: { large: 34, small: 90 } }, // the terraces keep the 534 in tools/terraces.json
+    rocks: { fen: { large: 78, small: 170 } }, // the terraces keep the 534 in tools/terraces.json, and the heath the 124 in tools/heath.json
   },
 
   /** The hidden cave: its light, its crystals and the song they remember. */
@@ -386,9 +424,14 @@ export const CONFIG = {
   /** [forest] Values marked [forest] are used by `npm run bake:forest`, which grows and places all plants. */
   forest: {
     seed: 5209,
-    /** [forest] The terraces keep the 1180 plants listed in tools/terraces.json. These are the plants of the new regions. */
-    fen: { lanterns: 34, spacing: 7.5, rushes: 250, pads: 120, vines: 190 },
-    heath: { sails: 21, spacing: 9, globes: 52, cushions: 250, reeds: 60 },
+    /**
+     * [forest] The terraces keep the 1180 plants listed in tools/terraces.json, and the heath those in tools/heath.json. These are the
+     * plants of the Lowfen. `boughs`: trees that lean over the lake at chosen places: x, z and size. `leaning`: more of them along the shore.
+     */
+    fen: {
+      lanterns: 26, spacing: 8.5, rushes: 210, pads: 130, vines: 230, leaning: 11, umbrellas: 24, trees: 26, ferns: 190, bells: 110, reeds: 150,
+      boughs: [[17.2, -89.5, 1.12], [4.4, -133.5, 0.98], [-16.2, -116.6, 0.8], [-38.4, -128.6, 1], [-27.8, -172.5, 1.05], [66.5, -107.2, 1]] as [number, number, number][],
+    },
     /** [forest] Resolution of the map that tells grass how high and how fertile the ground is. */
     fieldSize: 896,
 
@@ -485,7 +528,7 @@ export const CONFIG = {
       heart: '#ffd27a',
     },
     /** Distance in metres at which each level of detail hands over to the next. `vineStem`: up to here a hanging vine keeps its stem and its shadow. `vineShare`: how many of its leaves are left further away. With too few of them its strands fall apart. */
-    lod: { hero: 7, heroFar: 100, trees: [11, 40], shadow: 20, plants: [9, 22], plantCull: 62, vineCull: 130, vineStem: 48, vineShare: 0.9, skins: [9, 30], elder: 14, /** The leaves of the way up into the great tree, and the parasols on top, are seen so many times as far as other small plants. */ crown: [2, 3.2] },
+    lod: { hero: 7, heroFar: 100, trees: [11, 40, 88], shadow: 20, plants: [9, 22], plantCull: 62, vineCull: 130, vineStem: 48, vineShare: 0.9, skins: [9, 30], elder: 14, /** The leaves of the way up into the great tree, and the parasols on top, are seen so many times as far as other small plants. */ crown: [2, 3.2] },
   },
 
   camera: { fov: 62, near: 0.12, far: 1600 },
@@ -549,6 +592,8 @@ export const CONFIG = {
     /** Plants that can grow at the same time, and how many of them may be trees. */
     most: 40,
     trees: 14,
+    /** Plants from older forests that move because the land has changed: north of this z, away from water at this height, so many metres at most. */
+    moves: { valley: -56, water: -12.15, most: 48 },
     /** Seconds until a sprout stands there, and the share of its full height that it has by then. */
     sproutSeconds: 7,
     sprout: { tree: 0.12, small: 0.42 },
@@ -1188,7 +1233,7 @@ export const CONFIG = {
       step: 0.3, parasol: 0.42, sailkin: 0.12, noddling: 0.16,
       secret: 0.24,
       whirlet: 0.1, thrum: 0.13, keeper: 0.13, frostwing: 0.18, year: 0.42,
-      hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, stones: 0.4, tarn: 0.4, rim: 0.15, hill: 0.17, planet: 0.25,
+      hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, arch: 0.45, stones: 0.4, tarn: 0.4, rim: 0.15, hill: 0.17, planet: 0.25,
     },
   },
   /** Humming: what the player's voice does to the plants around. The voice itself is in `audio`. */
@@ -2243,6 +2288,13 @@ export const CONFIG = {
     mist: { density: 0.035, level: -36, falloff: 8 },
     /** Mist never hides more than this share of the view. */
     maxOpacity: 0.985,
+    /**
+     * The valley of the Lowfen: from which z to which z it begins. More air lies there, which sets the towers apart in layers, and it is
+     * cool in every light: `tint` keeps the brightness of the air and gives it this colour, by `own` far from the sun and by `towards`
+     * close to it. The mist above the lake takes `mist` of it and is `thin`, so that the lake can mirror the towers. Sunbeams are
+     * `beams` as strong as elsewhere, and all that air lights up the shade by `fill`.
+     */
+    valley: { from: -68, to: -98, density: 0.0044, level: -14, falloff: 30, tint: [0.54, 1.07, 1.38] as [number, number, number], own: 0.82, towards: 0.3, mist: 0.8, thin: 0.36, beams: 1.45, fill: 0.7 },
   },
 
   water: {
@@ -2260,10 +2312,14 @@ export const CONFIG = {
     bed: '#b39b7a',
     /** Share of light mirrored when looking straight down, and how fast it grows toward the horizon (real water: 0.02 and 5). */
     mirror: { least: 0.05, falloff: 3.7 },
+    /** The lake of the Lowfen lies still: how much of the ripples it has, and its own mirror. */
+    lake: { ripples: 0.42, mirror: { least: 0.09, falloff: 2.5 },
+      /** What it mirrors where the true mirror image doesn't reach, and everywhere at the lower levels: how high the rocks stand (as the sine of the angle), their share, colour and haze. */
+      shores: { turns: 0.33, moves: 420, /** Between these values of the noise, rocks rise from nothing to their full height. */ gaps: [0.4, 0.58], least: -0.1, high: 0.62, rough: 0.16, soft: 0.085, share: 0.92, colour: '#2f5a45', haze: 0.45, air: 0.62 } },
     caustics: 0.75,
     foam: '#fff3e2',
     /** Reflections are drawn once per frame for the nearest pool in view. */
-    reflection: { within: 70, fadeSeconds: 0.5, plants: 34, /** The fen mirrors a round patch ahead of the camera, while that is no higher above the water than `below`. */ fen: { ahead: 22, radius: 32, below: 6 } },
+    reflection: { within: 70, fadeSeconds: 0.5, /** Up to which distance small plants and trees show up in it, and the share of that while draw calls run short. */ plants: 34, trees: 110, lean: 0.45, /** The fen mirrors a round patch ahead of the camera, while that is no higher above the water than `below`. */ fen: { ahead: 44, radius: 64, below: 12 } },
     /** Pools hold you up at this depth, so the view always stays above water. */
     wadeDepth: 0.85,
     /** Share of the walking speed that is left when wading at full depth. */
@@ -2324,6 +2380,8 @@ export const CONFIG = {
     cliffStone: '#9c9a8c',
     cliffCream: '#d3d2c0',
     cliffUmber: '#585f5a',
+    /** The stone of the valley, blue-grey and softer than up here, and how much more moss grows on it. */
+    valley: { stone: '#7f918f', cream: '#aabdb6', umber: '#43555a', moss: 0.075 },
     /** Floating rocks: the roots between them, and how dark it is between the leaves of their bushes. */
     rootWood: '#6d6a50',
     /** Moss on roots aloft that glows faintly at night, so that the way up can be found. */
@@ -2355,8 +2413,8 @@ export const CONFIG = {
   },
 
   /** Keeps the visible triangles of a frame below the limit of the preset, shadows and mirror images not counted: plants simplify a little sooner from `above` this share on, up to `most` times, and recover below the other. Looked at every so many seconds.
-   * `calls`: with more draw calls than this, planted ones leave out distant shadows and mirror images of their own, until there are `spare` fewer. */
-  thrift: { every: 0.2, above: 0.975, below: 0.92, pace: 0.4, back: 0.03, most: 1.6, calls: 284, spare: 14 },
+   * `calls`: with more draw calls than this, planted ones leave out distant shadows and mirror images of their own, small plants are not mirrored, and far trees keep to one level, until there are `spare` fewer. That has to be more than all of it saves, or it would go on and off. */
+  thrift: { every: 0.2, above: 0.975, below: 0.92, pace: 0.4, back: 0.03, most: 1.6, calls: 284, spare: 40 },
 
   dynamicResolution: {
     enabled: true,

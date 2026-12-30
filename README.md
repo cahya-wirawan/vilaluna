@@ -76,8 +76,8 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **The crown of the great fan tree:** young branches have grown together into a way that winds up around the trunk, with leaves to step on. At the top, something waits for the wind, [and for you](#up-the-great-tree-and-down-on-a-leaf).
 - **The floating garden:** follow the bridge of roots. A great sky ray circles out there. Sit still or hum, and it comes to the edge and lets you ride around the whole canyon.
 - **Eight floating rocks:** nobody has ever walked there, and each keeps [something of its own](#the-eight-floating-rocks).
-- **The Lowfen:** a wetland with lantern trees, floating pads that ring under your feet, and long-legged mist-striders.
-- **The world under the water:** two ponds of the Lowfen are much deeper than they look.
+- **The Lowfen:** [a still lake](#the-lake-of-the-lowfen) between towers of rock, with lantern trees, floating pads that ring under your feet, and long-legged mist-striders.
+- **The world under the water:** in two places, the lake of the Lowfen is much deeper than it looks.
 - **The Windmoor:** a windy heath with sail trees, tumblers and a circle of singing stones.
 - **A hidden cave:** it's behind one of the waterfalls.
 - **Old stones:** somebody lived here before you and left pictures. They only show when the moment is right.
@@ -109,13 +109,21 @@ Eight of the rocks above the canyon have no bridge and no path. Only the leaf ta
 
 The other seven are for you to find. Touch what you see there, hum to it, or sit down. At night, a pale light stands on every rock that you don't know yet, so you can choose the next one from the ground.
 
+### The lake of the Lowfen
+
+Beyond the terraces, the land sinks to a wide lake that hardly ever moves. It mirrors the towers of rock that rise from it, the trees that lean over it, and at night the lights along its shore. Green causeways and small islands lead through it, and most of the water between them is shallow enough to wade.
+
+![A still lake between slender towers of rock mirrors a great stone arch with trees on its back, in soft morning light](docs/images/lowfen.jpg)
+
+A great arch of stone spans the water, with trees on its back. No path leads up there. The view must be wonderful.
+
 ### Under the water
 
-Wade into one of the deep ponds of the Lowfen and press `C`. You slip under and swim slowly wherever you look. There's no air to run out of, and you can come up again whenever you like.
+Wade to one of the deep places in the lake of the Lowfen and press `C`. You slip under and swim slowly wherever you look. There's no air to run out of, and you can come up again whenever you like.
 
 ![A dark blue whale with a pale crescent moon behind its eye and rows of small lights along its side](docs/images/deep.jpg)
 
-A well leads down to a hall below the roots of an old tree, where bells answer when you hum. Small fish circle anyone who hangs still. Beyond the hall lies open water, and somebody very large lives there. A narrow passage comes up in another pond.
+A well leads down to a hall below the roots of an old tree, where bells answer when you hum. Small fish circle anyone who hangs still. Beyond the hall lies open water, and somebody very large lives there. A narrow passage comes up again in another part of the lake.
 
 ### The seasons
 
@@ -203,7 +211,7 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 91 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 92 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
@@ -228,7 +236,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the development server |
-| `npm run build` | Checks the types and writes the finished game to `dist/` (about 78 MB) |
+| `npm run build` | Checks the types and writes the finished game to `dist/` (about 80 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
 | `npm run test:walk` | Runs one of the 40 test suites; the others are listed in [package.json](package.json) |
@@ -260,14 +268,14 @@ The finished models and textures are in `public/assets`, so you only need this a
 
 | Command | Builds | Run it after |
 |---|---|---|
-| `npm run bake` | Land, cliffs, boulders, and the rock of the cave and of the rooms below the ponds | |
-| `npm run bake:islands` | Floating rocks, garden and root bridges | `bake` |
+| `npm run bake` | Land, cliffs, boulders, and the rock of the cave and of the rooms below the lake | |
+| `npm run bake:islands` | Floating rocks, garden, root bridges, the great arch and the rock needles behind the lake | `bake` |
 | `npm run bake:water` | Pools, streams, waterfalls and mist | `bake`, `bake:islands` |
 | `npm run bake:forest` | Trees and plants | `bake` |
 | `npm run bake:shapes` | Only the shapes of trees and plants, such as the great fan tree with the way up. Every plant stays where it is | |
 | `npm run bake:animals` | Grazers | |
 | `npm run bake:cave` | What grows in the cave, such as crystals and roots | |
-| `npm run bake:deep` | What grows below the ponds, such as weed, bells and shelves | |
+| `npm run bake:deep` | What grows below the lake, such as weed, bells and shelves | |
 
 `npm run assets:fetch` downloads the original surface textures from Poly Haven, and `npm run assets:encode` packs them for the game.
 `npm run assets:grazer` makes the skin of the grazers again, without any download.

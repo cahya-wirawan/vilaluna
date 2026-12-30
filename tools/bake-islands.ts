@@ -11,10 +11,11 @@ import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { Accessor, Document, Logger, Primitive } from '@gltf-transform/core';
 import { CONFIG } from '../src/config.ts';
+import { archAt } from '../src/world/archPlan.ts';
 import { noise3, random } from '../src/world/noise.ts';
 import type { GardenPlan } from '../src/world/garden.ts';
 import { between, downstream, ENDS, entrance, gardenFloor, LEVEL, place, POOL, ROCK, RUNNEL, walkway, waterLevel } from './gardenShape.ts';
-import { bridgeSolid, pebbleSolid, probe, rockSolid, walkwaySolid, type P3, type Solid, type Tube } from './islandShapes.ts';
+import { archSolid, bridgeSolid, needleSolid, pebbleSolid, probe, rockSolid, walkwaySolid, type P3, type Solid, type Tube } from './islandShapes.ts';
 import type { FallRow } from '../src/world/water.ts';
 import { GroundMap } from './groundMap.ts';
 import { addMesh, computeNormals, save, simplify, simplifyShape, surfaceNets, type Mesh } from './meshing.ts';
@@ -181,6 +182,12 @@ const plant = (rock: (typeof I.rocks)[number], solid: Solid, rnd: () => number):
   return rows;
 };
 
+/** Trees on the back of the arch. */
+const plantArch = (solid: Solid, rnd: () => number): TreeRow[] => I.arch.trees.map(([t, kind, scale], i) => {
+  const p = archAt(t), q = archAt(t + 0.01), l = Math.hypot(q.x - p.x, q.z - p.z), side = (i % 2 ? 1 : -1) * p.r * 0.42, x = p.x - ((q.z - p.z) / l) * side, z = p.z + ((q.x - p.x) / l) * side;
+  return [x, (topOf(solid, x, z, p.y + 8, p.y - 2) ?? p.y) - 0.3, z, rnd() * 6.283, scale, 1, 0.3 + 0.3 * rnd(), 1, (rnd() - 0.5) * 0.12, kind].map((v) => (typeof v === 'number' ? +v.toFixed(3) : v)) as TreeRow;
+});
+
 /** Water that runs over the edge of a crown and falls free into the fen. */
 const spring = (rock: (typeof I.rocks)[number], solid: Solid): FallRow[] => I.springs.filter((s) => s.from === rock.name).map(({ towardDeg, width, into }) => {
   const a = (towardDeg * Math.PI) / 180, dx = Math.cos(a), dz = Math.sin(a), low = rock.bottom + rock.height * 0.62, end = CONFIG.world.pools.find((p) => p.name === into)!.level, g = CONFIG.water.fall.gravity;
@@ -266,22 +273,22 @@ const layGarden = (m: Mesh): GardenPlan => {
 /** A shape that lies a little below the surface, wherever it faces up, so that ground people stand on never shades itself. */
 const sunk = (m: Mesh, by: number): Mesh => ({ ...m, position: m.position.map((v, i) => (i % 3 === 1 ? v - by * smooth(0.3, 0.8, m.normal[i]) * (1 - m.masks[Math.floor(i / 3) * 4 + 1] / 255) : v)) });
 
-/** Makes one rock, or one of the bridges that follow them in the list. */
+/** Makes one rock, or one of the bridges that follow them in the list. The last two are the way up to the garden and the arch. */
 const make = (i: number): Made => {
-  const rock = I.rocks[i] as (typeof I.rocks)[number] | undefined, stairs = i === ROCKS + I.bridges.length, solid = rock ? rockSolid(rock, i) : stairs ? walkwaySolid() : bridgeSolid(i - ROCKS), size = rock ? Math.sqrt(rock.radius / 9) : 0.7;
-  const far = rock?.distant ?? false, name = rock?.name ?? (stairs ? 'walkway' : `bridge ${i - ROCKS}`), garden = name === 'garden';
-  const budget = rock ? 9000 * ((rock.radius * rock.height) / 800) ** 0.6 * (rock.shape === 'hammer' || rock.shape === 'stack' ? 1.2 : 1) * (far ? 0.8 : 1) * (garden ? 3 : 1) : stairs ? 9000 : 3600;
+  const rock = I.rocks[i] as (typeof I.rocks)[number] | undefined, stairs = i === ROCKS + I.bridges.length, arch = i > ROCKS + I.bridges.length, solid = rock ? (rock.shape === 'needles' ? needleSolid(rock, i) : rockSolid(rock, i)) : stairs ? walkwaySolid() : arch ? archSolid() : bridgeSolid(i - ROCKS), size = rock ? Math.sqrt(rock.radius / 9) : arch ? 1.05 : 0.7;
+  const far = rock?.distant ?? false, name = rock?.name ?? (stairs ? 'walkway' : arch ? 'arch' : `bridge ${i - ROCKS}`), garden = name === 'garden';
+  const budget = rock ? 9000 * ((rock.radius * rock.height) / 800) ** 0.6 * (rock.shape === 'hammer' || rock.shape === 'stack' ? 1.2 : 1) * (far ? 0.8 : 1) * (garden ? 3 : 1) : stairs ? 9000 : arch ? 17000 : 3600;
   const rnd = random(I.seed + 400 + i), full = meshSolid(solid, size), share = (n: number, m: Mesh) => Math.min(1, n / tris(m));
   const l0 = simplify(full, 5, share(budget, full), false), l1 = simplify(l0, 9, share(budget * 0.3, l0), false, 0.7), l2 = simplify(l1, 14, share(budget * 0.09, l1), false, 0.4), shade = far ? null : simplifyShape(garden || stairs ? sunk(l0, garden ? 0.45 : 0.2) : l0, (garden || stairs ? 0.16 : 0.34) * size);
   // Rocks beyond reach never need the finest level.
   const ropes = solid.ropes ?? [], tied = (m: Mesh, sides: number, skip: number, thinnest: number) => (ropes.length ? withRopes(m, ropes, sides, skip, thinnest) : m);
-  const meshes = far ? [null, l1, l2] : [tied(withTubes(l0, solid.tubes, 4, 1, 0), 5, 1, 0), tied(withTubes(l1, solid.tubes, 3, 2, 0.03), 3, 2, 0.03), tied(withTubes(l2, solid.tubes, 3, 4, 0.09), 3, 5, 0.06)];
-  const leaf = clamp(0.27 + 0.18 * size, 0.34, 0.6), near = far ? [] : growLeaves(l0, solid, garden ? 0.34 : leaf, garden ? 2.1 : 0.78, 0.3, rnd), away = growLeaves(l1, solid, leaf * (far ? 2.2 : garden ? 1.25 : 1.5), garden ? 1.1 : 0.74, far ? 0 : 0.55, rnd);
+  const meshes = far ? [null, l1, l2] : [tied(withTubes(l0, solid.tubes, 4, 1, 0), arch ? 9 : 5, 1, 0), tied(withTubes(l1, solid.tubes, 3, 2, 0.03), arch ? 6 : 3, 2, 0.03), tied(withTubes(l2, solid.tubes, 3, 4, 0.09), 3, 5, 0.06)];
+  const leaf = clamp(0.27 + 0.18 * size, 0.34, 0.6), near = far ? [] : growLeaves(l0, solid, garden || arch ? 0.34 : leaf, garden ? 2.1 : arch ? 1.35 : 0.78, 0.3, rnd), away = growLeaves(l1, solid, leaf * (far ? 2.2 : garden ? 1.25 : 1.5), garden ? 1.1 : arch ? 0.95 : 0.74, far ? 0 : 0.55, rnd);
   const lo: P3 = [1e9, 1e9, 1e9], hi: P3 = [-1e9, -1e9, -1e9];
   for (let v = 0; v < full.position.length; v += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], full.position[v + c]); hi[c] = Math.max(hi[c], full.position[v + c]); }
   const [x, y, z] = [0, 1, 2].map((c) => +((lo[c] + hi[c]) / 2).toFixed(2));
   return {
-    trees: rock ? plant(rock, solid, rnd) : [], falls: rock ? spring(rock, solid) : [], garden: garden ? layGarden(l0) : undefined, meshes, shade: shade && ropes.length ? withRopes(shade, ropes, 3, 3, 0.05) : shade, near: flat(near), away: flat(away), item: { name, x, y, z, radius: +(Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2).toFixed(2), size: +size.toFixed(2) },
+    trees: rock ? plant(rock, solid, rnd) : arch ? plantArch(solid, rnd) : [], falls: rock ? spring(rock, solid) : [], garden: garden ? layGarden(l0) : undefined, meshes, shade: shade && ropes.length ? withRopes(shade, ropes, 3, 3, 0.05) : shade, near: flat(near), away: flat(away), item: { name, x, y, z, radius: +(Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2).toFixed(2), size: +size.toFixed(2) },
     note: `${meshes.map((m) => (m ? tris(m) : '-')).join('/')} shade ${shade ? tris(shade) : '-'}, leaves ${near.length}/${away.length}, ${lo.map((v) => v.toFixed(0)).join(' ')} to ${hi.map((v) => v.toFixed(0)).join(' ')}`,
   };
 };
@@ -294,8 +301,8 @@ if (!isMainThread) {
 /** One worker per core, each asking for the next piece when it is done. The largest rocks go first. */
 const made: Made[] = [];
 {
-  const cost = (i: number) => { const r = I.rocks[i]; return i === ROCKS + I.bridges.length || r?.name === 'garden' ? 1e4 : !r ? 3e3 : (r.shape === 'hammer' ? 3 : 1) * Math.min(r.radius, 21) ** 0.2 * r.height; };
-  const queue = Array.from({ length: ROCKS + I.bridges.length + 1 }, (_, i) => i).sort((a, b) => cost(b) - cost(a));
+  const cost = (i: number) => { const r = I.rocks[i]; return i >= ROCKS + I.bridges.length || r?.name === 'garden' ? 1e4 : !r ? 3e3 : (r.shape === 'hammer' ? 3 : 1) * Math.min(r.radius, 21) ** 0.2 * r.height; };
+  const queue = Array.from({ length: ROCKS + I.bridges.length + 2 }, (_, i) => i).sort((a, b) => cost(b) - cost(a));
   await Promise.all(Array.from({ length: Math.min(8, Math.max(1, availableParallelism() - 2)) }, () => new Promise<void>((resolve, reject) => {
     const worker = new Worker(new URL(import.meta.url)), next = () => { const i = queue.shift(); if (i === undefined) { void worker.terminate(); resolve(); } else { worker.once('message', (m: Made) => { made[i] = m; next(); }); worker.postMessage(i); } };
     worker.once('error', reject);

@@ -10,6 +10,7 @@ import { NodeIO, type Document } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { CONFIG } from '../src/config.ts';
+import { alongArch, onArch } from '../src/world/archPlan.ts';
 import type { ForestPlan } from '../src/world/forestPlan.ts';
 import type { GardenPlan } from '../src/world/garden.ts';
 import type { IslandPlan } from '../src/world/islands.ts';
@@ -44,14 +45,16 @@ const check = (what: string, ok: boolean, detail: string): void => { console.log
 
 const count = I.rocks.length, all = plan.items.map((item, i) => ({ ...item, i, bridge: i >= count, fine: points(shapes, `island_${i}_lod0`), body: points(shapes, `island_${i}_lod1`), leaves: points(foliage, `leaves_${i}_near`) }));
 const walkway = all[count + I.bridges.length], foot = I.garden.bridge;
-const near = all.filter((a) => a.bridge || !I.rocks[a.i].distant), rocks = all.filter((a) => !a.bridge), bridges = all.filter((a) => a.bridge && a !== walkway);
+const near = all.filter((a) => a.bridge || !I.rocks[a.i].distant), rocks = all.filter((a) => !a.bridge), arch = all.find((a) => a.name === 'arch')!, bridges = all.filter((a) => a.bridge && a !== walkway && a !== arch);
+/** The arch stands in the lake with both feet, so a part of it is below everything. */
+const onFeet = (x: number, z: number): boolean => { const t = alongArch(x, z); return t < 0.13 || t > 0.89; };
 
 // 1. Room to walk below, and no accidental contact.
 {
   let least = 1e9, where = ''; // the pillars of the fen are too steep to climb, so roots may rest on them
   for (const a of near) if (a !== walkway) for (const cloud of [a.fine, a.leaves]) for (let i = 0; i < cloud.length; i += 3) {
     const [x, y, z] = cloud.subarray(i, i + 3);
-    if (inMap(x, z) && roaming(x, z) > -1.5) { const floor = ground(x, z), room = y - floor; if (room < least && !(inFen(x, z) && floor > -7)) { least = room; where = `${a.name} at ${x.toFixed(0)}, ${z.toFixed(0)}`; } }
+    if (inMap(x, z) && roaming(x, z) > -1.5 && !(a === arch && onFeet(x, z))) { const floor = ground(x, z), room = y - floor; if (room < least && !(inFen(x, z) && floor > -7)) { least = room; where = `${a.name} at ${x.toFixed(0)}, ${z.toFixed(0)}`; } }
   }
   check('room below the rocks', least > 7, `least ${least.toFixed(1)} m, ${where}`);
   let gap = 1e9; where = '';
@@ -66,7 +69,7 @@ const near = all.filter((a) => a.bridge || !I.rocks[a.i].distant), rocks = all.f
     const kind = forest.kinds[p[9]];
     if (!kind.trunk) continue;
     const top = p[1] + kind.height * p[4] * p[5], r = kind.radius * p[4];
-    for (const a of near) if (Math.hypot(a.x - p[0], a.z - p[2]) < a.radius + r) for (const cloud of [a.fine, a.leaves]) for (let i = 0; i < cloud.length; i += 3) if (cloud[i + 1] > p[1] + 2.5 && Math.hypot(cloud[i] - p[0], cloud[i + 2] - p[2]) < r) { const room = cloud[i + 1] - top; if (room < least) { least = room; where = `${a.name} above a ${kind.name} at ${p[0].toFixed(0)}, ${p[2].toFixed(0)}`; } }
+    for (const a of near) if (Math.hypot(a.x - p[0], a.z - p[2]) < a.radius + r) for (const cloud of [a.fine, a.leaves]) for (let i = 0; i < cloud.length; i += 3) if (cloud[i + 1] > p[1] + 2.5 && !(a === arch && onFeet(cloud[i], cloud[i + 2])) && Math.hypot(cloud[i] - p[0], cloud[i + 2] - p[2]) < r) { const room = cloud[i + 1] - top; if (room < least) { least = room; where = `${a.name} above a ${kind.name} at ${p[0].toFixed(0)}, ${p[2].toFixed(0)}`; } }
   }
   check('clear of the trees below', least > 0.5, `least ${least.toFixed(1)} m, ${where}`);
 }
@@ -85,7 +88,7 @@ const near = all.filter((a) => a.bridge || !I.rocks[a.i].distant), rocks = all.f
     check(`roots ${b.from} to a pillar`, from < 1.2 && inside > 20, `${from.toFixed(2)} m from the stone, ${inside} points inside the pillar`);
   });
   for (const t of plan.trees) {
-    const own = rocks.reduce((a, b) => (Math.hypot(a.x - t[0], a.z - t[2]) < Math.hypot(b.x - t[0], b.z - t[2]) ? a : b)), d = nearest(own.fine, t[0], t[1], t[2]);
+    const own = onArch({ x: t[0], y: t[1] + 0.5, z: t[2] }) ? arch : rocks.reduce((a, b) => (Math.hypot(a.x - t[0], a.z - t[2]) < Math.hypot(b.x - t[0], b.z - t[2]) ? a : b)), d = nearest(own.fine, t[0], t[1], t[2]);
     let above = 0;
     for (let i = 0; i < own.fine.length; i += 3) if (Math.hypot(own.fine[i] - t[0], own.fine[i + 2] - t[2]) < 0.8 && own.fine[i + 1] > t[1] + 1.8) above++;
     check(`tree on ${own.name}`, d < 1.6 && !above, `${d.toFixed(2)} m from the crown, ${above} points above its foot`);

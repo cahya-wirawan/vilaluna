@@ -30,7 +30,8 @@ const HEIRS: Record<string, string> = { hero: 'tree2', elder: 'lantern0', lanter
 export const heir = (name: string, own = 0): string | null => {
   const species = name.replace(/\d+$/, '');
   if (HEIRS[species]) return HEIRS[species];
-  if (species === 'tree') return /\d$/.test(name) ? name : `tree${Math.floor(own * 5) % 5}`;
+  // Those of the lake have seeds of the slender ones.
+  if (species === 'tree') return /\d$/.test(name) ? `tree${Number(name.slice(4)) % 5}` : `tree${Math.floor(own * 5) % 5}`;
   return species === 'fern' || species === 'reed' ? `${species}${own < 0.5 ? 0 : 1}` : species === 'bell' ? 'bell0' : null;
 };
 

@@ -133,6 +133,29 @@ if (mine()) {
   planting.clear(); check(!waves.size && !blocked.size && !posts.size && !haunts.size && !plants.length && !trees.length && !flowers.length && drawn() === 0, 'and all of it can go');
 }
 
+if (mine()) {
+  // ---------------------------------------------------------- forests from before the lake
+  const plants: Plant[] = [], trees: Plant[] = [], field = { add() {}, grow() {}, remove() {} }, { water, most } = P.moves, height = (x: number, z: number) => land.height(x, z);
+  const planting = new Planting({
+    kinds: plan.kinds, fields: plan.kinds.map(() => field), trees, plants, flowers: [], keep: [], below: (at) => height(at.x, at.z), green: (at) => land.fertility(at.x, at.z), aloft: () => false,
+    waves: { welcome() {}, leave() {} }, post: () => ({ grow() {}, remove() {} }), block() {}, haunt: () => () => {},
+  });
+  check(water === CONFIG.world.fen.water, 'both know how high the lake stands');
+  const old = (i: number, x: number, z: number, y: number): Sown => ({ kind: i % 3 ? 'bell0' : 'tree1', x, y, z, yaw: 0, hue: 0.4, own: (i * 0.37) % 1, age: 5000 });
+  // Ground of the old wetland, all over the valley, where now are water, shores and towers.
+  const valleyWide = Array.from({ length: 36 }, (_, i) => old(i, -45 + (i % 9) * 20, -84 - Math.floor(i / 9) * 29, -11.7));
+  planting.restore(valleyWide);
+  const after = planting.sown, moved = after.map((s, i) => Math.hypot(s.x - valleyWide[i].x, s.z - valleyWide[i].z)), sunk = valleyWide.filter((s) => height(s.x, s.z) < water).length;
+  check(sunk > 10 && after.length === 36, `${sunk} of ${after.length} plants of an old forest would stand in the lake`);
+  check(after.every((s) => s.y > water + 0.05 && s.y < water + 5 && Math.abs(s.y - height(s.x, s.z)) < 0.07), 'now all of them stand on dry ground');
+  check(Math.max(...moved) < most, `and none is further than ${Math.max(...moved).toFixed(0)} m from its old place (${(moved.reduce((a, b) => a + b, 0) / 36).toFixed(1)} m on average)`);
+  check(after.every((a, i) => after.every((b, k) => k <= i || Math.hypot(a.x - b.x, a.z - b.z) > P.room.small * 0.99)), 'nor on top of another');
+  planting.clear();
+  const elsewhere = [old(1, 4, 26, height(4, 26)), old(1, 20, -150, 34), old(0, 110, -60, height(110, -60))];
+  planting.restore(elsewhere);
+  check(JSON.stringify(planting.sown) === JSON.stringify(elsewhere), 'plants on the terraces, on the heath and up in the air stay where they are');
+}
+
 const calm = new Calm(), visitor: Visitor = { x: 300, y: 0, z: 300, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' };
 /** Trees around some animals, one of them right where each stands, as many and as close together as the rules allow. */
 const thicket = (all: readonly { x: number; z: number }[]): Trunk[] => {
