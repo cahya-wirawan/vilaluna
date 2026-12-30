@@ -95,7 +95,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 
 Beside the roots of the great fan tree, young branches come out of the ground and wind around each other. They carry you up through the crown, from leaf to leaf, and each leaf rings when you step on it. Nobody can fall off. Up there live animals that never come down. There are places to sit, too, with a view over the canyon.
 
-![Below a wide green leaf, somebody sails over the canyon; three small animals with leafy sails fly along, and floating rocks and the ringed planet lie ahead](docs/images/leaf.jpg)
+![Below a wide green leaf, somebody sails over the canyon; three small animals with leafy sails fly along, and a great arch of stone, floating rocks and the ringed planet lie ahead](docs/images/leaf.jpg)
 
 A few parasol leaves grow on the landing at the top. Take one, and it's yours. Press `Q`, and it carries you wherever you look. Look down to go faster, and up to slow down. Your voice lifts you when the ground isn't far below, and the air rises above pools and waterfalls, and everywhere on a windy afternoon. `Q` also brings you down again, and you always land softly.
 
@@ -139,7 +139,7 @@ If you like one season best, choose it in the settings, and it stays. There may 
 
 Most days bring something. Morning mist fills the canyon until only treetops and floating rocks show, and lifts before noon. A warm afternoon wind sends long waves through the grass and carries seeds that you can catch. Some nights, a storm glows far beyond the canyon walls. Its light comes and goes slowly, its thunder is soft, and it never comes closer.
 
-![Morning mist fills the canyon; trees, cliffs and floating rocks rise out of it below the ringed planet](docs/images/mist.jpg)
+![Morning mist fills the canyon; trees, cliffs, floating rocks and a great arch rise out of it below the ringed planet](docs/images/mist.jpg)
 
 Rain passes after one to three minutes and leaves a rainbow. You can start or stop it with `R`, or choose one kind of weather in the settings and keep it.
 
