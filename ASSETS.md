@@ -31,6 +31,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 | What waits on the eight floating rocks, the clouds below them, and the cloud lilies | `src/world/skyPlan.ts`, `src/world/skyShapes.ts`, `src/world/skyMesh.ts`, `src/rendering/skyMaterials.ts`, `src/rendering/atmosphere.ts`, `tools/membranes.ts` |
 | Lantern-caps, moon pads, bead rushes (Lowfen); sail trees, drift-globes, cushions (Windmoor) | `tools/membranes.ts`, `src/rendering/skinMaterial.ts` |
 | Great floating pads across the deep water of the Lowfen | `src/world/rafts.ts`, `tools/bake-forest.ts` |
+| The leaf that wanders over the lake, its blossom, the ripple lilies, and the light in its wake | `src/world/leafBoatShape.ts`, `src/rendering/leafBoatMaterial.ts`, `src/rendering/wake.ts` |
 | Circle of eight singing stones on the Windmoor | `src/world/stoneCircle.ts`, `src/world/singingStones.ts`, `src/rendering/stoneMaterial.ts` |
 | Hidden cave behind a waterfall: its rock, crystals, dripstones, roots and glowing pool | `src/world/caveShape.ts`, `src/world/cavePlan.ts`, `src/world/cave.ts`, `src/rendering/caveMaterials.ts`, `tools/bake-cave.ts` |
 | World below the lake of the Lowfen: its rock, weed, bells, anemones, shelves, bubbles and light | `src/world/deepShape.ts`, `src/world/deepPlan.ts`, `src/world/deep.ts`, `src/rendering/underwater.ts`, `src/rendering/deepMaterials.ts`, `tools/bake-deep.ts` |

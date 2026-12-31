@@ -6,7 +6,7 @@ import { FIND_TITLES, type FindName } from '../world/finds.ts';
 import { SKY_TITLES, type SkyName } from '../world/skyPlan.ts';
 
 /** Two chapters fill in another way than with pictures: the carvings by being seen (carvingBook.ts), and the song by singing (songbook.ts). */
-export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'deep' | 'crown' | 'rocks' | 'sky' | 'seasons' | 'dreams' | 'secrets' | 'carvings' | 'song';
+export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'lake' | 'deep' | 'crown' | 'rocks' | 'sky' | 'seasons' | 'dreams' | 'secrets' | 'carvings' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -18,11 +18,11 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'deep', title: 'Deep' }, { name: 'crown', title: 'Crown' }, { name: 'rocks', title: 'Rocks' }, { name: 'sky', title: 'Sky' }, { name: 'seasons', title: 'Seasons' }, { name: 'dreams', title: 'Dreams' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
+  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'lake', title: 'Lake' }, { name: 'deep', title: 'Deep' }, { name: 'crown', title: 'Crown' }, { name: 'rocks', title: 'Rocks' }, { name: 'sky', title: 'Sky' }, { name: 'seasons', title: 'Seasons' }, { name: 'dreams', title: 'Dreams' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
-const animal = page('animals'), habit = page('habits'), plant = page('plants'), guest = page('guests'), place = page('places'), deep = page('deep'), high = page('crown'), sky = page('sky'), season = page('seasons');
+const animal = page('animals'), habit = page('habits'), plant = page('plants'), guest = page('guests'), place = page('places'), lake = page('lake'), deep = page('deep'), high = page('crown'), sky = page('sky'), season = page('seasons');
 const rock = (name: SkyName, text: string, hint: string): Page => page('rocks')(`rock-${name}`, SKY_TITLES[name], text, hint);
 const dream = (name: Dream, title: string, text: string, hint: string): Page => page('dreams')(`dream-${name}`, title, text, hint);
 const secret = (name: FindName, text: string, hint: string): Page => page('secrets')(`find-${name}`, FIND_TITLES[name], text, hint);
@@ -71,6 +71,10 @@ export const PAGES: readonly Page[] = [
   place('at-stones', 'The singing stones', 'A ring of standing stones on the Windmoor. Each has a note, and together they have a song. Touch them one after the other, or hum, and they remember it.', 'On the heath, tall stones stand together in a ring, as if they had just stopped talking.'),
   place('at-cave', 'The cave of echoes', 'Below the roots of the great tree, behind falling water, crystals keep every sound a little longer than it lasts. They are fond of songs.', 'One of the waterfalls is hiding something. Go and get wet.'),
   place('at-tarn', 'The tarn on the Windmoor', 'A round, dark water on the highest ground. When the wind rests, the planet lies in it.', 'The highest water of the canyon is not a waterfall. It lies quite still on the heath.'),
+
+  lake('wanderleaf', 'The wandering leaf', 'One of the great leaves has come loose, and nobody knows how long ago. It goes where you look. When nobody asks it for anything it finds its own way, and it knows more of the lake than you do.', 'At the shore of the Lowfen lies a leaf that holds on to nothing. Step onto it. Or hum beside the water, and see who comes.'),
+  lake('ripplelily', 'Ripple lily', 'They float where no path leads, and sleep until a wave comes by. Then they open one after the other, each with a note of its own. Those that have been awake together open again every evening.', 'In the quiet corners of the Lowfen, closed buds lie on the water. They are waiting for somebody who makes waves.'),
+  lake('sevenpetals', 'Seven colours', 'Each time a group of lilies wakes, one petal takes their colour. None of them is pale any more. The leaf knows the whole lake by heart now, and it knows you as well.', 'A pale blossom nods at the tip of a leaf that wanders. It has as many petals as the lake has quiet corners.'),
 
   deep('at-deep', 'The singing deep', 'A hall below the elder of the Lowfen, with its roots for a ceiling. Whatever sounds there is heard everywhere. Hum once, and count how many voices answer.', 'In two places, the lake in the wetland is much deeper than anywhere else. Wade to the middle of one, and slip under.'),
   deep('at-blue', 'The wide blue', 'Behind the hall the walls move apart, until there is only water. Light comes from somewhere above and gets lost on its way down. You are not alone here, even if it looks like it.', 'From the hall of roots the way leads on, to where no wall can be seen any more.'),

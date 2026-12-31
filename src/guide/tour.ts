@@ -14,6 +14,8 @@ import type { Spot } from '../wildlife/paths.ts';
 import { openLink } from '../gift/letter.ts';
 import type { Act, Chapter, Guide } from './guide.ts';
 import { bellHeart } from '../world/deepPlan.ts';
+import type { Course } from '../world/lake.ts';
+import { BLOOM } from '../world/leafBoatShape.ts';
 import type { SkyName } from '../world/skyPlan.ts';
 import { bridgeWay, CAVE_BACK, CAVE_WAY, climb, CRYSTALS, DEEP, FLIGHT, LAND, PADS, PLACES } from './ways.ts';
 import { distanceTo, wrapAngle } from './steps.ts';
@@ -833,6 +835,35 @@ function* lowfen(g: Guide): Act {
   yield* g.silence();
 }
 
+function* leafBoat(g: Guide): Act {
+  const { world, boating, player } = g.game, { boat, lilies } = world, { home } = CONFIG.boat, [first] = lilies.groups;
+  let course: Course | null = null;
+  yield* g.scene({ x: home.x + 3, z: home.z + 1, yaw: 108, pitch: -14, hour: 20.4, ready: () => { boat.reset(); lilies.restore([]); course = boat.lake.course(first); } });
+  yield* g.say('One of the great leaves has come loose from its stalk. Look at it, and step on.', 'touch');
+  yield* g.touch('boat', () => ({ ...boat.at(-0.4), y: boat.floor }));
+  if (!g.check('step onto the leaf', yield* g.until(() => boating.state === 'aboard', 6))) return;
+  /** Along the lake to the first of the lilies. It goes where the visitor looks, so the guide only looks ahead. */
+  const ahead = () => { const p = (course && boat.lake.ahead(course, boat.x, boat.z, 5)) ?? first; return { yaw: Math.atan2(boat.x - p.x, boat.z - p.z), pitch: -0.13 }; };
+  const sail = (seconds: number, there: () => boolean = () => false, hurry = 1) => g.until(() => { g.y = hurry; return there(); }, seconds);
+  g.look(ahead);
+  yield* g.say('It goes where you look. This key makes it hurry.', 'forward');
+  yield* sail(8);
+  yield* g.say('Its waves reach into quiet corners of the lake that no path leads to. Something sleeps there until it feels them.');
+  yield* sail(40, () => distanceTo(boat, first) < 7.5);
+  g.check('the leaf wakes the ripple lilies', yield* sail(16, () => first.known, 0));
+  g.look(() => ({ x: first.x, y: CONFIG.world.fen.water + 0.1, z: first.z }));
+  yield* g.wait(2.2);
+  yield* g.say('They have been awake together, and will open every evening from now on. One petal of its blossom keeps their colour.');
+  g.look(() => { const [side, up, back] = BLOOM.at; return { ...boat.at(-back, side), y: CONFIG.world.fen.water + up }; });
+  yield* g.wait(3.5);
+  g.look(null);
+  yield* g.say('Be still, and it finds its own way. Hum beside the water, and it comes to you from wherever it is.', 'sit', 'hum');
+  yield* g.tap('sit');
+  g.check('the leaf finds its own way', yield* g.until(() => player.stillness.sitting && (Math.abs(boat.pace) > 0.3 || Math.abs(boat.spin) > 0.1), 8));
+  yield* g.silence();
+  yield* g.wait(1);
+}
+
 function* windmoor(g: Guide): Act {
   const { world } = g.game, { newcomers } = world.wildlife;
   yield* g.scene({ ...LAND.heath, yaw: -75, hour: 16.6 });
@@ -1303,6 +1334,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'garden', title: 'The garden in the sky', seconds: 56, run: garden },
   { name: 'ride', title: 'The great sky ray', seconds: 76, run: ride },
   { name: 'fen', title: 'The Lowfen at night', seconds: 67, run: lowfen },
+  { name: 'sail', title: 'The wandering leaf', seconds: 57, run: leafBoat },
   { name: 'deep', title: 'The singing deep', seconds: 98, run: singingDeep },
   { name: 'moor', title: 'The Windmoor', seconds: 45, run: windmoor },
   { name: 'stones', title: 'The singing stones', seconds: 38, run: stones },

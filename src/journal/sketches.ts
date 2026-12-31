@@ -1,5 +1,6 @@
 // What stands on a page of the journal until a picture takes its place: a sketch from memory, 160 wide and 100 high.
 import { Pen, type P } from '../core/pen.ts';
+import { onLeaf } from '../world/leafBoatShape.ts';
 
 const grazer = (p: Pen, head = 1): Pen => {
   const h = (x: number, y: number): P => [122 + (x - 122) * head, 24 + (y - 24) * head];
@@ -480,6 +481,45 @@ const DRAW: Record<string, (p: Pen) => Pen> = {
   },
 
   // Deep
+  wanderleaf: (p) => {
+    // As it is, seen from the side and a little from above.
+    const c = Math.cos(0.66), n = Math.sin(0.66), q = (t: number, s: number, low = 0): P => { const [x, y, z] = onLeaf(t, s), u = x * c - z * n, v = x * n + z * c; return [62 + u * (1 - low * 0.05) * 34, 63 + v * (1 - low * 0.05) * 21 - (low ? -3 : (y - 0.05) * 30)]; };
+    const rim = (s: number, from = 0, to = 1, low = 0) => Array.from({ length: 13 }, (_, i) => q(from + ((to - from) * i) / 12, s, low));
+    p.line(...rim(-1)).line(...rim(1)).line(...rim(-1, 0.02, 0.36, 1)).line(...rim(1, 0.02, 0.86, 1)).thin().line(...rim(0, 0.02, 0.98));
+    for (let i = 0; i < 9; i++) { const t = 0.1 + i * 0.095; p.line(q(t, 0), q(t + 0.012, 0.45), q(t + 0.03, 0.86)).line(q(t + 0.04, 0), q(t + 0.052, -0.45), q(t + 0.07, -0.86)); }
+    p.thin(false);
+    const [x, y] = q(1, 0);
+    p.line([x, y], [x + 5, y - 15], [x + 15, y - 25], [x + 25, y - 20], [x + 26, y - 9]).line([x + 1.6, y - 1], [x + 7, y - 15], [x + 16, y - 23], [x + 23.4, y - 18], [x + 24, y - 9]);
+    p.loop([x + 25, y - 10], [x + 20.4, y - 3], [x + 21, y + 4], [x + 25, y + 1], [x + 29, y + 4], [x + 29.6, y - 3]).line([x + 3, y - 9], [x - 3, y - 13], [x - 7, y - 10], [x - 5, y - 7], [x - 3, y - 9]);
+    return p.thin().line([3, 88], [14, 82], [24, 80]).line([10, 97], [24, 90], [38, 88]).line([32, 98], [50, 94], [70, 95]).line([122, 84], [138, 80], [154, 83]).line([8, 40], [28, 37], [46, 39]).line([132, 62], [146, 60], [157, 62]).thin(false);
+  },
+  ripplelily: (p) => {
+    const pad = (x: number, y: number, r: number, a: number) => { const at = (deg: number, k = 1): P => [x + Math.cos((deg * Math.PI) / 180) * r * k, y - Math.sin((deg * Math.PI) / 180) * r * 0.3 * k]; p.line(...Array.from({ length: 10 }, (_, i) => at(a + 14 + (i * 332) / 9))).edge(at(a + 14), at(a, 0.12), at(a - 14)).thin(); for (let i = 1; i < 8; i++) p.edge(at(a + i * 45, 0.3), at(a + i * 45, 0.86)); p.thin(false); };
+    const open = (x: number, y: number, k: number) => { for (const [a, l, w] of [[176, 27, 7], [4, 27, 7], [156, 26, 8], [24, 26, 8], [132, 23, 8], [48, 23, 8], [108, 21, 8], [72, 21, 8]] as const) p.leaf(x, y, a, l * k, w * k); p.thin(); for (let i = -2; i < 3; i++) p.edge([x + i * 1.6 * k, y - 2 * k], [x + i * 2.6 * k, y - 8 * k]).dot(x + i * 2.6 * k, y - 9 * k, 0.7); p.thin(false); };
+    pad(27, 63, 15, 215); pad(100, 80, 26, 330); pad(45, 84, 19, 190); pad(134, 55, 15, 20);
+    open(72, 76, 1.12); open(118, 50, 0.62);
+    // One of them is still asleep.
+    p.loop([26, 62], [19, 53], [21, 42], [26, 34], [31, 42], [33, 53]).line([26, 62], [23, 52], [26, 36]).line([26, 62], [29.6, 52], [26, 36]).thin().line([20, 55], [22, 48], [24.4, 40]).line([32, 55], [30.4, 48], [28, 40]);
+    return p.rings(66, 88, 30, 2).rings(140, 88, 7, 1).line([4, 26], [26, 23], [44, 25]).line([112, 22], [134, 20], [154, 23]).thin(false).grass(150, 34, 4, 12).grass(8, 32, 3, 9);
+  },
+  sevenpetals: (p) => {
+    p.line([6, 97], [22, 66], [40, 32], [62, 12], [84, 10], [94, 22]).line([11, 98], [26, 68], [43, 36], [63, 16.4], [81, 14.6], [90, 24]).line([19, 72], [10, 64], [6, 54], [11, 49], [15, 54], [12, 58]);
+    // No two of its petals are filled alike, for each has another colour.
+    for (let i = 0; i < 7; i++) {
+      const a = 102 + (i * 360) / 7, r = (a * Math.PI) / 180, c = Math.cos(r), s = -Math.sin(r), q = (u: number, v: number): P => [94 + (c * u - s * v), 56 + (s * u + c * v) * 0.94];
+      p.line(q(6, -2), q(15, -8.4), q(27, -9), q(37, 0), q(27, 9), q(15, 8.4), q(6, 2)).thin();
+      if (i === 0) p.line(q(10, 0), q(33, 0)).line(q(12, 3), q(28, 5)).line(q(12, -3), q(28, -5));
+      else if (i === 1) for (let k = 0; k < 6; k++) p.line(q(12 + k * 3.6, -5), q(14 + k * 3.6, 0), q(12 + k * 3.6, 5));
+      else if (i === 2) for (const [u, v] of [[13, 0], [18, 4], [18, -4], [23, 0], [28, 4], [28, -4], [32, 0]]) p.dot(...q(u, v), 0.9);
+      else if (i === 3) p.line(q(12, 0), q(18, 4), q(24, -4), q(30, 3), q(34, 0));
+      else if (i === 4) for (const k of [-4.6, -2.3, 0, 2.3, 4.6]) p.edge(q(14, k), q(29 - Math.abs(k), k * 1.2));
+      else if (i === 5) for (const k of [0.42, 0.7]) p.loop(q(22 - 13 * k, 0), q(20, -8 * k), q(22 + 13 * k, 0), q(20, 8 * k));
+      else for (let k = 0; k < 5; k++) p.edge(q(12 + k * 4.4, -5), q(17 + k * 4, 4));
+      p.thin(false);
+    }
+    p.arc(94, 56, 5.4).dot(92.4, 54.6, 0.8).dot(95.8, 54.8, 0.8).dot(94, 58.2, 0.8);
+    return p.thin().line([34, 92], [70, 95], [112, 93], [154, 95]).rings(134, 88, 9, 2).line([28, 84], [44, 82], [56, 84]).thin(false).dot(148, 20, 0.7).dot(142, 44, 0.5).dot(38, 60, 0.6).dot(118, 10, 0.5);
+  },
   'at-deep': (p) => {
     p.line([8, 92], [12, 60], [26, 34], [50, 18], [80, 13], [110, 18], [134, 34], [148, 60], [152, 92]);
     for (const [x, y, l, k] of [[42, 23, 26, -5], [58, 16, 40, 4], [76, 13, 30, -3], [92, 14, 46, 5], [112, 19, 28, 6]]) { p.line([x - 2, y], [x - 2 + k * 0.4, y + l * 0.5], [x + k, y + l]).line([x + 2.4, y], [x + 2 + k * 0.5, y + l * 0.5], [x + k, y + l]); p.thin().line([x + k * 0.3, y + l * 0.42], [x + k * 0.3 - 5, y + l * 0.6], [x + k * 0.3 - 7, y + l * 0.82]).thin(false); }

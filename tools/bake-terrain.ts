@@ -18,7 +18,7 @@ import { CONFIG } from '../src/config.ts';
 import { CAVE_BOX, caveDistance, cavePart } from '../src/world/caveShape.ts';
 import { DEEP_BOX, deepDistance } from '../src/world/deepShape.ts';
 import { fbm2, noise2, noise3, random } from '../src/world/noise.ts';
-import { causewayDistance, clamp, farRimDistance, onRamp, poolAt, rimDistance, shoreDistance, smooth, streamDistance, wallDistance } from '../src/world/terrainShape.ts';
+import { causewayDistance, clamp, farRimDistance, fordAt, onRamp, poolAt, rimDistance, shoreDistance, smooth, streamDistance, wallDistance } from '../src/world/terrainShape.ts';
 import { createOccupancy, HeightGrid, skyVisibility, Volume } from './density.ts';
 import { addMesh as packMesh, compact, computeNormals, save as pack, simplify, simplifyShape, surfaceNets, type Mesh, type Surface } from './meshing.ts';
 
@@ -361,6 +361,9 @@ if (caveMesh) {
     for (let n = 0; n < 90000 && made < count; n++) if (tryPlace(big)) made++;
     log(`fen: ${big ? 'large' : 'small'} rocks placed: ${made}/${count}, after ${old} on the terraces and the heath`);
   }
-  await writeFile(OUT + 'rocks.json', JSON.stringify({ fields: ['x', 'y', 'z', 'size', 'squash', 'yaw', 'pitch', 'roll', 'kind', 'sky'], rocks: placed }));
+  // Rocks make way for the fords. The forest still has to know where they were, or its plants would all find other places.
+  const inFord = (r: number[]) => [0, 1, 2, 3, 4, 5].some((k) => fordAt(r[0] + Math.cos(k * 1.047) * r[3], r[2] + Math.sin(k * 1.047) * r[3]) > 0.5), gone = placed.filter(inFord);
+  log(`${gone.length} rocks made way for the fords`);
+  await writeFile(OUT + 'rocks.json', JSON.stringify({ fields: ['x', 'y', 'z', 'size', 'squash', 'yaw', 'pitch', 'roll', 'kind', 'sky'], rocks: placed.filter((r) => !gone.includes(r)), gone: gone.map(([x, , z, size]) => [x, 0, z, size]) }));
 }
 log('done');

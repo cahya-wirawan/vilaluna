@@ -116,6 +116,14 @@ export const CONFIG = {
         [-80, -182, 9], [-72, -192, 7], [-46, -194, 6], [55, -166, 8], [60, -180, 7], [52, -196, 6], [36, -92, 5], [44, -80, 6], [-14, -76, 5], [12, -150, 3.4], [-62, -84, 5], [116, -98, 6], [118, -118, 5], [70, -122, 4],
       ] as [number, number, number][],
       wander: 3.1, shallow: 0.34, deep: 0.8, shelf: 9,
+      /**
+       * Low places where the water runs across a way. People wade through them with wet ankles, and a floating leaf drifts from one
+       * part of the lake into the next. x and z of both ends. `half`: half their width, `side`: how far their banks reach, in metres.
+       */
+      fords: {
+        at: [[11.5, -99, 23, -105], [-17.5, -151.9, -7.4, -157.7], [-26.6, -140.2, -37, -141.6], [-46, -117.7, -37, -113.4], [54.2, -115.4, 59.3, -105.2], [91.3, -99, 91.8, -86]] as [number, number, number, number][],
+        half: 1.55, side: 1.7, deep: 0.2,
+      },
       /** Where a way passes below the great arch. Not baked. */
       shade: [-12.5, -155.2] as [number, number],
     },
@@ -506,6 +514,8 @@ export const CONFIG = {
       /** How far a gust fills a sail, in metres, and how far a pad sinks under something that passes. */
       billow: 0.55,
       dip: 0.12,
+      /** The same below the wandering leaf, which goes over them. */
+      under: 0.3,
       /** How far the blossoms of cloud lilies rise when somebody hums, in metres. */
       floats: 0.42,
     },
@@ -1231,7 +1241,7 @@ export const CONFIG = {
       trace: 0.16, cocoons: 0.16, pearls: 0.09, bowl: 0.16, bloomtail: 0.12, leafhouse: 0.18,
       whale: 0.3, drifter: 0.16, glint: 0.045, waterbell: 0.17, anemone: 0.17, shelf: 0.16, weed: 0.45,
       step: 0.3, parasol: 0.42, sailkin: 0.12, noddling: 0.16,
-      secret: 0.24,
+      secret: 0.24, leaf: 0.3, lily: 0.1, petals: 0.09,
       whirlet: 0.1, thrum: 0.13, keeper: 0.13, frostwing: 0.18, year: 0.42,
       hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, arch: 0.45, stones: 0.4, tarn: 0.4, rim: 0.15, hill: 0.17, planet: 0.25,
     },
@@ -1335,6 +1345,74 @@ export const CONFIG = {
    * Sailing through the air below a parasol leaf. The leaf goes where one looks and always sinks a little. Someone who hums is carried
    * up, as long as the ground is close enough to send the voice back. Nobody can fall: a leaf opens by itself, and every landing is soft.
    */
+  /**
+   * The wandering leaf: one of the great leaves of the Lowfen has come loose, and carries people over the lake. It goes where they
+   * look. Its waves wake the ripple lilies in the quiet corners that no way leads to.
+   */
+  boat: {
+    /** What counts as open water: the part of the world that is looked at, cells of so many metres, how deep the water has to be, how much air above it, and how much room a boat needs to all sides. */
+    lake: {
+      x: [-112, 140] as [number, number], z: [-212, -64] as [number, number], cell: 0.5, deep: 0.15, high: 1.6, room: 1.05,
+      /** Somebody steps ashore this far from the middle of the leaf, into water no deeper than `wet`, and up to `aside` radians beside where they look. */
+      shore: { near: 1.4, far: 3.9, wet: 0.55, aside: 1.05, turns: 6 },
+    },
+    /** Where it lies at first, and which way its tip points, in degrees. */
+    home: { x: 17.6, z: -83, yawDeg: 72 },
+    /** Metres: from the middle to the tip and to the stem, half its width, and how high its floor lies above the water. */
+    size: { ahead: 1.72, behind: 1.55, half: 0.98, floor: 0.055 },
+    /** What touches a shore: metres ahead of the middle, and how far around it. */
+    hull: [[0, 0.8], [1.05, 0.55], [-0.95, 0.6]] as [number, number][],
+    /** Metres per second: by itself, with the key for walking ahead, backwards, and what a hum adds. Seconds it takes to get going and to come to rest. */
+    speed: { drifts: 0.75, quick: 1.6, back: -0.35, hum: 0.6, gains: 1.7, rests: 2.6 },
+    /** Radians per second at most, how quickly it follows a look, and the angles that it doesn't follow: close to its own way, and far behind. */
+    turn: { most: 0.42, follows: 0.7, dead: 0.14, behind: [2, 2.35] as [number, number], keys: 0.75, eases: 0.9 },
+    /** While somebody is still, it finds its own way, a little slower. `every`: seconds between two looks at the map. `arrives`: metres from where it wanted to go. */
+    alone: { speed: 0.62, turn: 0.3, every: 0.5, ahead: 5, arrives: 1.3, rests: 7 },
+    /** Where it goes by itself once it knows every lily. */
+    tour: [[-5, -162], [40, -180], [122, -126], [57, -120], [3, -82], [-58, -96], [-64, -124], [-15, -137], [-62, -182]] as [number, number][],
+    /** A hum on the shore calls it. `hears`: how far the water may be from whoever hums. `from`: if it is out of sight, it appears this far away. Metres per second, radians per second, and seconds between two calls. */
+    call: { hears: 9, from: [20, 34] as [number, number], speed: 2.3, turn: 1.1, slows: 5, stops: 0.35, rest: 3, unseen: 42 },
+    /** Metres from its middle within which somebody can step onto it. */
+    reach: 3.6,
+    /** Where they sit: metres behind the middle, height of the eyes above the water, and seconds to get on and off. */
+    seat: { behind: 0.42, up: 0.98, seconds: 1.9, over: 0.22 },
+    /** How far it rises and falls, in metres and radians, and how slowly. */
+    bobs: { up: 0.012, tips: 0.012, seconds: 5.2, step: 0.05 },
+    /** Seconds after which it goes back to where it was at first, once nobody is within `far` metres of it. */
+    forgets: { far: 58, seconds: 20 },
+    /**
+     * Ripple lilies: where each group floats, how many there are and how wide they are spread. They sleep with closed petals. A wave
+     * opens one, with a note, and it stays open for a while. When all of a group are open at once, they stay awake for good.
+     */
+    lilies: {
+      groups: [
+        { name: 'falls', x: -22, z: -72, count: 6, wide: 2.3 },
+        { name: 'west', x: -73, z: -130, count: 6, wide: 2.3 },
+        { name: 'cove', x: -81, z: -198, count: 7, wide: 2.4 },
+        { name: 'rim', x: -4, z: -198, count: 5, wide: 2.1 },
+        { name: 'channel', x: 50, z: -179, count: 6, wide: 2.3 },
+        { name: 'wall', x: 62, z: -67, count: 5, wide: 2.1 },
+        { name: 'heath', x: 128, z: -119, count: 7, wide: 2.4 },
+      ] as { name: string; x: number; z: number; count: number; wide: number }[],
+      size: [0.3, 0.46] as [number, number],
+      /** Metres from the leaf within which its waves reach one, how fast it has to go for that, how far the waves of a hand and a hum reach, and how far a hand itself. */
+      wave: 5.4, least: 0.18, hand: 1.9, hum: 8, reach: 3.7,
+      /** Seconds: until a wave has got there (per metre), to open, how long one stays open, and between two that a hum opens. */
+      travels: 0.32, opens: 1.5, stays: 48, apart: 0.42,
+      /** How far they are open while they sleep, and at night once they are awake for good. By day those are half closed. */
+      asleep: 0.06, night: 0.86, day: 0.34,
+      /** Light: asleep at night, open, and what is left of it by day. One slow breath in seconds. */
+      glow: { asleep: 0.16, open: 1.25, byDay: 0.12, breath: 11 },
+      hues: ['#6fe8ff', '#9db4ff', '#c79bff', '#7dffd0', '#ff9fd4', '#8fe0ff', '#b6ffb0'],
+    },
+    /** The light in the wake: how many places of it are kept, metres between them, and seconds until it is gone. `glow`: how bright it is at night. `waves`: how high the water stands behind the leaf. */
+    wake: { points: 16, every: 0.55, seconds: 11, glow: 0.6, waves: 0.05, wide: 0.62, spreads: 0.1 },
+    /** The leaf: its light at night while it waits, what somebody on it adds, and what a hum adds. The colours of its ribs, of its rim and of the outer side. */
+    look: { glow: 0.2, aboard: 0.16, hum: 0.55, rib: '#cfe08a', rim: '#a4527e', skin: '#5c9450', light: '#7dffd0', farthest: 120, shadow: 46, lilies: 85 },
+    /** Loudness of the water along the leaf, of a step, and of a lily. */
+    voice: { water: 0.15, step: 0.5, lily: 0.34, chord: 0.3 },
+  },
+
   glide: {
     /** Metres per second: as usual, on the way down, and for those who hold back. */
     speed: 6.2, quick: 10.5, slow: 2.4,

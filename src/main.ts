@@ -30,6 +30,7 @@ import { Humming } from './player/humming.ts';
 import { Dreaming } from './player/dreaming.ts';
 import { Lantern } from './player/lantern.ts';
 import { Input } from './player/input.ts';
+import { Boating } from './player/boating.ts';
 import { Player } from './player/player.ts';
 import { Riding } from './player/riding.ts';
 import { Singing } from './player/singing.ts';
@@ -75,13 +76,14 @@ const start = async (): Promise<void> => {
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
   const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, seasons, yearTree, carved, rim, lamps, skyRocks } = world, { young, company } = world.wildlife, lantern = new Lantern(world, player, camera);
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, rocks: [...skyRocks.known], year: [...yearTree.known], dreams: world.dreams.kept })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, rocks: [...skyRocks.known], lilies: world.lilies.known, year: [...yearTree.known], dreams: world.dreams.kept })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
   planting.restore(recall(keepsake.first.sown, planting.kinds, keepsake.away));
   /** Those who have come, or have built a nest, while nobody was there. */
   let news = guests.restore(keepsake.first.guests, keepsake.away);
   young.trust = keepsake.first.young.trust;
   finds.restore(keepsake.first.shown);
   skyRocks.restore(keepsake.first.rocks);
+  world.lilies.restore(keepsake.first.lilies);
   yearTree.restore(keepsake.first.year);
   world.dreams.restore(keepsake.first.dreams);
   // Whoever has made friends before this was counted has been back at least once.
@@ -129,11 +131,14 @@ const start = async (): Promise<void> => {
   renderer.onDeviceLost = (info) => { console.warn('graphics lost', info); giveUp(); keepsake.write(); void renderer.setAnimationLoop(null); ui.lost(); };
 
   const post = new Post(renderer, world.scene, camera, world), ahead = new Vector3();
-  player.body.soft = { [Symbol.iterator]: () => (world.garden.apart(player.body.position) ? world.skyRocks.bodies(player.body.position)[Symbol.iterator]() : world.wildlife.bodies()) };
+  /** What gives way a little instead of standing in the way: animals, and the leaf that floats on the lake. */
+  const around = function* () { yield* world.wildlife.bodies(); yield* world.boat.bodies(); };
+  player.body.soft = { [Symbol.iterator]: () => (world.garden.apart(player.body.position) ? world.skyRocks.bodies(player.body.position)[Symbol.iterator]() : around()) };
   player.body.afloat = { [Symbol.iterator]: () => (world.deep.inside || dreams.look === 'sea' ? world.deep.whale.balls() : [][Symbol.iterator]()) };
-  const { dreams } = world, dreaming = new Dreaming(world, player);
+  const { dreams, boat, lilies } = world, dreaming = new Dreaming(world, player), boating = new Boating(player, boat);
+  touching.boating = boating;
   /** Somebody who dreams still sits where they fell asleep, as far as anybody else in the canyon can tell. */
-  const presence = (): Presence => (dreaming.presence ?? { ...player.body.position, eye: player.eyes.height, yaw: player.eyes.yaw, speed: player.speed, sitting: player.stillness.sitting, level: riding.active ? 'aloft' : world.garden.below(player.body.position) ? 'below' : gliding.active || world.garden.aloft(player.body.position) ? 'aloft' : 'land', flies: riding.active || gliding.active, lamp: lantern.shows });
+  const presence = (): Presence => (dreaming.presence ?? { ...player.body.position, eye: player.eyes.height, yaw: player.eyes.yaw, speed: player.speed, sitting: player.stillness.sitting, level: riding.active ? 'aloft' : boating.active ? 'land' : world.garden.below(player.body.position) ? 'below' : gliding.active || world.garden.aloft(player.body.position) ? 'aloft' : 'land', flies: riding.active || gliding.active, lamp: lantern.shows });
   world.update(camera, presence());
   const hideAgain = world.showAll();
   await post.compile();
@@ -231,7 +236,7 @@ const start = async (): Promise<void> => {
   };
   input.on('stats', () => ui.toggleStats());
   // In deep water the same key takes one below the surface. In there it lets one rise, see player.ts.
-  input.on('sit', playing(() => { if (dreaming.active) dreams.wake(); else if (!riding.active && !gliding.active && !player.diving.active && !player.slip()) still.toggle(); }));
+  input.on('sit', playing(() => { if (dreaming.active) dreams.wake(); else if (boating.active) { if (boating.state === 'aboard') still.toggle(); } else if (!riding.active && !gliding.active && !player.diving.active && !player.slip()) still.toggle(); }));
   input.on('hold', waking(() => {
     clock.held = !clock.held;
     ui.note(clock.held ? `Holding this time: ${clock.name}` : 'Time moves on');
@@ -385,6 +390,7 @@ const start = async (): Promise<void> => {
     carved.hear(world.wildlife.visitor);
     rim.hear(at);
     lamps.hear(world.wildlife.visitor);
+    if (!hushed) callLeaf(at);
     // Mist draws back from a voice.
     weather.part();
   };
@@ -393,7 +399,7 @@ const start = async (): Promise<void> => {
   singing.onSay = (text, seconds) => { if (mode === 'play' && !guide.active) ui.note(text, seconds); };
   singing.onKeep = () => keepsake.write();
   // In the water, stillness comes by itself when nobody moves.
-  still.onChange = (sitting) => ui.still(sitting, player.diving.active ? null : undefined);
+  still.onChange = (sitting) => ui.still(sitting, player.diving.active ? null : boating.active ? 'Be still. The leaf finds its own way' : undefined);
   const swimming = new Swimming(world, player, sound, () => ui.blink());
   swimming.onSay = (text, seconds) => { if (mode === 'play' && !guide.active) ui.note(text, seconds); };
   touching.onSound = (kind, at, size) => {
@@ -471,8 +477,9 @@ const start = async (): Promise<void> => {
   const sail = () => {
     if (gliding.active) return gliding.turnDown();
     if (!gliding.own) return void (guide.active || ui.note('You have nothing that could carry you. High up in the great fan tree, something large moves in the wind', 6));
-    if (riding.active || player.diving.active || giving.busy) return;
+    if (riding.active || player.diving.active || giving.busy || (boating.active && boating.state !== 'aboard')) return;
     if (cave.inside || world.deep.inside || (world.physics.distance(camera.position, { x: 0, y: 1, z: 0 }, 2.4, player.body.collider) ?? 9) < 2.4) return ui.note('There is no room for the leaf here', 3);
+    boating.abort();
     gliding.launch(player.eyes.yaw);
   };
   input.on('glide', waking(sail));
@@ -499,6 +506,72 @@ const start = async (): Promise<void> => {
       if (world.water.depthAt(at) > 0.05) world.water.splash(at.x, at.z, 1.6);
       else lightRings.begin(at, world.colourAt(at, 0.6), 1.8, 0.4 * (0.35 + 0.65 * world.dark));
     }
+  };
+  // The wandering leaf. It goes where they look, and its waves wake the ripple lilies in quiet corners of the lake.
+  const aheadKey = () => { const [key] = settings.values.keys.forward; return byHand('Push the left thumb ahead to hurry it', key ? `Hold ${keyName(key)} to hurry it` : 'Walk ahead to hurry it'); };
+  const callLeaf = (at: { x: number; y: number; z: number }) => {
+    lilies.hum(at);
+    if (boating.active) {
+      world.stirLeaf();
+      // Whoever hums above one of the wells is heard far below.
+      if (!boating.deep(boat.at(0))) return;
+      world.deep.answers.hum({ x: boat.x, y: CONFIG.world.fen.water - 3, z: boat.z }, false);
+      sound.boat('deep', { x: boat.x, y: CONFIG.world.fen.water - 9, z: boat.z });
+      for (const [i, reach] of [5, 9, 13].entries()) setTimeout(() => lightRings.begin({ x: boat.x, y: CONFIG.world.fen.water, z: boat.z }, new Color(CONFIG.boat.look.light), reach, 0.4 * (0.35 + 0.65 * world.dark)), 1800 + i * 1500);
+      return teach('boat-deep', 'Something answers, from far below', 5, 2);
+    }
+    if (at.y > CONFIG.world.fen.water + 5 || gliding.active || riding.active) return;
+    const was = boat.state, said = boat.call(at);
+    if (said === 'here') { sound.boat('here', { x: boat.x, y: at.y, z: boat.z }); world.stirLeaf(); }
+    if (said !== 'comes' || was === 'comes') return;
+    sound.boat('comes', { x: boat.x, y: at.y, z: boat.z });
+    teach('boat-comes', 'Something sets out across the water. It has heard you', 6, 1);
+  };
+  touching.onBoat = (what, at, shore) => {
+    if (what === 'boat') return void boating.board();
+    if (what === 'ashore') return void boating.leave(shore);
+    boating.abort();
+    ui.blink();
+    player.plunge(at.x, CONFIG.world.fen.water - 0.75, at.z, (player.look.yaw * 180) / Math.PI, Math.max(-60, (player.look.pitch * 180) / Math.PI));
+    world.water.burst(at.x, CONFIG.world.fen.water, at.z, 0.8);
+    sound.through({ ...at }, true);
+  };
+  boating.onFade = () => ui.blink();
+  boating.onState = (state) => {
+    const at = { x: boat.x, y: CONFIG.world.fen.water, z: boat.z };
+    guide.touched(`boat-${state}`);
+    if (state === 'on') { sound.boat('on', at); world.stirLeaf(); world.water.splash(boat.x, boat.z, 1.5); lightRings.begin(at, new Color(CONFIG.boat.look.light), 5, 0.4 * (0.35 + 0.65 * world.dark)); }
+    if (state === 'off') { sound.boat('off', at); world.water.splash(boat.x, boat.z, 1.1); }
+    if (state !== 'aboard') return;
+    teach('boat', `It goes where you look. ${aheadKey()}, or hum`, 7, 0.4);
+    teach('boat-still', 'Be still, and it finds its own way', 6, 26);
+    if (lilies.asleep.length === lilies.groups.length) teach('boat-lilies', 'Its waves reach into every quiet corner of the lake', 6, 48);
+  };
+  boat.onShore = (hard) => { sound.boat('shore', { x: boat.x, y: CONFIG.world.fen.water, z: boat.z }, hard); world.water.splash(boat.at(1.4).x, boat.at(1.4).z, 0.5 + 0.6 * hard); };
+  lilies.onOpen = (lily, step, group) => {
+    const at = { x: lily.x, y: CONFIG.world.fen.water, z: lily.z };
+    if (Math.hypot(lily.x - camera.position.x, lily.z - camera.position.z) > 45) return;
+    sound.lily(at, step, group.index);
+    world.water.splash(lily.x, lily.z, 0.9);
+    lightRings.begin(at, new Color(CONFIG.boat.lilies.hues[group.index]), 1.8, 0.3 * (0.35 + 0.65 * world.dark));
+  };
+  const bloom = (group: { x: number; z: number; index: number }, again: boolean) => {
+    const at = { x: group.x, y: CONFIG.world.fen.water, z: group.z }, own = new Color(CONFIG.boat.lilies.hues[group.index]);
+    sound.lilies(at, lilies.whole && !again, again);
+    for (const [i, reach] of [4, 9].entries()) setTimeout(() => lightRings.begin(at, own, reach, (again ? 0.3 : 0.55) * (0.35 + 0.65 * world.dark)), 700 + i * 600);
+    if (world.night > 0.5) world.waves.begin(at, own, again ? 0.5 : 0.8);
+  };
+  lilies.onAgain = (group) => bloom(group, true);
+  lilies.onFound = (group) => {
+    bloom(group, false);
+    guide.touched('lilies');
+    if (guide.active) return;
+    keepsake.write();
+    if (mode !== 'play') return;
+    last = 'ripplelily';
+    if (lilies.whole) ui.note('Every ripple lily on the lake is awake. The leaf knows you now, and comes to you by itself wherever you walk along the water', 9);
+    else if (lilies.known.length === 1) { ui.note('Ripple lilies. From now on they open every evening', 5); teach('petal', 'One petal on the blossom of the leaf has taken their colour', 6, 7); }
+    else ui.note(lilies.asleep.length === 1 ? 'Only one petal of the blossom is still pale' : 'One more petal of the blossom has its colour', 5);
   };
   // Rare days and nights. Nothing announces them. The first time, a line says what is going on once it has begun.
   const RARE: Record<Wonder, string> = { eclipse: 'The planet hides the sun. For the forest it is night', stars: 'Stars are falling. Look up', bloom: 'Tonight every flower opens' };
@@ -842,6 +915,7 @@ const start = async (): Promise<void> => {
       carved.known.size && (carved.whole ? 'You know the whole story of those who lived here before you.' : `You have seen ${carved.known.size === 1 ? 'one picture' : `${carved.known.size} pictures`} of those who lived here before you.`),
       lamps.hand.own && 'You carry a lamp flower.',
       gliding.own && 'You have a parasol leaf that carries you through the air.',
+      lilies.known.length && (lilies.whole ? 'Every ripple lily on the lake is awake, and the wandering leaf knows you.' : `You have woken ${lilies.known.length === 1 ? 'one group' : `${lilies.known.length} groups`} of ripple lilies.`),
       skyRocks.known.size && (skyRocks.whole ? 'You know what all eight floating rocks keep.' : `You know what ${skyRocks.known.size === 1 ? 'one of the floating rocks keeps' : `${skyRocks.known.size} of the floating rocks keep`}.`),
       yearTree.known.size && (yearTree.whole ? 'You know the tree of the year in all four seasons.' : `You have woken the tree of the year in ${yearTree.known.size === 1 ? 'one season' : `${yearTree.known.size} seasons`}.`),
       dreams.known.size && (dreams.whole ? 'You have dreamt all three dreams of this place, and kept something of each.' : `You have kept something from ${dreams.known.size === 1 ? 'a dream' : 'two dreams'}.`),
@@ -876,6 +950,9 @@ const start = async (): Promise<void> => {
     rim.close();
     lamps.restore(null);
     skyRocks.restore([]);
+    if (boating.active) { boating.abort(); player.home(); }
+    lilies.restore([]);
+    boat.reset(true);
     yearTree.restore([]);
     dreams.restore(null);
     learned.clear();
@@ -888,7 +965,7 @@ const start = async (): Promise<void> => {
   };
 
   // The guided walk. It borrows the canyon, and gives it back as it was.
-  const game = { world, camera, player, input, touching, riding, singing, photo, book, journal, ui, gifts, giving, dreaming }, guide = new Guide(game, TOUR), shelter = new Shelter(game, keepsake, journal);
+  const game = { world, camera, player, input, touching, riding, boating, singing, photo, book, journal, ui, gifts, giving, dreaming }, guide = new Guide(game, TOUR), shelter = new Shelter(game, keepsake, journal);
   let told = { waited, offered, up };
   const showAround = (from = 0) => {
     told = { waited, offered, up };
@@ -974,6 +1051,11 @@ const start = async (): Promise<void> => {
     else {
       great.update(dt, world.wildlife.visitor);
       riding.update(dt);
+      boat.voice = humming.active;
+      boat.plain = settings.values.reducedMotion;
+      world.sail(dt, boating.state === 'aboard' && !dreaming.active ? { y: input.y, yaw: player.eyes.yaw, still: still.sitting, speed: settings.values.speed } : null, presence().level === 'land' ? player.body.position : null);
+      if (gliding.active && gliding.time > 1.5 && boating.catches(player.body.position)) { gliding.abort(); boating.board(); }
+      boating.update(dt);
       if (!dreaming.active) { mention(dt); greet(dt); announce(dt); marvel(); beckon(dt); tell(); }
       wakeBelow(dt);
       player.wade = world.water.depthAt(player.body.position);
@@ -1067,7 +1149,7 @@ const start = async (): Promise<void> => {
     }
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { vilaluna: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, dreaming, singing, planting, gifts, giving, keepsake, thrift, guide, journal, fieldwork, book } });
+  if (import.meta.env.DEV) Object.assign(window, { vilaluna: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, boating, boat, lilies, dreaming, singing, planting, gifts, giving, keepsake, thrift, guide, journal, fieldwork, book } });
 };
 
 start().catch((error: unknown) => {

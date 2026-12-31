@@ -14,6 +14,7 @@ import type { Input, Pilot } from '../player/input.ts';
 import { TOUCH_WORDS } from './touchWords.ts';
 import { isPast, type Pass } from './ways.ts';
 import type { Player } from '../player/player.ts';
+import type { Boating } from '../player/boating.ts';
 import type { Riding } from '../player/riding.ts';
 import type { Singing } from '../player/singing.ts';
 import type { Reach, Touching } from '../player/touching.ts';
@@ -80,7 +81,7 @@ export interface Walk {
 }
 
 export interface Game {
-  world: World; camera: PerspectiveCamera; player: Player; input: Input; touching: Touching; riding: Riding; singing: Singing; photo: PhotoMode; book: Book; journal: Journal; ui: Interface; gifts: Gifts; giving: Giving; dreaming: Dreaming;
+  world: World; camera: PerspectiveCamera; player: Player; input: Input; touching: Touching; riding: Riding; boating: Boating; singing: Singing; photo: PhotoMode; book: Book; journal: Journal; ui: Interface; gifts: Gifts; giving: Giving; dreaming: Dreaming;
 }
 
 /** One line of what happened, for tests. */
@@ -387,6 +388,7 @@ export class Guide implements Pilot {
       photo.close();
       ui.settings.close();
       riding.abort();
+      this.game.boating.abort();
       touching.empty();
       player.stillness.rest();
       world.clock.held = false;

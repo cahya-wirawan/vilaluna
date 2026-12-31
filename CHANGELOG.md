@@ -8,6 +8,27 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.13.0 (2026-12-31)
+
+One of the great leaves on the lake has come loose.
+
+### New
+
+- A leaf wanders over the lake of the Lowfen. Step on, and it carries you where you look: between the towers, below the great arch, and into quiet corners that no causeway reaches
+- Something sleeps in those corners, and a leaf makes waves
+- Sit still on the leaf, and it finds its own way. If it isn't where you left it, hum beside the water
+- At night, light lingers on the water behind it
+- A new chapter in the field journal, "Lake", with three new pages
+- A new chapter in the guided walk
+
+### Changed
+
+- In six places, the lake now runs across its causeways. The water is ankle-deep there, so you can still walk everywhere
+
+### Better
+
+- The first visit loads about 65 MB instead of 80, and the game needs less graphics memory on computers. The relief of soil, moss, stone and bark is stored in a smaller size, with hardly any visible difference
+
 ## 1.12.0 (2026-12-30)
 
 The Lowfen has become a different place. Where many small ponds used to lie, there's now one wide, still lake.

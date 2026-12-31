@@ -22,6 +22,7 @@ const PROMISES: Record<string, string> = {
   ride: 'climb on', seed: 'catch the seed', soil: 'plant it here', moss: 'plant it in its moss', find: 'wake it', year: 'wake it', 'year-turn': 'turn the year', own: 'hold to take it back',
   lantern: 'wake the lanterns', sail: 'call the wind', globe: 'let its seeds rise', stone: 'wake the stone', crystal: 'let it sing', root: 'let the roots sing', spring: 'pour light into the spring',
   'lamp-dark': 'wake it with your light', 'lamp-lit': 'trade your colour for its colour', handlamp: 'take the lamp flower',
+  boat: 'step onto the leaf', ashore: 'step ashore', overboard: 'slip into the water', lily: 'wake it',
   parasol: 'take the leaf along', aboard: 'sail away', step: 'let it ring',
   'sky-harp': 'pluck the string', 'sky-nest': 'hold out your hand', 'sky-pool': 'stir the stars', 'sky-sleepers': 'wake them softly', 'sky-seat': 'sit down here', 'sky-cups': 'tip the cup', 'sky-vent': 'ask for a deep breath',
   planet: 'lay a hand on the planet', keepsake: 'pick it up',
@@ -98,7 +99,7 @@ export class Interface {
   async small(gift: boolean): Promise<void> {
     const { welcome } = this, before = welcome.innerHTML, go = el('button'), copy = el('button', 'quiet'), row = el('div', 'actions'), say = el('p');
     welcome.innerHTML = '<h1>Vilaluna</h1>';
-    say.textContent = `${gift ? 'A friend has sent you a seed. ' : 'A quiet canyon on a moon far from here. '}It takes about 80 MB to load, so a wireless network is best.${innerHeight > innerWidth ? ' Held sideways, your screen shows the most of it.' : ''}`;
+    say.textContent = `${gift ? 'A friend has sent you a seed. ' : 'A quiet canyon on a moon far from here. '}It takes about 65 MB to load, so a wireless network is best.${innerHeight > innerWidth ? ' Held sideways, your screen shows the most of it.' : ''}`;
     for (const b of [go, copy]) b.type = 'button';
     go.textContent = 'Load the canyon';
     copy.textContent = 'Copy the link for later';

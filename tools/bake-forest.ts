@@ -12,7 +12,7 @@ import { MeshoptEncoder } from 'meshoptimizer';
 import { CONFIG } from '../src/config.ts';
 import { alongArch, archAt } from '../src/world/archPlan.ts';
 import { fbm2, noise2, random } from '../src/world/noise.ts';
-import { baseHeight, causewayDistance, clamp, CLIFFS, farRimDistance, inFen, poolAt, rampHalfLength, rampMask, rimDistance, shoreDistance, smooth, streamDistance, terraceEdge, wallDistance, watercourse } from '../src/world/terrainShape.ts';
+import { baseHeight, causewayDistance, clamp, CLIFFS, farRimDistance, fordAt, fordCut, inFen, poolAt, rampHalfLength, rampMask, rimDistance, shoreDistance, smooth, streamDistance, terraceEdge, wallDistance, watercourse } from '../src/world/terrainShape.ts';
 import { raftSpots } from '../src/world/rafts.ts';
 import { stoneSpots } from '../src/world/stoneCircle.ts';
 import { GroundMap } from './groundMap.ts';
@@ -104,7 +104,7 @@ const kindOf = (k: number) => ([...kinds, ...skins][k].plant.trunk > 0 ? 'tree' 
 
 // ---------------------------------------------------------------- placement
 
-const rocks = (JSON.parse(await readFile(OUT + 'rocks.json', 'utf8')) as { rocks: number[][] }).rocks;
+const { rocks, gone } = JSON.parse(await readFile(OUT + 'rocks.json', 'utf8')) as { rocks: number[][]; /** They have made way for the fords. */ gone: number[][] }, once = [...rocks, ...gone];
 const rnd = random(F.seed + 1);
 type Row = [x: number, y: number, z: number, yaw: number, scale: number, stretch: number, hue: number, sky: number, lean: number, kind: number];
 const rows: Row[] = [];
@@ -114,9 +114,10 @@ const row = (kind: string, x: number, y: number, z: number, yaw: number, scale: 
 const groveHue = (x: number, z: number) => clamp(0.14 + 1.9 * fbm2(x / 27 + 3, z / 27, 2, F.seed + 7) + (rnd() - 0.5) * 0.24, 0, 1);
 const slopeAt = (x: number, z: number) => 1 - sample(map.up, x, z);
 const rampNear = (x: number, z: number, margin: number) => CLIFFS.some((_, i) => rampMask(i, x, z) > 0.02 && Math.abs(z - terraceEdge(i, x, z)) < rampHalfLength(i) + margin);
-const rockNear = (x: number, z: number, margin: number) => rocks.some((r) => r[3] > 0.4 && Math.hypot(r[0] - x, r[2] - z) < r[3] + margin);
+const rockNear = (x: number, z: number, margin: number) => once.some((r) => r[3] > 0.4 && Math.hypot(r[0] - x, r[2] - z) < r[3] + margin);
 const passNear = (x: number, z: number) => x > 58 && x < 92 && Math.abs(z - W.heath.pass.z) < 6;
-const wet = (x: number, z: number) => W.fen.water - groundY(x, z);
+/** Depth of the lake, as it was before there were fords. */
+const wet = (x: number, z: number) => W.fen.water - groundY(x, z) - fordCut(x, z);
 
 {
   // The terraces keep the plants they had before the land around them was opened up.
@@ -285,6 +286,9 @@ scatter({
   const rafts = raftSpots(), S = W.stones, before = rows.length;
   const kept = rows.filter(([x, , z, , , , , , , k]) => !(kindOf(k) === 'small' && (rafts.some((r) => Math.hypot(r.x - x, r.z - z) < 1.9) || Math.hypot(S.x - x, S.z - z) < S.radius + 0.9)));
   rows.splice(0, rows.length, ...kept);
+  const dry = rows.filter(([x, , z, , , , , , , k]) => !(fordAt(x, z) > (kindOf(k) === 'tree' ? 0.02 : 0.25) && !names[k].startsWith('pads')));
+  log(`fords: ${rows.length - dry.length} plants made way`);
+  rows.splice(0, rows.length, ...dry);
   for (const r of rafts) row('raft0', r.x, r.y, r.z, r.yaw, r.size, 1, 0.5);
   log(`rafts: ${rafts.length}, ${before - kept.length} small plants made way`);
 }

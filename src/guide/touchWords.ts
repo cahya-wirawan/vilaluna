@@ -24,6 +24,8 @@ export const TOUCH_WORDS: Record<string, string> = {
   'Statistics, for those who like numbers. The number keys choose the picture quality, and load the canyon again.': 'Statistics, for those who like numbers. You can switch them on in the settings.',
   'This key opens it, from here and from anywhere high up.': 'Leaf opens it, from here and from anywhere high up.',
   'The same key brings you down, softly, wherever you are.': 'The same button brings you down, softly, wherever you are.',
+  'One of the great leaves has come loose from its stalk. Look at it, and step on.': 'One of the great leaves has come loose from its stalk. Tap it, and you step on.',
+  'It goes where you look. This key makes it hurry.': 'It goes where you look. Your left thumb makes it hurry.',
   'Where it is deep, the key for sitting takes you under.': 'Where it is deep, Sit becomes Dive, and takes you under.',
   'Nobody counts your breath down here. You swim where you look, and the same key lets you rise.': 'Nobody counts your breath down here. You swim where you look, and the same button lets you rise.',
   'What you have planted can travel to a friend. Stand beside it, and press this key.': 'What you have planted can travel to a friend. Stand beside it, and tap Give.',

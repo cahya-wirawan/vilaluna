@@ -8,7 +8,7 @@ A quiet walk through an alien forest, in your web browser. You explore a canyon 
 |---|---|---|
 | ![The same view at night, with glowing plants and a shooting star](docs/images/night.jpg) | ![Three moss-backed grazers, one of them young](docs/images/grazers.jpg) | ![A bridge of living roots that leads to a floating garden](docs/images/bridge.jpg) |
 
-**[Play Vilaluna in your browser](https://cahya-wirawan.github.io/vilaluna/)**. It runs on computers, phones and tablets. You need a current version of Chrome, Edge or Safari. The first visit loads about 80 MB, so on a phone a wireless network is best.
+**[Play Vilaluna in your browser](https://cahya-wirawan.github.io/vilaluna/)**. It runs on computers, phones and tablets. You need a current version of Chrome, Edge or Safari. The first visit loads about 65 MB, so on a phone a wireless network is best.
 
 ## Run it on your own computer
 
@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 25 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 26 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -76,7 +76,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **The crown of the great fan tree:** young branches have grown together into a way that winds up around the trunk, with leaves to step on. At the top, something waits for the wind, [and for you](#up-the-great-tree-and-down-on-a-leaf).
 - **The floating garden:** follow the bridge of roots. A great sky ray circles out there. Sit still or hum, and it comes to the edge and lets you ride around the whole canyon.
 - **Eight floating rocks:** nobody has ever walked there, and each keeps [something of its own](#the-eight-floating-rocks).
-- **The Lowfen:** [a still lake](#the-lake-of-the-lowfen) between towers of rock, with lantern trees, floating pads that ring under your feet, and long-legged mist-striders.
+- **The Lowfen:** [a still lake](#the-lake-of-the-lowfen) between towers of rock, with lantern trees, floating pads that ring under your feet, long-legged mist-striders, and [a leaf that wanders](#a-leaf-that-wanders).
 - **The world under the water:** in two places, the lake of the Lowfen is much deeper than it looks.
 - **The Windmoor:** a windy heath with sail trees, tumblers and a circle of singing stones.
 - **A hidden cave:** it's behind one of the waterfalls.
@@ -111,11 +111,19 @@ The other seven are for you to find. Touch what you see there, hum to it, or sit
 
 ### The lake of the Lowfen
 
-Beyond the terraces, the land sinks to a wide lake that hardly ever moves. It mirrors the towers of rock that rise from it, the trees that lean over it, and at night the lights along its shore. Green causeways and small islands lead through it, and most of the water between them is shallow enough to wade.
+Beyond the terraces, the land sinks to a wide lake that hardly ever moves. It mirrors the towers of rock that rise from it, the trees that lean over it, and at night the lights along its shore. Green causeways and small islands lead through it, and most of the water between them is shallow enough to wade. In a few places it runs across the causeways, no deeper than your ankles.
 
 ![A still lake between slender towers of rock mirrors a great stone arch with trees on its back, in soft morning light](docs/images/lowfen.jpg)
 
 A great arch of stone spans the water, with trees on its back. No path leads up there. The view must be wonderful.
+
+### A leaf that wanders
+
+One of the great leaves has come loose from its stalk. Step on, and it carries you across the lake, wherever you look. You drift between the towers, below the stone arch, and into quiet corners that no causeway reaches. Something sleeps there, and a leaf makes waves.
+
+![Seen from a large green leaf with a pale, nodding blossom at its tip: a still lake that mirrors towers of rock, pink vines and the ringed planet](docs/images/wandering-leaf.jpg)
+
+When you sit still, the leaf finds its own way. At night, light lingers on the water behind it. If it isn't where you left it, hum beside the lake and wait a moment.
 
 ### Under the water
 
@@ -211,7 +219,7 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 92 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 95 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
@@ -236,10 +244,10 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the development server |
-| `npm run build` | Checks the types and writes the finished game to `dist/` (about 80 MB) |
+| `npm run build` | Checks the types and writes the finished game to `dist/` (about 66 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 40 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 41 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 

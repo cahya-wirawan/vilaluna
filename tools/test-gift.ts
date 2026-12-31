@@ -126,7 +126,7 @@ const fine = (g: Gift) => (KINDS as readonly string[]).includes(g.kind) && g.own
   const make = () => {
     const seeds = new Seeds({} as never), world = {
       physics, garden, seeds, land, night: 0, dark: 0, submerged: null, deep: { inside: false }, water: { levelAt: (x: number, z: number) => watercourse().surface(x, z)?.y ?? -Infinity, splash: () => {} },
-      floor: { touch: () => {} }, hueAt: () => new Color(1, 1, 1), plantsNear: () => [], stones: { at: () => -1 }, trees: [], cave: { inside: false }, finds: new Finds((x, z) => land.height(x, z)), skyRocks: { find: () => null }, yearTree: { find: () => null }, dreams: { find: () => null }, wildlife: { hit: () => null }, lamps: freshLamps(), rim: { reachLamp: () => null }, crown: { find: () => null },
+      floor: { touch: () => {} }, hueAt: () => new Color(1, 1, 1), plantsNear: () => [], stones: { at: () => -1 }, trees: [], cave: { inside: false }, finds: new Finds((x, z) => land.height(x, z)), skyRocks: { find: () => null }, yearTree: { find: () => null }, dreams: { find: () => null }, lilies: { find: () => null, wave: () => {} }, wildlife: { hit: () => null }, lamps: freshLamps(), rim: { reachLamp: () => null }, crown: { find: () => null },
       planting: { kinds: plan.kinds, singers: [], refuse: (_: string, at: { x: number; z: number }) => (land.fertility(at.x, at.z) < CONFIG.planting.soil ? 'bare' : null), plant: (s: Sown) => { planted.push(s); }, owns: () => false },
     } as unknown as World;
     const sound = { hush: () => {}, recall: (m: Melody) => { sung.push(m.length); return () => {}; } } as unknown as Soundscape, touching = new Touching(world, undefined), gifts = new Gifts(world, sound);

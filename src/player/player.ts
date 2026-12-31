@@ -33,8 +33,11 @@ export class Player {
   /** Depth of the water around the feet, in metres. Wading is slower. */
   wade = 0;
 
-  /** Where the eyes are while something carries the player, and how far it has turned since the last frame. */
-  seat: { x: number; y: number; z: number; turned: number } | null = null;
+  /**
+   * Where the eyes are while something carries the player, and how far it has turned since the last frame. `up`: height of the eyes
+   * above what they sit on. `keys`: how fast the keys for left and right turn the view, in radians per second.
+   */
+  seat: { x: number; y: number; z: number; turned: number; up?: number; keys?: number } | null = null;
 
   /** `water`: height of the water at a place, or -Infinity. */
   constructor(physics: Physics, camera: PerspectiveCamera, water: (at: { x: number; y: number; z: number }) => number = () => -Infinity) {
@@ -141,9 +144,9 @@ export class Player {
     const { seat: carried } = this;
     if (carried) {
       // The view turns along with whatever carries it, and stays level.
-      this.yaw += carried.turned;
+      this.yaw += carried.turned - input.x * (carried.keys ?? 0) * dt;
       this.viewYaw += carried.turned;
-      this.body.carry(carried.x, carried.y - CONFIG.ride.seat.up, carried.z);
+      this.body.carry(carried.x, carried.y - (carried.up ?? CONFIG.ride.seat.up), carried.z);
       this.eye = carried.y;
       this.speed = this.bob = 0;
       return this.apply();

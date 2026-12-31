@@ -3,6 +3,7 @@ import { Vector2, Vector4 } from 'three/webgpu';
 import { dot, float, Fn, If, max, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import { worldTime as time } from './worldTime.ts';
+import { hull } from './hull.ts';
 import { each, hill, sharedArray, sharedCount, upTo } from './shared.ts';
 
 type Vec2 = Node<'vec2'>;
@@ -129,7 +130,9 @@ export class Wind {
 
     const flat = dir.mul(along.add(reach.mul(power).mul(swing))).add(side.mul(across.add(reach.mul(power).mul(roll).mul(0.55))));
     const drop = bend.mul(bend).div(o.height).negate().add(reach.mul(power).mul(bob).mul(0.7));
-    return o.rest.add(vec3(flat.x, drop, flat.y));
+    // What stands in the lake bends aside for the wandering leaf.
+    const aside = hull.beside(o.root.xz as unknown as Node<'vec2'>).mul(lift.mul(o.height).div(0.25).min(1));
+    return o.rest.add(vec3(flat.x.add(aside.x), drop, flat.y.add(aside.y)));
   }
 
   /** Quick trembling of a single leaf, in radians. */

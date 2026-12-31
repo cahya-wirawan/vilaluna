@@ -15,6 +15,9 @@ import { asLight } from '../world/handLamp.ts';
 import type { OldLamp } from '../world/lamps.ts';
 import type { SkyReach, SkySecret } from '../world/skyRocks.ts';
 import type { World } from '../world/world.ts';
+import type { Lily } from '../world/rippleLilies.ts';
+import type { Shore } from '../world/lake.ts';
+import type { Boating } from './boating.ts';
 import { Flight, type Below } from './flight.ts';
 
 type Place = { x: number; y: number; z: number };
@@ -39,6 +42,10 @@ export type Reach =
   | { kind: 'ember' | 'handlamp'; at: Place }
   /** The great sky ray waits at the edge. */
   | { kind: 'ride'; at: Place }
+  /** The wandering leaf lies there. Whoever sits on it can step ashore, or slip into deep water. */
+  | { kind: 'boat' | 'overboard'; at: Place }
+  | { kind: 'ashore'; at: Place; shore: Shore }
+  | { kind: 'lily'; at: Place; lily: Lily }
   /** What a dream has left there. */
   | { kind: 'keepsake'; at: Place }
   /** Something in the world below the fen. */
@@ -68,6 +75,10 @@ export class Touching {
   /** Whether something to ride on waits within reach, and what happens when they take the offer. */
   offers: (eye: Place, ahead: Place) => boolean = () => false;
   onRide: () => void = () => {};
+  /** Whether they sit on the wandering leaf, and what is within reach from there. */
+  boating: Boating | null = null;
+  /** They step onto it, or off it. */
+  onBoat: (what: 'boat' | 'overboard' | 'ashore', at: Place, shore?: Shore) => void = () => {};
   /** They take a parasol leaf. */
   onParasol: (index: number) => void = () => {};
   /** The kind of plant in the seed that the player carries. */
@@ -157,6 +168,8 @@ export class Touching {
     if (!this.carried && drifting) return drifting;
     const lamp = this.lampAt(eye, ahead, solid);
     if (lamp) return lamp;
+    const sails = this.sailing(eye, ahead, solid, water);
+    if (sails !== undefined) return sails;
     const found = world.finds.find(eye, ahead, solid);
     if (found && found.far < water + 0.3) return { kind: 'find', at: on(found.far), find: found.find };
     const year = world.yearTree.find(eye, ahead, solid);
@@ -202,6 +215,27 @@ export class Touching {
     return solid < R.ground && Math.abs(at.y - land) < 0.16 ? { kind: 'ground', at } : null;
   }
 
+  /** Lilies, the wandering leaf, and what can be reached from it. Without an answer, the hand goes on looking. */
+  private sailing(eye: Place, ahead: Place, solid: number, water: number): Reach | null | undefined {
+    const { boating, world } = this, on = (d: number): Place => ({ x: eye.x + ahead.x * d, y: eye.y + ahead.y * d, z: eye.z + ahead.z * d }), lily = world.lilies.find(eye, ahead, CONFIG.boat.lilies.reach);
+    if (lily && lily.far < solid + 0.3) return { kind: 'lily', at: on(lily.far), lily: lily.lily };
+    if (!boating) return undefined;
+    if (boating.offers(eye, ahead)) return { kind: 'boat', at: on(Math.min(solid, water, 3)) };
+    if (boating.state !== 'aboard') return boating.active ? null : undefined;
+    if (water < solid) {
+      const at = on(water);
+      // Whoever looks down in front of them sees the leaf, not the water below it.
+      if (boating.covers(at)) return null;
+      return boating.deep(at) ? { kind: 'overboard', at } : boating.shallow(at) ? this.landing(eye, ahead, solid) : undefined;
+    }
+    return this.landing(eye, ahead, solid);
+  }
+
+  private landing(eye: Place, ahead: Place, solid: number): Reach | undefined {
+    const shore = this.boating!.ashore(eye, ahead, solid);
+    return shore ? { kind: 'ashore', at: { x: shore.x, y: shore.y, z: shore.z }, shore } : undefined;
+  }
+
   private lampAt(eye: Place, ahead: Place, solid: number): Reach | null {
     const { lamps, rim } = this.world, on = (d: number): Place => ({ x: eye.x + ahead.x * d, y: eye.y + ahead.y * d, z: eye.z + ahead.z * d }), waits = lamps.hand.find(eye, ahead);
     if (waits !== null && waits < solid + 0.4) return { kind: 'handlamp', at: on(waits) };
@@ -221,6 +255,7 @@ export class Touching {
       case 'water': case 'spring': return world.colourAt(at, 0.9);
       case 'surface': case 'root': return world.colourAt(at, 0.1);
       case 'find': return world.colourAt(at, 0.4);
+      case 'lily': return new Color(CONFIG.boat.lilies.hues[reach.lily.group]);
       case 'sky': return new Color(CONFIG.skyRocks.own[reach.sky.secret.name]);
       case 'year': return new Color(YEAR[world.yearTree.season]);
       case 'ember': return new Color(CONFIG.lamps.colour);
@@ -313,6 +348,18 @@ export class Touching {
       case 'find':
         world.finds.touch(reach.find);
         break;
+      case 'boat': case 'overboard':
+        this.reach = null;
+        this.onBoat(reach.kind, at);
+        break;
+      case 'ashore':
+        this.reach = null;
+        this.onBoat('ashore', at, reach.shore);
+        break;
+      case 'lily':
+        world.lilies.wave(reach.lily, CONFIG.boat.lilies.hand * 0.6);
+        world.water.splash(reach.lily.x, reach.lily.z, 1.3);
+        break;
       case 'sky':
         world.skyRocks.touch(reach.sky);
         this.onSky(reach.sky.secret);
@@ -360,6 +407,7 @@ export class Touching {
       case 'water':
         [2.4, 1.9, 1.5].forEach((strength, i) => this.later.push({ after: i * 0.45, run: () => world.water.splash(at.x, at.z, strength) }));
         world.wildlife.shoal.lure(at.x, at.z);
+        world.lilies.wave(at, CONFIG.boat.lilies.hand);
         break;
       case 'surface':
         [1.8, 1.4].forEach((strength, i) => this.later.push({ after: i * 0.4, run: () => world.water.splash(at.x, at.z, strength) }));

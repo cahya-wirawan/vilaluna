@@ -126,8 +126,26 @@ export const shoreDistance = (x: number, z: number): number => {
   return d + bend;
 };
 
+/** 0..1, how much a place belongs to a ford, where a floating leaf can cross one of the ways. */
+export const fordAt = (x: number, z: number): number => {
+  const F = W.fen.fords;
+  let best = 1e9;
+  for (const [ax, az, bx, bz] of F.at) {
+    if (Math.abs(x - (ax + bx) / 2) > 14 || Math.abs(z - (az + bz) / 2) > 14) continue;
+    const ex = bx - ax, ez = bz - az, t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1);
+    best = Math.min(best, Math.hypot(x - ax - ex * t, z - az - ez * t));
+  }
+  return best > 6 ? 0 : 1 - smooth(F.half, F.half + F.side, best + 0.55 * noise2(x / 2.7, z / 2.7, S + 228));
+};
+
+/** How much lower the ground lies in a ford than the way beside it. The bakes scatter plants as if there were none, so that a new ford leaves the forest as it was. */
+export const fordCut = (x: number, z: number): number => { const k = fordAt(x, z); return k > 0 ? k * Math.max(0, fenLand(x, z) + W.fen.fords.deep) : 0; };
+
 /** A lake with a shallow shelf along its shores, and land that rises gently from it. */
-const fenGround = (x: number, z: number): number => {
+const fenGround = (x: number, z: number): number => W.fen.water + fenLand(x, z) - fordCut(x, z);
+
+/** The same without fords, in metres above the water. */
+const fenLand = (x: number, z: number): number => {
   const F = W.fen, d = shoreDistance(x, z);
   let h = d < 0
     ? -F.shallow * smooth(0, -2.6, d) - (F.deep - F.shallow) * smooth(-2.2, -F.shelf, d) + 0.1 * noise2(x / 5, z / 5, S + 214) * smooth(0, -1.5, d)
@@ -136,7 +154,7 @@ const fenGround = (x: number, z: number): number => {
   h = lerp(h, Math.max(h, 0.42) * 0.4 + 0.27, Math.exp(-((causewayDistance(x, z) / 1.7) ** 2)));
   // Higher and drier toward the cliffs and the far rim.
   if (d > 0) h += smooth(0, 3, d) * (0.7 * smooth(8, 1, rimDistance(x, z)) + 0.6 * smooth(-7, -1, wallDistance(x, z)) + 0.6 * smooth(-7, -2, farRimDistance(x, z)));
-  return F.water + h;
+  return h;
 };
 
 // ---------------------------------------------------------------- the Windmoor

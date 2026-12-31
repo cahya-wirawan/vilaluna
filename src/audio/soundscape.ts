@@ -30,6 +30,7 @@ import { SeasonSounds } from './seasons.ts';
 import { DreamSounds } from './dreams.ts';
 import type { Dream } from '../world/dreams.ts';
 import { FlightSounds, type FlightSound } from './flight.ts';
+import { SailingSounds, type SailingSound } from './sailing.ts';
 import { LampSounds, type LampSound } from './lamps.ts';
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -57,6 +58,7 @@ export class Soundscape {
   private carvings!: CarvingSounds;
   private lamps!: LampSounds;
   private flights!: FlightSounds;
+  private sailing!: SailingSounds;
   private singers: Singers | null = null;
   /** Pieces of the song of the forest that the player has sung. */
   known: () => readonly Piece[] = () => [];
@@ -128,6 +130,7 @@ export class Soundscape {
     this.carvings = new CarvingSounds(e, harmony);
     this.lamps = new LampSounds(e, harmony);
     this.flights = new FlightSounds(e, harmony);
+    this.sailing = new SailingSounds(e, harmony);
     world.openNight.onOpen = (flower) => this.voice.flower(flower, 0.05, Math.floor(flower.individual * 8));
     world.cave.onSing = (at, voice, strength) => this.cavern.sing(at, voice, strength);
     world.onSplash = (at, strength) => this.nature.splash(at, strength);
@@ -202,8 +205,8 @@ export class Soundscape {
   }
 
   /** The touch key. Animals, lamps and hidden places have voices of their own. */
-  touch(kind: 'animal' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'keepsake' | 'surface' | DeepReach['kind'] | Touched, at: Place, size: number): void {
-    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol' || kind === 'keepsake') return;
+  touch(kind: 'animal' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'keepsake' | 'surface' | 'boat' | 'ashore' | 'overboard' | 'lily' | DeepReach['kind'] | Touched, at: Place, size: number): void {
+    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol' || kind === 'keepsake' || kind === 'boat' || kind === 'ashore' || kind === 'overboard' || kind === 'lily') return;
     if (kind === 'surface' || kind === 'whale' || kind === 'drifter' || kind === 'waterbell' || kind === 'anemone' || kind === 'shelf' || kind === 'weed' || kind === 'sap' || kind === 'sand') return this.depths.touch(kind, at);
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
@@ -303,6 +306,21 @@ export class Soundscape {
     if (this.engine) this.flights.play(what, at);
   }
 
+  /** The leaf that carries somebody over the water. `hard`: how hard it touches a shore, 0..1. */
+  boat(what: SailingSound, at: Place, hard?: number): void {
+    if (this.engine) this.sailing.play(what, at, hard);
+  }
+
+  /** A ripple lily opens. `step`: how many of its group are open already. */
+  lily(at: Place, step: number, group: number): void {
+    if (this.engine) this.sailing.lily(at, step, group);
+  }
+
+  /** A whole group of them is open. */
+  lilies(at: Place, whole: boolean, again: boolean): void {
+    if (this.engine) this.sailing.chord(at, whole, again);
+  }
+
   /** A rainbow stands over the canyon. */
   rainbow(): void {
     if (this.engine) this.weather.bow();
@@ -352,6 +370,7 @@ export class Soundscape {
     this.cavern.tick(indoors);
     this.nature.tick({ ...h.eye, gust: world.wind.gustAt(x, z), rain, night, moor, fen, air: Math.min(1, h.flight) });
     this.creatures.tick(h.eye);
+    this.sailing.tick(0.1, { x: world.boat.x, y: CONFIG.world.fen.water, z: world.boat.z }, h.flight < 0 ? 0 : world.boat.pace, h.eye);
     this.singers?.tick();
     this.music.tick(setting);
   }

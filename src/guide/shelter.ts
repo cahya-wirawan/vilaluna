@@ -20,7 +20,7 @@ import type { Game } from './guide.ts';
 interface Aside {
   at: number; sown: Sown[]; guests: Guests['kept']; seed: string | null; trait: Trait | null; gifts: Gifts['kept']; trust: number; visits: number; worn: Worn[]; found: string[]; shown: string[]; tune: Tune | null; song: ForestSong['kept']; carved: string[]; way: boolean; lamps: Lamps['all']; leaf: boolean; rocks: string[]; year: string[]; season: Seasons['only'];
   hour: number; day: number; only: Wonders['only']; sky: Weather['only']; held: boolean; rain: number; wet: number; stats: boolean; lessons: () => void;
-  dreams: { known: Dream[]; day: Dream[] }; left: Left | null;
+  dreams: { known: Dream[]; day: Dream[] }; left: Left | null; lilies: string[];
   feet: { x: number; y: number; z: number }; look: { yaw: number; pitch: number }; aloft: boolean; /** Height of the eyes of someone who was in the water. */ dived: number | null;
 }
 
@@ -48,7 +48,7 @@ export class Shelter {
     this.journal.lend();
     this.aside = {
       at: performance.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, trust: young.trust, visits: young.visits, worn: young.worn.splice(0), found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, carved: [...carved.known], way: rim.state !== 'asleep', lamps: lamps.all, leaf: player.gliding.own, rocks: [...world.skyRocks.known], year: [...world.yearTree.known], season: world.seasons.only,
-      dreams: world.dreams.kept, left: world.dreams.lies,
+      dreams: world.dreams.kept, left: world.dreams.lies, lilies: world.lilies.known,
       hour: clock.hour, day: clock.day, only: wonders.only, sky: weather.only, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
       feet: { ...player.body.position }, look: player.look, aloft: garden.aloft(player.body.position), dived: player.diving.state === 'under' ? player.diving.eye : null,
     };
@@ -56,6 +56,13 @@ export class Shelter {
     if (riding.active) { const { x, z } = CONFIG.ride.home; Object.assign(this.aside, { feet: { x, y: garden.height(x, z), z }, aloft: true }); }
     // And whoever sails there goes on from the landing on the great tree.
     else if (player.gliding.active) { const { crown } = world, { top } = CONFIG.crown; Object.assign(this.aside, { feet: { x: crown.foot.x + top.x, y: crown.foot.y + top.y, z: crown.foot.z + top.z }, aloft: true }); }
+    // Whoever sits on the wandering leaf stands at the nearest shore afterwards.
+    if (this.game.boating.active) {
+      const { boat } = world, at = boat.lake.shore(boat.x, boat.z, boat.yaw), { spawn } = CONFIG.world;
+      Object.assign(this.aside, { feet: at ?? { x: spawn.x, y: 80, z: spawn.z } });
+      this.game.boating.abort();
+    }
+    world.boat.reset();
     player.gliding.abort();
     player.gliding.own = false;
     planting.clear();
@@ -72,6 +79,7 @@ export class Shelter {
     rim.close();
     lamps.restore(null);
     world.skyRocks.restore([]);
+    world.lilies.restore([]);
     world.yearTree.restore([]);
     world.dreams.restore(null);
     young.visits = 0;
@@ -110,6 +118,9 @@ export class Shelter {
     if (a.way) rim.open();
     lamps.restore(a.lamps);
     world.skyRocks.restore(a.rocks);
+    world.lilies.restore(a.lilies);
+    // Whoever walks on alone from the leaf stays on it.
+    if (back || !this.game.boating.active) { this.game.boating.abort(); world.boat.reset(); }
     world.yearTree.restore(a.year);
     world.dreams.restore(a.dreams);
     world.dreams.only = null;

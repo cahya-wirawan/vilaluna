@@ -18,6 +18,7 @@ import { TranslucentMaterial } from './translucent.ts';
 import type { Underwater } from './underwater.ts';
 import type { Wind } from './wind.ts';
 import { hill } from './shared.ts';
+import { wake } from './wake.ts';
 
 type Vec2 = Node<'vec2'>;
 type Vec3 = Node<'vec3'>;
@@ -105,6 +106,9 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
       stirred.addAssign(passing.max(0).pow(3).mul(ring.w.sub(1).max(0)));
       woken.addAssign(mix(passing.max(0).pow(2), steady.max(0).pow(2).mul(0.35), step(ring.w, 0)).mul(ring.w.abs()));
     }
+    // The wandering leaf leaves small waves behind, and light at night.
+    const trail = vec3(0).toVar();
+    If(lake.greaterThan(0.5).and(wake.count.greaterThan(0)), () => { trail.assign(wake.at(at as unknown as Vec2)); slope.addAssign(trail.xy.mul(CONFIG.boat.wake.waves)); });
     // Every raindrop draws a small ring of its own, in cells that take turns.
     If(rainfall.greaterThan(0.01).and(range.lessThan(38)), () => {
       for (const [cells, shift] of [[2.3, 0], [3.1, 0.47]]) {
@@ -166,6 +170,7 @@ export const createWaterMaterial = ({ atmosphere, waves, wind, noise, ripples, r
       const swarm = smoothstep(0.42, 0.7, texture(noise, at.div(7.3).add(clock.mul(0.004))).level(int(0)).g).toVar(), webs = web.max(0).mul(swarm.mul(1.5).add(0.12));
       const amount = webs.add(woken.mul(1.5)).add(foam.mul(0.32)).add(smoothstep(0.5, 0.95, fine.w).mul(swarm).mul(speed.mul(0.7).add(0.12)));
       living.assign(night(shadeOf(at, swarm).mul(0.45)).mul(amount).mul(atmosphere.stars).mul(CONFIG.night.water));
+      living.addAssign((wake.colour as unknown as Vec3).mul(trail.z).mul(webs.mul(1.6).add(fine.w.mul(0.3)).add(0.16)).mul(atmosphere.stars).mul(CONFIG.boat.wake.glow));
       If(lightRings.count.greaterThan(0), () => { living.addAssign(lightRings.at(p).mul(web.max(0).mul(1.5).add(foam.mul(0.5)).add(0.05)).mul(atmosphere.stars).mul(CONFIG.rings.ground)); });
     });
 

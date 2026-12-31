@@ -5,6 +5,7 @@ import { boundaryOutline } from './terrainShape.ts';
 
 /** Kinds of solid things, as bits. Some questions leave out what floats above the land, walls that nobody sees, or what holds people up on deep water. */
 const LAND = 1, ALOFT = 2, UNSEEN = 4, EDGE = 8, AFLOAT = 16, ALL = 0xffff;
+const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
 const belongs = (kind: number) => (kind << 16) | ALL, asks = (kinds: number) => (ALL << 16) | kinds;
 
 export interface Post { grow(radius: number): void; remove(): void }
@@ -113,6 +114,11 @@ export class Physics {
   hit(from: { x: number; y: number; z: number }, towards: { x: number; y: number; z: number }, reach: number, ignore?: RAPIER.Collider): { distance: number; normal: { x: number; y: number; z: number } } | null {
     const hit = this.world.castRayAndGetNormal(new RAPIER.Ray(from, towards), reach, true, undefined, this.seen, ignore);
     return hit && { distance: hit.timeOfImpact, normal: hit.normal };
+  }
+
+  /** Whether something solid reaches into an upright box around a place. `half`: half its width and height. It does not notice being right inside of a hollow shape. */
+  blocked(at: { x: number; y: number; z: number }, half: { x: number; y: number }): boolean {
+    return this.world.intersectionWithShape(at, UPRIGHT, new RAPIER.Cuboid(half.x, half.y, half.x), undefined, this.seen) !== null;
   }
 
   /** Highest surface below `from`, or null. `aloft`: gardens and bridges above the land count too. `bed`: what floats on the water doesn't. */

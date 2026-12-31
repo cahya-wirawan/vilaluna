@@ -1,4 +1,4 @@
-import { DataUtils, Frustum, Group, MathUtils, Matrix4, Scene, Vector3, type Color, type Mesh, type Object3D, type DataTexture, type PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
+import { DataUtils, Frustum, Group, MathUtils, Matrix4, Scene, Sphere, Vector3, type Color, type Mesh, type Object3D, type DataTexture, type PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CONFIG } from '../config.ts';
@@ -20,7 +20,9 @@ import { createLampGlow } from '../rendering/lampLight.ts';
 import { lightRings } from '../rendering/lightRings.ts';
 import { SongLights } from '../rendering/songLights.ts';
 import { nightColour, shadeAt } from '../rendering/night.ts';
+import { touchField } from '../rendering/touchField.ts';
 import { touchLight } from '../rendering/touchLight.ts';
+import { wake } from '../rendering/wake.ts';
 import { worldTime } from '../rendering/worldTime.ts';
 import { Weather } from './weather.ts';
 import { SEASONS, Seasons } from './seasons.ts';
@@ -72,7 +74,11 @@ import { addSkyRocks, SKY_ROCKS, skyPlants, skySpots } from './skyPlan.ts';
 import { SkyRocks } from './skyRocks.ts';
 import { flankAt, flanksOf, warmAt, type Flank } from './warmAir.ts';
 import { Islands, type IslandPlan } from './islands.ts';
+import { Lake } from './lake.ts';
 import { Land } from './land.ts';
+import { LeafBoat, type Helm } from './leafBoat.ts';
+import { LeafBoatMesh } from './leafBoatMesh.ts';
+import { RippleLilies } from './rippleLilies.ts';
 import { unpackMap } from './packed.ts';
 import { Physics } from './physics.ts';
 import { addRafts, raftSpots, raftUnder } from './rafts.ts';
@@ -235,6 +241,15 @@ export class World {
   readonly skyRocks: SkyRocks;
   private readonly skyMesh: SkyMesh;
   private readonly flanks: Flank[];
+  /** The great leaf that has come loose, and the lilies that its waves wake. */
+  readonly boat: LeafBoat;
+  readonly lilies: RippleLilies;
+  private readonly boatMesh: LeafBoatMesh;
+  /** Seconds since a hum or a step has sent light through the leaf. */
+  private stirred = 1e3;
+  private readonly gaze = new Sphere(new Vector3(), 2.6);
+  private readonly eyes = new Vector3();
+  private shoals = 0;
   /** All that can only be seen from outside the cave. */
   private readonly outdoors = new Group();
 
@@ -359,9 +374,15 @@ export class World {
     physics.addPost(yx, this.yearTree.y, yz, 0.15, false);
     physics.addBoundary(boundaryTop);
     physics.commit();
+    this.boat = new LeafBoat(new Lake(this.land, physics));
+    this.lilies = new RippleLilies((x, z) => this.boat.lake.clearance(x, z));
+    this.boatMesh = new LeafBoatMesh(this.boat, this.lilies, { ...ground, wind: this.wind });
+    this.boat.seen = (x, z) => { this.gaze.center.set(x, CONFIG.world.fen.water, z); return this.gaze.center.distanceTo(this.eyes) < 95 && this.frustum.intersectsSphere(this.gaze); };
+    this.boat.wanted = () => this.lilies.asleep;
+    this.boat.others = () => this.wildlife.bodies();
     this.scene.fogNode = this.atmosphere.fogNode();
     this.outdoors.name = 'outdoors';
-    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far);
+    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.boatMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far);
     this.scene.add(this.outdoors, this.lampMesh.hand, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
     // The last one is the darkness of an eclipse.
     this.sky.bakeDay(renderer, this.scene, keyHours.length + 1, (i) => (i < keyHours.length ? this.lightFor(keyHours[i]) : this.lightFor(12.5, { low: 1, sunlight: 0, dark: 1 })));
@@ -659,13 +680,15 @@ export class World {
     this.yearMesh.update(camera, this.frustum, this.seasons);
     if (dt > 0) this.skyRocks.update(dt, this.wildlife.visitor, { night: this.night, rain: this.weather.rain });
     this.skyMesh.update(camera, this.frustum);
+    this.eyes.copy(camera.position);
+    this.boatMesh.update(camera, this.frustum, { dt, night: this.night, voice: this.stirred, aboard: this.boat.state === 'carries', hidden: !this.outdoors.visible });
     this.skyMesh.shine(camera, this.night, (1 - this.weather.rain * 0.7) * (1 - 0.6 * this.weather.mist * (1 - this.weather.parted)));
     if (dt > 0) this.remember(dt);
     this.dreamMesh.update(dt, this.dreams);
     this.carvedMesh.update(camera, this.frustum);
     this.rimMesh.update(camera, this.frustum);
     this.lampMesh.update(camera, this.frustum, mirror, { dark: this.dark, night: this.night, now: worldTime.value, wind: this.wind.blow.value, thick: Math.min(1, this.weather.mist * (1 - this.weather.parted) + this.weather.rain * 0.7), hidden: !this.outdoors.visible });
-    this.floor.update(feet, this.deep.inside ? Infinity : this.water.depthAt(feet), this.dark, dt);
+    this.floor.update(feet, this.deep.inside || this.boat.state === 'carries' ? Infinity : this.water.depthAt(feet), this.dark, dt);
     this.seeds.update(dt, this.night, this.air, dt > 0 ? camera : null);
   }
 
@@ -677,6 +700,31 @@ export class World {
     if (near) placePlanet(azimuthDeg, e[0] + (e[1] - e[0]) * k, r[0] + (r[1] - r[0]) * k);
     else placePlanet(P.azimuthDeg, P.elevationDeg, P.radiusDeg);
   }
+
+  /**
+   * Moves the wandering leaf. Runs before the player looks around, so that whoever sits on it moves along with it. `helm`: what they
+   * want, or null if nobody sits there. `who`: somebody on the land, whom it could come to.
+   */
+  sail(dt: number, helm: Helm | null, who: { x: number; z: number } | null): void {
+    const { boat, lilies, water } = this;
+    if (dt <= 0) return;
+    boat.faithful = lilies.whole;
+    boat.update(dt, helm, who);
+    lilies.update(dt, this.night, boat);
+    this.stirred += dt;
+    const tip = boat.at(1), fast = Math.abs(boat.pace);
+    wake.update(tip, boat, boat.voice ? 1.5 : 1);
+    if (fast < 0.12 || Math.hypot(boat.x - this.eyes.x, boat.z - this.eyes.z) > 40) return;
+    // Reeds make way for it, and fish swim along for a while.
+    touchField.fold(tip.x, tip.z, dt, 0.8);
+    if ((this.shoals -= dt) > 0 || !helm) return;
+    this.shoals = 7;
+    const side = boat.at(1.4, Math.sin(water.shading.clock.value) * 1.5);
+    this.wildlife.shoal.lure(side.x, side.z);
+  }
+
+  /** Light runs through the leaf, from whoever sits on it outwards. */
+  stirLeaf(): void { this.stirred = 0; }
 
   /** What the carved stones wait for, and where they lead to. */
   private remember(dt: number): void {

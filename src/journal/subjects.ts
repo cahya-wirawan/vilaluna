@@ -7,6 +7,7 @@ import { Company } from '../wildlife/company.ts';
 import { reachOf } from '../wildlife/signs.ts';
 import { bellHeart } from '../world/deepPlan.ts';
 import { glowOf } from '../world/farStorm.ts';
+import { BLOOM } from '../world/leafBoatShape.ts';
 import { onRim } from '../world/rimPlan.ts';
 import type { World } from '../world/world.ts';
 import { PLANT_PAGES } from './pages.ts';
@@ -103,6 +104,11 @@ export class Subjects {
     // What is still hidden can't be in a picture. What is awake may be larger than what lies there asleep.
     for (const f of world.finds.all) if (world.finds.known.has(f.name)) add(`find-${f.name}`, f, CONFIG.finds.high[f.name] * (f.name === 'flower' ? 1 : 0.5) + (f.name === 'moths' ? 0.5 * f.stir : 0), f.name === 'flower' ? 0.3 : f.r * 0.8, L.secret, W.secret);
     for (const s of world.skyRocks.all) if (s.name !== 'lily' && Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z) < 45) add(`rock-${s.name}`, s, CONFIG.skyRocks.high[s.name] * 0.7, CONFIG.skyRocks.size[s.name], L.rock, W.secret);
+    // Whoever sits on the leaf has only the front of it before them.
+    const { boat, lilies } = world, level = CONFIG.world.fen.water, aboard = Math.hypot(boat.x - eye.x, boat.z - eye.z) < 0.9 && eye.y < level + 2.2, front = aboard ? boat.at(1) : boat;
+    add('wanderleaf', { x: front.x, y: level + 0.2, z: front.z }, 0, aboard ? 0.7 : 1.4, L.leaf, W.plant * 1.1);
+    if (lilies.whole) { const [side, up, back] = BLOOM.at, at = boat.at(-back, side); add('sevenpetals', { x: at.x, y: level + up, z: at.z }, 0, 0.2, L.petals, W.secret); }
+    for (const l of lilies.all) if (l.open > 0.3 && Math.hypot(l.x - eye.x, l.z - eye.z) < 14) add('ripplelily', { x: l.x + l.dx, y: level + 0.15, z: l.z + l.dz }, 0, l.size, L.lily, W.plant * 1.2);
     // Plants that are far away can't fill enough of a picture, also when it is zoomed in.
     for (const list of [world.trees, world.plants]) for (const p of list) {
       const page = PLANT_PAGES[p.species];
