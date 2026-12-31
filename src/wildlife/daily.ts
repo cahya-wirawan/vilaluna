@@ -2,11 +2,12 @@
 // under the leaves while it rains. No browser code, so tools/test-daily.ts can run it.
 import { Vector3 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
-import type { Banks, Beds, Berth, Canopy, Nest } from './beds.ts';
+import type { Banks, Beds, Berth, Canopy, Nest, Party } from './beds.ts';
 import type { Visitor } from './calm.ts';
 import { apart } from './easing.ts';
 import type { Errand, Grazer } from './grazer.ts';
 import type { Paths, Spot } from './paths.ts';
+import type { LittleGrazer } from './littleGrazer.ts';
 import type { YoungGrazer } from './youngGrazer.ts';
 
 const D = CONFIG.wildlife.daily, G = CONFIG.wildlife.grazers;
@@ -23,12 +24,17 @@ export class Rhythm {
   /** Where they sleep, or wait for the end of the rain. They like to come back to it. */
   nest: Nest | null = null;
   phase: 'roam' | 'sleep' | 'shelter' = 'roam';
+  /** Where they spend the night when they have something to watch over. */
+  vigil: Nest | null = null;
+  /** What they watch over is about to happen: they stay where they lie, awake. */
+  watching: { x: number; y: number; z: number } | null = null;
   private readonly beds: Beds;
   private readonly banks: Banks;
   private readonly paths: Paths;
   private readonly small: Paths;
   private readonly all: readonly [Grazer, Grazer];
   private readonly young: YoungGrazer;
+  private readonly smallest: LittleGrazer;
   private readonly rnd: () => number;
   /** Where they always sleep. */
   private home: Nest | null = null;
@@ -39,14 +45,22 @@ export class Rhythm {
   /** Who has not been to the water yet. */
   private mateDrinks = false;
   private childDrinks = false;
+  private littleDrinks = false;
+  private childAt: Berth | null = null;
   private wait = 0;
   private slow = 0;
   private flown = 0;
   private hour: number | null = null;
 
-  constructor(places: { beds: Beds; banks: Banks }, paths: Paths, small: Paths, all: readonly [Grazer, Grazer], young: YoungGrazer, rnd: () => number) {
-    this.beds = places.beds; this.banks = places.banks; this.paths = paths; this.small = small; this.all = all; this.young = young; this.rnd = rnd;
+  constructor(places: { beds: Beds; banks: Banks }, paths: Paths, small: Paths, all: readonly [Grazer, Grazer], young: YoungGrazer, little: LittleGrazer, rnd: () => number) {
+    this.beds = places.beds; this.banks = places.banks; this.paths = paths; this.small = small; this.all = all; this.young = young; this.smallest = little; this.rnd = rnd;
   }
+
+  /** The little one, once it is there and on its feet. */
+  private get little(): LittleGrazer | null { const l = this.smallest; return l.here && l.awakening === null ? l : null; }
+  private get party(): Party { return { young: this.young.size, little: this.little?.size ?? 0 }; }
+  /** Everybody, the smallest last. */
+  private get folk(): Grazer[] { return [...this.all, this.young, ...(this.little ? [this.little] : [])]; }
 
   /** Both of the grown ones lie there and sleep. */
   get quiet(): boolean { return this.all.every((g) => g.bedded && g.low > 0.3); }
@@ -61,16 +75,20 @@ export class Rhythm {
     this.slow += dt;
     for (const g of this.all) g.thirsty = this.thirsty && g.errand === null;
     if (this.phase === 'sleep') {
+      if (this.watching && this.nest === this.vigil) { for (const g of this.folk) if (g.there) g.heed(this.watching, 3); return; }
       if (!night) return this.wake();
       this.unseen(visitor);
-      // The young one comes last.
+      if (!b.errand && this.nest === this.vigil && (a.there || this.slow > 240)) b.send(this.errand('sleep', 1));
+      // The young one comes after them, and the little one last.
       if (!young.errand && a.low > 0.3 && (b.low > 0.3 || this.slow > 100)) young.send(this.errand('sleep', 2));
+      else if (this.little && !this.little.errand && this.nest!.berths[3] && young.errand && (young.low > 0.3 || this.slow > 130)) this.little.send(this.errand('sleep', 3));
       return;
     }
     if (this.phase === 'shelter') {
-      if (night) { this.phase = 'sleep'; this.slow = 0; a.send(this.errand('sleep', 0)); b.send(this.errand('sleep', 1)); if (young.errand) young.send(this.errand('sleep', 2)); }
+      if (night) { this.phase = 'sleep'; this.slow = 0; a.send(this.errand('sleep', 0)); b.send(this.errand('sleep', 1)); if (young.errand) young.send(this.errand('sleep', 2)); if (this.little?.errand) this.little.send(this.errand('sleep', 3)); }
       else if (sky.rain < D.rain[1]) this.leave();
       else if (!young.errand && a.there && (b.there || this.slow > 60)) young.send(this.errand('shelter', 2));
+      else if (this.little && !this.little.errand && this.nest!.berths[3] && young.errand && (young.there || this.slow > 80)) this.little.send(this.errand('shelter', 3));
       return;
     }
     if (this.wait > 0) return;
@@ -83,14 +101,15 @@ export class Rhythm {
 
   /** One after the other goes to a place under a tree. */
   private gather(what: 'sleep' | 'shelter', visitor: Visitor): void {
-    const [a, b] = this.all, near = this.paths.nearest(a, a, 5), nest = near && this.beds.find(near, what === 'sleep' ? D.nest.reach : D.nest.shelter, what === 'sleep' ? this.home : this.nest, (p) => apart(p, visitor) < 4.5);
+    const [a, b] = this.all, near = this.paths.nearest(a, a, 5), watch = what === 'sleep' ? this.vigil : null, nest = watch ?? (near && this.beds.find(near, what === 'sleep' ? D.nest.reach : D.nest.shelter, what === 'sleep' ? this.home : this.nest, (p) => apart(p, visitor) < 4.5, this.party));
     if (!nest) { this.wait = 14; return; }
     this.nest = nest;
-    if (what === 'sleep') this.home = nest;
+    if (what === 'sleep' && !watch) this.home = nest;
     this.phase = what;
     this.slow = 0;
     this.thirsty = false;
-    this.later = [{ after: what === 'sleep' ? 5 : 2.5, run: () => b.send(this.errand(what, 1)) }];
+    // To something in the open they come from all sides, so one of them goes first, see `update`.
+    this.later = watch ? [] : [{ after: what === 'sleep' ? 5 : 2.5, run: () => b.send(this.errand(what, 1)) }];
     a.send(this.errand(what, 0));
   }
 
@@ -98,12 +117,12 @@ export class Rhythm {
   private wake(): void {
     const [a, b] = this.all, { young } = this, [first, second] = D.wakes;
     this.phase = 'roam';
-    this.thirsty = this.childDrinks = true;
-    this.banksAt = null;
+    this.thirsty = this.childDrinks = this.littleDrinks = true;
+    this.banksAt = this.childAt = null;
     this.wait = first + second + 4;
     if (young.there) a.heed(young, first);
     young.send(null);
-    this.later = [{ after: first, run: () => a.send(null) }, { after: first + second, run: () => b.send(null) }];
+    this.later = [{ after: 3, run: () => this.little?.send(null) }, { after: first, run: () => a.send(null) }, { after: first + second, run: () => b.send(null) }];
   }
 
   private leave(): void {
@@ -111,7 +130,7 @@ export class Rhythm {
     this.phase = 'roam';
     this.wait = 6;
     a.send(null);
-    this.later = [{ after: 3.1, run: () => this.young.send(null) }, { after: 9, run: () => b.send(null) }];
+    this.later = [{ after: 3.1, run: () => this.young.send(null) }, { after: 5.2, run: () => this.little?.send(null) }, { after: 9, run: () => b.send(null) }];
   }
 
   /** To the water. The bold one leads, the other one comes when it is ready, and the young one stays close to its mother. */
@@ -128,16 +147,23 @@ export class Rhythm {
       return;
     }
     if (this.mateDrinks) { if (b.willing) { this.mateDrinks = false; b.send({ what: 'drink', at: this.banksAt[1] }); } return; }
+    const { little } = this;
+    if (little && !this.childDrinks && this.littleDrinks && a.there && (!young.errand || young.there)) {
+      this.littleDrinks = false;
+      const at = apart(little, a) < D.drink.child ? this.banks.beside(this.banksAt[0], [...this.banksAt, ...(this.childAt ? [this.childAt] : [])], little.size, this.small) : null;
+      if (at) little.send({ what: 'drink', at });
+      return;
+    }
     if (!a.there || !this.childDrinks) { if (!a.errand && !b.errand) this.thirsty = false; return; }
     this.childDrinks = false;
     // Not if it is far away with somebody else.
     const at = apart(young, a) < D.drink.child ? this.banks.beside(this.banksAt[0], this.banksAt, young.size, this.small) : null;
-    if (at) young.send({ what: 'drink', at });
+    if (at) young.send({ what: 'drink', at: (this.childAt = at) });
   }
 
   /** Far away from everybody nobody has to walk. */
   private unseen(visitor: Visitor): void {
-    for (const g of this.all) if (g.errand && !g.there && apart(g, g.errand.at) > 12 && apart(g, visitor) > 80 && apart(g.errand.at, visitor) > 80) g.appear(g.errand);
+    for (const g of this.all) if (g.errand && !g.there && apart(g, g.errand.at) > 12 && apart(g, visitor) > 80 && apart(g.errand.at, visitor) > 80 && this.folk.every((o) => o === g || apart(o, g.errand!.at) > 2.8)) g.appear(g.errand);
   }
 
   /** Puts everybody where they would be at this hour. Only while nobody looks. */
@@ -147,19 +173,23 @@ export class Rhythm {
     this.later = [];
     this.wait = 0;
     this.banksAt = null;
-    this.thirsty = this.childDrinks = during(sky.hour, [D.night[1], D.night[1] + 2]);
-    const nest = during(sky.hour, D.night) && near ? this.beds.find(near, D.nest.reach, this.home, (p) => apart(p, visitor) < 4.5) : null;
+    this.childAt = null;
+    this.thirsty = this.childDrinks = this.littleDrinks = during(sky.hour, [D.night[1], D.night[1] + 2]);
+    const { little } = this, nest = during(sky.hour, D.night) ? this.vigil ?? (near && this.beds.find(near, D.nest.reach, this.home, (p) => apart(p, visitor) < 4.5, this.party)) : null;
     if (!nest) {
       this.phase = 'roam';
-      for (const g of [a, b, young]) g.free();
+      for (const g of this.folk) g.free();
       return;
     }
-    this.nest = this.home = nest;
+    this.nest = nest;
+    if (nest !== this.vigil) this.home = nest;
     this.phase = 'sleep';
     this.slow = 0;
     a.appear(this.errand('sleep', 0));
     b.appear(this.errand('sleep', 1));
     if (young.doing === 'home' || young.doing === 'errand') young.appear(this.errand('sleep', 2)); else young.send(this.errand('sleep', 2));
+    if (!little || !nest.berths[3]) return;
+    if (young.there && (little.doing === 'home' || little.doing === 'errand' || little.doing === 'follow')) little.appear(this.errand('sleep', 3)); else little.send(this.errand('sleep', 3));
   }
 
   /** A tree has been planted, or is `gone`. Nobody lies where a trunk has grown, or under a tree that isn't there any more. */
@@ -172,12 +202,12 @@ export class Rhythm {
     this.phase = 'roam';
     this.wait = 12;
     this.later = [];
-    for (const g of [...this.all, this.young]) g.send(null);
+    for (const g of this.folk) g.send(null);
   }
 
   /** Something in the sky that they look at, each of them a moment later than the one before. */
   heed(at: { x: number; y: number; z: number }, seconds = D.heed.seconds): void {
-    [...this.all, this.young].forEach((g, i) => { if (this.rnd() < 0.85) this.later.push({ after: 0.15 + i * 0.35 + this.rnd() * 0.5, run: () => g.heed(at, seconds + this.rnd() * 2) }); });
+    this.folk.forEach((g, i) => { if (this.rnd() < 0.85) this.later.push({ after: 0.15 + i * 0.35 + this.rnd() * 0.5, run: () => g.heed(at, seconds + this.rnd() * 2) }); });
   }
 
   /** Somebody large flies by. */

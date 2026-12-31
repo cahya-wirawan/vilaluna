@@ -2,6 +2,8 @@
 import { Pen, type P } from '../core/pen.ts';
 import { onLeaf } from '../world/leafBoatShape.ts';
 
+const RAD = Math.PI / 180;
+
 const grazer = (p: Pen, head = 1): Pen => {
   const h = (x: number, y: number): P => [122 + (x - 122) * head, 24 + (y - 24) * head];
   p.line([15, 76], [21, 61], [34, 46], [53, 35], [75, 31], [94, 34], [108, 29], h(121, 20), h(133, 18), h(147, 26), h(147, 31), h(137, 33), [124, 34], [115, 43], [107, 53]);
@@ -12,6 +14,35 @@ const grazer = (p: Pen, head = 1): Pen => {
   for (const [x, y, t] of [[36, 45, 3], [45, 39, 4], [54, 35, 3], [63, 32, 4], [72, 31, 3], [81, 31, 4], [90, 33, 3], [99, 32, 3]]) p.grass(x, y + 1, t, 6);
   p.line([44, 45], [60, 41], [78, 42], [94, 44]);
   for (const [x, y] of [[105, 36], [110, 33], [115, 30], [101, 40], [107, 41]]) p.dot(x, y, 0.8);
+  return p.thin(false);
+};
+
+/** The great bud, with its foot at x, y. */
+const budding = (p: Pen, x: number, y: number, k: number): Pen => {
+  const q = (u: number, v: number): P => [x + u * k, y - v * k];
+  p.line(q(-9, 1), q(-22, 8), q(-28, 22), q(-26, 38), q(-29, 52)).line(q(-29, 52), q(-22, 42), q(-17, 47), q(-9, 58), q(-3, 68)).line(q(9, 1), q(23, 8), q(28, 22), q(25, 38), q(29, 51)).line(q(29, 51), q(22, 42), q(16, 48), q(8, 57), q(-3, 68));
+  p.line(q(-17, 47), q(-10, 62), q(1, 76), q(6, 86)).line(q(16, 48), q(13, 62), q(9, 74), q(6, 86)).line(q(-3, 68), q(-1, 72));
+  p.thin().line(q(-3, 66), q(-4, 44), q(-2, 20), q(0, 3)).line(q(-10, 55), q(-14, 36), q(-12, 16), q(-6, 3)).line(q(8, 55), q(12, 36), q(11, 16), q(6, 3)).line(q(-24, 40), q(-23, 22), q(-14, 6)).line(q(23, 40), q(22, 22), q(14, 6)).line(q(2, 74), q(4, 66), q(3, 60)).thin(false);
+  for (const [u, a, l] of [[-10, 196, 26], [-4, 172, 32], [10, -16, 26], [5, 6, 32]] as const) p.leaf(...q(u, 2), a, l * k, 7 * k);
+  return p;
+};
+
+/** An animal that lies with its nose towards something. `s`: 1 when that is to its right. */
+const lying = (p: Pen, x: number, y: number, k: number, s: 1 | -1): Pen => {
+  const q = (u: number, v: number): P => [x + s * u * k, y - v * k];
+  p.line(q(-34, 0), q(-30, 13), q(-16, 23), q(2, 24), q(15, 16), q(22, 8)).line(q(-34, 0), q(-20, -2), q(0, -2), q(14, -1)).line(q(15, 14), q(26, 12), q(34, 8), q(43, 5), q(46, 1), q(38, -2), q(26, -2), q(14, -1)).line(q(-34, 0), q(-43, -1), q(-50, 3));
+  p.fan(...q(28, 11), s > 0 ? 120 : 60, 7 * k, 80, 2).thin().line(q(36, 4), q(38, 3), q(40, 4));
+  for (const [u, v, t] of [[-26, 16, 3], [-18, 21, 4], [-9, 24, 3], [0, 24, 4], [8, 21, 3]]) p.grass(...q(u, v), t, 6 * k);
+  return p.line(q(-27, 12), q(-12, 16), q(8, 13)).thin(false);
+};
+
+/** The flower that has come of the bud, wide open. The near petals are left for later, so that somebody can stand in it. */
+const nest = (p: Pen, x: number, y: number, k: number): Pen => {
+  const q = (u: number, v: number): P => [x + u * k, y - v * k], petal = (...a: P[]) => p.line(...a.map(([u, v]) => q(u, v)));
+  petal([-20, 6], [-38, 14], [-60, 12], [-46, 4], [-24, 0]); petal([20, 6], [38, 14], [60, 12], [46, 4], [24, 0]);
+  petal([-32, 9], [-44, 22], [-50, 33], [-34, 25], [-23, 11]); petal([32, 9], [44, 22], [50, 33], [34, 25], [23, 11]);
+  petal([-24, 0], [-32, -8], [-36, -17], [-16, -15], [0, -7]); petal([24, 0], [32, -8], [36, -17], [16, -15], [0, -7]);
+  p.thin(); petal([-26, 4], [-42, 9], [-54, 11]); petal([26, 4], [42, 9], [54, 11]); petal([-29, 13], [-38, 22], [-46, 30]); petal([29, 13], [38, 22], [46, 30]); petal([-10, -8], [-22, -12], [-32, -15]); petal([10, -8], [22, -12], [32, -15]);
   return p.thin(false);
 };
 
@@ -220,6 +251,32 @@ const DRAW: Record<string, (p: Pen) => Pen> = {
     return rock(p.at(130, 72, 1), 0, 0, 9).at().thin().line([8, 16], [18, 12], [28, 15]).line([118, 12], [130, 9], [144, 13]);
   },
 
+  // Family
+  grown: (p) => {
+    // Its mother stands further back, and is hardly taller any more.
+    grazer(p.at(-2, -3, 0.42));
+    grazer(p.at(8, 15, 0.94), 1.04);
+    p.at().blossom(74, 41, 6, 6, 0.6).blossom(88, 42, 5, 6, 0.6);
+    return p.thin().line([4, 91], [60, 91], [112, 92], [156, 89]).line([2, 32], [22, 32]).line([46, 32], [58, 32]).grass(18, 91).grass(130, 91, 5, 9).thin(false);
+  },
+  bud: (p) => {
+    budding(p, 80, 88, 0.92);
+    return p.thin().line([6, 88], [40, 90]).line([118, 90], [154, 88]).grass(18, 89, 5, 11).grass(34, 90, 3, 7).grass(134, 90, 5, 12).grass(148, 88, 3, 7).thin(false);
+  },
+  vigil: (p) => {
+    budding(p, 80, 64, 0.5);
+    lying(p, 32, 76, 0.7, 1); lying(p, 128, 77, 0.68, -1); lying(p, 62, 94, 0.5, 1);
+    for (const [x, y] of [[20, 12], [38, 20], [58, 9], [104, 12], [122, 22], [142, 10], [152, 30], [10, 32]]) p.dot(x, y, 0.7);
+    return p.thin().line([2, 80], [12, 79]).line([146, 80], [158, 79]).line([92, 95], [124, 96], [156, 94]).grass(110, 95, 4, 7).grass(146, 94, 3, 6).thin(false);
+  },
+  little: (p) => {
+    nest(p, 80, 76, 1.1);
+    grazer(p.at(47, 35, 0.42), 1.36);
+    p.at().thin();
+    for (const [x, y] of [[36, 78], [50, 86], [66, 91], [94, 91], [110, 86], [124, 78]]) p.line([x, y], [x + (x < 80 ? -1.5 : 1.5), y - 12]).dot(x + (x < 80 ? -1.7 : 1.7), y - 13, 0.8);
+    for (const a of [20, 55, 90, 125, 160]) p.edge([80 + Math.cos(a * RAD) * 16, 26 - Math.sin(a * RAD) * 14], [80 + Math.cos(a * RAD) * 23, 26 - Math.sin(a * RAD) * 20]);
+    return p.line([4, 90], [28, 92]).line([132, 92], [156, 90]).grass(14, 91, 4, 9).grass(146, 91, 5, 10).thin(false);
+  },
   // Habits
   asleep: (p) => {
     mound(p, 38, 82, 34, 1); mound(p, 123, 83, 33, -1); mound(p, 80, 92, 19);

@@ -16,7 +16,7 @@ import type { Rim } from './rim.ts';
 
 const L = CONFIG.lamps, smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** What the air and the time of day do to them. */
-export interface LampAir { /** How dark it is where the visitor is, 0..1. */ dark: number; night: number; now: number; wind: number; /** How much mist or rain is in the air, 0..1. */ thick: number; hidden: boolean }
+export interface LampAir { /** How dark it is where the visitor is, 0..1. */ dark: number; night: number; now: number; wind: number; /** How much mist or rain is in the air, 0..1. */ thick: number; hidden: boolean; /** Light from something else in the meadow. */ also?: { at: Vector3; colour: Color; strength: number; reach: number } }
 
 export class LampMesh {
   readonly group = new Group();
@@ -67,6 +67,8 @@ export class LampMesh {
     lampLight.begin();
     stars.begin();
     if (!air.hidden) {
+      const { also } = air;
+      if (also && also.strength > 0 && seen(also.at, also.reach)) lampLight.add(also.at, also.colour, also.strength * (1 - smooth(near, gone, eye.distanceTo(also.at))), also.reach, eye.distanceTo(also.at));
       lamps.old.forEach((l, i) => {
         const far = eye.distanceTo(this.heart.set(l.heart.x, l.heart.y, l.heart.z)), bright = lamps.shine(l, air.night, air.now), c = l.colour, sway = 0.035 * air.wind;
         oldStates.looks[i].set(c.r, c.g, c.b, bright);

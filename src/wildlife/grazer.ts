@@ -23,6 +23,8 @@ const headingTo = (from: Spot, to: Spot) => Math.atan2(from.x - to.x, from.z - t
  */
 export type Mood = 'graze' | 'wander' | 'watch' | 'hum' | 'visit' | 'lean' | 'leave' | 'errand' | 'sleep' | 'shelter' | 'drink' | 'rise' | 'shake' | 'gaze';
 type Place = { x: number; y: number; z: number };
+/** The body from above, for one of size 1: circles along the spine, behind and before its middle, and how wide they are. */
+export const TRUNK = [-0.95, -0.35, 0.3, 0.95], FLANK = 0.62;
 /** What to do in a place. */
 export interface Errand { what: 'sleep' | 'shelter' | 'drink'; at: Berth }
 export { clamp, headingTo, smooth };
@@ -33,6 +35,8 @@ export class Grazer {
   size: number;
   /** Flowers in the moss on its back. */
   readonly worn: Worn[] = [];
+  /** False for somebody who has not been born yet. */
+  here = true;
   /** The bold one comes first and closer. */
   readonly bold: boolean;
   mood: Mood = 'graze';
@@ -81,7 +85,7 @@ export class Grazer {
   protected humFor = 0;
   protected headSeconds = 1.6;
   /** Turns the long way round, 1 to the left or -1 to the right. */
-  private round = 0;
+  protected round = 0;
   protected blink = 3;
   protected open = 0;
   /** Slow bends of spine and tail. The steps add to them. */
@@ -89,9 +93,11 @@ export class Grazer {
   private drag = 0;
   protected replan = 0;
   /** Seconds that it has been on its way. */
-  private going = 0;
+  protected going = 0;
   /** Seconds that another one has stood in its way. */
-  private held = 0;
+  protected held = 0;
+  /** Where somebody has been in its way, how often there, and until when it takes no notice of that. */
+  private readonly stall = { x: 0, z: 0, times: 0, until: 0 };
   /** No way to the visitor was found. It looks for one again at this time, not in every frame. */
   private askAgain = 0;
   protected home: Spot = G.home;
@@ -127,11 +133,11 @@ export class Grazer {
     this.stance = { x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: 0, roll: 0, sway: 0, bend: 0, feet: w.feet, head: this.head.value.clone(), gaze: this.gaze.value, tilt: 0, jaw: 0, fans: 0, breath: 0, tail: 0, lids: 0, glow: 0 };
   }
 
-  /** Another size for the whole animal, and for its head. Only for moments when nobody looks. */
-  protected resize(size: number, skull: number): void {
+  /** Another size for the whole animal, and for its head. `slowly`: so little at a time that its feet can stay where they are. Otherwise only for moments when nobody looks. */
+  protected resize(size: number, skull: number, slim: number, slowly: boolean): void {
     this.size = this.walker.size = this.headroom.size = size;
-    this.pose.grow(size, skull);
-    this.walker.place(this.x, this.z, this.walker.yaw);
+    this.pose.grow(size, skull, slim);
+    if (!slowly) this.walker.place(this.x, this.z, this.walker.yaw);
   }
 
   get x(): number { return this.walker.x; }
@@ -159,10 +165,54 @@ export class Grazer {
 
   /** On its way somewhere. Not when it finds at once that it is there already. */
   get bound(): boolean { return this.path.length > 0 && this.going > 0.15; }
+  /** How much of its speed is left, 0..1, when somebody small stands in its way. */
+  protected givesWay(children: readonly Grazer[]): number {
+    return children.reduce((least, c) => { const more = FLANK * Math.max(0, c.size - G.young.grow.size); return c.length.reduce((l, p) => Math.min(l, smooth(G.child.stop, G.child.slow, this.aside(p, 2.6, 0.2) - more)), least); }, 1);
+  }
+  /** Metres between its body and that of another one, if it were `on` metres further ahead and turned to the left by `turn`. Below 0 they would overlap. */
+  private gap(other: Grazer, on = 0, turn = 0): number {
+    const { x, z, yaw } = this.walker, o = other.walker, s = Math.sin(yaw + turn) * this.size, c = Math.cos(yaw + turn) * this.size, bx = x - Math.sin(yaw) * on, bz = z - Math.cos(yaw) * on, t = Math.sin(o.yaw) * other.size, d = Math.cos(o.yaw) * other.size;
+    let least = Infinity;
+    for (const a of TRUNK) for (const b of TRUNK) least = Math.min(least, Math.hypot(bx + s * a - o.x - t * b, bz + c * a - o.z - d * b));
+    return least - FLANK * (this.size + other.size);
+  }
+  /** How much of its speed is left, 0..1, when it would walk into another large one. Side by side they don't mind each other. */
+  protected spares(other: Grazer): number {
+    if (other.size <= G.young.grow.size || this.clock < this.stall.until || Math.hypot(this.x - other.x, this.z - other.z) > G.room.within) return 1;
+    const least = Math.min(this.gap(other), G.room.least) - 0.005, { ahead } = G.room;
+    for (let on = 0.15; on < ahead; on += 0.15) if (this.gap(other, on) < least) return smooth(0.1, ahead, on);
+    return 1;
+  }
+  /** Whether it would push somebody aside with its shoulders or its hips when it turns towards that side. */
+  private sweeps(others: readonly Grazer[], side: number, room: number): boolean {
+    return others.some((o) => Math.hypot(this.x - o.x, this.z - o.z) < G.room.within && this.gap(o, 0, side * 0.12) < Math.min(this.gap(o), room) - 0.005);
+  }
+  /** The direction in which it can turn when it means to face that way: round by the other side if somebody stands beside it, or not at all until they have gone. `room`: how much there has to be between them, or how deep their moss may touch if it is below 0. */
+  protected turns(face: number, others: readonly Grazer[], room = -G.room.brush): number {
+    const w = this.walker, off = wrapAngle(face - w.yaw), side = Math.sign(off);
+    if (Math.abs(off) < 0.05 || this.clock < this.stall.until || !this.sweeps(others, side, room)) return face;
+    if (Math.abs(off) < 2 || Math.abs(w.turning) > 0.1 || this.sweeps(others, -side, room)) return w.yaw;
+    this.round = -side;
+    return w.yaw + this.round * 1.2;
+  }
+  /** It gives up a way because somebody stands there. If that goes on in one place, nobody would ever get anywhere. */
+  protected giveUp(): void {
+    const { stall, walker: w } = this;
+    this.held = 0;
+    this.path = [];
+    if (Math.hypot(stall.x - w.x, stall.z - w.z) > 2) Object.assign(stall, { x: w.x, z: w.z, times: 0 });
+    if (++stall.times > G.room.times) { stall.times = 0; stall.until = this.clock + G.patience[1] + G.room.squeezes; }
+  }
+  /** Its body from the shoulders to the hips, for others who want to pass. Somebody small is only its middle. */
+  get length(): Spot[] {
+    if (this.size <= G.young.grow.size) return [this.walker];
+    const { x, z, yaw } = this.walker, s = Math.sin(yaw) * this.size, c = Math.cos(yaw) * this.size;
+    return [-0.9, 0, 0.9].map((a) => ({ x: x + s * a, z: z + c * a }));
+  }
   /** Metres between a place and the strip of ground that it is about to walk over, up to `far` body units ahead. `from`: where that begins, before its chest or already at its flank. */
   aside(p: Spot, far: number, from = 1.2): number {
     const w = this.walker, c = Math.cos(w.yaw), s = Math.sin(w.yaw), x = p.x - w.x, z = p.z - w.z, on = clamp(-(x * s + z * c), from * this.size, far * this.size);
-    return Math.hypot(x + s * on, z + c * on) - 0.62 * this.size;
+    return Math.hypot(x + s * on, z + c * on) - FLANK * this.size;
   }
   /** Grazes, or has looked at a visitor for long enough. */
   get willing(): boolean { return !this.errand && (this.mood === 'graze' || (this.mood === 'visit' && !this.path.length && this.moodFor > D.drink.greets)); }
@@ -197,8 +247,8 @@ export class Grazer {
     return true;
   }
 
-  /** `child`: someone small whom it takes care not to step on. */
-  update(dt: number, visitor: Visitor, other: Grazer, home: Spot, child: Spot | null = null): void {
+  /** `children`: those smaller ones whom it takes care not to step on. */
+  update(dt: number, visitor: Visitor, other: Grazer, home: Spot, children: readonly Grazer[] = []): void {
     this.home = home;
     this.clock += dt;
     this.moodFor += dt;
@@ -211,7 +261,7 @@ export class Grazer {
     const wary = 1 - 0.45 * this.drowsy;
     if (this.mood !== 'leave' && away < G.shyWithin * wary * (0.45 + 0.55 * visitor.alarm) && visitor.alarm > 0.35) this.leave(visitor, other);
     else if (this.mood !== 'leave' && away < 2.6 * wary && visitor.speed > 0.8 && visitor.calm < 0.4) this.leave(visitor, other);
-    else if (this.errand && !this.there && this.clock > this.again && (this.vacant || this.mood === 'gaze')) this.setOut();
+    else if (this.errand && !this.there && this.clock > this.again && (this.vacant || this.mood === 'gaze')) this.setOut(other);
 
     let speed = 0;
     switch (this.mood) {
@@ -259,11 +309,13 @@ export class Grazer {
     // Wait for anyone standing in the way. If they stay there, this is far enough.
     if (speed > 0) {
       const nose = 2.1 * this.size, fx = w.x - Math.sin(w.yaw) * nose, fz = w.z - Math.cos(w.yaw) * nose, d = Math.hypot(other.x - fx, other.z - fz);
-      let gives = child ? smooth(G.child.stop, G.child.slow, this.aside(child, 2.6, 0.2)) : 1;
-      if (d < 2.3 && this.bold !== (other.mood === 'visit')) gives *= smooth(1.4, 2.3, d);
+      let gives = Math.min(this.givesWay(children), this.spares(other), ...children.map((c) => this.spares(c)));
+      // Both on their way to the same place: whoever is behind waits.
+      const after = !this.bold && this.mood === 'errand' && other.mood === 'errand' && other.bound && (w.x - other.x) * Math.sin(other.walker.yaw) + (w.z - other.z) * Math.cos(other.walker.yaw) > 0.3;
+      if (d < 2.3 && (after || this.bold !== (other.mood === 'visit'))) gives *= smooth(1.4, 2.3, d);
       this.held = gives < 0.3 ? this.held + dt : 0;
       speed *= Math.hypot(visitor.x - fx, visitor.z - fz) < 1.7 ? 0 : gives;
-      if (this.held > G.patience[0]) { this.held = 0; this.path = []; this.replan = G.patience[1]; speed = 0; }
+      if (this.held > G.patience[0]) { this.giveUp(); this.replan = G.patience[1]; speed = 0; }
     }
     // Turn first, then go on, where a wide curve would lead into a trunk.
     if (speed > 0 && this.face !== null && Math.abs(wrapAngle(this.face - w.yaw)) > 0.25) {
@@ -278,6 +330,7 @@ export class Grazer {
     if (Math.abs(off) < 0.9 || off * this.round > 0) this.round = 0;
     else if (side && off * side < 0) this.round = side;
     if (this.round) face = w.yaw + this.round * 1.2;
+    face = this.turns(face, [other, ...children]);
     // First up, then on.
     if (this.low > 0.05) { speed = 0; face = w.yaw; }
     w.update(dt, waits ? 0 : speed, waits ? w.yaw : face);
@@ -474,11 +527,13 @@ export class Grazer {
     this.begin('gaze', 0);
   }
 
-  protected setOut(): void {
+  protected setOut(other: Grazer): void {
     const { at } = this.errand!, w = this.walker, start = this.leaveBy(), s = Math.sin(at.yaw), c = Math.cos(at.yaw), x = w.x - at.x, z = w.z - at.z, behind = x * s + z * c;
     this.again = this.clock + 8;
     // Right behind its place already, or a longer way to there.
-    const near = !start && behind > 0 && behind < 5 && Math.abs(x * c - z * s) < 0.6 && Math.abs(wrapAngle(at.yaw - w.yaw)) < 0.8, path = near ? [] : this.paths.route(start ?? w, at.from, 170);
+    const near = !start && behind > 0 && behind < 5 && Math.abs(x * c - z * s) < 0.6 && Math.abs(wrapAngle(at.yaw - w.yaw)) < 0.8;
+    // Around something in the open they come from all sides: not over somebody who lies there already.
+    const around = at.out ? undefined : (p: Spot) => other.length.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < G.passes), go = (avoid?: (p: Spot) => boolean) => this.paths.route(start ?? w, at.from, 170, avoid), path = near ? [] : (around && go(around)) || go();
     if (!path) return;
     this.path = [...(start ? [start] : []), ...path, { x: at.x, z: at.z }];
     this.begin('errand', 0);

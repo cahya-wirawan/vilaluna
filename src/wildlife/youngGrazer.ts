@@ -1,14 +1,16 @@
 // The young grazer. It keeps to its mother at first, gets to know someone who sits still and hums, and walks with a friend.
+// With the mornings that it lives to see beside them it grows up, see childhood.ts.
 import { CONFIG } from '../config.ts';
 import type { Land } from '../world/land.ts';
 import type { Visitor } from './calm.ts';
+import { buildOf, GROWN, habitsOf, stageOf, type Build, type Stage } from './childhood.ts';
 import type { Errand } from './grazer.ts';
 import { apart } from './easing.ts';
 import { clamp, Grazer, headingTo, smooth } from './grazer.ts';
 import type { Paths, Spot } from './paths.ts';
 import { wrapAngle } from './walker.ts';
 
-const Y = CONFIG.wildlife.grazers.young, T = Y.trust, D = CONFIG.wildlife.daily;
+const Y = CONFIG.wildlife.grazers.young, T = Y.trust, D = CONFIG.wildlife.daily, A = Y.adult;
 /** How far in front of its middle its lips reach the ground, in body units. */
 const SCRAPE = -2.5;
 
@@ -20,14 +22,17 @@ const SCRAPE = -2.5;
  */
 export type Doing = 'home' | 'hide' | 'visit' | 'follow' | 'rest' | 'lead' | 'show' | 'wait' | 'errand';
 /** Somewhere worth going. */
-export interface Sight extends Spot { name: string; /** It lies below the moss, and nobody else knows it. */ hidden?: boolean }
+export interface Sight extends Spot { name: string; /** It lies below the moss, and nobody else knows it. */ hidden?: boolean; /** It won't be there for ever, so it comes first. */ urgent?: boolean }
 
 export class YoungGrazer extends Grazer {
   doing: Doing = 'home';
   /** 0 a stranger, 1 a friend for life. */
   trust = 0;
-  /** How often its friend has come back. */
+  /** How often its friend has come back, and the mornings that it has seen since it has one. */
   visits = 0;
+  dawns = 0;
+  /** Where it stands in its life, see `ageOf`. */
+  age = 0;
   /** Places that the player has not seen yet. */
   sights: () => readonly Sight[] = () => [];
   /** It comes to look for the first time, it has made a friend, or it wants to show something. */
@@ -36,10 +41,10 @@ export class YoungGrazer extends Grazer {
   onScrape: (name: string, share: number) => void = () => {};
   /** Where it is going to show the player around. */
   sight: Sight | null = null;
-  private mother!: Grazer;
+  protected mother!: Grazer;
   private grown: readonly Grazer[] = [];
   /** Seconds until each of these may happen again. */
-  private readonly rests = { hum: 0, hand: 0, scare: 0, sing: 0, plan: 0, dodge: 0, play: 12, look: 4, note: 0 };
+  protected readonly rests = { hum: 0, hand: 0, scare: 0, sing: 0, plan: 0, dodge: 0, play: 12, look: 4, note: 0 };
   /** A hum of its own: seconds until it begins, and how long it lasts. */
   private tune: { wait: number; since: number; seconds: number } | null = null;
   private search: { steps: Generator<void, Spot[] | null>; then: (path: Spot[] | null) => void } | null = null;
@@ -48,6 +53,18 @@ export class YoungGrazer extends Grazer {
   private together = 0;
   /** How far away the player is. */
   private near = Infinity;
+  /** Somebody else on their feet whom it has to walk around: the player, when it keeps to another grazer. And those who are smaller than it is. */
+  private passer: Visitor | null = null;
+  private smaller: readonly Grazer[] = [];
+  /** The one that it keeps to, if that is not the player. */
+  protected escort: YoungGrazer | null = null;
+  /** The age that it is growing towards, how fast it does, and what that makes of its body and its habits. */
+  private goal = 0;
+  private readonly shape: (age: number) => Build;
+  private readonly pace: number;
+  private habits = habitsOf(0);
+  /** How much of the way from a child to a grown one it has come in size, 0..1. */
+  private bulk = 0;
   /** The direction it walks in, and when there was last nobody in its way. */
   private heading = 0;
   private blocked = 0;
@@ -89,9 +106,21 @@ export class YoungGrazer extends Grazer {
   /** It walks along with its friend. Otherwise it stands and watches them. */
   private joined = false;
 
-  constructor(land: Land, paths: Paths, at: Spot & { yaw: number }, rnd: () => number) {
-    super(land, paths, at, Y.size, false, rnd, Y.gait, Y.head);
+  /** `shape`: what its body is like at an age. `pace`: how much of that it takes on per second. */
+  constructor(land: Land, paths: Paths, at: Spot & { yaw: number }, rnd: () => number, shape: (age: number) => Build = buildOf, pace = Y.older.dawn / Y.older.seconds) {
+    const { size, head } = shape(0);
+    super(land, paths, at, size, false, rnd, Y.gait, head);
+    this.shape = shape;
+    this.pace = pace;
   }
+
+  get stage(): Stage { return stageOf(this.age); }
+  /** It has grown up, or will have in a moment. */
+  get grownUp(): boolean { return this.goal >= GROWN; }
+  /** How near it comes to a friend, how near it stays to one on the way, and how much ground it takes up itself. */
+  private get close(): number { return Y.distance[1] + (A.near - Y.distance[1]) * this.bulk; }
+  private get besideFriend(): [number, number] { return [0, 1].map((i) => Y.beside[i] + (A.beside[i] - Y.beside[i]) * this.bulk) as [number, number]; }
+  private get own(): number { return 0.38 + 1.4 * Math.max(0, this.size - Y.grow.size); }
 
   get friend(): boolean { return this.trust >= T.friend; }
   override get humming(): boolean { return this.tune !== null; }
@@ -100,10 +129,13 @@ export class YoungGrazer extends Grazer {
     return t && t.wait <= 0 ? { calls: true, loud: smooth(0.1, 0.45, t.since) * smooth(t.seconds + 0.5, t.seconds, t.since) } : { calls: false, loud: 0 };
   }
 
-  /** One frame. `mother` is one of `grown`, the other grazers that it has to walk around. */
-  live(dt: number, visitor: Visitor, mother: Grazer, grown: readonly Grazer[]): void {
+  /** One frame. `mother` is one of `grown`, the other grazers that it has to walk around. `passer`: the player, if `visitor` is somebody else. `smaller`: those who have to get out of its way in time. */
+  live(dt: number, visitor: Visitor, mother: Grazer, grown: readonly Grazer[], passer: Visitor | null = null, smaller: readonly Grazer[] = []): void {
     this.mother = mother;
     this.grown = grown;
+    this.passer = passer && passer.level === 'land' ? passer : null;
+    this.smaller = smaller;
+    if (this.age !== this.goal) this.become(this.age + clamp(this.goal - this.age, -this.pace * dt, this.pace * dt), true);
     this.clock += dt;
     this.moodFor += dt;
     for (const k of Object.keys(this.rests) as (keyof typeof this.rests)[]) this.rests[k] -= dt;
@@ -113,8 +145,8 @@ export class YoungGrazer extends Grazer {
     if (this.heeding && (this.heeding.left -= dt) < 0) this.heeding = null;
     for (const f of this.worn) f.age += dt;
     const w = this.walker, away = visitor.level !== 'land' ? Infinity : apart(w, visitor);
-    this.near = away;
-    this.pal = this.doing === 'lead' && away < 4 && visitor.speed < 0.3 ? visitor : null;
+    this.near = this.passer ? apart(w, this.passer) : this.escort ? Infinity : away;
+    this.pal = this.passer ?? (this.doing === 'lead' && away < 4 && visitor.speed < 0.3 ? visitor : null);
     this.notice(dt, visitor);
     this.learn(dt, visitor, away);
     this.sing(dt);
@@ -140,7 +172,7 @@ export class YoungGrazer extends Grazer {
     if (this.mood === 'lean') { speed = 0; this.face = null; this.lookAt(visitor, 1); if (this.moodFor > 4.5) this.begin('watch', 2); }
 
     // Down to the ground, and up again before it walks.
-    const beside = this.doing === 'rest' && this.path.length === 0 && this.moodFor > 1.5 && away < Y.distance[1] + 1.4 && (this.low > 0.1 || !w.walking), lies = beside || (this.doing === 'errand' && this.bedded && (this.low > 0.1 || (this.moodFor > 0.8 && !w.walking)));
+    const beside = this.doing === 'rest' && this.path.length === 0 && this.moodFor > 1.5 && away < this.close + 1.4 && (this.low > 0.1 || !w.walking), lies = beside || (this.doing === 'errand' && this.bedded && (this.low > 0.1 || (this.moodFor > 0.8 && !w.walking)));
     this.lain = beside ? this.lain + dt : 0;
     const sleeps = lies && this.low > 0.5 && this.mood !== 'lean' && !this.tune && (this.doing === 'errand' || this.dozes);
     this.drowsy += ((sleeps ? (this.heeding ? 0.3 : 1) : 0) - this.drowsy) * (1 - Math.exp(-dt / (sleeps ? 1.8 : 0.5)));
@@ -153,7 +185,19 @@ export class YoungGrazer extends Grazer {
     this.space += (Math.min(3, this.doing === 'errand' || (this.lane && this.path[0] === this.lane) ? this.beforeNose() : 3) - this.space) * (1 - Math.exp(-dt / 0.35));
     this.tempo += (speed - this.tempo) * (1 - Math.exp(-dt / (speed > this.tempo ? 0.3 : 0.4)));
     if ((this.doing === 'follow' || this.doing === 'lead') && this.low < 0.14 && this.mood !== 'lean') speed = this.tempo > 0.12 ? this.tempo : speed;
-    w.update(dt, this.careful(dt, speed, visitor), this.face ?? w.yaw);
+    this.going = this.path.length ? this.going + dt : 0;
+    speed = this.careful(dt, speed, visitor);
+    let face = this.face ?? w.yaw;
+    if (this.size > Y.grow.size) {
+      // As long as a grown one by now: it needs room for its shoulders and its hips as well.
+      const free = Math.min(1, ...this.grown.map((g) => this.spares(g))), off = wrapAngle(face - w.yaw);
+      this.held = speed > 0 && free < 0.3 ? this.held + dt : 0;
+      speed *= free;
+      if (this.held > 2.5) { this.giveUp(); this.rests.plan = 2 + this.rnd() * 2; }
+      if (Math.abs(off) < 0.9 || off * this.round > 0) this.round = 0;
+      face = this.turns(this.round ? w.yaw + this.round * 1.2 : face, this.grown, CONFIG.wildlife.grazers.room.least);
+    }
+    w.update(dt, speed, face);
     // The feet stay where they are, only the body gives way to a trunk.
     if (this.paths.aside(w, 0.4, this.push)) { const k = 1 - Math.exp(-dt * 7); w.x += this.push.x * k; w.z += this.push.z * k; }
     this.move(dt);
@@ -212,11 +256,22 @@ export class YoungGrazer extends Grazer {
     if (this.there || (this.doing === 'home' && !this.path.length)) this.heeding = { at, left: seconds };
   }
 
-  /** Grows up, by `share` from a small child to nearly as large as its mother. Only for moments when nobody looks. */
-  grow(share: number): void {
-    const between = (a: number, b: number) => a + (b - a) * share, { grow: G, moss } = Y;
-    this.pose.moss = between(...moss);
-    this.resize(between(Y.size, G.size), between(Y.head, G.head));
+  /** Is as old as that at once, see `ageOf`. Only for moments when nobody looks. */
+  grow(age: number): void {
+    this.goal = age;
+    this.become(age, false);
+  }
+
+  /** Grows until it is as old as that, so slowly that nobody sees it. */
+  ripen(age: number): void { this.goal = age; }
+
+  private become(age: number, slowly: boolean): void {
+    const { size, head, moss, slim } = this.shape(age);
+    this.age = age;
+    this.habits = habitsOf(age);
+    this.bulk = clamp((size - Y.grow.size) / (Y.older.size - Y.grow.size), 0, 1);
+    this.pose.moss = moss;
+    this.resize(size, head, slim, slowly);
   }
 
   /** A friend puts a seed into its moss. False if there is no more room. */
@@ -277,12 +332,12 @@ export class YoungGrazer extends Grazer {
   }
 
   /** Soon answers with a short hum. */
-  private sing1(wait: number, seconds: number): void {
+  sing1(wait: number, seconds: number): void {
     if (this.tune || this.rests.sing > 0) return;
     this.tune = { wait, since: 0, seconds };
   }
 
-  private sing(dt: number): void {
+  protected sing(dt: number): void {
     const t = this.tune;
     if (!t) return;
     if (t.wait > 0) { if ((t.wait -= dt) <= 0) this.onHum(t.seconds, true); return; }
@@ -355,7 +410,8 @@ export class YoungGrazer extends Grazer {
 
   /** Whether it does what the hour asks for. A friend can be more important, but not than a good sleep. */
   private follows({ what, at }: Errand, visitor: Visitor, away: number): boolean {
-    const calls = this.friend && this.called > 0 && away < Y.comes, company = this.friend && what !== 'sleep' && away < Y.lost - 4;
+    // Whoever keeps to another grazer does what that one does, and has a bed of its own.
+    const { escort } = this, calls = !escort && this.friend && this.called > 0 && away < Y.comes, company = this.friend && what !== 'sleep' && away < Y.lost - 4 && escort?.doing !== 'errand';
     if (this.doing === 'errand') {
       if (!this.friend && visitor.alarm > 0.35 && away < Y.hides * 0.6 * (0.45 + 0.55 * visitor.alarm)) { this.startle(visitor, T.scare); return true; }
       if (calls || company) this.go('follow');
@@ -363,13 +419,13 @@ export class YoungGrazer extends Grazer {
       return true;
     }
     if (calls || company || this.doing === 'hide') return false;
-    if (this.doing === 'home' || this.doing === 'visit' || (this.doing === 'follow' && this.idle > Y.night.stands && apart(this.walker, at) < Y.night.bed)) { this.go('errand'); return true; }
+    if (this.doing === 'home' || this.doing === 'visit' || (this.doing === 'follow' && this.idle > Y.night.stands && apart(this.walker, at) < (at.out ? Y.night.bed : Y.night.vigil))) { this.go('errand'); return true; }
     return false;
   }
 
   /** How close it dares to come. */
   protected override distanceFor(): number {
-    return Y.distance[0] + (Y.distance[1] - Y.distance[0]) * smooth(0, T.friend, this.trust);
+    return Y.distance[0] + (this.close - Y.distance[0]) * smooth(0, T.friend, this.trust);
   }
 
   // ------------------------------------------------------------ each of them
@@ -398,7 +454,8 @@ export class YoungGrazer extends Grazer {
     if (this.rests.plan > 0 || this.search) return 0;
     // In from behind, never over the necks of the others.
     this.rests.plan = 2;
-    if (behind > 0.6 && Math.abs(x * c - z * s) < 0.6 && this.paths.clear(w, at)) this.set([(this.lane = { x: at.x, z: at.z })]);
+    // The way in from right behind it has been checked, so it is also good from half a step beside that.
+    if (behind > 0.6 && Math.abs(x * c - z * s) < 0.6 && (this.paths.clear(w, at) || apart(w, at.from) < 0.5)) this.set([(this.lane = { x: at.x, z: at.z })]);
     else if (apart(w, at.from) > 0.5) this.plan(at.from);
     return 0;
   }
@@ -414,7 +471,7 @@ export class YoungGrazer extends Grazer {
       if (spot) { this.walker.place(spot.x, spot.z, m.walker.yaw); this.path = []; }
     }
     if (this.path.length) return this.travel(this.playing ? Y.play : off > 11 ? Y.play : Y.walk);
-    if (off > Y.stray && this.rests.plan < 0) { this.rests.plan = 1.2; this.plan(this.besides(m, 2.8 + this.rnd() * 1.6, visitor)); }
+    if (off > this.habits.stray && this.rests.plan < 0) { this.rests.plan = 1.2; this.plan(this.besides(m, 2.8 + this.rnd() * 1.6, visitor)); }
     return this.potter(dt, visitor, away, m);
   }
 
@@ -448,7 +505,7 @@ export class YoungGrazer extends Grazer {
   /** A round at a trot, for no reason at all. */
   private play(centre: Spot): boolean {
     const [from, to] = Y.playEvery, w = this.walker, start = Math.atan2(w.x - centre.x, w.z - centre.z), way = this.rnd() < 0.5 ? 1 : -1, r = 3 + this.rnd() * 2.2, path: Spot[] = [];
-    this.rests.play = from + this.rnd() * (to - from);
+    this.rests.play = (from + this.rnd() * (to - from)) * this.habits.plays;
     let last: Spot = w;
     for (let i = 1; i <= 6; i++) {
       const a = start + way * i * 0.85, k = r * (0.85 + 0.3 * this.rnd()), p = { x: centre.x + Math.sin(a) * k, z: centre.z + Math.cos(a) * k };
@@ -505,7 +562,7 @@ export class YoungGrazer extends Grazer {
   }
 
   private lieDown(visitor: Visitor, away: number): number {
-    const near = Y.distance[1];
+    const near = this.close;
     if (this.path.length) return away < near && !this.flank && this.path[0] !== this.yields ? ((this.path = []), 0) : this.travel(away > 6 && !this.flank ? Y.play : Y.walk);
     if (this.errand?.what === 'sleep' && !this.flank && this.low < 0.1 && this.rests.plan < 0 && !this.search && (this.flank = this.flankOf(visitor, near + 0.2))) { this.rests.plan = 2; this.plan(this.flank); return 0; }
     if (away > near + 1.1 && this.rests.plan < 0 && !this.search) { this.rests.plan = 2; this.plan(this.facingSpot(visitor, near + 0.15)); }
@@ -522,7 +579,7 @@ export class YoungGrazer extends Grazer {
 
   /** Walks with a friend: a little behind and to one side, never underfoot. */
   private along(dt: number, visitor: Visitor, away: number): number {
-    const [close, far] = Y.beside, w = this.walker, moves = visitor.speed > 0.35, c = Math.cos(this.course.yaw), s = Math.sin(this.course.yaw);
+    const [close, far] = this.besideFriend, wide = 2.1 + 0.4 * this.bulk, w = this.walker, moves = visitor.speed > 0.35, c = Math.cos(this.course.yaw), s = Math.sin(this.course.yaw);
     // Where it is, seen from a friend who looks where they go: to the right, and behind.
     const right = (w.x - visitor.x) * c - (w.z - visitor.z) * s, behind = (w.x - visitor.x) * s + (w.z - visitor.z) * c, comes = moves && behind < -0.7 * away;
     this.together += moves && away < 12 ? dt : 0;
@@ -542,11 +599,11 @@ export class YoungGrazer extends Grazer {
         // It stays on the side where it is.
         if (Math.abs(right) > 0.8) this.side = right > 0 ? 1 : -1;
         // Beside the friend where there is a lane that goes on for a while, else right behind them, where they have just walked.
-        const lane = (side: number) => { const p = at(side, 0.7); return this.paths.clear(visitor, p) && this.paths.clear(p, at(side, -3.2)); }, open = [this.side, -this.side].find((s) => lane(s * 2.1));
+        const lane = (side: number) => { const p = at(side, 0.7); return this.paths.clear(visitor, p) && this.paths.clear(p, at(side, -3.2)); }, open = [this.side, -this.side].find((s) => lane(s * wide));
         this.room = open ? this.room + 0.3 : 0;
         // Not into every gap between two trunks, or it would weave from side to side.
         // It looks some way ahead, or it would sway to and fro. Its pace keeps it from getting there.
-        const goals = open && this.room > (Math.abs(right) > 1.2 && right * open > 0 ? 0 : 1.3) ? [at(open * 2.1, -1.2), at(open * 2.1, 0.7)] : [at(0, 0.4), at(0, 1.6), at(0, 2.4)].filter((p) => this.paths.clear(visitor, p)), goal = goals.at(-1);
+        const goals = open && this.room > (Math.abs(right) > 1.2 && right * open > 0 ? 0 : 1.3) ? [at(open * wide, -1.2), at(open * wide, 0.7)] : [at(0, 0.4), at(0, 1.6), at(0, 2.4)].filter((p) => this.paths.clear(visitor, p)), goal = goals.at(-1);
         const direct = (away < 14 && goals.find((p) => this.walkable(w, p))) || null, detour = !direct && this.planned && this.path.length > 0;
         // A way around something is walked to its end, unless its friend has gone somewhere else meanwhile.
         const keeps = detour && apart(this.path.at(-1)!, visitor) < 4.5, step = direct ?? (detour ? null : this.footstep(visitor, away));
@@ -613,7 +670,7 @@ export class YoungGrazer extends Grazer {
     const w = this.walker, [from, to] = Y.showEvery;
     this.together = 0;
     this.show = from + this.rnd() * (to - from);
-    const far = (s: Sight) => apart(s, w) * (s.hidden ? Y.show.closer : 1), sight = [...this.sights()].filter((s) => apart(s, w) > 14 && apart(s, w) < Y.showWithin).sort((a, b) => far(a) - far(b))[0];
+    const far = (s: Sight) => (s.urgent ? 0 : apart(s, w) * (s.hidden ? Y.show.closer : 1)), sight = [...this.sights()].filter((s) => apart(s, w) > 14 && apart(s, w) < (s.urgent ? 1e3 : this.habits.within)).sort((a, b) => far(a) - far(b))[0];
     if (sight) this.showTo(sight);
     return false;
   }
@@ -622,7 +679,7 @@ export class YoungGrazer extends Grazer {
   private showTo(sight: Sight): void {
     const w = this.walker, goal = sight.hidden ? this.over(sight, w) : this.paths.nearest(sight, sight, 9);
     if (!goal) return;
-    this.search = { steps: this.paths.search(w, goal, Y.showWithin * 2.2), then: (path) => {
+    this.search = { steps: this.paths.search(w, goal, (sight.urgent ? A.within : this.habits.within) * 2.2), then: (path) => {
       if (!path || !this.friend) return;
       this.go('lead');
       this.route = path;
@@ -693,7 +750,7 @@ export class YoungGrazer extends Grazer {
       return 0;
     }
     // Too far ahead: stop, turn around, call.
-    const waits = away > (this.waited > 0 ? Y.ahead * 0.62 : Y.ahead);
+    const { ahead } = this.habits, waits = away > (this.waited > 0 ? ahead * 0.62 : ahead);
     if (waits) {
       if (this.waited === 0 || this.waited % 9 < dt) this.sing1(0.6, 1.6);
       this.waited += dt;
@@ -714,7 +771,7 @@ export class YoungGrazer extends Grazer {
       this.path = this.route;
       this.begin('wander', 1e9);
     }
-    return this.travel(clamp(visitor.speed * 0.9 + (Y.ahead * 0.8 - away) * 0.35, 0.7, Y.play + 0.5));
+    return this.travel(clamp(visitor.speed * 0.9 + (ahead * 0.8 - away) * 0.35, 0.7, Y.play + 0.5));
   }
 
   // ------------------------------------------------------------ getting there
@@ -823,7 +880,7 @@ export class YoungGrazer extends Grazer {
     const reach = clamp(Math.min(this.near - CONFIG.wildlife.grazers.nearestTouch, this.space) / this.size - 0.45, 1.45, 2.35);
     this.wantHead.set(-Math.sin(side) * 1.1, 2.2 + (2.35 - reach) * 0.25, -reach); // the walker lets it nod with its steps
     this.wantGaze.set(-Math.sin(side), -0.12, -Math.cos(side));
-    this.headSeconds = 0.9;
+    this.headSeconds = this.size < Y.size ? 1.15 : 0.9;
     return path.length > 1 || on ? speed : Math.max(0.2, Math.min(speed, left * 1.5));
   }
 
@@ -832,14 +889,14 @@ export class YoungGrazer extends Grazer {
     if (this.pal) yield { x: this.pal.x, z: this.pal.z, r: 0.92 };
     // Whoever sleeps has the head on the ground, where somebody small could step on it.
     for (const g of this.grown) if (g.low > 0.3) { const head = g.pose.at[7]; yield { x: head.x, z: head.z, r: 0.6 }; }
-    for (const g of this.grown) for (const along of [-1.1, -0.3, 0.6, 1.3]) yield { x: g.x + Math.sin(g.walker.yaw) * along * g.size, z: g.z + Math.cos(g.walker.yaw) * along * g.size, r: 0.62 * g.size + 0.38 };
+    for (const g of this.grown) for (const along of [-1.1, -0.3, 0.6, 1.3]) yield { x: g.x + Math.sin(g.walker.yaw) * along * g.size, z: g.z + Math.cos(g.walker.yaw) * along * g.size, r: 0.62 * g.size + this.own };
   }
 
   /** Metres from its chest to the flank of a grown one in front of it, and a little more. */
   private beforeNose(): number {
     const w = this.walker, on = 0.7 * this.size, x = w.x - Math.sin(w.yaw) * on, z = w.z - Math.cos(w.yaw) * on;
     let least = Infinity;
-    for (const b of this.bodies()) if ((x - b.x) * Math.sin(w.yaw) + (z - b.z) * Math.cos(w.yaw) > -0.2) least = Math.min(least, Math.hypot(x - b.x, z - b.z) - b.r + 0.38);
+    for (const b of this.bodies()) if ((x - b.x) * Math.sin(w.yaw) + (z - b.z) * Math.cos(w.yaw) > -0.2) least = Math.min(least, Math.hypot(x - b.x, z - b.z) - b.r + this.own);
     return least + 0.3;
   }
 
@@ -875,18 +932,18 @@ export class YoungGrazer extends Grazer {
   }
 
   /** Whether a grown one is about to walk over this place. */
-  private ahead(p: Spot, room = 0): boolean { return this.grown.some((g) => g.bound && g.aside(p, 3.5) < CONFIG.wildlife.grazers.child.clear + room); }
+  private ahead(p: Spot, room = 0): boolean { return this.grown.some((g) => g.bound && g.aside(p, 3.5) < CONFIG.wildlife.grazers.child.clear + room + this.own - 0.38); }
 
   /** Steps out of the way of a grown one that comes too close: away from it, rather ahead than back, and never into the face of the player. */
   private dodge(visitor: Visitor, away: number): boolean {
     const w = this.walker;
-    if (this.rests.dodge > 0 || !(this.ahead(w) || this.crowded(w, this.grown.some((g) => g.walker.speed > 0.1 || Math.abs(g.walker.turning) > 0.1) ? 0.3 : 0.12))) return false;
+    if (this.rests.dodge > 0 || !(this.length.some((p) => this.ahead(p)) || this.crowded(w, this.grown.some((g) => g.walker.speed > 0.1 || Math.abs(g.walker.turning) > 0.1) ? 0.3 : 0.12))) return false;
     this.rests.dodge = 0.6;
     let near = Infinity, out = 0, best: Spot | null = null, least = Infinity;
     for (const b of this.bodies()) { const d = Math.hypot(w.x - b.x, w.z - b.z) - b.r; if (d < near) { near = d; out = Math.atan2(b.x - w.x, b.z - w.z); } }
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2, p = { x: w.x - Math.sin(a) * 1.9, z: w.z - Math.cos(a) * 1.9 }, cost = Math.abs(wrapAngle(a - out)) * 1.5 + Math.abs(wrapAngle(a - w.yaw));
-      if (away < 6 && apart(p, visitor) < Math.min(away + 0.1, Y.distance[1])) continue;
+      if (away < 6 && apart(p, visitor) < Math.min(away + 0.1, this.close)) continue;
       if (cost < least && !this.crowded(p, 0.35) && !this.ahead(p, 0.1) && this.paths.clear(w, p)) { best = p; least = cost; }
     }
     if (best) this.set([(this.yields = best)]);
@@ -896,8 +953,9 @@ export class YoungGrazer extends Grazer {
   /** Never runs into anyone, and notices when it gets nowhere. */
   private careful(dt: number, speed: number, visitor: Visitor): number {
     if (speed <= 0) { this.stuck = 0; return 0; }
-    const w = this.walker, nose = 0.85, fx = w.x - Math.sin(w.yaw) * nose, fz = w.z - Math.cos(w.yaw) * nose;
-    if (visitor.level === 'land' && Math.hypot(visitor.x - fx, visitor.z - fz) < 0.85) speed = 0;
+    const w = this.walker, nose = 0.85 + 1.5 * Math.max(0, this.size - Y.grow.size), fx = w.x - Math.sin(w.yaw) * nose, fz = w.z - Math.cos(w.yaw) * nose;
+    for (const v of [visitor, this.passer]) if (v && v.level === 'land' && Math.hypot(v.x - fx, v.z - fz) < 0.85) speed = 0;
+    speed *= this.givesWay(this.smaller);
     // Out from between the others it goes straight on, but not before the feet of one who walks.
     if (this.lane && this.path[0] === this.lane && this.grown.some((g) => g.walker.speed > 0.1 && (g.aside({ x: fx, z: fz }, 3.6, -0.9) < 0.4 || g.aside(w, 3.6, -0.9) < 0.4))) { this.stuck = 0; return 0; }
     // Turn first, then go on, where a trunk or a grown one stands in the way.

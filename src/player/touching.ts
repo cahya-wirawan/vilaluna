@@ -37,6 +37,8 @@ export type Reach =
   | { kind: 'sky'; at: Place; sky: SkyReach }
   /** The tree of the year. `ready`: a hand on it turns the year on. */
   | { kind: 'year'; at: Place; ready: boolean }
+  /** The great bud. */
+  | { kind: 'bud'; at: Place }
   /** One of the old lamps, a small one up on the ledge, or the one that somebody may carry. */
   | { kind: 'lamp'; at: Place; lamp: OldLamp }
   | { kind: 'ember' | 'handlamp'; at: Place }
@@ -174,6 +176,8 @@ export class Touching {
     if (found && found.far < water + 0.3) return { kind: 'find', at: on(found.far), find: found.find };
     const year = world.yearTree.find(eye, ahead, solid);
     if (year !== null && year < water + 0.3) return { kind: 'year', at: on(year), ready: world.yearTree.ready };
+    const bud = world.wildlife.cradle.find(eye, ahead, solid);
+    if (bud !== null && bud < water + 0.3) return { kind: 'bud', at: on(bud) };
     const sky = world.skyRocks.find(eye, ahead, solid);
     if (sky) return { kind: 'sky', at: sky.at, sky };
     if (this.carried && solid < Math.min(R.ground, water)) {
@@ -257,6 +261,7 @@ export class Touching {
       case 'find': return world.colourAt(at, 0.4);
       case 'lily': return new Color(CONFIG.boat.lilies.hues[reach.lily.group]);
       case 'sky': return new Color(CONFIG.skyRocks.own[reach.sky.secret.name]);
+      case 'bud': return new Color(world.wildlife.cradle.colour);
       case 'year': return new Color(YEAR[world.yearTree.season]);
       case 'ember': return new Color(CONFIG.lamps.colour);
       case 'whale': case 'drifter': case 'waterbell': case 'anemone': case 'shelf': case 'weed': case 'sap': return world.deep.answers.colourOf(reach);
@@ -363,6 +368,9 @@ export class Touching {
       case 'sky':
         world.skyRocks.touch(reach.sky);
         this.onSky(reach.sky.secret);
+        break;
+      case 'bud':
+        world.wildlife.cradle.touch();
         break;
       case 'year':
         this.reach = null;

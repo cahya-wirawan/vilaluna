@@ -612,9 +612,9 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
   .fingers .guide .steer { gap: 6px; flex-wrap: nowrap; }
   .fingers .guide .steer button { padding: 10px 11px; white-space: nowrap; }
 }
-@media (max-width: 480px) { .tabs { grid-template-columns: repeat(5, auto); } }
+@media (max-width: 480px) { .tabs { grid-template-columns: repeat(4, auto); } }
 /* Two pages side by side in a narrow window. */
-@media (min-width: 861px) and (max-width: 1270px) and (min-height: 521px) { .tabs { grid-template-columns: repeat(5, auto); } }
+@media (min-width: 861px) and (max-width: 1270px) and (min-height: 521px) { .tabs { grid-template-columns: repeat(6, auto); } }
 /* The row for time and rain needs the room. */
 @media (max-height: 430px) { .touch.sky-open .to-glide { visibility: hidden; } }
 @media (orientation: landscape) {

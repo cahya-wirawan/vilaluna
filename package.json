@@ -1,7 +1,7 @@
 {
   "name": "vilaluna",
   "private": true,
-  "version": "1.13.1",
+  "version": "1.14.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -35,6 +35,7 @@
     "test:pulse": "node tools/test-pulse.ts",
     "test:daily": "node tools/run-parallel.ts tools/test-daily.ts 9",
     "test:young": "node tools/run-parallel.ts tools/test-young.ts 8",
+    "test:growing": "node tools/run-parallel.ts tools/test-growing.ts 7",
     "test:finds": "node tools/run-parallel.ts tools/test-finds.ts 8",
     "test:dive": "node tools/run-parallel.ts tools/test-dive.ts 10",
     "test:cave": "node tools/run-parallel.ts tools/test-cave.ts 4",

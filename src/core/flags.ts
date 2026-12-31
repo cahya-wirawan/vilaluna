@@ -5,7 +5,7 @@ const number = (name: string): number | undefined => {
   return Number.isFinite(v) ? v : undefined;
 };
 
-/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one)  ?weather=mist|wind|storm (always that, while the hour allows it)  ?season=green|seeds|frost|buds (it is always that one)  ?stone=arrival|mist|rain|tree|song|deep|farewell (begins at that carved stone, just before it shows its picture)  ?lamp (one has a lamp from the start)  ?leaf (the same for a parasol leaf; ?leaf=top begins on the landing in the crown of the great fan tree)  ?dream=planet|sea|small (begins at night beside the sleeping grazers, and falls into that dream at once)  ?touch (as on a phone, with the mouse as a finger) */
+/** URL switches, mostly for testing: ?quality=low|medium|high  ?webgl  ?bench  ?stats  ?time=0..24  ?hold  ?rain  ?tour or ?tour=<chapter> (starts the guided walk)  ?fresh (forgets nothing, but neither reads nor writes what was planted)  ?wonder=eclipse|stars|bloom (every day is that rare one)  ?weather=mist|wind|storm (always that, while the hour allows it)  ?season=green|seeds|frost|buds (it is always that one)  ?stone=arrival|mist|rain|tree|song|deep|farewell (begins at that carved stone, just before it shows its picture)  ?lamp (one has a lamp from the start)  ?leaf (the same for a parasol leaf; ?leaf=top begins on the landing in the crown of the great fan tree)  ?dream=planet|sea|small (begins at night beside the sleeping grazers, and falls into that dream at once)  ?young=half|grown|bud|little (one is friends with a young grazer that is this old; nothing of it is saved)  ?touch (as on a phone, with the mouse as a finger) */
 export const flags = {
   webgl: params.has('webgl'),
   /** Keep the original terrain material blending for comparisons or troubleshooting. */
@@ -22,7 +22,8 @@ export const flags = {
   time: number('time'),
   hold: params.has('hold'),
   rain: params.has('rain'),
-  fresh: params.has('fresh'),
+  /** Neither reads nor writes what is saved. An older young grazer would otherwise take the place of the real one. */
+  fresh: params.has('fresh') || params.has('young'),
   /** The guided walk begins by itself, at the chapter of this name if there is one. */
   tour: params.get('tour'),
   /** Every day, or every night, is this rare one. */
@@ -31,6 +32,8 @@ export const flags = {
   weather: params.get('weather'),
   /** It is always this season: green, seeds, frost or buds. */
   season: params.get('season'),
+  /** The young grazer is a friend already, and this old: half, grown, bud (grown, and the great bud stands in the meadow) or little (and there is a next one). */
+  young: params.get('young'),
   /** The game begins in front of this carved stone. */
   stone: params.get('stone'),
   /** The player has a lamp of their own from the start. */

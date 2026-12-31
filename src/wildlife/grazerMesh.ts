@@ -65,6 +65,7 @@ export class GrazerMesh {
 
   update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null): void {
     const state = this.animals.map((g, i) => {
+      if (!g.here) return { d: Infinity, seen: false, mirrored: false };
       g.pose.write(this.rows, i * ROWS, g.stance, i);
       for (let k = 0; k < WORN; k++) {
         const w = g.worn[k], f = this.flowers[i * WORN + k];

@@ -24,6 +24,7 @@ import type { Season } from '../world/seasons.ts';
 import type { YearWhy } from '../world/yearTree.ts';
 import type { CarvedStone } from '../world/carvedStones.ts';
 import { CarvingSounds } from './carvings.ts';
+import { CradleSounds } from './cradle.ts';
 import { FindSounds } from './finds.ts';
 import { SkyRockSounds } from './skyRocks.ts';
 import { SeasonSounds } from './seasons.ts';
@@ -54,6 +55,7 @@ export class Soundscape {
   private finds!: FindSounds;
   private skyRocks!: SkyRockSounds;
   private seasons!: SeasonSounds;
+  private cradle!: CradleSounds;
   private dreams!: DreamSounds;
   private carvings!: CarvingSounds;
   private lamps!: LampSounds;
@@ -120,6 +122,7 @@ export class Soundscape {
     this.finds = new FindSounds(e, harmony);
     this.skyRocks = new SkyRockSounds(e, harmony);
     this.seasons = new SeasonSounds(e, harmony);
+    this.cradle = new CradleSounds(e, harmony);
     this.dreams = new DreamSounds(e, harmony);
     const { skyRocks } = world, near = (at: Place, far: number) => Math.hypot(at.x - this.ears.x, at.y - this.ears.y, at.z - this.ears.z) < far;
     skyRocks.onString = (i, at, loud) => { if (near(at, 60)) this.skyRocks.string(i, at, loud); };
@@ -205,8 +208,8 @@ export class Soundscape {
   }
 
   /** The touch key. Animals, lamps and hidden places have voices of their own. */
-  touch(kind: 'animal' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'keepsake' | 'surface' | 'boat' | 'ashore' | 'overboard' | 'lily' | DeepReach['kind'] | Touched, at: Place, size: number): void {
-    if (!this.engine || kind === 'animal' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol' || kind === 'keepsake' || kind === 'boat' || kind === 'ashore' || kind === 'overboard' || kind === 'lily') return;
+  touch(kind: 'animal' | 'bud' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'keepsake' | 'surface' | 'boat' | 'ashore' | 'overboard' | 'lily' | DeepReach['kind'] | Touched, at: Place, size: number): void {
+    if (!this.engine || kind === 'animal' || kind === 'bud' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol' || kind === 'keepsake' || kind === 'boat' || kind === 'ashore' || kind === 'overboard' || kind === 'lily') return;
     if (kind === 'surface' || kind === 'whale' || kind === 'drifter' || kind === 'waterbell' || kind === 'anemone' || kind === 'shelf' || kind === 'weed' || kind === 'sap' || kind === 'sand') return this.depths.touch(kind, at);
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
@@ -265,6 +268,16 @@ export class Soundscape {
   /** Somebody has turned the year on. */
   yearTurns(at: Place, next: Season): void {
     if (this.engine) this.seasons.turns({ x: at.x, y: at.y + 1.6, z: at.z }, next);
+  }
+
+  /** The great bud. `share`: how near it is to opening for a beat, and how many seconds it takes to open. */
+  bud(at: Place, what: 'beat' | 'hand' | 'hum' | 'sprouts' | 'opens', share = 0): void {
+    if (!this.engine) return;
+    const heart = { x: at.x, y: at.y + 0.9, z: at.z };
+    if (what === 'beat') this.cradle.beat(heart, share);
+    else if (what === 'sprouts') this.cradle.sprouts(heart);
+    else if (what === 'opens') this.cradle.opens(heart, share);
+    else this.cradle.answers(heart, what);
   }
 
   /** Somebody falls asleep, dreams, and wakes up. */

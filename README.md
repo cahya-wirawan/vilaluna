@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 26 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 27 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -195,6 +195,8 @@ Once the young grazer is your friend, it sometimes runs ahead, stops and looks b
 
 It grows a little with every visit, and with every place it shows you. Moss begins to cover its back. You can plant up to five of your seeds in there, and the flowers go wherever it goes.
 
+It doesn't stay small, either. Its legs get longer from morning to morning, its voice gets deeper, and at some point it no longer hides behind its mother. Once it has grown up, keep an eye on the meadows when the trees are in blossom.
+
 ### Guests in your garden
 
 What you plant decides who comes. Some animals look for one kind of plant, and one lives only where many different ones grow. They settle in slowly: first you find a trace, later there's a visitor, and one day somebody has built a nest. The next step only follows once you've found the last one, and it never happens while you're looking.
@@ -219,13 +221,13 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 95 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 99 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
 ### Seeds and time
 
-Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how much it has grown, what it has shown you, your leaf, what you've found on the floating rocks, how you've seen the little tree, what you've dreamed, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how old it is by now, what it has shown you, your leaf, what you've found on the floating rocks, how you've seen the little tree, what you've dreamed, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
 
 ## Browsers and speed
 
@@ -247,7 +249,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 66 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 41 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 42 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -305,6 +307,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `lamp` | You have a lamp flower from the start |
 | `leaf` or `leaf=top` | You have a parasol leaf from the start. With `top`, you begin on the landing above the great fan tree |
 | `dream=planet`, `sea` or `small` | Starts at night beside the sleeping grazers, and this dream comes at once. This gives the dreams away |
+| `young=half`, `grown`, `bud` or `little` | You're friends with a young grazer that is this far in its life. Your saved forest isn't used or changed. The last two give a secret away |
 | `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
 | `fresh` | Ignores your saved forest and journal, and doesn't change them |
 | `touch` | Shows the game as on a phone. The mouse takes the place of a finger |

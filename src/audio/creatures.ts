@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.ts';
 import type { Grazer } from '../wildlife/grazer.ts';
 import type { Wildlife } from '../wildlife/wildlife.ts';
+import { YoungGrazer } from '../wildlife/youngGrazer.ts';
 import type { Engine, Place } from './engine.ts';
 import type { Harmony } from './harmony.ts';
 import { MigrantSounds } from './migrants.ts';
@@ -26,8 +27,8 @@ export class Creatures {
     this.newcomers = new Newcomers(e, harmony, life.newcomers, life.company.lodgers.bloomtail);
     this.treetop = new Treetop(e, harmony, life.treetop);
     this.migrants = new MigrantSounds(e, harmony, life.migrants);
-    for (const g of life.herd.everyone) {
-      g.onHum = (seconds, answer) => (g === life.young ? this.sing(g, seconds, motif.at(-1)) : this.hum(g, seconds, answer));
+    for (const g of life.herd.cast) {
+      g.onHum = (seconds, answer) => (g instanceof YoungGrazer && !(g === life.young && g.grownUp) ? this.sing(g, seconds, motif.at(-1)) : this.hum(g, seconds, answer));
       g.onBite = () => this.bite(this.mouth(g));
       g.walker.onStep = (foot) => this.thud(foot, g.size);
       g.onBreath = (out) => this.breathe(this.mouth(g), g.size, out);
@@ -49,7 +50,7 @@ export class Creatures {
 
   /** Deep, closed-mouthed and slow. The answer comes a little higher and falls where the call has risen. */
   private hum(g: Grazer, seconds: number, answer: boolean): void {
-    const { e, harmony } = this, t = e.now + 0.95, end = t + seconds, base = harmony.settle((g.bold ? -7 : -4) + (answer ? 1 : 0)), far = harmony.settle(base + (answer ? -2 : 3) + Math.floor(Math.random() * 2));
+    const { e, harmony } = this, t = e.now + 0.95, end = t + seconds, base = harmony.settle((g.bold ? -7 : g === this.life.young ? -2 : -4) + (answer ? 1 : 0)), far = harmony.settle(base + (answer ? -2 : 3) + Math.floor(Math.random() * 2));
     const f0 = harmony.pitch(base), f1 = harmony.pitch(far), panner = e.place(this.mouth(g), 5.5, 1.05, true), amp = e.gain(0), chain: AudioNode[] = [amp];
     amp.gain.setValueAtTime(0, t);
     amp.gain.linearRampToValueAtTime(A.hum * 0.8, t + 0.9);
@@ -76,18 +77,21 @@ export class Creatures {
     this.singing.push({ who: g, panner, until: end + 2.5 });
   }
 
-  /** The young one: a small, breathy voice an octave above the player. It repeats the last note it has heard, then slips up or down to the next. */
+  /**
+   * The young one: a small, breathy voice an octave above the player. It repeats the last note it has heard, then slips up or down to the next.
+   * The larger it gets, the lower its voice, which breaks now and then before it has grown up. The little one sings higher than anybody.
+   */
   private sing(g: Grazer, seconds: number, heard: number | undefined): void {
-    const { e, harmony } = this, t = e.now + 0.03, end = t + seconds, note = harmony.settle((heard ?? 1 + Math.floor(Math.random() * 4)) + 7), next = harmony.settle(note + [2, -1, 1, 3][Math.floor(Math.random() * 4)]);
+    const { e, harmony } = this, t = e.now + 0.03, end = t + seconds, half = g === this.life.young ? Math.min(1, Math.max(0, this.life.young.age - 1)) : 0, tiny = g === this.life.herd.little, deep = 1 - 0.35 * half + (tiny ? 0.35 : 0), loud = A.young * (tiny ? 0.7 : 1), breaks = half > 0.25 && Math.random() < 0.55, note = harmony.settle((heard ?? 1 + Math.floor(Math.random() * 4)) + (tiny ? 11 : Math.round(7 - 6 * half))), next = harmony.settle(note + [2, -1, 1, 3][Math.floor(Math.random() * 4)]);
     const f0 = harmony.pitch(note), f1 = harmony.pitch(next), panner = e.place(this.mouth(g), 3.6, 1.1, true), amp = e.gain(0), mouth = e.filter('lowpass', 1900, 0.5), nose = e.filter('bandpass', 760, 1.6), throat = e.filter('bandpass', 1250, 3), body = e.gain(1.2), shine = e.gain(0.5), breath = e.gain(0.035), chain: AudioNode[] = [amp, mouth, nose, throat, body, shine, breath];
     amp.gain.setValueAtTime(0, t);
-    amp.gain.linearRampToValueAtTime(A.young, t + 0.16);
-    amp.gain.linearRampToValueAtTime(A.young * 0.72, t + seconds * 0.55);
-    amp.gain.linearRampToValueAtTime(A.young * 0.95, t + seconds * 0.75);
+    amp.gain.linearRampToValueAtTime(loud, t + 0.16);
+    amp.gain.linearRampToValueAtTime(loud * 0.72, t + seconds * 0.55);
+    amp.gain.linearRampToValueAtTime(loud * 0.95, t + seconds * 0.75);
     amp.gain.setTargetAtTime(0, end - 0.25, 0.16);
-    throat.frequency.setValueAtTime(980, t);
-    throat.frequency.linearRampToValueAtTime(1500, t + seconds * 0.6);
-    throat.frequency.linearRampToValueAtTime(1050, end);
+    throat.frequency.setValueAtTime(980 * deep, t);
+    throat.frequency.linearRampToValueAtTime(1500 * deep, t + seconds * 0.6);
+    throat.frequency.linearRampToValueAtTime(1050 * deep, end);
     const tail = seconds + 1.2, waver = e.tone('sine', 5.6 + Math.random(), t, tail, chain), sway = e.gain(0);
     chain.push(sway);
     sway.gain.setValueAtTime(0, t + 0.2);
@@ -98,6 +102,8 @@ export class Creatures {
       chain.push(g);
       o.frequency.setValueAtTime(f0 * 0.93, t);
       o.frequency.exponentialRampToValueAtTime(f0, t + 0.14);
+      // For a moment it slips up into the voice that it had as a child.
+      if (breaks) { o.frequency.setValueAtTime(f0, t + seconds * 0.3); o.frequency.exponentialRampToValueAtTime(f0 * 1.9, t + seconds * 0.3 + 0.05); o.frequency.setValueAtTime(f0 * 1.9, t + seconds * 0.3 + 0.14); o.frequency.exponentialRampToValueAtTime(f0, t + seconds * 0.3 + 0.22); }
       o.frequency.setValueAtTime(f0, t + seconds * 0.5);
       o.frequency.exponentialRampToValueAtTime(f1, t + seconds * 0.64);
       o.frequency.setTargetAtTime(f1 * 0.97, end - 0.3, 0.2);

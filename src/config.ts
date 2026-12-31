@@ -1191,6 +1191,8 @@ export const CONFIG = {
     /** Falling asleep, the run into a dream and out of it, its chords, and what answers a hand. */
     dreams: { sinks: 0.035, run: 0.05, opens: 0.03, bed: 0.028, bowl: 0.05, drops: 0.022, planet: 0.16, keeps: 0.07, sea: 0.16 },
     seasons: { wakes: 0.06, drop: 0.055, pod: 0.05, chime: 0.034, turns: 0.05 },
+    /** The great bud: its slow heart, what it answers, and how it opens. */
+    bud: { beat: 0.22, answers: 0.055, opens: 0.06 },
     /** The animals that come for one season only. */
     migrants: { flute: 0.055, thrum: 0.085, keeper: 0.085, wing: 0.05, glass: 0.04 },
     /** Lamps: how loud each of these things is. */
@@ -1234,7 +1236,7 @@ export const CONFIG = {
     weight: { animal: 1.6, habit: 1.75, sign: 1.7, secret: 1.8, plant: 1, tree: 0.85, place: 0.8, planet: 1, rare: 1.6 },
     /** The least share of the picture's height that each has to fill. */
     least: {
-      moth: 0.07, grazer: 0.25, young: 0.2, fish: 0.1, strider: 0.28, snail: 0.11, ray: 0.1, tumbler: 0.12, great: 0.18,
+      moth: 0.07, grazer: 0.25, young: 0.2, little: 0.14, bud: 0.2, vigil: 0.3, fish: 0.1, strider: 0.28, snail: 0.11, ray: 0.1, tumbler: 0.12, great: 0.18,
       rock: 0.22, 'rock-lily': 0.2,
       asleep: 0.24, drinking: 0.22, sheltered: 0.22, shaking: 0.2, tucked: 0.26, nose: 0.13,
       fantree: 0.6, lantern: 0.6, sail: 0.55, globe: 0.4, bell: 0.24, fern: 0.32, reed: 0.36, cushion: 0.24, rush: 0.36,
@@ -1543,6 +1545,34 @@ export const CONFIG = {
     },
     /** What drifts through the air: petals by day in the time of buds, and glittering ice in the time of frost. `box`: metres around the camera. */
     flurry: { count: 340, box: [30, 9], petals: { size: 0.026, fall: 0.42, colours: ['#fff3ee', '#f7b6d6'] }, ice: { size: 0.007, fall: 0.11, glint: 2.4 } },
+  },
+  /**
+   * The great bud, from which the next small grazer comes. It sprouts at dawn in the time of buds, once the young one has grown up.
+   */
+  bud: {
+    /** Where it may stand. The first of these places where nothing has been planted. */
+    places: [[36, 19.5], [48, 46.5], [-37.5, 12]] as [number, number][],
+    /** Metres around it that stay free of what people plant, and that have to be free when it sprouts. */
+    keep: 6, room: 5,
+    /** Something happens to it at this hour: a day begins for those who grow up, it sprouts, and it opens. It needs so many days until then. */
+    dawn: 5.35, days: 1.6,
+    /** Height and width when it is ready, in metres, and how large it is on the day when it sprouts. */
+    tall: 2.05, wide: 1.02, first: 0.2,
+    /** Seconds that it takes to open, and to answer a hand or a hum. */
+    opens: 13, answers: 5,
+    /** Somebody has found it from this close. It can be touched from so far away, and hears a hum. */
+    seen: 9, reach: 2.2, hears: 14,
+    /** Light in it at night: how often it swells, per minute, on the first night and on the last one. */
+    beats: [7, 15],
+    /** What it throws on everything around it at night: how strong, how far in metres, and the least of it between two beats. It has faded so many seconds after it has opened. */
+    light: { strength: 1.5, reach: 7, least: 0.45 }, fades: 240,
+    colours: { sepal: '#3f7d46', rib: '#8fce6a', inside: '#e58f8c', heart: '#ffb98a', fringe: '#f8cfa8' },
+    /** The night before it opens, the grazers sleep around it: in these directions (radians), and so many lengths of their bodies away, with this much room for people. They wake up and watch it from this hour on. */
+    vigil: { turns: [0, 2.09, -2.09], nose: 4.55, from: 4.85, room: 2.6 },
+    /** Seconds until the little one lifts its head, stands up, and walks. */
+    wakes: { stirs: 15, stands: 24, walks: 31 },
+    /** Metres from which it is drawn, and has a shadow. */
+    farthest: 130, shadow: 45,
   },
   /** Somebody who sits still beside the sleeping grazers at night falls asleep as well, and dreams. */
   dreams: {
@@ -1946,6 +1976,8 @@ export const CONFIG = {
       patience: [3, 9],
       /** Metres that they keep from the back of the other grown one when they choose a way. */
       passes: 1.9,
+      /** Two large ones side by side: from how close on they look out for each other, how much room they leave if they can, and how far ahead they see that they will touch. When they turn, their moss may touch, that deep. In metres. If they have been in each other's way so many times in one place, one of them squeezes past for some seconds. */
+      room: { within: 5, least: 0.2, ahead: 1.5, brush: 0.2, times: 2, squeezes: 6 },
       /** Metres between the flanks of a grown one on its way and the young one: here the grown one stops, here it begins to slow down, and within this the young one steps aside. */
       child: { stop: 0.15, slow: 0.5, clear: 0.55 },
       /** The young one. It is shy at first, and gets to know someone who sits still and hums. */
@@ -2009,10 +2041,24 @@ export const CONFIG = {
          */
         grow: { visit: 0.12, find: 0.09, apart: 1, size: 0.64, head: 1.08 },
         /**
-         * At night it sleeps between the grown ones. It gets up for a friend who has been sitting this close for so many seconds,
-         * and falls asleep beside them after a while. A friend who stands for so many seconds, this close to its bed, brings it back there.
+         * After that it goes on growing, by `dawn` for every morning that it has seen since you became friends, up to 1 more. Then it
+         * is a grown grazer of this `size`. It takes so many `seconds` over each step, so nobody sees it happen. In between it is
+         * lanky: `slim` is the width of its trunk as a small child, half grown, and grown up.
          */
-        night: { near: 7.5, sits: 5, dozes: 11, stands: 6, bed: 14 },
+        older: { dawn: 0.15, size: 0.8, head: 1, slim: [1, 0.9, 0.97] as [number, number, number], seconds: 160 },
+        /** What it does differently once it is grown up: how far it strays, how far away the places are that it shows, how far ahead it goes, how much rarer its games are, and how near it stays to a friend. */
+        adult: { stray: 13, within: 240, ahead: 10.5, plays: 3, near: 2.75, beside: [2.75, 4.6] as [number, number] },
+        /**
+         * The little one, which comes out of the great bud. How large it is and how much moss it has, at first, after `dawns[0]` mornings,
+         * and after `dawns[1]`; then it stays a child. It turns to someone who sits or stands still within `sees` metres for `after`
+         * seconds, as long as its big companion is within `trusts`.
+         */
+        little: { size: [0.37, 0.5, 0.64], head: [1.34, 1.2, 1.08], moss: [0, 0.12, 0.8], dawns: [3, 14] as [number, number], sees: 12, after: 3, trusts: 17, run: 3.6 },
+        /**
+         * At night it sleeps between the grown ones. It gets up for a friend who has been sitting this close for so many seconds,
+         * and falls asleep beside them after a while. A friend who stands for so many seconds, this close to its bed, brings it back there. `vigil`: the same distance for the night around the great bud.
+         */
+        night: { near: 7.5, sits: 5, dozes: 11, stands: 6, bed: 14, vigil: 45 },
         /** Share of its back that is green at first, and when it has grown up. */
         moss: [0.12, 1] as [number, number],
         /** Seeds that it carries in its moss: how many, in how many minutes one opens, and how wide its flower is, in body units. */
@@ -2043,6 +2089,8 @@ export const CONFIG = {
         green: 0.9,
         /** Trees that the player has planted are as good as others that are so many metres closer, and so is the tree where they always sleep. */
         own: 40, same: 30,
+        /** Metres between two flanks. */
+        gap: 0.25,
       },
       /** How far a body sinks to lie, how long it takes to lie down and to get up, how far the front goes first (radians), and how far the forelegs stretch out. */
       lie: { low: 0.74, down: 3.8, up: 3, kneel: 0.17, forelegs: 0.46 },

@@ -27,6 +27,7 @@ import type { Sky } from '../world/weather.ts';
 import type { Wonder } from '../world/wonders.ts';
 import type { World } from '../world/world.ts';
 import { distanceTo, isPlace, lookOf, rideOn, swimOn, Way, wrapAngle, type Gaze } from './steps.ts';
+import type { KeptChildhood } from '../wildlife/childhood.ts';
 
 const G = CONFIG.guide;
 
@@ -62,6 +63,8 @@ export interface Scene {
   rare?: Wonder;
   /** The time of the year. Usually that of deep green. */
   season?: Season;
+  /** How far the young grazer has grown up. Usually it is a child. */
+  grown?: KeptChildhood;
   /** Runs in the dark, once the visitor stands there. */
   ready?: () => void;
 }
@@ -399,6 +402,8 @@ export class Guide implements Pilot {
       world.seasons.only = s.season ?? 'green';
       world.seasons.settle(world.clock.hour, world.clock.day, s.rain ? 1 : 0);
       world.wildlife.migrants.settle();
+      const { cradle, young } = world.wildlife;
+      if (s.grown || young.dawns || cradle.state !== 'none') cradle.restore(s.grown ?? { dawns: 0, bud: null, little: null });
       player.place(s.x, s.z, s.yaw, s.pitch ?? -4, s.aloft, s.from);
       // The herd is where it would be at this hour.
       if (s.hour !== undefined) world.wildlife.herd.rhythm?.settle({ hour: s.hour, rain: 0 }, this.feet);

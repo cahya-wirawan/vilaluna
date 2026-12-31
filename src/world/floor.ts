@@ -9,7 +9,7 @@ import type { Garden } from './garden.ts';
 
 const F = CONFIG.floor, P = F.print;
 /** An animal that leaves tracks. */
-export interface Walking { readonly x: number; readonly z: number; readonly size: number; readonly walker: { readonly feet: Foot[]; stands(i: number): boolean } }
+export interface Walking { /** False for somebody who isn't there yet. */ readonly here?: boolean; readonly x: number; readonly z: number; readonly size: number; readonly walker: { readonly feet: Foot[]; stands(i: number): boolean } }
 
 export class LivingFloor {
   readonly prints: Footprints;
@@ -43,6 +43,7 @@ export class LivingFloor {
         if (depth < 0.02) this.print(feet.x - fz * P.apart * this.side, feet.y, feet.z + fx * P.apart * this.side, Math.atan2(-fx, -fz), 1, 1, false, night);
       }
       this.animals.forEach((a, n) => a.walker.feet.forEach((f, i) => {
+        if (a.here === false) return;
         const stands = a.walker.stands(i), k = n * 4 + i, came = stands && !this.stood[k];
         this.stood[k] = stands;
         if (stands && Math.hypot(f.x - feet.x, f.z - feet.z) < F.wide / 2) touchField.press(f.x, f.z, 0, 0, dt, F.press * 0.75 * a.size);

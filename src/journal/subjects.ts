@@ -70,10 +70,15 @@ export class Subjects {
     const subjects: Subject[] = [...this.places], aloft: Aloft[] = [], around: Around[] = [], weight = W.animal;
     const add = (page: string, at: { x: number; y: number; z: number }, up: number, r: number, least: number, w = weight) => { subjects.push({ page, at: { x: at.x, y: at.y + up, z: at.z }, r, least, weight: w }); };
     for (const g of herd.all) add('grazer', g.pose.at[0], 0, 1.5 * g.size, L.grazer);
-    add('young', young.pose.at[0], 0, 1.4 * young.size, L.young, weight * 1.15);
+    add(young.grownUp ? 'grown' : 'young', young.pose.at[0], 0, 1.4 * young.size, L.young, weight * 1.15);
+    // Somebody who has met the first one only when it was grown finds a young grazer again.
+    const { little, rhythm } = herd, { cradle } = wildlife;
+    if (little?.here) for (const page of ['little', 'young']) add(page, little.pose.at[0], 0, 1.4 * little.size, L.little, weight * (page === 'little' ? 1.3 : 1.1));
+    if (cradle.state !== 'none') add('bud', cradle.at, cradle.open > 0.5 ? 0.4 : 1.05 * cradle.size, 1.05 * cradle.size, L.bud, W.sign);
     // What they are doing says more than who they are.
     const asleep = herd.all.every((g) => g.habit === 'asleep');
-    if (asleep) add('asleep', { x: (herd.all[0].x + herd.all[1].x) / 2, y: (herd.all[0].y + herd.all[1].y) / 2, z: (herd.all[0].z + herd.all[1].z) / 2 }, 0.8, 2.1, L.asleep, W.habit);
+    if (asleep && rhythm?.vigil && rhythm.nest === rhythm.vigil) add('vigil', cradle.at, 0.8, 4.2, L.vigil, W.habit * 1.1);
+    else if (asleep) add('asleep', { x: (herd.all[0].x + herd.all[1].x) / 2, y: (herd.all[0].y + herd.all[1].y) / 2, z: (herd.all[0].z + herd.all[1].z) / 2 }, 0.8, 2.1, L.asleep, W.habit);
     for (const g of herd.everyone) if (g.habit && g.habit !== 'asleep') add(g.habit, g.pose.at[0], 0, 1.5 * g.size, L[g.habit], W.habit);
     for (const f of shoal.all) add('fish', f, 0, f.length * 0.5, L.fish);
     for (const s of newcomers.striders.all) add('strider', s.pose.at[0], 0, 1.1 * s.size, L.strider);

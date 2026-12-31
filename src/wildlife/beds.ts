@@ -12,8 +12,21 @@ const N = CONFIG.wildlife.daily.nest, D = CONFIG.wildlife.daily.drink;
 export interface Canopy extends Spot { /** How far its leaves reach, and the width of its trunk. */ r: number; trunk: number; /** The player has planted it. */ own?: boolean; /** Where its roots lie on the ground. */ roots?: readonly Spot[] }
 /** Where one of them is to be, and the way it faces there. It comes from `from` and leaves for `out`, both in a straight line. */
 export interface Berth extends Spot { yaw: number; from: Spot; out: Spot | null; /** Height of the water that its lips can reach. */ water?: number }
-/** For the bold one, the other one, and the young one between them. */
-export interface Nest { tree: Canopy; berths: [Berth, Berth, Berth] }
+/** For the bold one, the other one, and the young one between them. Then for the little one, if there is one, between the bold one and the young one. */
+export interface Nest { tree: Canopy; berths: Berth[] }
+/** Who else sleeps there besides the two grown ones: the sizes of the young one and of the little one, 0 if there is none. */
+export interface Party { young: number; little: number }
+const CHILD: Party = { young: 0, little: 0 }, HALF = 0.62, SIZE = CONFIG.wildlife.grazers.size, G = CONFIG.wildlife.grazers.young;
+
+/** Where they lie beside each other: metres to the right of the middle, in the order of the berths. */
+export const rowOf = ({ young, little }: Party): number[] => {
+  const [left, right] = N.beside, more = HALF * Math.max(0, young - G.grow.size);
+  if (!little) return [-left - more, right + more, 0];
+  const at = -HALF * (Math.max(young, G.grow.size) + little) - N.gap, far = at - HALF * (little + SIZE[0]) - N.gap, mate = right + more, middle = (far + mate) / 2;
+  return [far - middle, mate - middle, -middle, at - middle];
+};
+/** From one edge to the other, in steps of no more than that. */
+const across = (from: number, to: number, step: number): number[] => { const n = Math.ceil((to - from) / step); return Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n); };
 
 /** Lips of a grazer that stands and drinks are this far in front of its middle, in body units. */
 export const LIPS_AHEAD = 2.42;
@@ -40,14 +53,15 @@ export class Beds {
 
   constructor(land: Land, paths: Paths, trees: Canopy[], bushes: readonly Spot[] = []) { this.land = land; this.paths = paths; this.trees = trees; this.bushes = bushes; }
 
-  /** The best place under a tree for all three. `last`: where they have been before, which they like. `taken`: somebody is there already. */
-  find(near: Spot, reach: number, last: Nest | null = null, taken: (p: Spot) => boolean = () => false): Nest | null {
+  /** The best place under a tree for all of them. `last`: where they have been before, which they like. `taken`: somebody is there already. */
+  find(near: Spot, reach: number, last: Nest | null = null, taken: (p: Spot) => boolean = () => false, party = CHILD): Nest | null {
+    const row = rowOf(party);
     const far = (t: Canopy) => apart(t, near) - (t.own ? N.own : 0) - (last?.tree === t ? N.same : 0);
     let best: Nest | null = null, least = Infinity;
     for (const tree of this.trees.filter((t) => apart(t, near) < reach && this.paths.free(near.x, near.z)).sort((a, b) => far(a) - far(b))) {
       // The nearest one will do, unless the next is much more comfortable.
       if (far(tree) * 0.03 >= least) break;
-      const spot = this.under(tree, taken);
+      const spot = this.under(tree, taken, row);
       if (!spot || spot.cost + far(tree) * 0.03 >= least || !this.paths.route(near, spot.nest.berths[0].from, reach * 2.2)) continue;
       best = spot.nest;
       least = spot.cost + far(tree) * 0.03;
@@ -56,37 +70,53 @@ export class Beds {
   }
 
   /** Tries places around the trunk. `cost`: how uneven and how bare the ground is, and how far from the trunk. */
-  private under(tree: Canopy, taken: (p: Spot) => boolean): { nest: Nest; cost: number } | null {
-    const { paths } = this, near = [...paths.around(tree, tree.r + 6), ...(tree.roots ?? []).map((r) => ({ ...r, r: 0.38 }))], bushes = this.bushes.filter((b) => apart(b, tree) < tree.r + 3), [left, right] = N.beside, lanes = [-left, right];
+  private under(tree: Canopy, taken: (p: Spot) => boolean, row: readonly number[]): { nest: Nest; cost: number } | null {
+    const { paths } = this, near = [...paths.around(tree, tree.r + 6), ...(tree.roots ?? []).map((r) => ({ ...r, r: 0.38 }))], bushes = this.bushes.filter((b) => apart(b, tree) < tree.r + 3), [left, right] = row, lanes = row.length > 3 ? row : [left, right], ends = [left, right] as const;
     let nest: Nest | null = null, least = Infinity;
     for (const d of [tree.trunk + 2.2, tree.trunk + 2.9, tree.trunk + 3.7, tree.trunk + 5, tree.trunk + 6.5, tree.trunk + 8]) {
       if (d > tree.r * 0.85) break;
       for (let a = 0; a < 16; a++) for (let n = 0; n < 12; n++) {
         const middle = { x: tree.x + Math.sin(a * 0.3927) * d, z: tree.z + Math.cos(a * 0.3927) * d }, yaw = n * 0.5236 + 0.2, at = frame(middle, yaw);
         if (!lanes.every((u) => [0, 1.4, N.behind, -1.4, -N.front].every((v) => { const p = at(u, v); return paths.free(p.x, p.z); })) || taken(middle)) continue;
-        const bare = [-1.6, 0, 1.6].reduce((sum, u) => sum + [-2, 0, 1.4].reduce((s, v) => { const p = at(u, v); return s + 1 - Math.min(1, this.land.fertility(p.x, p.z)); }, 0), 0) / 9, cost = this.rough(middle, at) + N.green * bare + (0.06 * d) / tree.trunk ** 0.3 + 0.1 * bushes.filter((b) => [-1.2, 0, 1.2].some((u) => [-1.8, 0, 1.2].some((v) => apart(b, at(u, v)) < 0.9))).length;
-        if (cost >= least || !this.roomy(near, at) || !lanes.every((u) => paths.clear(at(u, N.behind), at(u, -N.front)))) continue;
+        const bare = [-1.6, 0, 1.6].reduce((sum, u) => sum + [-2, 0, 1.4].reduce((s, v) => { const p = at(u, v); return s + 1 - Math.min(1, this.land.fertility(p.x, p.z)); }, 0), 0) / 9, cost = this.rough(middle, at, ends) + N.green * bare + (0.06 * d) / tree.trunk ** 0.3 + 0.1 * bushes.filter((b) => [-1.2, 0, 1.2].some((u) => [-1.8, 0, 1.2].some((v) => apart(b, at(u, v)) < 0.9))).length;
+        if (cost >= least || !this.roomy(near, at, ends) || !lanes.every((u) => paths.clear(at(u, N.behind), at(u, -N.front)))) continue;
         least = cost;
-        nest = { tree, berths: ([[-left, 0], [right, 1], [0, 2]] as const).map(([u, i]) => ({ ...at(u, -N.ahead[i]), yaw, from: at(u, N.behind), out: at(u, -N.front) })) as Nest['berths'] };
+        nest = { tree, berths: row.map((u, i) => ({ ...at(u, -N.ahead[Math.min(2, i)]), yaw, from: at(u, N.behind), out: at(u, -N.front) })) };
       }
     }
     return nest && { nest, cost: least };
   }
 
   /** How far the ground is from level, in metres. Too much is as bad as anything. */
-  private rough(middle: Spot, at: (u: number, v: number) => Spot): number {
+  private rough(middle: Spot, at: (u: number, v: number) => Spot, [left, right]: readonly [number, number]): number {
     const y = this.land.height(middle.x, middle.z);
     let most = 0;
-    for (const u of [-2, -1.2, -0.4, 0.4, 1.2, 2]) for (const v of [-2.6, -1.8, -1, 0, 1, 1.7]) { const p = at(u, v); most = Math.max(most, Math.abs(this.land.height(p.x, p.z) - y)); }
+    for (const u of across(left - 0.73, right + 0.84, 0.81)) for (const v of [-2.6, -1.8, -1, 0, 1, 1.7]) { const p = at(u, v); most = Math.max(most, Math.abs(this.land.height(p.x, p.z) - y)); }
     return most > N.even ? Infinity : most * 2;
   }
 
   /** Nothing hard below bodies, heads and tails. */
-  private roomy(near: readonly Obstacle[], at: (u: number, v: number) => Spot): boolean {
-    for (const u of [-1.9, -0.9, 0, 0.9, 1.8]) for (const v of [-2.8, -1.9, -0.9, 0, 0.9, 1.9]) { const p = at(u, v); if (near.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + N.room)) return false; }
+  private roomy(near: readonly Obstacle[], at: (u: number, v: number) => Spot, [left, right]: readonly [number, number]): boolean {
+    for (const u of across(left - 0.63, right + 0.64, 0.93)) for (const v of [-2.8, -1.9, -0.9, 0, 0.9, 1.9]) { const p = at(u, v); if (near.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + N.room)) return false; }
     return true;
   }
 }
+
+/** Around something on open ground, each of them facing it, and with as little walking around each other as possible. `all`: who sleeps there. `taken`: somebody is there already. */
+export const ringAround = (what: Spot & { r: number }, all: readonly (Spot & { size: number })[], paths: Paths, small: Paths, taken: (p: Spot) => boolean = () => false): Nest | null => {
+  const V = CONFIG.bud.vigil;
+  let least = Infinity, best: Nest | null = null;
+  for (let i = 0; i < 96; i++) {
+    const start = (i >> 1) * 0.1309, side = i % 2 ? 1 : -1, berths = all.map(({ size }, k): Berth | null => {
+      const yaw = start + side * V.turns[k], r = what.r + V.nose * size, at = frame(what, yaw), ways = k < 2 ? paths : small, [p, from] = [at(0, r), at(0, r + N.behind)];
+      return [0, 1, 2, 3].every((n) => { const q = at(0, r + (n * N.behind) / 3); return ways.free(q.x, q.z) && !taken(q); }) && ways.clear(from, p) ? { ...p, yaw, from, out: null } : null;
+    });
+    if (!berths.every((b): b is Berth => b !== null)) continue;
+    const way = berths.reduce((sum, b, k) => sum + apart(all[k], b.from), 0);
+    if (way < least) { least = way; best = { tree: { x: what.x, z: what.z, r: what.r, trunk: what.r }, berths }; }
+  }
+  return best;
+};
 
 /** Places on the banks of the pools. */
 export class Banks {

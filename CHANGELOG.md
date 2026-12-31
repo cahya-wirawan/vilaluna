@@ -8,6 +8,23 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.14.0 (2027-01-01)
+
+The young grazer doesn't stay small.
+
+### New
+
+- With every morning that passes, your young grazer grows up a little more. Its legs get longer, and the flowers that you've put into its moss stay with it. One day it's nearly as large as the grown ones
+- Its voice changes, too, and in the end it hums with the others
+- As a child it stays close. Once it has grown up, it goes further, walks ahead and leads you to places that are further away
+- And when it has grown up, something comes out of the ground in the time of blossoms
+- A new chapter in the field journal, "Family", with four new pages
+- A new chapter in the guided walk
+
+### Better
+
+- The grazers make room for each other at the water and under their tree. Before, they sometimes walked through one another
+
 ## 1.13.1 (2026-12-31)
 
 ### Better

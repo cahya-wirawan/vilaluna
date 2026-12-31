@@ -67,6 +67,8 @@ export class GrazerPose {
   private readonly sink: readonly number[];
   /** How much larger the head is than on a grown animal of this size. */
   private skull: number;
+  /** How wide the trunk is, for its size. */
+  private slim = 1;
   /** From the head joint to the lips, in body units. */
   readonly lip: Vector3;
 
@@ -78,9 +80,10 @@ export class GrazerPose {
     this.grow(scale, skull);
   }
 
-  /** Another size for the whole animal, and for its head. */
-  grow(scale: number, skull: number): void {
+  /** Another size for the whole animal, and for its head, and how wide its trunk is. */
+  grow(scale: number, skull: number, slim = 1): void {
     this.scale = scale;
+    this.slim = slim;
     this.skull = skull;
     this.lip.copy(LIP_OFFSET).multiplyScalar(skull);
     for (const j of [J.head, J.jaw, ...J.fans]) this.size[j].setScalar(skull);
@@ -176,8 +179,9 @@ export class GrazerPose {
       turn[t].copy(turn[above]).multiply(q.setFromAxisAngle(Y, s.tail * (0.5 + i * 0.35))).multiply(q.setFromAxisAngle(X, 0.05 * i - (s.rest ?? 0) * [0.02, 0.3, 0.42][i]));
       above = t;
     });
-    size[J.chest].set(1 + s.breath * 0.022, 1 + s.breath * 0.014, 1);
-    size[J.hips].set(1 + s.breath * 0.016, 1 + s.breath * 0.01, 1);
+    const { slim } = this, deep = (1 + slim) / 2;
+    size[J.chest].set((1 + s.breath * 0.022) * slim, (1 + s.breath * 0.014) * deep, 1);
+    size[J.hips].set((1 + s.breath * 0.016) * slim, (1 + s.breath * 0.01) * deep, 1);
   }
 
   /** Puts a joint where its parent carries it. */

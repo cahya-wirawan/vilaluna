@@ -675,6 +675,44 @@ function* skies(g: Guide): Act {
   yield* g.wait(4);
 }
 
+/** The young one gets taller, and one morning it isn't the youngest any more. */
+function* growingUp(g: Guide): Act {
+  const { world } = g.game, { wildlife } = world, { young, herd, cradle } = wildlife, [mother] = herd.all, little = herd.little!, grown = { dawns: Math.ceil(2 / CONFIG.wildlife.grazers.young.older.dawn), bud: { days: 1.1, place: 0, seen: true }, little: null };
+  const head = (): Place => { const at = young.pose.at[7]; return { x: at.x, y: at.y, z: at.z }; };
+  yield* g.scene(() => {
+    const paths = wildlife.onFoot, spots: (Spot & { cost: number })[] = [], beside = { x: (young.x + mother.x) / 2, z: (young.z + mother.z) / 2 };
+    for (let i = 0; i < 24; i++) for (const d of [7, 8.5]) {
+      const a = (i / 24) * Math.PI * 2, x = beside.x + Math.sin(a) * d, z = beside.z + Math.cos(a) * d;
+      if (paths.free(x, z) && paths.clear({ x, z }, beside)) spots.push({ x, z, cost: Math.abs(world.land.height(x, z) - young.y) + d * 0.05 });
+    }
+    const { x, z } = spots.sort((a, b) => a.cost - b.cost)[0] ?? paths.nearest({ x: beside.x, z: beside.z + 8 }, beside, 8) ?? LAND.clearing;
+    return { x, z, yaw: Math.atan2(x - beside.x, z - beside.z) / RAD, hour: 9.6, season: 'buds', grown, ready: () => young.renew(1, mother) };
+  });
+  g.look(head);
+  yield* g.say('The young one doesn\'t stay small. With every visit and every morning its legs get longer, and its voice gets deeper.');
+  g.check('it has grown up', young.grownUp && young.size > 0.75);
+  yield* g.wait(3);
+  // The end of a night in the meadow, with nobody between the visitor and the bud.
+  const turn = 0.9, from = (d: number): Spot => ({ x: cradle.at.x + Math.sin(turn) * d, z: cradle.at.z + Math.cos(turn) * d }), heart = (): Place => ({ x: cradle.at.x, y: cradle.at.y + 1.05, z: cradle.at.z });
+  yield* g.scene(() => ({ ...from(9.5), yaw: turn / RAD, pitch: -6, hour: 4.45, season: 'buds', grown: { ...grown, bud: { ...grown.bud, days: CONFIG.bud.days } }, ready: () => cradle.gather(4.45, from(CONFIG.bud.wide + 4)) }));
+  g.look(heart);
+  yield* g.say('In the time of blossoms, a great bud comes up in the meadow. On its last night, all of them lie around it.');
+  yield* g.wait(1);
+  yield* g.to(from(2.9), { pace: 0.55, look: heart });
+  yield* g.touch('bud', heart);
+  g.check('something in it answers', yield* g.until(() => cradle.stir > 0.4, 3));
+  yield* g.silence();
+  g.check('it opens at first light', yield* g.until(() => cradle.state === 'opens', 30));
+  yield* g.until(() => cradle.open > 0.7, 14);
+  g.look(() => (little.here ? { x: little.x, y: little.y + 0.3 + 0.35 * (1 - little.low), z: little.z } : heart()));
+  yield* g.wait(2);
+  yield* g.say('And then somebody is there who wasn\'t there before.');
+  g.check('the little one stands', yield* g.until(() => little.awakening === null, 24));
+  yield* g.wait(3.5);
+  yield* g.say('It keeps close to the one that you know. Now that one has somebody to look after.');
+  yield* g.wait(2.5);
+}
+
 function* fourSeasons(g: Guide): Act {
   const { world } = g.game, { yearTree, seasons } = world, { migrants } = world.wildlife, pool = CONFIG.world.pools.find((p) => p.name === CONFIG.wildlife.migrants.whirlets.pool)!;
   const crown = { x: yearTree.x + 0.3, y: yearTree.y + 1.75, z: yearTree.z };
@@ -1325,6 +1363,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'young', title: 'The young grazer', seconds: 60, run: youngGrazer },
   { name: 'secret', title: 'What only it knows', seconds: 45, run: aSecret },
   { name: 'family', title: 'The family asleep', seconds: 55, run: familyAsleep },
+  { name: 'growing', title: 'Growing up', seconds: 75, run: growingUp },
   { name: 'dream', title: 'A dream', seconds: 45, run: aDream },
   { name: 'crown', title: 'Up into the crown', seconds: 44, run: intoCrown },
   { name: 'leaf', title: 'A leaf that flies', seconds: 53, run: aLeaf },

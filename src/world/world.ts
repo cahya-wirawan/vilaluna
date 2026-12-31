@@ -27,6 +27,7 @@ import { worldTime } from '../rendering/worldTime.ts';
 import { Weather } from './weather.ts';
 import { SEASONS, Seasons } from './seasons.ts';
 import { YearMesh } from './yearMesh.ts';
+import { BudMesh } from './budMesh.ts';
 import { growYearTree } from './yearShape.ts';
 import { YearTree } from './yearTree.ts';
 import { season } from '../rendering/season.ts';
@@ -143,6 +144,7 @@ export class World {
   /** The small tree on the high meadow, which shows it. */
   readonly yearTree: YearTree;
   private readonly yearMesh: YearMesh;
+  private readonly budMesh: BudMesh;
   /** Rare days and nights: what the calendar says, the stars that fall, and the flowers that open. */
   readonly wonders: Wonders;
   readonly falling: FallingStars;
@@ -307,6 +309,9 @@ export class World {
     this.scene.add(createLampGlow());
     this.carved.onWish = () => this.falling.begin(this.wildlife.visitor.yaw);
     this.wildlife = new Wildlife(assets.grazer, this.land, assets.plan, assets.rockRows.rocks, field, { ...ground, wind: this.wind }, (x, z) => this.water.levelAt(x, z), assets.forest, garden, upright((x, z) => this.land.height(x, z)), { aloft: storeyAloft(this.garden, plan.kinds, (x, z) => this.water.levelAt(x, z, garden.level)), plants: () => this.planting.standing }, { foot: root, floor: (at) => Math.max(this.land.height(at.x, at.z), physics.groundHeight(at.x, at.z, at.y + 2.5, true) ?? -99), nest: this.skyRocks.of('nest') });
+    this.budMesh = new BudMesh(this.wildlife.cradle, { ...ground, wind: this.wind });
+    // Nothing sprouts where the player has planted a tree.
+    this.wildlife.cradle.isFree = (at) => this.planting.standing.every((p) => p.aloft || Math.hypot(p.x - at.x, p.z - at.z) > CONFIG.bud.room);
     this.skyMesh = new SkyMesh(this.skyRocks, { ...ground, wind: this.wind });
     this.skyRocks.gust = (x, z) => this.wind.gustAt(x, z) * Math.min(1, this.wind.strength.value);
     this.wildlife.migrants.shares = this.seasons.share;
@@ -315,7 +320,7 @@ export class World {
     striders.onRipple = (x, z, strength) => this.water.splash(x, z, strength);
     this.wildlife.herd.onRipple = (x, z, strength) => this.water.splash(x, z, strength);
     this.wildlife.herd.onSpray = (at, high) => this.water.fling(at.x, at.y, at.z, high, 1.9, 1.2, 1.15);
-    this.floor = new LivingFloor(this.garden, noise, [...this.wildlife.herd.everyone, ...striders.all.map((s) => s.tracks)]);
+    this.floor = new LivingFloor(this.garden, noise, [...this.wildlife.herd.cast, ...striders.all.map((s) => s.tracks)]);
     this.flowers = flowersOf(plan);
     const all = touchable(plan), { land, wind } = this;
     // The trees on the floating rocks answer a hand like all others. The forest draws them last, so they come last here too.
@@ -339,11 +344,12 @@ export class World {
     this.places = new Places(placesOf(garden, this.rafts, this.water.foot, { tree: root, onRock: (at) => this.onRock(at) }));
     this.finds = new Finds((x, z) => this.land.height(x, z));
     this.findMesh = new FindMesh(this.finds, (x, z) => this.land.height(x, z), { ...ground, wind: this.wind });
-    this.wildlife.young.sights = () => [...this.places.left, ...this.finds.left.map((f) => ({ x: f.x, z: f.z, name: f.name, hidden: true }))];
+    const { cradle } = this.wildlife;
+    this.wildlife.young.sights = () => [...(cradle.state === 'grows' && !cradle.seen ? [{ x: cradle.at.x, z: cradle.at.z, name: 'bud', urgent: true }] : []), ...this.places.left, ...this.finds.left.map((f) => ({ x: f.x, z: f.z, name: f.name, hidden: true }))];
     this.wildlife.young.onScrape = (name, share) => this.finds.scrape(name, share);
     this.planting = new Planting({
       kinds: plan.kinds, fields: this.forest.fields, trees: this.trees, plants: this.plants, flowers: this.flowers, waves,
-      keep: [{ x: spawn.x, z: spawn.z, r: 3 }, { x: stones.x, z: stones.z, r: stones.radius + 1.2 }, ...foot, ...this.finds.all.map((f) => ({ x: f.x, z: f.z, r: f.r + CONFIG.finds.keep, all: true })), ...carvedBodies(this.carved.all).map((b) => ({ ...b, r: b.r + 0.9 })), ...lampBodies(this.lamps.old).map((b) => ({ ...b, r: b.r + 0.5 })), { x: yx, z: yz, r: CONFIG.seasons.tree.keep, all: true }],
+      keep: [{ x: spawn.x, z: spawn.z, r: 3 }, { x: stones.x, z: stones.z, r: stones.radius + 1.2 }, ...foot, ...this.finds.all.map((f) => ({ x: f.x, z: f.z, r: f.r + CONFIG.finds.keep, all: true })), ...carvedBodies(this.carved.all).map((b) => ({ ...b, r: b.r + 0.9 })), ...lampBodies(this.lamps.old).map((b) => ({ ...b, r: b.r + 0.5 })), { x: yx, z: yz, r: CONFIG.seasons.tree.keep, all: true }, ...CONFIG.bud.places.map(([x, z]) => ({ x, z, r: CONFIG.bud.keep }))],
       below: (at) => this.garden.ground(at),
       green: (at) => (this.garden.below(at) ? 0 : this.garden.within(at) ? this.garden.green(at.x, at.z) : this.garden.aloft(at) ? 0 : land.fertility(at.x, at.z)),
       aloft: (at) => this.garden.aloft({ ...at, y: at.y + 0.1 }),
@@ -382,7 +388,7 @@ export class World {
     this.boat.others = () => this.wildlife.bodies();
     this.scene.fogNode = this.atmosphere.fogNode();
     this.outdoors.name = 'outdoors';
-    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.boatMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far);
+    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.budMesh.mesh, this.boatMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far);
     this.scene.add(this.outdoors, this.lampMesh.hand, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
   }
 
@@ -677,12 +683,19 @@ export class World {
     this.terrain.update(camera.position, mirror);
     this.islands.update(camera, this.frustum, mirror, this.atmosphere.lampDirection.value);
     this.forest.update(camera, this.frustum, mirror, this.atmosphere.lampDirection.value);
+    const { cradle } = this.wildlife;
+    cradle.shown = this.finds.known.size;
+    // Before the herd: when somebody moves the time to the last night of the bud, the grazers have to know about it before they settle.
+    if (dt > 0 && !look) cradle.update(dt, { hour: this.clock.hour, day: this.clock.day, buds: this.seasons.share.buds > 0.5 || this.seasons.mode !== 'natural' }, this.wildlife.visitor);
     this.wildlife.update(camera, this.frustum, mirror, feet, this.night, dt, this.weather.wet, { hour: this.clock.hour, rain: this.weather.rain });
     const { young } = this.wildlife;
     if (dt > 0) this.finds.update(dt, this.wildlife.visitor, young.friend ? young : null);
     this.findMesh.update(camera, this.frustum, dt);
     if (dt > 0) this.yearTree.update(dt, this.wildlife.visitor, this.seasons.now, this.wind.gustAt(this.yearTree.x, this.yearTree.z) * Math.min(1, this.wind.strength.value));
     this.yearMesh.update(camera, this.frustum, this.seasons);
+    this.budMesh.update(camera, this.frustum, this.night, dt);
+    // The grass bends away below it.
+    if (dt > 0 && cradle.size > 0 && Math.hypot(cradle.at.x - feet.x, cradle.at.z - feet.z) < CONFIG.floor.wide / 2) touchField.press(cradle.at.x, cradle.at.z, 0, 0, dt, cradle.size * (1.1 + 1.3 * cradle.open));
     if (dt > 0) this.skyRocks.update(dt, this.wildlife.visitor, { night: this.night, rain: this.weather.rain });
     this.skyMesh.update(camera, this.frustum);
     this.eyes.copy(camera.position);
@@ -692,7 +705,7 @@ export class World {
     this.dreamMesh.update(dt, this.dreams);
     this.carvedMesh.update(camera, this.frustum);
     this.rimMesh.update(camera, this.frustum);
-    this.lampMesh.update(camera, this.frustum, mirror, { dark: this.dark, night: this.night, now: worldTime.value, wind: this.wind.blow.value, thick: Math.min(1, this.weather.mist * (1 - this.weather.parted) + this.weather.rain * 0.7), hidden: !this.outdoors.visible });
+    this.lampMesh.update(camera, this.frustum, mirror, { dark: this.dark, night: this.night, now: worldTime.value, wind: this.wind.blow.value, thick: Math.min(1, this.weather.mist * (1 - this.weather.parted) + this.weather.rain * 0.7), hidden: !this.outdoors.visible, also: this.budMesh.shine });
     this.floor.update(feet, this.deep.inside || this.boat.state === 'carries' ? Infinity : this.water.depthAt(feet), this.dark, dt);
     this.seeds.update(dt, this.night, this.air, dt > 0 ? camera : null);
   }

@@ -16,7 +16,7 @@ import { Calm, type Visitor } from './calm.ts';
 import { Company, type Storey } from './company.ts';
 import { Shoal } from './fish.ts';
 import { FishMesh } from './fishMesh.ts';
-import type { Grazer } from './grazer.ts';
+import { FLANK, TRUNK, type Grazer } from './grazer.ts';
 import type { GreatRay } from './greatRay.ts';
 import { GrazerMesh } from './grazerMesh.ts';
 import { Herd } from './grazers.ts';
@@ -29,6 +29,7 @@ import { Migrants } from './migrants.ts';
 import type { YoungGrazer } from './youngGrazer.ts';
 import { crownsOf, rootsOf, trunksOf } from './bark.ts';
 import { bushesOf, canopiesOf, type Canopy } from './beds.ts';
+import { Cradle } from './cradle.ts';
 import { NoseMoth, type Sky } from './daily.ts';
 
 /** What the animals need to know about the player each frame. */
@@ -38,6 +39,8 @@ export type Presence = Omit<Visitor, 'calm' | 'alarm'>;
 export class Wildlife {
   readonly group = new Group();
   readonly herd: Herd;
+  /** The great bud in which somebody small grows, once the young grazer is grown. */
+  readonly cradle: Cradle;
   readonly moths: Moths;
   readonly shoal: Shoal;
   readonly newcomers: Newcomers;
@@ -75,9 +78,10 @@ export class Wildlife {
     const { heroTree } = CONFIG.world, great = this.canopies.find((t) => Math.hypot(t.x - heroTree.x, t.z - heroTree.z) < 0.5);
     if (great) great.roots = rootsOf(plan, forest, land);
     this.herd = new Herd(land, this.paths[0], this.paths[1], { trees: this.canopies, bushes: bushesOf(plan), level });
+    this.cradle = new Cradle(this.herd, [this.paths[0], this.paths[1]], (x, z) => land.height(x, z));
     this.shoal = new Shoal(land, obstacles);
     this.fish = new FishMesh(this.shoal, shading);
-    this.grazers = new GrazerMesh(gltf, shading, this.herd.everyone);
+    this.grazers = new GrazerMesh(gltf, shading, this.herd.cast);
     this.moths = new Moths(land, garden, haunts(land, plan, garden), field, shading);
     this.newcomers = new Newcomers({ land, level, obstacles, trunks: (home, most) => trunksOf(plan, forest, home, most), crowns: crownsOf(plan), breeze: shading.wind }, shading);
     this.company = new Company({ newcomers: this.newcomers, moths: this.moths, breeze: shading.wind, land: { ground: land, level, obstacles }, ...lodging }, shading);
@@ -116,6 +120,7 @@ export class Wildlife {
   listen(hushed = false): void {
     if (this.visitor.alarm < 0.2) this.calm.value = Math.min(1, this.calm.value + 0.08);
     this.herd.hear(this.passer, this.visitor, hushed);
+    this.cradle.hear(this.visitor);
     this.shoal.stir();
     if (hushed) return;
     this.newcomers.hear(this.passer, this.above);
@@ -171,7 +176,9 @@ export class Wildlife {
 
   /** Bodies the player can't walk through: circles on the ground. */
   *bodies(): Generator<{ x: number; z: number; r: number }> {
-    for (const g of this.herd.everyone) for (const along of [-0.95, -0.35, 0.3, 0.95]) yield { x: g.x + Math.sin(g.walker.yaw) * along * g.size, z: g.z + Math.cos(g.walker.yaw) * along * g.size, r: 0.62 * g.size };
+    for (const g of this.herd.everyone) for (const along of TRUNK) yield { x: g.x + Math.sin(g.walker.yaw) * along * g.size, z: g.z + Math.cos(g.walker.yaw) * along * g.size, r: FLANK * g.size };
+    const { body } = this.cradle;
+    if (body) yield body;
     yield* this.newcomers.bodies();
   }
 

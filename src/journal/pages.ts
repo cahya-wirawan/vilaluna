@@ -6,7 +6,7 @@ import { FIND_TITLES, type FindName } from '../world/finds.ts';
 import { SKY_TITLES, type SkyName } from '../world/skyPlan.ts';
 
 /** Two chapters fill in another way than with pictures: the carvings by being seen (carvingBook.ts), and the song by singing (songbook.ts). */
-export type Chapter = 'animals' | 'habits' | 'plants' | 'guests' | 'places' | 'lake' | 'deep' | 'crown' | 'rocks' | 'sky' | 'seasons' | 'dreams' | 'secrets' | 'carvings' | 'song';
+export type Chapter = 'animals' | 'habits' | 'family' | 'plants' | 'guests' | 'places' | 'lake' | 'deep' | 'crown' | 'rocks' | 'sky' | 'seasons' | 'dreams' | 'secrets' | 'carvings' | 'song';
 export interface Page {
   readonly name: string;
   readonly chapter: Chapter;
@@ -18,11 +18,11 @@ export interface Page {
 }
 
 export const CHAPTERS: readonly { readonly name: Chapter; readonly title: string }[] = [
-  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'lake', title: 'Lake' }, { name: 'deep', title: 'Deep' }, { name: 'crown', title: 'Crown' }, { name: 'rocks', title: 'Rocks' }, { name: 'sky', title: 'Sky' }, { name: 'seasons', title: 'Seasons' }, { name: 'dreams', title: 'Dreams' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
+  { name: 'animals', title: 'Animals' }, { name: 'habits', title: 'Habits' }, { name: 'family', title: 'Family' }, { name: 'plants', title: 'Plants' }, { name: 'guests', title: 'Guests' }, { name: 'places', title: 'Places' }, { name: 'lake', title: 'Lake' }, { name: 'deep', title: 'Deep' }, { name: 'crown', title: 'Crown' }, { name: 'rocks', title: 'Rocks' }, { name: 'sky', title: 'Sky' }, { name: 'seasons', title: 'Seasons' }, { name: 'dreams', title: 'Dreams' }, { name: 'secrets', title: 'Secrets' }, { name: 'carvings', title: 'Carvings' }, { name: 'song', title: 'Song' },
 ];
 
 const page = (chapter: Chapter) => (name: string, title: string, text: string, hint: string): Page => ({ name, chapter, title, text, hint });
-const animal = page('animals'), habit = page('habits'), plant = page('plants'), guest = page('guests'), place = page('places'), lake = page('lake'), deep = page('deep'), high = page('crown'), sky = page('sky'), season = page('seasons');
+const animal = page('animals'), habit = page('habits'), family = page('family'), plant = page('plants'), guest = page('guests'), place = page('places'), lake = page('lake'), deep = page('deep'), high = page('crown'), sky = page('sky'), season = page('seasons');
 const rock = (name: SkyName, text: string, hint: string): Page => page('rocks')(`rock-${name}`, SKY_TITLES[name], text, hint);
 const dream = (name: Dream, title: string, text: string, hint: string): Page => page('dreams')(`dream-${name}`, title, text, hint);
 const secret = (name: FindName, text: string, hint: string): Page => page('secrets')(`find-${name}`, FIND_TITLES[name], text, hint);
@@ -44,6 +44,11 @@ export const PAGES: readonly Page[] = [
   habit('shaking', 'Shaken dry', 'It begins at the head and ends at the tail. For a moment the whole meadow flies, and then it lies where it was before, only greener.', 'After a shower somebody has a lot of water to get rid of. Stay near, and be quick for once.'),
   habit('tucked', 'Asleep on three legs', 'At night the mist-striders stand in shallow water, with the bill in their plumes and one leg drawn up. In the morning it is another leg. Nobody has ever seen one fall over.', 'After dark some of the reeds in the Lowfen have no head, and one foot too few.'),
   habit('nose', 'A visitor on the nose', 'It came down in a long curve, folded its six wings, and stayed. The sleeper has noticed nothing yet. In its dream it probably smells of flowers.', 'Sit with those who sleep, and wait. Someone very light is looking for a warm place to land.'),
+
+  family('grown', 'Long legs', 'It used to hide behind its mother. Now it walks ahead, knows ways that she has never gone, and has a voice among the others. When you hum, it still comes.', 'Somebody you know is a little taller every morning. Wait until they look you in the eye.'),
+  family('bud', 'The great bud', 'It came up overnight, as tall as a door in the end. It is warm to the hand, and something in it beats, slowly at first, and then a little faster.', 'In the time of blossoms, something comes up in the meadow. Whoever has just grown up will want to show it to you.'),
+  family('vigil', 'The last night', 'They have left their tree, and lie around it with their noses close, as others would lie around a fire. Nobody sleeps very deeply tonight.', 'One evening the large ones don\'t go back to their tree. Look for them where something is about to begin.'),
+  family('little', 'The little one', 'Its legs are a surprise to it, and so is everything else. It keeps close to the one that was the smallest until yesterday.', 'Something opens at first light. Be there early, and be quiet.'),
 
   plant('fantree', 'Fan tree', 'The tree of the terraces. Its pleated leaves let half of the light through, and turn a little with every wind. Touch one at night, and light climbs from the roots to the crown.', 'Most of the shade on the terraces comes from the same kind of tree. Its leaves are folded like paper.'),
   plant('lantern', 'Lantern tree', 'It stands in the shallows of the Lowfen on roots like stilts, under a cap that drips light. All of them seem to be one family: wake one, and the others wake too.', 'In the wetland below the falls, umbrellas grow out of the water.'),

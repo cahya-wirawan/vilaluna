@@ -43,7 +43,7 @@ import { createRenderer, drawOnce, NoGraphics } from './rendering/renderer.ts';
 import { ARRIVALS } from './ui/giftCard.ts';
 import { Interface } from './ui/interface.ts';
 import { TouchControls } from './ui/touchControls.ts';
-import { isVisit, maturity, recallWorn } from './wildlife/childhood.ts';
+import { ageOf, isVisit, recallChildhood, recallWorn, stageOf, type Stage } from './wildlife/childhood.ts';
 import type { Presence } from './wildlife/wildlife.ts';
 import { CARVING_TITLES, isCarving, STORY } from './world/carvings.ts';
 import { SETTINGS } from './world/carvedStones.ts';
@@ -79,9 +79,9 @@ const start = async (): Promise<void> => {
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
-  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, seasons, yearTree, carved, rim, lamps, skyRocks } = world, { young, company } = world.wildlife, lantern = new Lantern(world, player, camera);
+  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, seasons, yearTree, carved, rim, lamps, skyRocks } = world, { young, company, cradle } = world.wildlife, lantern = new Lantern(world, player, camera);
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, rocks: [...skyRocks.known], lilies: world.lilies.known, year: [...yearTree.known], dreams: world.dreams.kept })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn, grown: cradle.kept }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, rocks: [...skyRocks.known], lilies: world.lilies.known, year: [...yearTree.known], dreams: world.dreams.kept })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
   planting.restore(recall(keepsake.first.sown, planting.kinds, keepsake.away));
   /** Those who have come, or have built a nest, while nobody was there. */
   let news = guests.restore(keepsake.first.guests, keepsake.away);
@@ -95,9 +95,22 @@ const start = async (): Promise<void> => {
   young.visits = keepsake.first.young.visits ?? (young.friend ? 1 : 0);
   young.worn.push(...recallWorn(keepsake.first.young.worn, keepsake.away, (kind) => planting.kinds.some((k) => k.name === kind)));
   /** It has grown while nobody was there. */
-  let grew = young.friend && isVisit(keepsake.away) && maturity(young.visits, finds.known.size) < 1;
-  if (young.friend && isVisit(keepsake.away)) young.visits++;
-  young.grow(maturity(young.visits, finds.known.size));
+  const visit = young.friend && isVisit(keepsake.away), was = ageOf(young.visits, finds.known.size, recallChildhood(keepsake.first.young.grown, false).dawns);
+  if (visit) young.visits++;
+  cradle.shown = finds.known.size;
+  if (young.friend) cradle.restore(recallChildhood(keepsake.first.young.grown, visit));
+  else young.grow(0);
+  // The bud is ready to open at the next dawn, whatever the hour is now.
+  const AGES: Record<string, { dawns: number; bud?: number; little?: number }> = { half: { dawns: 4 }, grown: { dawns: 9 }, bud: { dawns: 9, bud: CONFIG.bud.days + 0.02 - ((CONFIG.bud.dawn - world.clock.hour + 24) % 24) / 24 }, little: { dawns: 14, little: 2 } }, age = flags.young === null ? undefined : AGES[flags.young];
+  if (age) {
+    young.trust = 1;
+    young.visits = 8;
+    cradle.restore({ dawns: age.dawns, bud: age.bud === undefined ? null : { days: age.bud, place: 0, seen: false }, little: age.little ?? null });
+  }
+  const STAGES: Record<Stage, string> = { child: 'The young grazer has grown again', half: 'The young grazer has long legs by now, and its voice is changing', grown: 'The young grazer has grown up. It has a voice among the others now, and knows its own ways' };
+  let grew: string | null = !visit ? null : young.stage !== stageOf(was) ? STAGES[young.stage] : was >= 1 ? null : young.visits === 1 ? 'The young grazer has grown a little. Moss begins to cover its back' : STAGES.child;
+  /** Somebody has been born, and the player has not met them yet. */
+  let born = false;
   for (const name of keepsake.first.found) places.found.add(name);
   cave.song.tune = recallTune(keepsake.first.tune);
   singing.restore(keepsake.first.song);
@@ -410,7 +423,7 @@ const start = async (): Promise<void> => {
   swimming.onSay = (text, seconds) => { if (mode === 'play' && !guide.active) ui.note(text, seconds); };
   touching.onSound = (kind, at, size) => {
     sound.touch(kind, at, size);
-    if (kind === 'sky' || kind === 'year') return guide.touched(kind); // each of them has words of its own, see below
+    if (kind === 'sky' || kind === 'year' || kind === 'bud') return guide.touched(kind); // each of them has words of its own, see below
     if (kind !== 'handlamp' || lamps.hand.own) ui.touched(kind); // too early is not learned
     guide.touched(kind);
     if (kind === 'sprout') keepsake.write();
@@ -771,6 +784,35 @@ const start = async (): Promise<void> => {
     // Every other pod lets a seed go that can be caught.
     if (season === 'seeds') world.sow(at, i % 2 === 0);
   };
+  // The great bud. Nobody says what it is: whoever is there on its last night will see.
+  const within = (metres: number) => world.wildlife.visitor.level === 'land' && Math.hypot(cradle.at.x - player.body.position.x, cradle.at.z - player.body.position.z) < metres;
+  const glow = (reach: number, strength: number) => lightRings.begin({ x: cradle.at.x, y: cradle.at.y + 0.1, z: cradle.at.z }, new Color(cradle.colour), reach, strength * (0.35 + 0.65 * world.dark));
+  cradle.onStage = (stage) => { if (!guide.active) { grew = STAGES[stage]; keepsake.write(); } };
+  cradle.onSprout = () => { sound.bud(cradle.at, 'sprouts'); if (!guide.active) keepsake.write(); };
+  cradle.onSeen = () => {
+    if (guide.active) return;
+    keepsake.write();
+    if (mode === 'play') ui.note('A great bud. It is warm, and something in it moves', 6);
+  };
+  cradle.onBeat = () => { if (within(26)) sound.bud(cradle.at, 'beat', cradle.ripe); };
+  cradle.onAnswer = (why) => { sound.bud(cradle.at, why); glow(3.4, 0.4); };
+  cradle.onVigil = () => { if (mode === 'play' && !guide.active && within(60)) ui.note('They have all come to the great bud tonight, and lie around it', 7); };
+  cradle.onOpen = () => {
+    sound.bud(cradle.at, 'opens', CONFIG.bud.opens);
+    for (const [i, reach] of [5, 11, 22].entries()) setTimeout(() => glow(reach, 0.55), i * 1600);
+    world.waves.begin({ x: cradle.at.x, z: cradle.at.z }, new Color(cradle.colour), 0.9);
+    if (guide.active) return;
+    born = true;
+    keepsake.write();
+    if (mode === 'play' && within(45)) ui.note('The great bud opens', 5);
+  };
+  cradle.onFeet = () => {
+    if (guide.active) return;
+    keepsake.write();
+    if (mode !== 'play' || !within(40)) return;
+    born = false;
+    ui.note('Its first steps. It stays close to the one that you know', 7);
+  };
   yearTree.onTurn = () => {
     const { x, y, z } = yearTree, next = seasonAfter(seasons.now), own = new Color({ green: '#8dffd0', seeds: '#ffb45e', frost: '#cfeeff', buds: '#f07fb4' }[next]);
     if (seasons.only) seasons.only = next;
@@ -898,9 +940,12 @@ const start = async (): Promise<void> => {
   /** Someone who comes back sees that their friend has grown, once it stands before them. */
   const marvel = () => {
     const { x, z } = player.body.position;
-    if (!grew || mode !== 'play' || guide.active || Math.hypot(young.x - x, young.z - z) > 7 || !(young.doing === 'follow' || young.doing === 'home')) return;
-    grew = false;
-    ui.note(young.visits === 1 ? 'The young grazer has grown a little. Moss begins to cover its back' : 'The young grazer has grown again', 6);
+    if (mode !== 'play' || guide.active) return;
+    const { little } = world.wildlife.herd;
+    if (born && little!.here && little!.awakening === null && Math.hypot(little!.x - x, little!.z - z) < 11) { born = false; ui.note('There is a little one now, and the young grazer looks after it', 7); return; }
+    if (!grew || Math.hypot(young.x - x, young.z - z) > 7 || !(young.doing === 'follow' || young.doing === 'home')) return;
+    ui.note(grew, 6);
+    grew = null;
   };
   /** Once per visit, someone who comes in hears that a seed is waiting. */
   let announced = 0;
@@ -915,7 +960,7 @@ const start = async (): Promise<void> => {
     const said = [
       n && `${n === 1 ? 'One plant grows' : `${n} plants grow`} here that you have planted.`,
       here.length && `Beside ${n === 1 ? 'it' : 'them'} ${here.length > 1 || here[0] === 'moths' ? 'live' : 'lives'} ${here.length > 1 ? `${here.slice(0, -1).join(', ')} and ${here.at(-1)}` : here[0]}.`,
-      young.friend ? `The young grazer is your friend.${finds.known.size ? ` It has shown you ${finds.known.size === finds.all.length ? 'everything it knows' : finds.known.size === 1 ? 'one of its secrets' : `${finds.known.size} of its secrets`}.` : ''}${young.worn.length ? ` It carries ${young.worn.length === 1 ? 'a flower' : `${young.worn.length} flowers`} from you.` : ''}` : young.trust > 0.12 && 'The young grazer has begun to trust you.',
+      young.friend ? `The young grazer is your friend${young.grownUp ? ', and has grown up' : ''}.${world.wildlife.herd.little!.here ? ' A little one walks beside it.' : ''}${finds.known.size ? ` It has shown you ${finds.known.size === finds.all.length ? 'everything it knows' : finds.known.size === 1 ? 'one of its secrets' : `${finds.known.size} of its secrets`}.` : ''}${young.worn.length ? ` It carries ${young.worn.length === 1 ? 'a flower' : `${young.worn.length} flowers`} from you.` : ''}` : young.trust > 0.12 && 'The young grazer has begun to trust you.',
       shared.size === 5 ? 'You can sing the whole song of the forest.' : shared.size && `You can sing ${shared.size} of the 5 pieces of the old song.`,
       gifts.waiting && `${gifts.waiting === 1 ? 'A seed from a friend waits' : `${gifts.waiting} seeds from friends wait`} to be planted.`,
       carved.known.size && (carved.whole ? 'You know the whole story of those who lived here before you.' : `You have seen ${carved.known.size === 1 ? 'one picture' : `${carved.known.size} pictures`} of those who lived here before you.`),
@@ -939,9 +984,11 @@ const start = async (): Promise<void> => {
     touching.empty();
     young.trust = young.visits = 0;
     young.worn.length = 0;
-    young.grow(0);
-    grew = false;
+    grew = null;
+    born = false;
     finds.restore([]);
+    cradle.shown = 0;
+    cradle.restore({ dawns: 0, bud: null, little: null });
     places.found.clear();
     cave.song.tune = null;
     singing.restore(null);

@@ -17,8 +17,8 @@ export interface Kept {
   trait: unknown;
   /** Seeds that friends have sent, checked by `Gifts.restore` before they are used. */
   gifts: unknown;
-  /** The young grazer: how much it trusts the player, how often they have come back to it (null: nobody has counted yet), and the flowers in its moss, checked by `recallWorn` before they are used. */
-  young: { trust: number; visits: number | null; worn: unknown };
+  /** The young grazer: how much it trusts the player, how often they have come back to it (null: nobody has counted yet), and the flowers in its moss, checked by `recallWorn` before they are used. And how far it has grown up, with everything that comes of it, checked by `recallChildhood`. */
+  young: { trust: number; visits: number | null; worn: unknown; grown: unknown };
   /** Names of the places that the player has found. */
   found: string[];
   /** Names of the hidden places that it has shown to the player. */
@@ -45,7 +45,7 @@ export interface Kept {
   dreams: unknown;
 }
 
-const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [], turned: 0 }, carved: { seen: [], way: false }, lamps: { own: false, out: false, colour: null, lit: null }, leaf: false, rocks: [], lilies: [], year: [], dreams: null });
+const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null, grown: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [], turned: 0 }, carved: { seen: [], way: false }, lamps: { own: false, out: false, colour: null, lit: null }, leaf: false, rocks: [], lilies: [], year: [], dreams: null });
 
 /** `off`: neither reads nor writes anything, for tests and measurements. */
 export class Keepsake {
@@ -119,7 +119,7 @@ const read = (): Kept => {
     const trust = Number(s.young?.trust), visits = s.young?.visits, next = Number(s.days?.next), strings = (v: unknown) => (Array.isArray(v) ? v.filter((f): f is string => typeof f === 'string').slice(0, 50) : []);
     return {
       at: Number.isFinite(s.at) ? Math.min(Number(s.at), empty.at) : empty.at, sown: s.sown, guests: s.guests, seed: typeof s.seed === 'string' ? s.seed : null, trait: s.trait, gifts: s.gifts,
-      young: { trust: Number.isFinite(trust) ? Math.min(1, Math.max(0, trust)) : 0, visits: Number.isInteger(visits) && visits! >= 0 ? Math.min(visits!, 1e4) : null, worn: s.young?.worn }, found: strings(s.found), shown: strings(s.shown), tune: s.tune, song: s.song,
+      young: { trust: Number.isFinite(trust) ? Math.min(1, Math.max(0, trust)) : 0, visits: Number.isInteger(visits) && visits! >= 0 ? Math.min(visits!, 1e4) : null, worn: s.young?.worn, grown: s.young?.grown }, found: strings(s.found), shown: strings(s.shown), tune: s.tune, song: s.song,
       days: { next: Number.isInteger(next) && next >= 0 && next < 1e6 ? next : 0, seen: strings(s.days?.seen), turned: [1, 2, 3].includes(Number(s.days?.turned)) ? Number(s.days?.turned) : 0 },
       carved: { seen: strings(s.carved?.seen), way: s.carved?.way === true },
       lamps: { own: s.lamps?.own === true, out: s.lamps?.out === true, colour: s.lamps?.colour, lit: s.lamps?.lit },
