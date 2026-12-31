@@ -1,5 +1,5 @@
 // Round lights that always face the camera: the notes of the song of the forest, and lamps that burn far away.
-import { BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, type Color, type Node } from 'three/webgpu';
+import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, type Color, type Node } from 'three/webgpu';
 import { attribute, cameraPosition, cameraViewMatrix, exp, Fn, mix, positionGeometry, smoothstep, uniform, varyingProperty, vec3, vec4 } from 'three/tsl';
 import type { Atmosphere } from './atmosphere.ts';
 
@@ -19,7 +19,7 @@ export class Glows {
   private readonly sun = uniform(0.75);
 
   constructor(name: string, most: number, near: boolean, atmosphere: Atmosphere) {
-    const g = this.geometry, list = (size: number) => new InstancedBufferAttribute(new Float32Array(most * size), size).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    const g = this.geometry, list = (size: number) => new InstancedBufferAttribute(new Float32Array(most * size), size);
     this.at = list(4); this.look = list(4); this.tint = list(3);
     g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);

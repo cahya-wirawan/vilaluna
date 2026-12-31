@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, type DataTexture, type Node } from 'three/webgpu';
+import { AdditiveBlending, BufferAttribute, Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, type DataTexture, type Node } from 'three/webgpu';
 import { attribute, cos, exp, float, Fn, mix, positionGeometry, sin, smoothstep, step, texture, uniform, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import { worldTime } from './worldTime.ts';
@@ -13,9 +13,9 @@ export interface Print { x: number; y: number; z: number; yaw: number; ahead: nu
 /** Soft light in the moss where someone has stepped. One draw for all prints, and none by day. */
 export class Footprints {
   readonly mesh: Mesh;
-  private readonly place = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(DynamicDrawUsage);
-  private readonly lie = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(DynamicDrawUsage);
-  private readonly mark = new InstancedBufferAttribute(new Float32Array(MOST * 4).fill(-1e4), 4).setUsage(DynamicDrawUsage);
+  private readonly place = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
+  private readonly lie = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
+  private readonly mark = new InstancedBufferAttribute(new Float32Array(MOST * 4).fill(-1e4), 4);
   private next = 0;
   private last = -1e4;
 

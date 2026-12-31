@@ -384,8 +384,11 @@ export class World {
     this.outdoors.name = 'outdoors';
     this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.boatMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far);
     this.scene.add(this.outdoors, this.lampMesh.hand, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
-    // The last one is the darkness of an eclipse.
-    this.sky.bakeDay(renderer, this.scene, keyHours.length + 1, (i) => (i < keyHours.length ? this.lightFor(keyHours[i]) : this.lightFor(12.5, { low: 1, sunlight: 0, dark: 1 })));
+  }
+
+  /** The light of every hour. The last one is the darkness of an eclipse. */
+  private async bakeLight(): Promise<void> {
+    await this.sky.bakeDay(this.renderer, this.scene, keyHours.length + 1, (i) => (i < keyHours.length ? this.lightFor(keyHours[i]) : this.lightFor(12.5, { low: 1, sunlight: 0, dark: 1 })));
     this.lightFor(this.clock.hour);
     leafLight.update(this.atmosphere.sunDirection.value, 1e3);
   }
@@ -422,7 +425,9 @@ export class World {
       counted(get('deep.json').then((r) => r.json() as Promise<DeepPlan>)),
       loadGroundTextures(renderer, base, tick),
     ]);
-    return new World(renderer, physics, { terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, textures, forest, plan, field, water, falls, mist, grazer, cave, cavePlan, deep, deepPlan }, hour);
+    const world = new World(renderer, physics, { terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, textures, forest, plan, field, water, falls, mist, grazer, cave, cavePlan, deep, deepPlan }, hour);
+    await world.bakeLight();
+    return world;
   }
 
   /** Leaves out small plants where the bridge grows out of the ground. */

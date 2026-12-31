@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3,
+  BufferAttribute, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3,
   type BufferGeometry, type Frustum, type Material, type PerspectiveCamera, type Points,
 } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
@@ -133,7 +133,7 @@ export class PlantField {
     this.random = rows.map((_, i) => individual(i));
     this.haste = rows.map(() => 1);
     this.levels = levels.map((level) => {
-      const buffer = new InstancedInterleavedBuffer(new Float32Array((rows.length + CONFIG.planting.most) * 12), 12).setUsage(DynamicDrawUsage) as InstancedInterleavedBuffer;
+      const buffer = new InstancedInterleavedBuffer(new Float32Array((rows.length + CONFIG.planting.most) * 12), 12);
       const meshes = level.parts.map(({ geometry, material }) => {
         geometry.setAttribute('iPlace', new InterleavedBufferAttribute(buffer, 4, 0));
         geometry.setAttribute('iForm', new InterleavedBufferAttribute(buffer, 4, 4));

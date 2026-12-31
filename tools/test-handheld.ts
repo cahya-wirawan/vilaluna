@@ -3,16 +3,38 @@
 //  2. The picture gets smaller when that helps, and goes back when it doesn't.
 //  3. The guide has words for fingers wherever it speaks of keys.
 //  4. The lightest picture is the lightest in everything.
+//  5. A page that somebody leaves gives all of its graphics memory back.
 import { readFileSync } from 'node:fs';
 import { CONFIG } from '../src/config.ts';
 import { DynamicResolution } from '../src/core/resolution.ts';
 import type { StatsSample } from '../src/core/stats.ts';
 import { TOUCH_WORDS } from '../src/guide/touchWords.ts';
 import { Fingers, type Spot } from '../src/player/fingers.ts';
+import { Holdings, writeTogether } from '../src/rendering/holdings.ts';
 
 let failures = 0;
 const report = (ok: boolean, text: string) => { if (!ok) failures++; console.log(`${ok ? 'pass' : 'FAIL'}  ${text}`); };
 const F = CONFIG.fingers;
+
+console.log('\ngraphics memory');
+{
+  let held = 0, ended = 0;
+  const device = { createBuffer: (size: number) => { held += size; let left = size; return { destroy: () => { held -= left; left = 0; } }; }, destroy: () => { ended++; } }, holdings = new Holdings(device);
+  const buffers = [5, 7, 11, 13].map((size) => device.createBuffer(size));
+  report(held === 36 && holdings.count === 4, 'the page knows what it has asked for');
+  buffers[1].destroy();
+  report(held === 29 && holdings.count === 3, 'and what it has already given back');
+  holdings.release();
+  report(held === 0 && holdings.count === 0 && ended === 1, 'when it is left, nothing stays behind');
+  holdings.release();
+  report(held === 0 && ended === 1, 'and leaving twice does no harm');
+  const written: string[] = [], backend = { updateBinding: (b: { updateRanges: { start: number; count: number }[] }) => { written.push(b.updateRanges.map((r) => `${r.start}+${r.count}`).join(' ')); } };
+  writeTogether(backend);
+  backend.updateBinding({ updateRanges: [{ start: 4, count: 3 }, { start: 8, count: 3 }, { start: 20, count: 16 }] });
+  backend.updateBinding({ updateRanges: [{ start: 8, count: 3 }] });
+  backend.updateBinding({ updateRanges: [] });
+  report(written.join(' | ') === '4+32 | 8+3 | ', 'values that change together are sent together, and nothing else is');
+}
 
 console.log('\nfingers');
 {

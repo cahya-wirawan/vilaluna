@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3,
+  BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3,
   type Frustum, type Material, type PerspectiveCamera, type Points,
 } from 'three/webgpu';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -69,7 +69,7 @@ class Bundle {
 
   constructor(name: string, geometry: BufferGeometry, all: Uint32Array, most: number, material: Material) {
     this.all = all;
-    this.index = new BufferAttribute(new Uint32Array(Math.max(3, most)), 1).setUsage(DynamicDrawUsage) as BufferAttribute;
+    this.index = new BufferAttribute(new Uint32Array(Math.max(3, most)), 1);
     geometry.setIndex(this.index);
     geometry.setDrawRange(0, 0);
     this.mesh = new Mesh(geometry, material);

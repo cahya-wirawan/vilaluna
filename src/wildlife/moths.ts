@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, NodeMaterial, QuadMesh, RenderTarget, RGBAFormat, Sphere, Vector3, Vector4,
+  BufferAttribute, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, NodeMaterial, QuadMesh, RenderTarget, RGBAFormat, Sphere, Vector3, Vector4,
   type DataTexture, type Frustum, type Node, type PerspectiveCamera, type TextureNode, type WebGPURenderer,
 } from 'three/webgpu';
 import { cos, exp, float, Fn, hash, If, int, ivec2, Loop, mix, sin, smoothstep, step, texture, textureLoad, uint, uniform, uniformArray, uv, vec2, vec3, vec4 } from 'three/tsl';
@@ -80,7 +80,7 @@ export class Moths {
     this.steer = this.pass(this.steering(field, shading.garden));
     this.move = this.pass(this.moving());
     const geometry = mothGeometry();
-    this.who = new InstancedBufferAttribute(new Float32Array(this.count), 1).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    this.who = new InstancedBufferAttribute(new Float32Array(this.count), 1);
     geometry.setAttribute('iWho', this.who);
     this.mesh = new Mesh(geometry, createMothMaterial(shading, { place: this.placeNode, flight: this.flightNode, width: WIDTH }));
     this.mesh.name = 'moths';

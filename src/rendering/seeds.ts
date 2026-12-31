@@ -1,4 +1,4 @@
-import { BufferAttribute, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, type Node, type PerspectiveCamera } from 'three/webgpu';
+import { BufferAttribute, Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, type Node, type PerspectiveCamera } from 'three/webgpu';
 import { attribute, cameraPosition, cameraViewMatrix, exp, Fn, mix, positionGeometry, sin, smoothstep, uniform, varyingProperty, vec3, vec4 } from 'three/tsl';
 import { CONFIG } from '../config.ts';
 import type { Heirloom } from '../world/growth.ts';
@@ -25,9 +25,9 @@ export class Seeds {
   onFade: (what: Heirloom) => void = () => {};
   /** The seed in the player's hand. It fades in, and out again once it is gone. */
   private readonly hand = { kind: null as string | null, share: 0, size: 0, colour: new Color(), x: 0, y: 0, z: 0, /** Where it floats once it is there. */ rest: { x: 0, y: 0, z: 0 }, /** Where it was caught, and how much of the way from there lies behind it. */ from: { x: 0, y: 0, z: 0 }, way: 1, bright: 1 };
-  private readonly at = new InstancedBufferAttribute(new Float32Array((MOST + 1) * 4), 4).setUsage(DynamicDrawUsage);
-  private readonly look = new InstancedBufferAttribute(new Float32Array((MOST + 1) * 4), 4).setUsage(DynamicDrawUsage);
-  private readonly tint = new InstancedBufferAttribute(new Float32Array((MOST + 1) * 3), 3).setUsage(DynamicDrawUsage);
+  private readonly at = new InstancedBufferAttribute(new Float32Array((MOST + 1) * 4), 4);
+  private readonly look = new InstancedBufferAttribute(new Float32Array((MOST + 1) * 4), 4);
+  private readonly tint = new InstancedBufferAttribute(new Float32Array((MOST + 1) * 3), 3);
   private readonly night = uniform(0);
   private readonly plain = new Color(CONFIG.touch.seed);
   private readonly warm = new Color(CONFIG.touch.sap);

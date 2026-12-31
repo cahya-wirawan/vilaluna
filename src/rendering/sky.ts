@@ -13,6 +13,7 @@ import { dream } from './dream.ts';
 import type { FallingStars } from './fallingStars.ts';
 import { season } from './season.ts';
 import { StormSky } from './stormSky.ts';
+import { finished } from './renderer.ts';
 import { reflectIn } from './reflection.ts';
 import { worldTime as time } from './worldTime.ts';
 import { hill } from './shared.ts';
@@ -65,15 +66,17 @@ export class Sky {
 
   /**
    * Renders the sky into one filtered HDR environment map per entry of the day table, and one for an eclipse, while loading.
-   * During play, materials mix the two nearest ones, so the light never jumps and nothing is baked.
+   * During play, materials mix the two nearest ones, so the light never jumps and nothing is baked. Each one takes 40 passes, and
+   * Safari keeps memory for every pass that waits: some 350 MB for all of them. So the next one begins when the last is done.
    */
-  bakeDay(renderer: WebGPURenderer, scene: Scene, count: number, show: (entry: number) => void): void {
+  async bakeDay(renderer: WebGPURenderer, scene: Scene, count: number, show: (entry: number) => void): Promise<void> {
     const generator = new PMREMGenerator(renderer), size = quality.skyLight;
     // Three.js 0.188 makes none below 256, although nothing in it depends on that. Should this inner part change, they are 256 again.
     if (size < 256) (generator as unknown as { _setSize(): void; _cubeSize: number })._setSize = function () { this._cubeSize = size; };
     for (let i = 0; i < count; i++) {
       show(i);
       this.lights.push(generator.fromScene(this.bakeScene, 0.02, 0.1, 100, { size }).texture);
+      await finished(renderer);
     }
     generator.dispose();
     this.from = pmremTexture(this.lights[0]) as unknown as PMREMNode;

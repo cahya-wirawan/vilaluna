@@ -1,5 +1,5 @@
 // Draws many animals of one kind in a call or two: one instanced mesh for each level of detail.
-import { DynamicDrawUsage, Frustum, Group, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3, type InstancedBufferGeometry, type Material, type PerspectiveCamera } from 'three/webgpu';
+import { Frustum, Group, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3, type InstancedBufferGeometry, type Material, type PerspectiveCamera } from 'three/webgpu';
 import { reflectIn } from '../rendering/reflection.ts';
 import { castIn } from '../rendering/sun.ts';
 
@@ -34,7 +34,7 @@ export class Crowd {
   }
 
   add(geometry: InstancedBufferGeometry, material: Material, { shows, cascades = [], use = 'view' }: LevelOptions): Mesh {
-    const rows = new InstancedInterleavedBuffer(new Float32Array(this.most * this.stride), this.stride).setUsage(DynamicDrawUsage) as InstancedInterleavedBuffer, mesh = new Mesh(geometry, material);
+    const rows = new InstancedInterleavedBuffer(new Float32Array(this.most * this.stride), this.stride), mesh = new Mesh(geometry, material);
     let at = 0;
     for (const [name, size] of this.fields) { geometry.setAttribute(name, new InterleavedBufferAttribute(rows, size, at)); at += size; }
     geometry.instanceCount = 0;

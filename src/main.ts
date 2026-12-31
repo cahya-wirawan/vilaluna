@@ -70,7 +70,12 @@ const start = async (): Promise<void> => {
   trying(true);
   if (!flags.bench && !flags.fresh) claimForest();
   const slow = setTimeout(() => ui.waiting(), CONFIG.startup.graphicsPatience * 1000);
-  const { renderer, backend } = await createRenderer(canvas).finally(() => clearTimeout(slow));
+  const { renderer, backend, release } = await createRenderer(canvas).finally(() => clearTimeout(slow));
+  // Safari keeps a page that was left, for the way back. On a phone, its graphics and those of the next page don't fit side by side.
+  if (handheld) {
+    addEventListener('pagehide', release);
+    addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  }
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
@@ -355,6 +360,7 @@ const start = async (): Promise<void> => {
     ui.elsewhere();
     sound.menu(true);
     document.exitPointerLock();
+    if (handheld) release(); // both tabs share one memory
   };
 
   // A hum opens the flowers around, each with a note of its own. At night the trees join in. Someone who sings the song of the

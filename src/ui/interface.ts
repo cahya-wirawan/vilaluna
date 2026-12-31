@@ -122,7 +122,7 @@ export class Interface {
 
   /** A phone could not build the canyon, mostly because its memory was full. `why`: what the browser said about it. */
   tooMuch(why: string): void {
-    this.problem('The canyon needed more memory than this device could spare just now. Close a few other tabs and apps, then load it again.');
+    this.problem('The canyon needed more memory than this device could spare just now. Close other tabs, above all any other one with Vilaluna, and a few apps. Then load it again.');
     const small = el('p', 'about'), row = el('div', 'actions'), again = el('button', 'enter');
     small.textContent = why;
     again.type = 'button';

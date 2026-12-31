@@ -1,5 +1,5 @@
 // Shapes for the animals below the fen, and what their shaders learn about them in each frame.
-import { DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type BufferGeometry, type DataTexture } from 'three/webgpu';
+import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type BufferGeometry, type DataTexture } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
 import { createGlintMaterial, createLanternMaterial, createWhaleMaterial, createWhaleState } from '../rendering/deepAnimalMaterials.ts';
 import type { Underwater } from '../rendering/underwater.ts';
@@ -14,7 +14,7 @@ const herd = (shape: BufferGeometry, count: number, parts: [string, number][]): 
   const geometry = new InstancedBufferGeometry(), at: Record<string, InstancedBufferAttribute> = {};
   for (const [name, a] of Object.entries(shape.attributes)) geometry.setAttribute(name, a);
   geometry.setIndex(shape.getIndex());
-  for (const [name, size] of parts) { const a = (at[name] = new InstancedBufferAttribute(new Float32Array(count * size), size)); a.setUsage(DynamicDrawUsage); geometry.setAttribute(name, a); }
+  for (const [name, size] of parts) { const a = (at[name] = new InstancedBufferAttribute(new Float32Array(count * size), size)); geometry.setAttribute(name, a); }
   geometry.instanceCount = count;
   return { geometry, at };
 };

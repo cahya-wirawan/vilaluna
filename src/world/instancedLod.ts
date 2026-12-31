@@ -1,5 +1,5 @@
 import {
-  DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Sphere, Vector3,
+  Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Sphere, Vector3,
   type BufferGeometry, type Material, type PerspectiveCamera,
 } from 'three/webgpu';
 
@@ -26,10 +26,9 @@ export class InstancedLod {
     this.distances = distances;
     this.cull = cull;
     this.levels = lods.map((geometry, i) => {
-      const sky = new InstancedBufferAttribute(new Float32Array(instances.length), 1).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+      const sky = new InstancedBufferAttribute(new Float32Array(instances.length), 1);
       geometry.setAttribute('aSky', sky);
       const mesh = new InstancedMesh(geometry, material, instances.length);
-      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       if (i < shadowLevels) castIn(mesh, i === 0 ? [0] : [0, 1], true);
       mesh.receiveShadow = true;

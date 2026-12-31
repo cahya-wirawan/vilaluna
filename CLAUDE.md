@@ -76,6 +76,7 @@ A new discovery touches many places. The secrets of the floating rocks (search f
 - No head bob, and `reducedMotion` is respected by everything that moves the camera.
 - Budgets at Medium and 1080p: 60 FPS on a base M2 MacBook Air, fewer than 300 draw calls, 1.5 million visible triangles. `dist/` stays below 80 MB.
 - Phones: iOS ends Safari's graphics process when it takes too much memory, and the game then stops with "GPUDevice.createBuffer: Unable to create buffer". At Light, textures and buffers take about 140 MB together. Whatever is large needs a smaller version in the `light` and `low` presets (`skipMips`, `skyLight`, `carving`, `leaves`).
+- Safari also keeps memory for every pass and every write that still waits, which such a count doesn't show. Between many passes, wait with `finished(renderer)`. Don't mark buffers as `DynamicDrawUsage`: Three.js 0.188 then sends all of them again in every frame, and `needsUpdate` is enough. The iPhone simulator runs the game on WebGL, so it says nothing about WebGPU.
 - Assets from others must be CC0. Each source goes into [ASSETS.md](ASSETS.md), and so does everything made for the game.
 - WebGPU and TSL APIs of Three.js change between releases. Check the current documentation before using one that isn't in the code yet.
 

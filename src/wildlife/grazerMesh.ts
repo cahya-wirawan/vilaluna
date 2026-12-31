@@ -1,4 +1,4 @@
-import { BufferAttribute, Color, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3, Vector4, type Material, type PerspectiveCamera, type Points } from 'three/webgpu';
+import { BufferAttribute, Color, Frustum, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3, Vector4, type Material, type PerspectiveCamera, type Points } from 'three/webgpu';
 
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.ts';
@@ -47,7 +47,7 @@ export class GrazerMesh {
   }
 
   private add(parts: { geometry: InstancedBufferGeometry; material: Material }[], cascades: number[], visible: boolean, shows: Level['shows']): Level {
-    const who = new InstancedBufferAttribute(new Float32Array(this.animals.length), 1).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    const who = new InstancedBufferAttribute(new Float32Array(this.animals.length), 1);
     const meshes = parts.map(({ geometry, material }) => {
       geometry.setAttribute('iWho', who);
       const mesh = new Mesh(geometry, material);

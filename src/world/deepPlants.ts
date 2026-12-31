@@ -1,5 +1,5 @@
 // The shapes of what grows below the ponds of the fen, and where each of them stands. Every kind is one draw call.
-import { DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector4, type BufferGeometry, type DataTexture, type Material, type UniformNode } from 'three/webgpu';
+import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector4, type BufferGeometry, type DataTexture, type Material, type UniformNode } from 'three/webgpu';
 import { CONFIG } from '../config.ts';
 import { createAnemoneMaterial, createBellMaterial, createBubbleMaterial, createDeepRootMaterial, createPlanktonMaterial, createSeaGrassMaterial, createShelfMaterial, createWeedMaterial } from '../rendering/deepMaterials.ts';
 import type { Underwater } from '../rendering/underwater.ts';
@@ -52,7 +52,6 @@ export class DeepPlants {
     put(this.group, many(bell(), plan.bells, [['iFoot', 4, (r) => r.slice(0, 4)], ['iMore', 4, (r) => r.slice(4, 8)], ['iLast', 2, (_, i) => (i < plan.voices ? [i, D.bell.rest] : [-1, D.bell.rest * 0.8])]]), createBellMaterial(water, this.states), 'bells');
     const anemones = many(anemone(), plan.anemones, [['iFoot', 4, (r) => [r[0], r[1], r[2], r[6]]], ['iMore', 4, (r) => [r[3], r[4], r[5], r[7]]], ['iSky', 1, (r) => [r[8]]], ['iOpen', 1, () => [0.75]]]);
     this.openness = anemones.getAttribute('iOpen') as InstancedBufferAttribute;
-    this.openness.setUsage(DynamicDrawUsage);
     this.open = this.openness.array as Float32Array;
     put(this.group, anemones, createAnemoneMaterial(water), 'anemones');
     put(this.group, rootTubes(plan.roots), createDeepRootMaterial(water, noise), 'roots');
@@ -63,7 +62,6 @@ export class DeepPlants {
     const bubbles = many(quad(), [...steady, ...Array.from({ length: free }, () => [0, 0, 0, -1, 1e6, 0, 0.01])], [['iFrom', 4, (r) => r.slice(0, 4)], ['iMore', 3, (r) => r.slice(4, 7)]]);
     this.from = bubbles.getAttribute('iFrom') as InstancedBufferAttribute;
     this.more = bubbles.getAttribute('iMore') as InstancedBufferAttribute;
-    this.from.setUsage(DynamicDrawUsage); this.more.setUsage(DynamicDrawUsage);
     this.first = steady.length;
     put(this.drifting, bubbles, createBubbleMaterial(water, clock), 'bubbles', 41);
   }

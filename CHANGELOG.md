@@ -8,6 +8,14 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.13.1 (2026-12-31)
+
+### Better
+
+- On some iPhones, the canyon stopped with "Unable to make shader module". While loading, it asked for far more graphics memory at once than it needs. In Safari, that peak is now little more than half as high
+- Reloading the page on a phone, or opening the game in a second tab, no longer keeps two canyons in memory
+- While you walk, much less has to be sent to the graphics chip in every frame
+
 ## 1.13.0 (2026-12-31)
 
 One of the great leaves on the lake has come loose.
