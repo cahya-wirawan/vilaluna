@@ -1,4 +1,4 @@
-import { DataUtils, Frustum, Group, MathUtils, Matrix4, Scene, Sphere, Vector3, type Color, type Mesh, type Object3D, type DataTexture, type PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
+import { DataUtils, Frustum, Group, MathUtils, Matrix4, Scene, Sphere, Vector3, type BufferGeometry, type Color, type Mesh, type Object3D, type DataTexture, type PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CONFIG } from '../config.ts';
@@ -505,12 +505,24 @@ export class World {
     this.renderer.toneMappingExposure = (used + (CONFIG.deep.exposure - used) * this.deep.adapted) * this.exposure;
   }
 
-  /** Shows everything, also what is seen only now and then, so that all of it is ready before it is needed. Returns how to undo that. */
+  /**
+   * Shows everything, also what is seen only now and then, so that all of it is ready before it is needed. Returns how to undo that.
+   * Each copy is a single triangle meanwhile: shaders and buffers get ready all the same, but the graphics chip would need room for
+   * all the triangles at once, which took 290 MB in Safari and keeps them for a while. That is too much for an iPad.
+   */
   showAll(): () => void {
-    const hidden: Object3D[] = [];
-    this.scene.traverse((o) => { if (!o.visible) hidden.push(o); });
+    const hidden: Object3D[] = [], ranges = new Map<BufferGeometry, number>();
+    this.scene.traverse((o) => {
+      if (!o.visible) hidden.push(o);
+      const { geometry } = o as Partial<Mesh>;
+      if (geometry && !ranges.has(geometry)) ranges.set(geometry, geometry.drawRange.count);
+    });
     for (const o of hidden) o.visible = true;
-    return () => { for (const o of hidden) o.visible = false; };
+    for (const [g, count] of ranges) g.drawRange.count = Math.min(count, 3);
+    return () => {
+      for (const o of hidden) o.visible = false;
+      for (const [g, count] of ranges) g.drawRange.count = count;
+    };
   }
 
   /** Bell flowers near a place, nearest first. */

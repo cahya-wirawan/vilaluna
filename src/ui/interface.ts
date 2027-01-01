@@ -131,9 +131,9 @@ export class Interface {
     this.welcome.classList.add('open');
   }
 
-  /** A phone could not build the canyon, mostly because its memory was full. `why`: what the browser said about it. */
-  tooMuch(why: string): void {
-    this.problem('The canyon needed more memory than this device could spare just now. Close other tabs, above all any other one with Vilaluna, and a few apps. Then load it again.');
+  /** A phone could not build the canyon, mostly because its memory was full. `why`: what the browser said about it. `lighter`: the next try has a lighter picture. */
+  tooMuch(why: string, lighter: boolean): void {
+    this.problem(`The canyon needed more memory than this device could spare just now. Close other tabs, above all any other one with Vilaluna, and a few apps. Then load it again.${lighter ? ' It will come with a lighter picture that needs less.' : ''}`);
     const small = el('p', 'about'), row = el('div', 'actions'), again = el('button', 'enter');
     small.textContent = why;
     again.type = 'button';

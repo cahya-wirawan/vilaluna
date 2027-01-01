@@ -272,7 +272,7 @@ The game uses WebGPU, and WebGL 2 where WebGPU isn't available.
 
 On a Mac with an M2 Pro, in Chrome at 1920 × 1080 and Medium quality, it runs at 60 frames per second in all 27 test views. If it's slow on your computer, press `1` for Low quality. High quality is meant for strong graphics chips.
 
-Phones start with a fourth level, Light, and tablets with Low. Light has a lower resolution, shadows only close by, and about a quarter fewer triangles than Low. You can change the level in the settings.
+Phones start with a fourth level, Light, and tablets with Low. Light has a lower resolution, shadows only close by, and about a quarter fewer triangles than Low. You can change the level in the settings. If a level has been too much for the device, the next start uses Light.
 
 It was developed in Chrome on macOS. In Safari, only an early state has been tried so far. It has not been tested on Windows or with a physical gamepad yet. Phones and tablets have mostly been simulated so far, in Chrome and in Safari on Apple's iPhone simulator. On a real phone, there has only been a first short try.
 

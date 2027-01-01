@@ -8,6 +8,15 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.17.2 (2027-01-01)
+
+Starting takes much less memory, which iPads need most.
+
+### Better
+
+- On an iPad Air, the canyon stopped with "Unable to make shader module". Behind the loading screen, the game drew everything it has at once, and that took far more graphics memory than any view while you play. Now the peak in Safari is about a quarter lower, on tablets and phones alike. The canyon looks the same as before
+- If the canyon is too much for a phone or a tablet, the next try has a lighter picture, and now it stays that way. Before, the game went back to the heavier one and stopped again. You can still choose another level in the settings
+
 ## 1.17.1 (2027-01-01)
 
 The light of the first day now says what it's waiting for.

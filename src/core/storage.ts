@@ -2,7 +2,7 @@
 const NAME = 'vilaluna', BEFORE = 'virelune';
 
 /** The key for something that is kept. What was kept while the game still had its first name moves over. */
-export const storageKey = (what: 'forest' | 'settings' | 'quality' | 'open' | 'trying'): string => {
+export const storageKey = (what: 'forest' | 'settings' | 'quality' | 'open' | 'trying' | 'heavy'): string => {
   const key = `${NAME}.${what}`, old = `${BEFORE}.${what}`;
   try {
     const kept = localStorage.getItem(old);

@@ -5,7 +5,7 @@ import { createBench } from './core/bench.ts';
 import { handheld } from './core/device.ts';
 import { flags } from './core/flags.ts';
 import { byHand, hands } from './core/hands.ts';
-import { changeQuality, fellBack, giveUp, qualityName, trying } from './core/quality.ts';
+import { changeQuality, fellBack, giveUp, qualityName, settled as stays, trying } from './core/quality.ts';
 import { claimForest, Keepsake } from './core/keepsake.ts';
 import { DynamicResolution } from './core/resolution.ts';
 import { fillScreen, stayAwake } from './core/screen.ts';
@@ -1498,7 +1498,7 @@ const start = async (): Promise<void> => {
     stats.end();
 
     if (bench) return bench.frame(now);
-    if (settled < 12 && (settled += real) >= 12) trying(false);
+    if (settled < 12 && (settled += real) >= 12) stays();
     thrift.drawn(renderer.info.render.drawCalls);
     thrift.update(real, () => world.triangles(camera));
     keepsake.update(real);
@@ -1521,8 +1521,8 @@ start().catch((error: unknown) => {
   const why = error instanceof Error ? error.message : String(error);
   // iOS ends the graphics of a page that takes too much memory. Safari then says "GPUDevice.createBuffer: Unable to create buffer".
   if (handheld && /GPU|buffer|texture|memory|allocat/i.test(why)) {
-    giveUp();
-    return ui.tooMuch(why);
+    giveUp(true);
+    return ui.tooMuch(why, qualityName !== 'light');
   }
   ui.problem(error instanceof NoGraphics
     ? 'The graphics of this browser did not start.\n\nPlease quit the browser completely and open it again; closing the tab is not enough. If that does not help, check that hardware acceleration is on and that the browser is up to date.'

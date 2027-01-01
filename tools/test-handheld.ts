@@ -6,6 +6,7 @@
 //  5. A page that somebody leaves gives all of its graphics memory back.
 import { readFileSync } from 'node:fs';
 import { CONFIG } from '../src/config.ts';
+import { begin } from '../src/core/quality.ts';
 import { DynamicResolution } from '../src/core/resolution.ts';
 import type { StatsSample } from '../src/core/stats.ts';
 import { TOUCH_WORDS } from '../src/guide/touchWords.ts';
@@ -151,6 +152,19 @@ console.log('\nthe lightest picture');
 {
   const { light, low } = CONFIG.quality.presets, more = (['maxPixels', 'shadowMapSize', 'shadowCascades', 'shadowDistance', 'anisotropy', 'lodScale', 'occlusionSamples', 'mistSteps', 'bloomScale', 'moths', 'rainDrops', 'triangles', 'leaves', 'skyLight', 'carving'] as const).filter((k) => light[k] > low[k]);
   report(more.length === 0 && light.skipMips >= low.skipMips && !light.msaa && !light.refraction && light.reflection === 0, `it asks for less than Low, or the same, in everything${more.length ? `: not in ${more.join(', ')}` : ''}`);
+}
+
+console.log('\na level that is too much for a device');
+{
+  const visit = (left: string | null, heavy: string | null, wanted: 'light' | 'low' | 'medium' = 'low') => begin(wanted, left, heavy), same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  report(same(visit(null, null), { name: 'low', fellBack: false, heavy: null }), 'nothing is remembered where nothing has happened');
+  const once = visit('low', null), again = visit(null, once.heavy), twice = visit('low', again.heavy), later = visit(null, twice.heavy);
+  report(once.name === 'light' && once.fellBack && again.name === 'low' && !again.fellBack, 'after one visit that ended too early, a lighter picture comes once');
+  report(twice.name === 'light' && later.name === 'light' && !later.fellBack && visit(null, later.heavy).name === 'light', 'after the second one it stays, and is not mentioned each time');
+  report(visit(null, 'low 2').name === 'light', 'an error about memory is enough by itself');
+  report(visit(null, 'low 2', 'medium').name === 'medium' && visit(null, 'medium 2').name === 'low', 'it only counts for the level that failed');
+  report(visit('light', null).name === 'light' && visit('light', null).heavy === null && visit('light', null, 'light').name === 'light', 'there is nothing below the lightest one');
+  report(['', 'low', 'low x', 'low -3', 'low NaN', '{}', 'low 1e9 2'].every((h) => ['low', 'light'].includes(visit(null, h).name)) && visit(null, 'low x').name === 'low', 'broken notes do no harm');
 }
 
 console.log(failures ? `\n${failures} failed` : '\nall passed');
