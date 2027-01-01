@@ -8,6 +8,19 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.15.0 (2027-01-01)
+
+Your garden has something to say.
+
+### New
+
+- Plant a few seeds close together, let them grow, and hum beside them once. A light goes from plant to plant, and each of them sings with a voice of its own
+- Where you plant something decides what it sings, and when. So every garden has a piece that exists nowhere else, and it sounds different at dawn, by day, at dusk and at night
+- A seed that you hold over the ground between your plants lets you hear how it would sound there
+- The animals that live in your garden join in
+- The field journal writes down what your garden plays. You can see it from above there, and listen to it
+- One more page for a picture, and a new chapter in the guided walk
+
 ## 1.14.0 (2027-01-01)
 
 The young grazer doesn't stay small.

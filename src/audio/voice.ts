@@ -72,8 +72,8 @@ export class Voice {
    * A plant, or a seed, hums what it has been taught: softer than a person, with a grain of glass on each note. Notes without a
    * silence between them are sung in one breath. What it returns lets it fall silent.
    */
-  recall(melody: Melody, at: Place, loud = 1): () => void {
-    const { e, harmony } = this, t = e.now + 0.05, all = secondsOf(melody), starts = startsOf(melody), beat = CONFIG.gift.tune.beat, level = A.hum * loud * 2.1;
+  recall(melody: Melody, at: Place, loud = 1, lead = 0.05): () => void {
+    const { e, harmony } = this, t = e.now + lead, all = secondsOf(melody), starts = startsOf(melody), beat = CONFIG.gift.tune.beat, level = A.hum * loud * 2.1;
     if (!melody.length) return () => {};
     const out = e.place(at, 4, 0.9), whole = e.gain(1), amp = e.gain(0), soft = e.filter('lowpass', 1500, 0.5), nose = e.filter('bandpass', 420, 0.8), depth = e.gain(0), seconds = all + 2.6;
     const first = harmony.pitch(melody[0].step), voices = (['triangle', 'sine'] as const).map((type, i) => { const o = e.tone(type, first, t, seconds, i ? [] : [amp, soft, nose, depth, whole, out]), g = e.gain([0.55, 0.45][i]); o.detune.value = i ? -5 : 4; o.connect(g); g.connect(nose); g.connect(soft); return o; });

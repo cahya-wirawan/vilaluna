@@ -66,6 +66,19 @@ export interface OwnPages {
   advice(name: string): string;
   /** What is left to do as long as it is empty, for screen readers. */
   readonly still: string;
+  /** They can be listened to. */
+  readonly music?: Playable;
+}
+
+export interface Playable {
+  /** There is something to listen to on this page. */
+  sounds(name: string): boolean;
+  /** Sound has begun. Before that, nothing can be heard. */
+  readonly audible: boolean;
+  play(name: string): void;
+  /** Runs while the book is open. True if it has just come to the end. */
+  update(dt: number): boolean;
+  stop(): void;
 }
 
 /** What the songbook needs from the game. */
@@ -81,8 +94,9 @@ export interface Choir {
 /** Seconds between the button and the first note. */
 export const BREATH = 0.35;
 
-export class Songbook implements OwnPages {
+export class Songbook implements OwnPages, Playable {
   readonly still = 'to be sung';
+  readonly music: Playable = this;
   private readonly choir: Choir;
   /** What is written on the key for something, if there is one. */
   private readonly key: (what: 'sit' | 'hum') => string | null;
@@ -121,7 +135,6 @@ export class Songbook implements OwnPages {
     return sit ? `${sit} sits down. After that, only wait.` : 'Sit down. After that, only wait.';
   }
 
-  /** There is something to listen to on this page. */
   sounds(name: string): boolean { const part = partOf(name); return part < 0 ? this.choir.song.whole > 0 : this.state(part) !== 'no'; }
 
   get audible(): boolean { return this.choir.audible; }
@@ -132,7 +145,6 @@ export class Songbook implements OwnPages {
     this.left = this.choir.recite(part < 0 ? SINGERS.map((_, at) => at) : [part]);
   }
 
-  /** Runs while the book is open. True if it has just come to the end. */
   update(dt: number): boolean {
     if (this.left <= 0) return false;
     this.left -= dt;

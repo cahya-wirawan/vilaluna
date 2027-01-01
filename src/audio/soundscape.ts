@@ -26,6 +26,7 @@ import type { CarvedStone } from '../world/carvedStones.ts';
 import { CarvingSounds } from './carvings.ts';
 import { CradleSounds } from './cradle.ts';
 import { FindSounds } from './finds.ts';
+import { GardenSounds } from './garden.ts';
 import { SkyRockSounds } from './skyRocks.ts';
 import { SeasonSounds } from './seasons.ts';
 import { DreamSounds } from './dreams.ts';
@@ -61,6 +62,7 @@ export class Soundscape {
   private lamps!: LampSounds;
   private flights!: FlightSounds;
   private sailing!: SailingSounds;
+  private gardens!: GardenSounds;
   private singers: Singers | null = null;
   /** Pieces of the song of the forest that the player has sung. */
   known: () => readonly Piece[] = () => [];
@@ -134,6 +136,7 @@ export class Soundscape {
     this.lamps = new LampSounds(e, harmony);
     this.flights = new FlightSounds(e, harmony);
     this.sailing = new SailingSounds(e, harmony);
+    this.gardens = new GardenSounds(e, harmony);
     world.openNight.onOpen = (flower) => this.voice.flower(flower, 0.05, Math.floor(flower.individual * 8));
     world.cave.onSing = (at, voice, strength) => this.cavern.sing(at, voice, strength);
     world.onSplash = (at, strength) => this.nature.splash(at, strength);
@@ -173,8 +176,13 @@ export class Soundscape {
   }
 
   /** A plant or a seed hums the tune that it knows. What it returns lets it fall silent. */
-  recall(melody: Melody, at: Place, loud = 1): () => void {
-    return this.engine ? this.voice.recall(melody, at, loud) : () => {};
+  recall(melody: Melody, at: Place, loud = 1, lead = 0.05): () => void {
+    return this.engine ? this.voice.recall(melody, at, loud, lead) : () => {};
+  }
+
+  /** A garden that plays. */
+  garden(play: (voices: GardenSounds) => void): void {
+    if (this.engine) play(this.gardens);
   }
 
   /** The song of the forest: the music steps back while somebody sings it. */
@@ -385,6 +393,7 @@ export class Soundscape {
     this.creatures.tick(h.eye);
     this.sailing.tick(0.1, { x: world.boat.x, y: CONFIG.world.fen.water, z: world.boat.z }, h.flight < 0 ? 0 : world.boat.pace, h.eye);
     this.singers?.tick();
+    this.gardens.tick();
     this.music.tick(setting);
   }
 }

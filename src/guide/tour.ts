@@ -8,6 +8,7 @@ import { heir } from '../world/growth.ts';
 import type { Bearing } from '../wildlife/skyway.ts';
 import type { Guest } from '../world/guests.ts';
 import type { Plant } from '../world/forestPlan.ts';
+import { sampleGarden } from '../world/gardenScore.ts';
 import { Company } from '../wildlife/company.ts';
 import { doorOf } from '../wildlife/signs.ts';
 import type { Spot } from '../wildlife/paths.ts';
@@ -1046,14 +1047,7 @@ function* guestsInGarden(g: Guide): Act {
   const sign = (guest: Guest) => (): Place | null => { const s = lodgers.signs.find((s) => s.guest === guest); return s ? Company.middle(s) : null; };
   yield* g.scene({ ...LAND.moss, yaw: -20, pitch: -12, hour: 9.6, ready: () => {
     planting.clear();
-    // Each a little aside, if something else grows there already.
-    for (const [kind, x, z] of GARDEN) for (let i = 0; i < 40; i++) {
-      const r = 0.22 * Math.sqrt(i) * 1.6, a = i * 2.4, at = { x: x + Math.sin(a) * r, y: 0, z: z + Math.cos(a) * r };
-      at.y = world.land.height(at.x, at.z);
-      if (planting.refuse(kind, at)) continue;
-      planting.plant({ kind, ...at, y: at.y - 0.01, yaw: i + x, hue: 0.3, own: (x * 0.37 + z * 0.61) % 1, age: 1e5 });
-      break;
-    }
+    planting.lay(GARDEN, (x, z) => world.land.height(x, z));
     guests.restore(null, 86400);
   } });
   g.look(middle);
@@ -1094,6 +1088,48 @@ function* guestsInGarden(g: Guide): Act {
   yield* catchSeed(g, () => g.wait(0.8));
   g.check('catch the seed', touching.carried !== null);
   yield* g.wait(2);
+}
+
+/** A garden that plays. A place for one more plant is still free in it, and the seed for it is in the visitor's hand. */
+function* gardenMusic(g: Guide): Act {
+  const { world, touching } = g.game, { planting, guests, gardenSong: song, land } = world, { x, z } = CONFIG.gardenSong.sample, middle = { x, y: land.height(x, z) + 0.7, z };
+  const from = (deg: number, r: number): Place => { const at = { x: x + Math.sin(deg * RAD) * r, z: z - Math.cos(deg * RAD) * r }; return { ...at, y: land.height(at.x, at.z) }; };
+  yield* g.scene({ x: x - 2.3, z: z + 6.2, yaw: -20, pitch: -12, hour: 19.1, ready: () => {
+    planting.clear();
+    planting.lay(sampleGarden(), (x, z) => land.height(x, z));
+    guests.restore(null, 86400);
+    guests.restore(Object.fromEntries(Object.entries(guests.kept).map(([guest, s]) => [guest, { ...s, stage: s.home ? 3 : 0, met: true, since: 0 }])));
+    touching.carry('bell0');
+  } });
+  const before = planting.count, free = from(208, 5.3);
+  g.look(from(194, 4.4));
+  yield* g.say('Somebody has planted a garden, and you have one more seed. Hold it over the ground, and listen.');
+  yield* g.wait(2.2);
+  g.look(free);
+  yield* g.say('Every place has a note of its own. Where you plant something decides what it will sing, and when.', 'touch');
+  yield* g.wait(2.2);
+  yield* g.touch('soil', free, { which: (r) => r.kind === 'soil' && !r.why });
+  g.check('plant a seed between the others', yield* g.until(() => planting.count > before, 3));
+  g.look(middle);
+  yield* g.wait(3.6);
+  yield* g.say('Now they only wait for somebody to begin.', 'hum');
+  yield* g.silence();
+  yield* g.hold('hum', 1.5);
+  g.check('the garden begins to play', yield* g.until(() => song.playing, 6));
+  // The eyes follow the light a little, and stay with the garden.
+  const along = () => { const l = song.light(); return l ? { x: x + (l.x - x) * 0.35, y: middle.y + (l.y - middle.y) * 0.5, z: z + (l.z - z) * 0.35 } : middle; };
+  g.look(along);
+  yield* g.say('A light goes from one to the next, and wherever it comes by, somebody sings.');
+  yield* g.walk([from(222, 7.4), from(246, 7.6), from(262, 7.6)], { pace: 0.3, look: along });
+  yield* g.say('Nobody else has this piece, for nobody else has this garden. And after dark it plays another one.');
+  yield* g.walk([from(280, 7.6), from(300, 7.6)], { pace: 0.3, look: along });
+  // For those who stand still it goes on, and without walking the guide stands still all the time.
+  const last = () => song.stage === 'closes' || !song.playing;
+  if (g.plain) yield* g.until(last, 16);
+  else g.check('it comes to its last chord by itself', yield* g.until(last, 24));
+  yield* g.wait(1.5);
+  yield* g.say('Once you have heard your own, it is in your journal, as a sheet of music that grows.');
+  yield* g.wait(3);
 }
 
 /** One of the carved stones. That there are more of them is all that the guide says about it. */
@@ -1380,6 +1416,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'cave', title: 'The cave of echoes', seconds: 71, run: hiddenCave },
   { name: 'song', title: 'The song of the forest', seconds: 72, run: oldSong },
   { name: 'guests', title: 'Guests', seconds: 34, run: guestsInGarden },
+  { name: 'music', title: 'A garden that plays', seconds: 62, run: gardenMusic },
   { name: 'gift', title: 'A gift for a friend', seconds: 60, run: aGift },
   { name: 'weather', title: 'Mist, wind and a storm', seconds: 39, run: skies },
   { name: 'seasons', title: 'Four seasons', seconds: 43, run: fourSeasons },

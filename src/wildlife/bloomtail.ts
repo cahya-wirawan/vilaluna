@@ -71,6 +71,9 @@ export class Bloomtail {
   private lookNext = 0;
   private blink = 1;
   private listen = 0;
+  /** Seconds for which it sways along with the garden, and when that began. */
+  private sways = 0;
+  private swayed = 0;
   /** Seconds until it has found another seed. */
   private seeking = B.gift.first;
 
@@ -138,6 +141,15 @@ export class Bloomtail {
     this.listen = 4;
     this.lookNext = this.clock + 4;
     this.onSound('answer');
+  }
+
+  /** The garden plays: it sits up, opens its blossom, and sways along for so many seconds. */
+  enjoy(seconds: number): void {
+    if (!this.present || this.mood === 'hide' || this.mood === 'give') return;
+    this.goal = null;
+    if (this.mood !== 'visit' && this.mood !== 'purr') this.begin('look', seconds);
+    if (this.sways <= 0) this.swayed = this.clock;
+    this.listen = this.sways = Math.max(this.listen, seconds);
   }
 
   update(dt: number, visitor: Visitor): void {
@@ -257,7 +269,11 @@ export class Bloomtail {
     if (this.moodFor > 7 + this.chance * 6) { this.moodFor = 2; if (this.rnd() < 0.6) this.onSound('trill'); }
   }
 
+  /** From one side to the other in two beats. */
+  private get beat(): number { return this.sways > 0 ? Math.sin(((this.clock - this.swayed) / (CONFIG.gardenSong.beat * 4)) * Math.PI * 2) : 0; }
+
   private gaze(visitor: Visitor, away: number): void {
+    if (this.sways > 0) { this.wantYaw = this.beat * 0.34; this.wantNod = 0.16 + 0.1 * Math.abs(this.beat); return; }
     if (this.listen > 0) { this.lookTo(visitor, 1); return; }
     if (this.clock < this.lookNext) return;
     this.lookNext = this.clock + 0.8 + this.rnd() * 2.4;
@@ -297,7 +313,7 @@ export class Bloomtail {
     this.gait += (Math.min(1, smooth(0.02, B.speed[0], this.pace) * lerp(0.42, 1, run) + turning) - this.gait) * soon(dt, 0.08);
     this.stand(soon(dt, 0.1));
     // The tail is late for every turn.
-    this.swing.x += (clamp(swing, -1, 1) * 0.16 * (this.goal ? 1 : 0.5) - this.swing.x) * soon(dt, 0.22);
+    this.swing.x += (clamp(swing, -1, 1) * 0.16 * (this.goal ? 1 : 0.5) + this.beat * B.sways - this.swing.x) * soon(dt, 0.22);
     this.swing.z += (this.pace * 0.05 - this.swing.z) * soon(dt, 0.3);
   }
 
@@ -312,6 +328,7 @@ export class Bloomtail {
 
   private express(dt: number): void {
     this.listen = Math.max(0, this.listen - dt);
+    this.sways = Math.max(0, this.sways - dt);
     const { mood } = this, still = !this.goal && this.pace < 0.05, home = still && this.inside, down = mood === 'nap' || (mood === 'hide' && still) || home;
     const rear = !still || down ? 0 : mood === 'smell' ? 0.92 : this.listen > 0 ? 0.85 : mood === 'purr' ? 0.3 : mood === 'give' ? 0.12 : mood === 'visit' ? 0.62 : this.moodFor > 0.4 ? 0.55 : 0;
     this.rear.follow(rear, 0.34, dt);

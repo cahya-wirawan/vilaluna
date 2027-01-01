@@ -135,7 +135,7 @@ if (mine()) {
 
 if (mine()) {
   // ---------------------------------------------------------- forests from before the lake
-  const plants: Plant[] = [], trees: Plant[] = [], field = { add() {}, grow() {}, remove() {} }, { water, most } = P.moves, height = (x: number, z: number) => land.height(x, z);
+  const plants: Plant[] = [], trees: Plant[] = [], field = { add() {}, grow() {}, remove() {}, ring() {} }, { water, most } = P.moves, height = (x: number, z: number) => land.height(x, z);
   const planting = new Planting({
     kinds: plan.kinds, fields: plan.kinds.map(() => field), trees, plants, flowers: [], keep: [], below: (at) => height(at.x, at.z), green: (at) => land.fertility(at.x, at.z), aloft: () => false,
     waves: { welcome() {}, leave() {} }, post: () => ({ grow() {}, remove() {} }), block() {}, haunt: () => () => {},

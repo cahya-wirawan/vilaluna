@@ -18,6 +18,7 @@ import { Seeds, type Air } from '../rendering/seeds.ts';
 import { FallingStars } from '../rendering/fallingStars.ts';
 import { createLampGlow } from '../rendering/lampLight.ts';
 import { lightRings } from '../rendering/lightRings.ts';
+import { GardenLights } from '../rendering/gardenLights.ts';
 import { SongLights } from '../rendering/songLights.ts';
 import { nightColour, shadeAt } from '../rendering/night.ts';
 import { touchField } from '../rendering/touchField.ts';
@@ -54,7 +55,9 @@ import { Lamps, lampBodies, lampSpots, upright } from './lamps.ts';
 import { Finds } from './finds.ts';
 import { FindMesh } from './findMesh.ts';
 import { Planting } from './planting.ts';
-import { Guests } from './guests.ts';
+import { Guests, type Guest } from './guests.ts';
+import type { Bed } from './gardenScore.ts';
+import { GardenSong } from './gardenSong.ts';
 import { flowersOf, touchable, waveTrees, type Flower, type ForestPlan, type Plant } from './forestPlan.ts';
 import { LivingFloor } from './floor.ts';
 import { Cave } from './cave.ts';
@@ -204,6 +207,9 @@ export class World {
   readonly planting: Planting;
   /** Who has come to live there. */
   readonly guests: Guests;
+  /** The music of the player's garden, and the light that goes around meanwhile. */
+  readonly gardenSong: GardenSong;
+  readonly gardenLights: GardenLights;
   /** What there is to find, and what has been found. */
   readonly places: Places;
   /** What only the young grazer knows, until it shows it to a friend. */
@@ -339,6 +345,7 @@ export class World {
     for (const p of all) { const kind = heir(p.species, p.individual); if (kind && !SCARCE.includes(kind)) foreign.set(kind, { kind, from: { x: p.x, y: p.y, z: p.z } }); }
     this.anywhere = [...foreign.keys()];
     this.seedWind = new SeedWind({ seeds: this.seeds, seedAt: (at) => this.seedAt(at), colourAt: (at, shade) => this.colourAt(at, shade), ground: (at) => this.garden.ground({ ...at, y: at.y + 2 }) }, [...foreign.values()]);
+    this.gardenLights = new GardenLights(atmosphere);
     this.songLights = new SongLights(atmosphere, this.land.height(CONFIG.world.heroTree.x, CONFIG.world.heroTree.z));
     const { stones, spawn } = CONFIG.world, foot = garden.path.filter(([x, y, z]) => y < this.land.height(x, z) + 3.5).map(([x, , z]) => ({ x, z, r: 2.6 }));
     this.places = new Places(placesOf(garden, this.rafts, this.water.foot, { tree: root, onRock: (at) => this.onRock(at) }));
@@ -361,6 +368,7 @@ export class World {
     this.guests = new Guests({ ground: (at) => this.garden.ground({ ...at, y: at.y + 0.3 }), wet: (at) => this.water.levelAt(at.x, at.z, at.y) > this.garden.ground({ ...at, y: at.y + 0.3 }), room: (at) => this.roomAt(at) }, () => this.planting.standing);
     this.guests.onChange = (guest, stay) => lodgers.settle(guest, stay);
     this.guests.find = (guest) => lodgers.find(guest);
+    this.gardenSong = new GardenSong(() => this.planting.players, (bed) => this.guestsOf(bed));
     const { cave } = this;
     this.air = { height: (x, z) => (cave.deep ? caveFloor(x, z) : land.height(x, z)), gust: (x, z) => (cave.inside ? 0 : wind.gustAt(x, z)), direction: wind.direction.value, get strength() { return cave.inside ? 0 : Math.min(1.1, wind.strength.value); } };
     addTrunks(physics, low);
@@ -388,7 +396,7 @@ export class World {
     this.boat.others = () => this.wildlife.bodies();
     this.scene.fogNode = this.atmosphere.fogNode();
     this.outdoors.name = 'outdoors';
-    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.budMesh.mesh, this.boatMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far);
+    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.budMesh.mesh, this.boatMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far, this.gardenLights.mesh);
     this.scene.add(this.outdoors, this.lampMesh.hand, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
   }
 
@@ -516,6 +524,11 @@ export class World {
   meadow(at: { x: number; y: number; z: number }): number | null {
     const { garden, land } = this, { x, z } = at, high = garden.within(at), y = high ? garden.height(x, z) : land.height(x, z);
     return (high ? garden.green(x, z) : land.fertility(x, z)) > 0.35 && this.water.levelAt(x, z, y) < y ? y : null;
+  }
+
+  /** Those who have come to live in a garden. */
+  guestsOf({ heart }: Bed): Guest[] {
+    return this.guests.here.filter((g) => { const { home } = this.guests.all[g]; return home && home.aloft === heart.aloft && Math.hypot(home.x - heart.x, home.z - heart.z) < CONFIG.gardenSong.within + 2; });
   }
 
   /** The colour that a place, or a plant with its own `individual`, has at night. */

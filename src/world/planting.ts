@@ -3,6 +3,7 @@ import { CONFIG } from '../config.ts';
 import type { WaveTree } from '../rendering/lightWaves.ts';
 import { fullAge, fullScale, grown, refusal, type Refusal, type Soil, type Sown, type Trait } from './growth.ts';
 import type { Flower, ForestPlan, Plant } from './forestPlan.ts';
+import type { Member } from './gardenScore.ts';
 import type { Melody } from './melody.ts';
 import type { Standing } from './guests.ts';
 import type { PlantRow } from './plantField.ts';
@@ -17,7 +18,7 @@ export interface Trunk { x: number; z: number; r: number }
 export interface Grounds {
   readonly kinds: readonly Kind[];
   /** Draws a plant. One for each kind. */
-  readonly fields: readonly { add(row: PlantRow, own: number): void; grow(row: PlantRow): void; remove(row: PlantRow): void }[];
+  readonly fields: readonly { add(row: PlantRow, own: number): void; grow(row: PlantRow): void; ring(row: PlantRow, at: number): void; remove(row: PlantRow): void }[];
   readonly trees: Plant[];
   readonly plants: Plant[];
   readonly flowers: Flower[];
@@ -71,6 +72,13 @@ export class Planting {
 
   /** What stands there now, for those who might like to live beside it. */
   get standing(): Standing[] { return this.all.map((g) => ({ species: g.plant.species, x: g.sown.x, y: g.sown.y, z: g.sown.z, share: grown(g.sown.age, g.tree), height: g.plant.height, aloft: g.aloft })); }
+
+  /** The same as voices of a garden that plays, the oldest first. */
+  get players(): Member[] { return this.all.map(({ plant, sown, tree, aloft }) => ({ plant, species: plant.species, own: sown.own, x: sown.x, y: sown.y, z: sown.z, height: plant.height, share: grown(sown.age, tree), aloft, melody: sown.melody })); }
+
+  /** Its own note goes through a plant, and lights it up. `at`: when, by the clock of the shaders. */
+  ring(plant: Plant, at: number): void { const g = this.find(plant); g?.field.ring(g.row, at); }
+
   private kind(name: string): number { return this.at.kinds.findIndex((k) => k.name === name); }
 
   /** Whether a seed would grow at a place, and if not, why. */
@@ -79,6 +87,17 @@ export class Planting {
     const high = (dx: number, dz: number) => below({ x: at.x + dx, y: at.y + 0.3, z: at.z + dz }), slope = Math.hypot(high(e, 0) - high(-e, 0), high(0, e) - high(0, -e)) / (2 * e);
     const near = [...plants, ...trees].filter((p) => Math.abs(p.x - at.x) < 6 && Math.abs(p.z - at.z) < 6);
     return refusal(kind, at, { fertility: green(at), slope, keep }, near, this.all);
+  }
+
+  /** A whole garden that has grown already, for the guide. Each of its plants stands a little aside if something else grows there. */
+  lay(list: readonly (readonly [kind: string, x: number, z: number])[], y: (x: number, z: number) => number): void {
+    for (const [kind, x, z] of list) for (let i = 0; i < 60; i++) {
+      const r = 0.35 * Math.sqrt(i), a = i * 2.4, at = { x: x + Math.sin(a) * r, y: 0, z: z + Math.cos(a) * r };
+      at.y = y(at.x, at.z);
+      if (this.refuse(kind, at)) continue;
+      this.plant({ kind, ...at, y: at.y - 0.01, yaw: i + x, hue: 0.3, own: (((x * 0.37 + z * 0.61) % 1) + 1) % 1, age: 1e5 });
+      break;
+    }
   }
 
   /** Takes in what was planted on earlier visits. */

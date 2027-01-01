@@ -8,6 +8,7 @@ import { quality } from '../core/quality.ts';
 import { Drift } from '../rendering/drift.ts';
 import { createGroundMaterial } from '../rendering/groundMaterial.ts';
 import { createLeafMaterial, type PlantShading } from '../rendering/plantMaterials.ts';
+import { NEVER } from '../rendering/plantNote.ts';
 import { inBytes, inShorts, LEAF_FAN, LEAF_SIZE } from '../rendering/leafPacking.ts';
 import { reflectIn } from '../rendering/reflection.ts';
 import { castIn } from '../rendering/sun.ts';
@@ -163,7 +164,7 @@ export class Islands {
     // The leaf shader expects plants. Here every bush is one, and what all of them share is given once.
     const crown = new InstancedBufferGeometry();
     for (const [name, a] of Object.entries(bush.attributes(['aStem', 'iForm', 'normal'], ['aLeaf', 'aFan']))) crown.setAttribute(name, a);
-    crown.setAttribute('iMore', new InstancedBufferAttribute(new Float32Array([8, 0.5, 0, 0]), 4));
+    crown.setAttribute('iMore', new InstancedBufferAttribute(new Float32Array([8, 0.5, 0, NEVER]), 4));
     crown.instanceCount = 1;
     this.leaves = new Bundle('islands-leaves', crown, bush.index, most(this.items.map((i) => i.leaves)), createLeafMaterial(shading));
     this.leaves.mesh.receiveShadow = true;

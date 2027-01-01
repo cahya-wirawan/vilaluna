@@ -392,6 +392,7 @@ export class Guide implements Pilot {
       ui.settings.close();
       riding.abort();
       this.game.boating.abort();
+      world.gardenSong.stop();
       touching.empty();
       player.stillness.rest();
       world.clock.held = false;

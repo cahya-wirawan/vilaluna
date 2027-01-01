@@ -67,6 +67,19 @@ export class Lodgers {
     return guest === 'moths' ? this.at.moths.hosted : guest === 'snail' ? this.snail : guest === 'tumbler' ? this.tumbler : this.bloomtail.present ? this.bloomtail : null;
   }
 
+  /** The garden plays for so many seconds, and whoever lives in it listens. */
+  enjoy(guest: Guest, seconds: number): void {
+    if (guest === 'bloomtail') this.bloomtail.enjoy(seconds);
+    else if (guest === 'tumbler') this.tumbler?.enjoy(seconds);
+  }
+
+  /** One of them joins in. Returns where it is. */
+  join(guest: Guest): { x: number; y: number; z: number } | null {
+    if (guest === 'tumbler') this.tumbler?.drum();
+    else if (guest === 'snail') this.snail?.shine();
+    return this.find(guest);
+  }
+
   /** A tree has been planted in the way, or is `gone` again. */
   block(trunk: Trunk, gone: boolean, aloft: boolean): void {
     if (gone) this.trunks.delete(trunk); else this.trunks.set(trunk, aloft);

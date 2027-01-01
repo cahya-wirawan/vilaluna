@@ -455,6 +455,23 @@ const DRAW: Record<string, (p: Pen) => Pen> = {
     for (const [x, y] of [[66, 94], [74, 96], [83, 94], [92, 96], [99, 93]]) p.arc(x, y, 1.6, 2);
     return p.leaf(118, 95, 12, 14, 5).line([10, 91], [44, 89]).line([116, 89], [152, 90]).grass(20, 91, 4, 13).grass(142, 90, 5, 11);
   },
+  plays: (p) => {
+    // The oldest plant in the middle, a lantern flower, and what stands around it.
+    p.line([79, 90], [77, 72], [80, 56], [87, 46]).line([83, 90], [81, 73], [84, 58], [89, 49]);
+    for (const [a, l] of [[200, 15], [232, 18], [268, 19], [302, 17], [334, 13]]) p.leaf(89, 46, a, l, 7);
+    for (const [a, l] of [[150, 16], [28, 17], [122, 12]]) p.leaf(80, 76, a, l, 6);
+    p.line([33, 92], [30, 78], [33, 66]).arc(34, 57, 9).line([123, 90], [126, 76], [122, 62]).leaf(122, 64, 72, 26, 10).leaf(123, 68, 112, 24, 9);
+    for (const [a, l] of [[150, 15], [118, 18], [88, 19], [60, 18], [28, 15]]) p.leaf(56, 92, a, l, 5, false);
+    p.line([102, 92], [103, 84], [107, 80]).line([107, 80], [102, 77], [103, 72], [110, 71], [114, 76], [107, 80]);
+    p.thin();
+    for (const a of [60, 110, 160, 210, 260, 310, 10]) p.dot(34 + Math.cos((a * Math.PI) / 180) * 5.4, 57 - Math.sin((a * Math.PI) / 180) * 5.4, 0.8);
+    // The light, with its tail over all of them, and a ring where it has just been.
+    p.line([20, 40], [32, 31], [48, 30], [62, 38], [74, 34], [92, 20], [112, 20], [126, 27]).line([44, 32], [56, 37], [66, 40], [78, 34]).line([88, 24], [104, 20], [120, 24]);
+    p.thin(false).arc(131, 29, 3.4).thin();
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + 0.2; p.edge([131 + Math.cos(a) * 6, 29 - Math.sin(a) * 6], [131 + Math.cos(a) * 9, 29 - Math.sin(a) * 9]); }
+    for (const [x, y, n] of [[34, 93, 2], [81, 92, 3]]) p.rings(x, y, n * 7, n);
+    return p.line([8, 92], [24, 91]).line([136, 91], [152, 92]).grass(16, 92, 4, 12).grass(146, 92, 4, 10);
+  },
 
   // Places
   'at-tree': (p) => {

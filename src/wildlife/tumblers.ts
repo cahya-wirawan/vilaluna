@@ -111,6 +111,19 @@ export class Tumbler {
   }
   private listen = 0;
 
+  /** The garden plays: it stays and listens. */
+  enjoy(seconds: number): void {
+    if (!this.atEase) return;
+    this.goal = null;
+    this.begin(this.mood === 'visit' ? 'visit' : 'sit', seconds);
+    this.listen = Math.max(this.listen, seconds);
+  }
+
+  /** One small hop on the spot, in time with the music. */
+  drum(): void {
+    if (this.atEase && this.grounded && !this.goal) this.leap(this.x, this.z, this.yaw, 0.22);
+  }
+
   update(dt: number, visitor: Visitor, others: readonly Tumbler[], sitting: number): void {
     this.clock += dt;
     this.moodFor += dt;

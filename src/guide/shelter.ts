@@ -20,7 +20,7 @@ import type { Game } from './guide.ts';
 interface Aside {
   at: number; sown: Sown[]; guests: Guests['kept']; seed: string | null; trait: Trait | null; gifts: Gifts['kept']; trust: number; visits: number; worn: Worn[]; grown: KeptChildhood; found: string[]; shown: string[]; tune: Tune | null; song: ForestSong['kept']; carved: string[]; way: boolean; lamps: Lamps['all']; leaf: boolean; rocks: string[]; year: string[]; season: Seasons['only'];
   hour: number; day: number; only: Wonders['only']; sky: Weather['only']; held: boolean; rain: number; wet: number; stats: boolean; lessons: () => void;
-  dreams: { known: Dream[]; day: Dream[] }; left: Left | null; lilies: string[];
+  dreams: { known: Dream[]; day: Dream[] }; left: Left | null; lilies: string[]; music: number;
   feet: { x: number; y: number; z: number }; look: { yaw: number; pitch: number }; aloft: boolean; /** Height of the eyes of someone who was in the water. */ dived: number | null;
 }
 
@@ -48,7 +48,7 @@ export class Shelter {
     this.journal.lend();
     this.aside = {
       at: performance.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, trust: young.trust, visits: young.visits, worn: young.worn.splice(0), grown: cradle.kept, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, carved: [...carved.known], way: rim.state !== 'asleep', lamps: lamps.all, leaf: player.gliding.own, rocks: [...world.skyRocks.known], year: [...world.yearTree.known], season: world.seasons.only,
-      dreams: world.dreams.kept, left: world.dreams.lies, lilies: world.lilies.known,
+      dreams: world.dreams.kept, left: world.dreams.lies, lilies: world.lilies.known, music: world.gardenSong.heard,
       hour: clock.hour, day: clock.day, only: wonders.only, sky: weather.only, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
       feet: { ...player.body.position }, look: player.look, aloft: garden.aloft(player.body.position), dived: player.diving.state === 'under' ? player.diving.eye : null,
     };
@@ -82,6 +82,7 @@ export class Shelter {
     world.lilies.restore([]);
     world.yearTree.restore([]);
     world.dreams.restore(null);
+    world.gardenSong.restore(0);
     young.visits = cradle.shown = 0;
     cradle.restore({ dawns: 0, bud: null, little: null });
     young.renew(0, herd.all[0]);
@@ -123,6 +124,7 @@ export class Shelter {
     if (back || !this.game.boating.active) { this.game.boating.abort(); world.boat.reset(); }
     world.yearTree.restore(a.year);
     world.dreams.restore(a.dreams);
+    world.gardenSong.restore(a.music);
     world.dreams.only = null;
     world.dreams.lies = a.left;
     world.seasons.only = a.season;

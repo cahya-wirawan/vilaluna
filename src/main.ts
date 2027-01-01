@@ -20,12 +20,14 @@ import { Shelter } from './guide/shelter.ts';
 import { TOUR } from './guide/tour.ts';
 import { Book } from './journal/book.ts';
 import { CarvingBook } from './journal/carvingBook.ts';
+import { ScorePage } from './journal/scorePage.ts';
 import { Songbook } from './journal/songbook.ts';
 import { Fieldwork } from './journal/fieldwork.ts';
 import { Journal } from './journal/journal.ts';
 import { pageOf } from './journal/pages.ts';
 import { Store } from './journal/store.ts';
 import { PhotoMode } from './photo/photoMode.ts';
+import { Conducting } from './player/conducting.ts';
 import { Humming } from './player/humming.ts';
 import { Dreaming } from './player/dreaming.ts';
 import { Lantern } from './player/lantern.ts';
@@ -49,6 +51,7 @@ import { CARVING_TITLES, isCarving, STORY } from './world/carvings.ts';
 import { SETTINGS } from './world/carvedStones.ts';
 import { alike } from './world/handLamp.ts';
 import { heir, nameOf, NAMES, SCARCE, recall, recallTrait, REFUSALS } from './world/growth.ts';
+import { sampleGarden } from './world/gardenScore.ts';
 import type { Guest } from './world/guests.ts';
 import { World } from './world/world.ts';
 import { isWonder, type Wonder } from './world/wonders.ts';
@@ -81,7 +84,7 @@ const start = async (): Promise<void> => {
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
   const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, seasons, yearTree, carved, rim, lamps, skyRocks } = world, { young, company, cradle } = world.wildlife, lantern = new Lantern(world, player, camera);
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn, grown: cradle.kept }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, rocks: [...skyRocks.known], lilies: world.lilies.known, year: [...yearTree.known], dreams: world.dreams.kept })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname);
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn, grown: cradle.kept }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, rocks: [...skyRocks.known], lilies: world.lilies.known, year: [...yearTree.known], dreams: world.dreams.kept, music: world.gardenSong.heard })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname), conducting = new Conducting({ world, player, sound });
   planting.restore(recall(keepsake.first.sown, planting.kinds, keepsake.away));
   /** Those who have come, or have built a nest, while nobody was there. */
   let news = guests.restore(keepsake.first.guests, keepsake.away);
@@ -91,6 +94,7 @@ const start = async (): Promise<void> => {
   world.lilies.restore(keepsake.first.lilies);
   yearTree.restore(keepsake.first.year);
   world.dreams.restore(keepsake.first.dreams);
+  world.gardenSong.restore(keepsake.first.music);
   // Whoever has made friends before this was counted has been back at least once.
   young.visits = keepsake.first.young.visits ?? (young.friend ? 1 : 0);
   young.worn.push(...recallWorn(keepsake.first.young.worn, keepsake.away, (kind) => planting.kinds.some((k) => k.name === kind)));
@@ -129,6 +133,13 @@ const start = async (): Promise<void> => {
   gliding.own = keepsake.first.leaf || flags.leaf !== null;
   gliding.warm = (at) => world.rising(at);
   gliding.closed = () => rim.state !== 'there';
+  if (flags.music) {
+    const { x, z } = CONFIG.gardenSong.sample;
+    planting.lay(sampleGarden(), (x, z) => world.land.height(x, z));
+    guests.restore(null, 86400);
+    guests.restore(Object.fromEntries(Object.entries(guests.kept).map(([guest, s]) => [guest, { ...s, stage: s.home ? 3 : 0, met: true, since: 0 }])));
+    player.place(x - 3.4, z + 6.2, -28, -6);
+  }
   if (flags.leaf === 'top') { const { foot } = world.crown, { top } = CONFIG.crown; player.place(foot.x + top.x - 0.6, foot.z + top.z + 0.5, 205, 2, true); }
   if (flags.lamp && !lamps.hand.own) lamps.hand.restore(true, true, null);
   const stats = new Stats(renderer), resolution = new DynamicResolution(), timer = new Timer(), size = new Vector2();
@@ -193,7 +204,7 @@ const start = async (): Promise<void> => {
   const photo = new PhotoMode({ camera, world, canvas, root, body: player.body });
   // The field journal: pictures from photo mode, each on a page of its own. What the player has found already has a title there.
   const journal = new Journal(new Store(flags.bench || flags.fresh)), fieldwork = new Fieldwork({ world, renderer, camera, photo, journal, body: player.body });
-  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page.startsWith('dream-') ? DREAMS.some((d) => page === `dream-${d}` && dreams.known.has(d)) : page.startsWith('rock-') ? skyRocks.all.some((s) => page === `rock-${s.name}` && skyRocks.known.has(s.name)) : page.startsWith('find-') ? finds.all.some((f) => page === `find-${f.name}` && finds.known.has(f.name)) : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new Songbook(singing, keyOf), new CarvingBook(carved.known, lamps));
+  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page.startsWith('dream-') ? DREAMS.some((d) => page === `dream-${d}` && dreams.known.has(d)) : page.startsWith('rock-') ? skyRocks.all.some((s) => page === `rock-${s.name}` && skyRocks.known.has(s.name)) : page.startsWith('find-') ? finds.all.some((f) => page === `find-${f.name}` && finds.known.has(f.name)) : page === 'plays' ? conducting.heard > 0 : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new CarvingBook(carved.known, lamps), new ScorePage(conducting, keyOf), new Songbook(singing, keyOf));
   root.append(book.element);
   void journal.load();
   /** Seconds that the canyon has been there without trouble. */
@@ -313,11 +324,12 @@ const start = async (): Promise<void> => {
   };
 
   // A seed for a friend. The player hums a tune to a plant of their own, and gets a link.
-  gifts.others = () => singing.song.stage !== 'quiet';
+  gifts.others = () => singing.song.stage !== 'quiet' || conducting.song.active;
   let awake = false;
   giving.onChange = (parcel) => {
     ui.gift.show(parcel);
     const { stage } = parcel;
+    if (stage === 'asks') conducting.stop();
     // The singers of the canyon don't begin a song of their own meanwhile, and the music makes room.
     if (stage === 'asks' && !giving.busy) { awake = !singing.song.asleep; singing.song.asleep = true; ui.touched('give'); }
     sound.hush(giving.listens || gifts.singing);
@@ -389,7 +401,7 @@ const start = async (): Promise<void> => {
       sound.hum(true, singing.tone);
       return dreaming.hum(camera.position, camera.getWorldDirection(ahead));
     }
-    const at = { ...player.body.position }, H = CONFIG.hum, circle = CONFIG.world.stones, hushed = singing.begin();
+    const at = { ...player.body.position }, H = CONFIG.hum, circle = CONFIG.world.stones, hushed = singing.begin() || conducting.hum(at);
     sound.hum(true, singing.tone);
     guide.touched('hum');
     if (!hushed && !guide.active && ++hums === 2) ui.note('Look up or down while you hum, and your voice follows', 5);
@@ -421,15 +433,18 @@ const start = async (): Promise<void> => {
   still.onChange = (sitting) => ui.still(sitting, player.diving.active ? null : boating.active ? 'Be still. The leaf finds its own way' : undefined);
   const swimming = new Swimming(world, player, sound, () => ui.blink());
   swimming.onSay = (text, seconds) => { if (mode === 'play' && !guide.active) ui.note(text, seconds); };
+  /** A plant of a garden has just answered a hand with its own note. */
+  let sung = false;
   touching.onSound = (kind, at, size) => {
-    sound.touch(kind, at, size);
+    if (!sung) sound.touch(kind, at, size);
+    sung = false;
     if (kind === 'sky' || kind === 'year' || kind === 'bud') return guide.touched(kind); // each of them has words of its own, see below
     if (kind !== 'handlamp' || lamps.hand.own) ui.touched(kind); // too early is not learned
     guide.touched(kind);
     if (kind === 'sprout') keepsake.write();
   };
   // A plant that knows a tune hums it when it is touched, at any hour.
-  touching.onOwn = (plant) => { if (!giving.busy && !gifts.others()) setTimeout(() => { if (planting.owns(plant) && !giving.busy) gifts.play(plant); }, 900); };
+  touching.onOwn = (plant) => { sung = !giving.busy && conducting.sample(plant); if (!giving.busy && !gifts.others()) setTimeout(() => { if (planting.owns(plant) && !giving.busy) gifts.play(plant); }, 900); };
   touching.onAstray = (what) => gifts.await(what);
   touching.onSeed = (kind, what, why) => {
     const { trait } = touching;
@@ -441,6 +456,8 @@ const start = async (): Promise<void> => {
     else if (what === 'kept') return ui.note('It would only drift about down here. Keep it for ground under the sky', 4.5);
     else if (what === 'planted' && touching.rooting.at(-1)?.gift) ui.note(touching.rooting.at(-1)?.melody ? 'It will grow, and at night it hums the tune that your friend has given it' : 'It will grow, also while you are away', 6);
     else if (what === 'planted' && planting.count === 0) ui.note('It will grow, also while you are away', 4.5);
+    const sown = what === 'planted' && touching.rooting.at(-1);
+    if (sown) conducting.planted(sown.kind, sown);
     keepsake.write();
   };
   touching.onAnswer = (kind, at, share) => sound.answer(kind, at, share);
@@ -591,6 +608,24 @@ const start = async (): Promise<void> => {
     if (lilies.whole) ui.note('Every ripple lily on the lake is awake. The leaf knows you now, and comes to you by itself wherever you walk along the water', 9);
     else if (lilies.known.length === 1) { ui.note('Ripple lilies. From now on they open every evening', 5); teach('petal', 'One petal on the blossom of the leaf has taken their colour', 6, 7); }
     else ui.note(lilies.asleep.length === 1 ? 'Only one petal of the blossom is still pale' : 'One more petal of the blossom has its colour', 5);
+  };
+  // The player's garden plays for those who hum beside it. Nobody else sings meanwhile, and the music makes room.
+  let lullaby = false;
+  conducting.onPlay = (on) => {
+    if (on && !lullaby && !singing.song.asleep) lullaby = singing.song.asleep = true;
+    if (!on && lullaby) lullaby = singing.song.asleep = false;
+    sound.hush(on || singing.song.stage !== 'quiet' || giving.listens || gifts.singing);
+  };
+  const PLAYS = {
+    waits: 'Your plants stand close together here, as if they were waiting for a voice', voices: 'Each of your plants has a voice of its own',
+    kept: 'No other garden plays this piece. Your journal has written it down', fits: 'Your garden has one more voice',
+  };
+  conducting.onSay = (what, after) => teach(`garden-${what}`, PLAYS[what], what === 'kept' ? 7 : 5.5, after);
+  conducting.onHeard = (first) => {
+    guide.touched('garden');
+    if (guide.active) return;
+    keepsake.write();
+    if (first) last = 'score';
   };
   // Rare days and nights. Nothing announces them. The first time, a line says what is going on once it has begun.
   const RARE: Record<Wonder, string> = { eclipse: 'The planet hides the sun. For the forest it is night', stars: 'Stars are falling. Look up', bloom: 'Tonight every flower opens' };
@@ -828,6 +863,7 @@ const start = async (): Promise<void> => {
   let speaks = 0, lulled = false;
   const speakAgain = (after: number) => { clearTimeout(speaks); speaks = window.setTimeout(() => { if (!dreaming.active) ui.hush(false); }, after * 1000); };
   dreaming.onBegin = () => {
+    conducting.stop();
     lantern.putDown();
     ui.reach(null);
     clearTimeout(speaks);
@@ -971,6 +1007,7 @@ const start = async (): Promise<void> => {
       yearTree.known.size && (yearTree.whole ? 'You know the tree of the year in all four seasons.' : `You have woken the tree of the year in ${yearTree.known.size === 1 ? 'one season' : `${yearTree.known.size} seasons`}.`),
       dreams.known.size && (dreams.whole ? 'You have dreamt all three dreams of this place, and kept something of each.' : `You have kept something from ${dreams.known.size === 1 ? 'a dream' : 'two dreams'}.`),
       lamps.burning && (lamps.whole ? 'All of the old lamp flowers are awake.' : `${lamps.burning === 1 ? 'One of the old lamp flowers is' : `${lamps.burning} of the old lamp flowers are`} awake.`),
+      world.gardenSong.heard && 'You have heard your garden play.',
       journal.count && `Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.`,
     ].filter(Boolean).join(' ');
     return said || (heard.size ? 'The canyon knows what you have found and heard.' : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : null);
@@ -1008,6 +1045,7 @@ const start = async (): Promise<void> => {
     boat.reset(true);
     yearTree.restore([]);
     dreams.restore(null);
+    world.gardenSong.restore(0);
     learned.clear();
     // Whoever is in the air gets down first.
     if (gliding.active) player.home();
@@ -1125,6 +1163,7 @@ const start = async (): Promise<void> => {
       swimming.update(dt, humming.active, camera.position, camera.getWorldDirection(ahead));
       singing.update(dt, humming.active, camera.position, mode === 'play');
       giving.update(dt, humming.active, player.body.position);
+      conducting.update(dt, humming.active, mode === 'play' && !guide.active && !dreaming.active && !giving.busy && !gifts.singing && singing.song.stage === 'quiet');
       gifts.update(dt, camera.position, mode === 'play' && !dreaming.active && !giving.busy && !gifts.others());
       if (input.time && !dreaming.active) clock.shift(input.time * CONFIG.day.scrubSpeed * dt);
       // Whoever turns the time ahead sees their plants grow.
@@ -1165,6 +1204,7 @@ const start = async (): Promise<void> => {
     }
     touching.fly(dt);
     const reach = riding.active || dreaming.active ? null : touching.reach;
+    conducting.aim(dt, mode === 'play' && reach?.kind === 'soil' && !reach.why ? touching.carried : null, reach?.at ?? null);
     if (mode === 'play' && dreaming.reach) ui.reach(dreaming.reach.kind);
     else if (mode !== 'play' || giving.busy || !reach || reach.kind === 'ground') ui.reach(null);
     else if (reach.kind === 'soil') ui.reach('soil', reach.why ? REFUSALS[reach.why] : '');
@@ -1202,7 +1242,7 @@ const start = async (): Promise<void> => {
     }
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { vilaluna: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, boating, boat, lilies, dreaming, singing, planting, gifts, giving, keepsake, thrift, guide, journal, fieldwork, book } });
+  if (import.meta.env.DEV) Object.assign(window, { vilaluna: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, boating, boat, lilies, dreaming, singing, conducting, planting, gifts, giving, keepsake, thrift, guide, journal, fieldwork, book } });
 };
 
 start().catch((error: unknown) => {

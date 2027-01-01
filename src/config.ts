@@ -668,6 +668,52 @@ export const CONFIG = {
     sings: { within: 13, every: [26, 48] as [number, number], loud: 0.48, asked: 0.72, light: 0.7 },
   },
   /** Animals that settle where the player has planted something. */
+  /**
+   * What the player has planted close together is a piece of music, and the ground is its sheet. In the middle stands the oldest plant,
+   * the heart. A light goes around it: how far around a plant stands decides when it sounds, how far from the heart decides how high.
+   */
+  gardenSong: {
+    /** Metres around the heart, also up and down, that belong to it. How many plants it takes, and the share of its full size from which each has a voice. */
+    within: 7.5, level: 3, least: 3, grown: 0.25,
+    /** How close to one of them somebody has to hum, and how far from the heart nobody listens any more, in metres. */
+    hears: 4.5, leaves: 20,
+    /** Seconds of a beat, and beats of the whole way around. Where nothing grows the light takes no more than `rest` of them, or as many as it needs for a round of about `few`. */
+    beat: 0.46, beats: 24, rest: 3, few: 16,
+    /** Notes between the heart and the edge, and how many sound in the same direction before the others have to wait for the next round. */
+    notes: 10, together: 2,
+    /** Seconds of silence after the hum, and until the light has gathered. */
+    breath: 0.6, gathers: 2.2,
+    /** It goes around at least this often, and for at least so many seconds. For those who are this still it goes on. */
+    rounds: 2, seconds: 24, still: 0.5,
+    /** Chords that it stands on, one for each round. In a round this long the heart sounds twice. */
+    grounds: 4, twice: 14,
+    /** Beats between two in the same place. How loud voices are in the first round and behind a tune, and how many for each beat are not too many. */
+    strum: 0.25, loud: { first: 0.8, behind: 0.5 }, crowd: 0.7,
+    /** Every so many of them answers itself, so many beats later and so many notes higher. */
+    answers: { every: 3, after: 1.5, higher: 5, loud: 0.34 },
+    /** Seconds in which the last chord spreads, and until all is quiet again. */
+    spread: 2.2, closes: 7.5,
+    /** Seconds by which everything is known in advance, so that the sound is on time. */
+    ahead: 0.12,
+    /** Someone with a seed in the hand hears which note it would have here: seconds between two of them, and how loud. A hand on a plant of a garden wakes its note. */
+    tries: { every: 0.3, loud: 0.4 }, hand: 0.8,
+    /** The light: how high above the ground it goes at most, how far above a plant, and beside a trunk. Its bow on the way, as a share of the way and in metres, how far it rises at the end, its parts, the seconds between them and the metres at most, and the sizes of the first and the last one. */
+    light: { highest: 2.1, above: 0.16, beside: 0.24, bow: [0.16, 0.6] as [number, number], leaves: 2.6, parts: 30, apart: 0.022, gap: 0.085, size: [0.3, 0.08] as [number, number] },
+    /** The ring that opens where a plant sounds: seconds, how clearly it is seen, and its size at first and at last, in metres. */
+    notesSeen: { seconds: 1.5, seen: 0.8, size: [0.16, 0.62] as [number, number] },
+    /** A plant that sounds: seconds until its light is there and until most of it is gone again, how bright it is, metres per second up a trunk, and how far it opens. Then the light at its foot. */
+    glow: { rises: 0.35, fades: 1.5, strength: 0.75, climbs: 6, opens: 0.7, foot: { radius: 1, strength: 0.62 } },
+    /** Rings of light from the heart: how far and how strong, as it begins, with each round, and at the end. */
+    rings: { begin: [6, 0.5], round: [5, 0.22], close: [13, 0.7] } as Record<string, [number, number]>,
+    /** The garden of the guided walk and of `?music`: where its heart stands, and around it each kind with its direction in degrees, 0 for north and 90 for east, and its distance. */
+    sample: {
+      x: 6.5, z: 26, heart: 'lantern0',
+      plants: [
+        ['bell0', 15, 2.4], ['fern0', 45, 4.6], ['globe0', 75, 3.2], ['rush0', 110, 1.6], ['bell0', 135, 5.2], ['reed0', 165, 3.6],
+        ['cushion0', 200, 1.5], ['fern1', 232, 5.6], ['globe0', 262, 2.9], ['rush0', 290, 4.2], ['bell0', 318, 6.2], ['lily0', 345, 3.3],
+      ] as [kind: string, deg: number, r: number][],
+    },
+  },
   guests: {
     /** So many of these plants have to stand within so many metres, or so many different ones. Lamp snails also want water that close. */
     needs: {
@@ -1183,6 +1229,8 @@ export const CONFIG = {
     wonders: { star: 0.028, swell: 0.045, light: 0.085 },
     /** Thunder far away, and the strings and the chord of a rainbow. In thick mist highs begin to fade at so many hertz, and there is more echo. */
     weather: { thunder: 0.5, bow: 0.06, swell: 0.032, mist: { highs: 8200, echo: 0.3 } },
+    /** A garden that plays: the voices of its plants, the chords below them, the last one, and those who live there. Metres at which they are at full level, and no more than so many at once. */
+    garden: { note: 0.1, ground: 0.03, last: 0.085, guest: 0.05, near: 4.5, most: 30 },
     /** What the young grazer has shown: how loud each of them is. */
     finds: { moths: 0.06, grove: 0.075, star: 0.07, flower: 0.055, bed: 0.11, print: 0.085, breath: 0.075 },
     /** What waits on the floating rocks. */
@@ -1240,7 +1288,7 @@ export const CONFIG = {
       rock: 0.22, 'rock-lily': 0.2,
       asleep: 0.24, drinking: 0.22, sheltered: 0.22, shaking: 0.2, tucked: 0.26, nose: 0.13,
       fantree: 0.6, lantern: 0.6, sail: 0.55, globe: 0.4, bell: 0.24, fern: 0.32, reed: 0.36, cushion: 0.24, rush: 0.36,
-      trace: 0.16, cocoons: 0.16, pearls: 0.09, bowl: 0.16, bloomtail: 0.12, leafhouse: 0.18,
+      trace: 0.16, cocoons: 0.16, pearls: 0.09, bowl: 0.16, bloomtail: 0.12, leafhouse: 0.18, plays: 0.2,
       whale: 0.3, drifter: 0.16, glint: 0.045, waterbell: 0.17, anemone: 0.17, shelf: 0.16, weed: 0.45,
       step: 0.3, parasol: 0.42, sailkin: 0.12, noddling: 0.16,
       secret: 0.24, leaf: 0.3, lily: 0.1, petals: 0.09,
@@ -2264,6 +2312,8 @@ export const CONFIG = {
       shyWithin: 5,
       tooClose: 0.6,
       hideSeconds: [6, 11],
+      /** How far its tail swings while the garden plays, in radians. */
+      sways: 0.3,
       /** It comes to a player this calm, before it has a nest and after, from this far away, and sits down this close: after and before. */
       visitCalm: [0.55, 0.35],
       visitWithin: 12,

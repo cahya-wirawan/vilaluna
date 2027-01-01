@@ -43,9 +43,11 @@ export interface Kept {
   year: string[];
   /** The dreams from which they have kept something, and what of the day will find its way into the next one, checked by `Dreams.restore`. */
   dreams: unknown;
+  /** How often they have heard their garden play, checked by `GardenSong.restore`. */
+  music: unknown;
 }
 
-const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null, grown: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [], turned: 0 }, carved: { seen: [], way: false }, lamps: { own: false, out: false, colour: null, lit: null }, leaf: false, rocks: [], lilies: [], year: [], dreams: null });
+const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null, grown: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [], turned: 0 }, carved: { seen: [], way: false }, lamps: { own: false, out: false, colour: null, lit: null }, leaf: false, rocks: [], lilies: [], year: [], dreams: null, music: 0 });
 
 /** `off`: neither reads nor writes anything, for tests and measurements. */
 export class Keepsake {
@@ -123,7 +125,7 @@ const read = (): Kept => {
       days: { next: Number.isInteger(next) && next >= 0 && next < 1e6 ? next : 0, seen: strings(s.days?.seen), turned: [1, 2, 3].includes(Number(s.days?.turned)) ? Number(s.days?.turned) : 0 },
       carved: { seen: strings(s.carved?.seen), way: s.carved?.way === true },
       lamps: { own: s.lamps?.own === true, out: s.lamps?.out === true, colour: s.lamps?.colour, lit: s.lamps?.lit },
-      leaf: s.leaf === true, rocks: strings(s.rocks), lilies: strings(s.lilies), year: strings(s.year), dreams: s.dreams,
+      leaf: s.leaf === true, rocks: strings(s.rocks), lilies: strings(s.lilies), year: strings(s.year), dreams: s.dreams, music: s.music,
     };
   } catch { return empty; }
 };

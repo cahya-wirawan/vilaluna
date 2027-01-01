@@ -61,6 +61,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 | The great sky ray that carries you, and its way through the air (the same body as the small ones, finer) | `src/wildlife/greatRay.ts`, `src/wildlife/skyway.ts`, `src/rendering/rayMaterial.ts` |
 | Footprints and folding plants | `src/world/floor.ts`, `src/rendering/footprints.ts`, `src/rendering/touchField.ts` |
 | Touch light, rings of light and glowing seeds | `src/rendering/touchLight.ts`, `src/rendering/lightRings.ts`, `src/rendering/seeds.ts` |
+| A garden that plays: the light that goes around with its tail, and the glow of a plant that sounds | `src/rendering/gardenLights.ts`, `src/rendering/plantNote.ts` |
 | Night colours of each region | `src/rendering/night.ts` |
 | The journal: its leaf, and the sketches on its pages | `src/journal/sketches.ts`, `src/journal/book.ts` |
 | Rain | `src/rendering/rain.ts` |

@@ -9,7 +9,8 @@ import { flowering } from './flowering.ts';
 import { hull } from './hull.ts';
 import { humField } from './humField.ts';
 import { breathe, nightHue, shadeOf } from './night.ts';
-import { attr, colour, instance, lit, passed, standsClear, thin, within, type PlantShading } from './plantMaterials.ts';
+import { attr, colour, instance, lit, passed, standsClear, thin, within, woken, type PlantShading } from './plantMaterials.ts';
+import { noteLight } from './plantNote.ts';
 import { season } from './season.ts';
 import { touchField } from './touchField.ts';
 import { touchLight } from './touchLight.ts';
@@ -32,7 +33,7 @@ export const createSkinMaterial = ({ atmosphere, wind, waves }: PlantShading): T
 
   m.positionNode = Fn(() => {
     const it = instance(), sway = attr('aSway', 'vec4').toVar(), small = step(it.height, 4.2).toVar(), afloat = step(0.5, sway.w).toVar();
-    const touched = touchLight.open(it.place.xz).mul(small).toVar(), fold = touchField.at(it.place.xz, small).z.mul(touched.min(1).oneMinus()).mul(afloat.oneMinus());
+    const touched = woken(it).mul(small).toVar(), fold = touchField.at(it.place.xz, small).z.mul(touched.min(1).oneMinus()).mul(afloat.oneMinus());
     const rest = touchField.gather(it.rest(positionGeometry), it.place.xyz, it.height, fold).toVar(), gust = wind.gust(rest.xz).toVar(), n = it.turn(attr('normal', 'vec3')).normalize().toVar();
     const moved = wind.sway({ rest, root: it.place.xyz, height: it.height, flex: sway.x, phase: sway.y, individual: it.individual, gust }).toVar();
     // Skins fill like sails when a gust arrives, and shiver a little all the time.
@@ -58,7 +59,7 @@ export const createSkinMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     const tint = attr('aTint', 'vec4').toVar(), warm = mix(vec3(0.82, 0.98, 1.12), vec3(1.16, 1.03, 0.78), it.hue);
     vTint.assign(vec4(tint.xyz.mul(tint.xyz).mul(warm).mul(it.individual.mul(0.3).add(0.86)), tint.w));
     vVein.assign(attr('aVein', 'vec4'));
-    vLook.assign(vec4(it.sky, it.individual, sway.y, open.max(touchLight.awake(it.place.xz).mul(small.oneMinus()))));
+    vLook.assign(vec4(it.sky, it.individual, sway.y, open.max(touchLight.awake(it.place.xz).max(noteLight(it.rung)).mul(small.oneMinus()))));
     // Two colours of the region in every plant: one in its heart and veins, the next one at its rim and in all that hangs from it.
     const shade = shadeOf(it.place.xz, it.individual).toVar(), wake = breathe(time, it.individual).toVar();
     vInner.assign(nightHue(it.place.x, it.place.y, shade).mul(wake));

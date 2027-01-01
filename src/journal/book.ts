@@ -7,11 +7,12 @@ import { el } from '../ui/dom.ts';
 import type { Journal, Kept } from './journal.ts';
 import { CHAPTERS, PAGES, type Chapter, type Page } from './pages.ts';
 import { sketch } from './sketches.ts';
-import { STONE_PAGES, type CarvingBook } from './carvingBook.ts';
+import { STONE_PAGES } from './carvingBook.ts';
 import { LAMP_PAGE } from './lampPage.ts';
-import { SONG_PAGES, type OwnPages, type Songbook } from './songbook.ts';
+import { SCORE_PAGE } from './scorePage.ts';
+import { SONG_PAGES, type OwnPages, type Playable } from './songbook.ts';
 
-const COLUMNS = 3, EVERY = [...STONE_PAGES, ...PAGES, LAMP_PAGE, ...SONG_PAGES], ALL: readonly Page[] = CHAPTERS.flatMap((c) => EVERY.filter((p) => p.chapter === c.name));
+const COLUMNS = 3, EVERY = [...STONE_PAGES, ...PAGES, LAMP_PAGE, SCORE_PAGE, ...SONG_PAGES], ALL: readonly Page[] = CHAPTERS.flatMap((c) => EVERY.filter((p) => p.chapter === c.name));
 
 /** The leaf, on 1000 by 640: its scalloped edge, and a vein to every notch in it. Between the midrib and the edge the veins fade, so that nothing runs through the words. */
 const LEAF = (() => {
@@ -42,7 +43,6 @@ export class Book {
   private readonly journal: Journal;
   /** The title of an empty page is there already if the reader knows what it is about. */
   private readonly known: (page: string) => boolean;
-  private readonly songs: Songbook;
   /** Chapters that fill in their own way. */
   private readonly own: readonly OwnPages[];
   private readonly tabs = el('div', 'tabs');
@@ -57,11 +57,10 @@ export class Book {
   /** Buttons of the gamepad that are down. */
   private down = new Set<number>();
 
-  constructor(journal: Journal, known: (page: string) => boolean, songs: Songbook, stones: CarvingBook) {
+  constructor(journal: Journal, known: (page: string) => boolean, ...own: readonly OwnPages[]) {
     this.journal = journal;
     this.known = known;
-    this.songs = songs;
-    this.own = [stones, songs];
+    this.own = own;
     this.element.hidden = true;
     this.element.setAttribute('role', 'dialog');
     this.element.setAttribute('aria-modal', 'true');
@@ -126,7 +125,7 @@ export class Book {
   /** Listens to a gamepad: the direction pad turns the pages, A plays a piece of the song, B and View close it. Runs every frame. */
   update(dt: number): void {
     if (!this.isOpen) return;
-    if (this.songs.update(dt)) this.sing(false);
+    for (const o of this.own) if (o.music?.update(dt)) this.sing(false);
     const pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard');
     if (!pad) return;
     const press = (n: number): boolean => { const on = pad.buttons[n]?.pressed ?? false, fresh = on && !this.down.has(n); if (on) this.down.add(n); else this.down.delete(n); return fresh; };
@@ -164,11 +163,14 @@ export class Book {
 
   /** Plays the piece on this page while its notes light up, or stops. */
   sing(on: boolean): void {
-    this.songs.stop();
-    if (on) this.songs.play(this.at.name);
+    for (const o of this.own) o.music?.stop();
+    if (on) this.ownerOf(this.at)?.music?.play(this.at.name);
     else if (!this.playing) return;
     this.playing = on;
-    this.page.querySelector('.sheet')?.classList.toggle('sounding', on);
+    // What lights up when is only known now.
+    const sheet = this.page.querySelector('.sheet');
+    if (on && sheet && !this.journal.get(this.at.name)) sheet.innerHTML = this.sketch(this.at);
+    sheet?.classList.toggle('sounding', on);
     if (this.listen) this.listen.textContent = on ? 'Stop' : 'Listen';
   }
 
@@ -202,7 +204,7 @@ export class Book {
 
   /** The page on the right. */
   private show(): void {
-    const { at, songs } = this, owner = this.ownerOf(at), kept = this.journal.get(at.name), words = (tag: 'h3' | 'p', text: string, name = '') => { const e = el(tag, name); e.textContent = text; return e; };
+    const { at } = this, owner = this.ownerOf(at), music: Playable | undefined = owner?.music, kept = this.journal.get(at.name), words = (tag: 'h3' | 'p', text: string, name = '') => { const e = el(tag, name); e.textContent = text; return e; };
     for (const plate of this.plates.children as HTMLCollectionOf<HTMLElement>) {
       const now = plate.dataset.page === at.name;
       plate.classList.toggle('now', now);
@@ -226,8 +228,8 @@ export class Book {
       foot.append(save);
     }
     this.listen = null;
-    if (owner === songs && songs.sounds(at.name)) {
-      if (songs.audible) {
+    if (music?.sounds(at.name)) {
+      if (music.audible) {
         const listen = this.listen = el('button', 'quiet');
         listen.type = 'button';
         listen.textContent = 'Listen';

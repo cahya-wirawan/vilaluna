@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 27 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 28 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -83,7 +83,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **Old stones:** somebody lived here before you and left pictures. They only show when the moment is right.
 - **Lamp flowers:** buds on bent stems that sleep in a few places in the canyon. Each would like to hear a voice.
 - **An old song:** five who live in the canyon each know a piece of it. Sit down with them and listen.
-- **A garden of your own:** plant a few seeds close together, go for a walk, and look at the ground when you come back.
+- **A garden of your own:** plant a few seeds close together, go for a walk, and look at the ground when you come back. Later, [let them hear your voice](#a-garden-that-plays).
 - **A gift for a friend:** a seed from your garden travels in a link, together with a tune that you hum.
 - **The animals' day:** they sleep, wake, drink and shelter from the rain, each at its own time.
 - **Dreams:** if you sit with those who sleep, [you may fall asleep too](#dreams).
@@ -205,6 +205,16 @@ What you plant decides who comes. Some animals look for one kind of plant, and o
 
 Time also passes for them while the game is closed, so there may be something new when you return. Nothing needs watering and nothing dies. If you dig up the plants that somebody likes, they quietly move on.
 
+### A garden that plays
+
+Plants that stand together have something in common. Once a few of yours have grown, hum beside them and then leave the word to them. A light goes around, and wherever it comes by, somebody sings.
+
+![A garden at night: a small light with a soft tail flies between glowing plants under a lantern tree, and rings open where it has just been](docs/images/music.jpg)
+
+What they play depends on what you've planted, and where. No two gardens have the same piece, and after dark yours has another one than by day. Those who stay and keep still hear more of it, and whoever lives in the garden joins in.
+
+With a seed in your hand, hold it over the ground between your plants and listen before you decide. Your journal keeps what your garden plays, and you can listen to it there.
+
 ### A gift for a friend
 
 Stand beside something you've planted, press `G` and hum it a little tune. Look up for higher notes and down for lower ones. The plant sings the tune back to you, keeps it, and gives you a link to send.
@@ -221,13 +231,13 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 99 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, and one for the song of the forest. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 100 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, one for the song of the forest, and a page that writes down what your garden plays. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
 ### Seeds and time
 
-Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how old it is by now, what it has shown you, your leaf, what you've found on the floating rocks, how you've seen the little tree, what you've dreamed, the old stones you've seen, the seeds from friends, the song and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how old it is by now, what it has shown you, your leaf, what you've found on the floating rocks, how you've seen the little tree, what you've dreamed, the old stones you've seen, the seeds from friends, the song, how often you've heard your garden play and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
 
 ## Browsers and speed
 
@@ -249,7 +259,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 66 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 42 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 43 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -308,6 +318,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `leaf` or `leaf=top` | You have a parasol leaf from the start. With `top`, you begin on the landing above the great fan tree |
 | `dream=planet`, `sea` or `small` | Starts at night beside the sleeping grazers, and this dream comes at once. This gives the dreams away |
 | `young=half`, `grown`, `bud` or `little` | You're friends with a young grazer that is this far in its life. Your saved forest isn't used or changed. The last two give a secret away |
+| `music` | Starts beside a grown garden that is ready to play. Your saved forest isn't used or changed |
 | `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
 | `fresh` | Ignores your saved forest and journal, and doesn't change them |
 | `touch` | Shows the game as on a phone. The mouse takes the place of a finger |

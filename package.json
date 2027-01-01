@@ -1,7 +1,7 @@
 {
   "name": "vilaluna",
   "private": true,
-  "version": "1.14.0",
+  "version": "1.15.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -54,6 +54,7 @@
     "test:journal": "node tools/test-journal.ts",
     "test:song": "node tools/test-song.ts",
     "test:gift": "node tools/test-gift.ts",
+    "test:music": "node tools/test-music.ts",
     "test:guests": "node tools/run-parallel.ts tools/test-guests.ts 5",
     "assets:grazer": "node tools/encode-grazer-texture.mjs",
     "test:grazer-texture": "node tools/test-grazer-texture.mjs",

@@ -16,6 +16,7 @@ import { LEAF_FAN, LEAF_SIZE } from './leafPacking.ts';
 import { lightRings } from './lightRings.ts';
 import type { LightWaves } from './lightWaves.ts';
 import { breathe, nightHue, shadeOf } from './night.ts';
+import { noteLight } from './plantNote.ts';
 import { inFen, onMoor } from './regions.ts';
 import { season } from './season.ts';
 import { touchField } from './touchField.ts';
@@ -75,17 +76,23 @@ export const instance = () => {
   const c = cos(place.w).toVar(), s = sin(place.w).toVar();
   const turn = (v: Vec3) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)));
   const rest = (local: Vec3) => turn(vec3(local.x.add(local.y.mul(more.z)), local.y.mul(form.y), local.z).mul(form.x)).add(place.xyz);
-  return { place, form, more, turn, rest, height: more.x, individual: more.y, scale: form.x, hue: form.z, sky: form.w };
+  return { place, form, more, turn, rest, height: more.x, individual: more.y, scale: form.x, hue: form.z, sky: form.w, /** When it has sounded last, in a garden that plays. */ rung: more.w };
 };
+
+/** How far a hand, or its own note, has opened a small plant. Wood, leaves and skins all use it, so they stay attached. */
+export const woken = (it: ReturnType<typeof instance>): Float => touchLight.open(it.place.xz).max(noteLight(it.rung).mul(CONFIG.gardenSong.glow.opens));
 
 /** Night light inside a plant, worked out per vertex. A varying of its own keeps it out of the shadow passes. */
 export const lit = (waves: LightWaves, stars: Float): Vec3 => varying(Fn(() => {
   const it = instance(), at = it.rest(positionGeometry).toVar(), along = at.sub(it.place.xyz).length().toVar(), tall = step(4.2, it.height).toVar();
   const sung = humField.open(it.place.xz, it.individual).mul(tall.oneMinus()).mul(stars.mul(0.8).add(0.2)).mul(CONFIG.hum.glow);
   const stepped = touchField.at(it.place.xz, tall.oneMinus()).w.mul(waves.amount);
+  // Its own note, in its own colour. It climbs up a trunk.
+  const note = noteLight(it.rung, along.mul(tall)).toVar(), own = vec3(0).toVar();
+  If(note.greaterThan(0.004), () => { own.assign(nightHue(it.place.x, it.place.y, shadeOf(it.place.xz, it.individual)).mul(note).mul(stars.mul(0.6).add(0.4)).mul(CONFIG.gardenSong.glow.strength)); });
   return waves.within(it.place.xz, along, it.individual).mul(mix(CONFIG.waves.undergrowth, 1, tall)).add(colour(CONFIG.hum.colour).mul(sung)).add(colour(CONFIG.floor.print.colour).mul(stepped))
     .add(touchLight.tree(it.place.xz, along, at, waves, mix(colour(CONFIG.touch.sap), nightHue(it.place.x, it.place.y, shadeOf(it.place.xz, it.individual)).mul(1.5), inFen(it.place.y).max(onMoor(it.place.x, it.place.y)))).mul(tall)).add(touchLight.flower(it.place.xz).mul(tall.oneMinus()).mul(stars.mul(0.85).add(0.15)))
-    .add(lightRings.at(at).mul(CONFIG.rings.plants));
+    .add(lightRings.at(at).mul(CONFIG.rings.plants)).add(own);
 })()) as unknown as Vec3;
 
 /** The light a plant makes by itself after dark. The wood of the hero tree is left out: it has its amber sap. `share`: how much this part of it glows. */
@@ -123,7 +130,7 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
 
   m.positionNode = Fn(() => {
     const it = instance(), stemAo = attr('aStem', 'vec4'), leaf = attr('aLeaf', 'vec4').mul(vec4(LEAF_SIZE, 1, 1, 1)).toVar(), fan = attr('aFan', 'vec2').mul(LEAF_FAN).toVar();
-    const random = leaf.y, small = step(it.height, 4.2).toVar(), touched = touchLight.open(it.place.xz).mul(small).toVar(), fold = touchField.at(it.place.xz, small).z.mul(touched.min(1).oneMinus()).toVar(), rest = touchField.gather(it.rest(positionGeometry), it.place.xyz, it.height, fold).toVar();
+    const random = leaf.y, small = step(it.height, 4.2).toVar(), touched = woken(it).mul(small).toVar(), fold = touchField.at(it.place.xz, small).z.mul(touched.min(1).oneMinus()).toVar(), rest = touchField.gather(it.rest(positionGeometry), it.place.xyz, it.height, fold).toVar();
     const gust = wind.gust(rest.xz).toVar();
     const anchor = wind.sway({ rest, root: it.place.xyz, height: it.height, flex: leaf.z, phase: leaf.w, individual: it.individual, gust });
 
@@ -241,7 +248,7 @@ export const createBarkMaterial = ({ atmosphere, wind, maps, waves, noise }: Pla
 
   m.positionNode = Fn(() => {
     const it = instance(), along = attr('aAlong', 'vec4'), wood = attr('aWood', 'vec3'), sway = attr('aSway', 'vec2');
-    const small = step(it.height, 4.2), fold = touchField.at(it.place.xz, small).z.mul(touchLight.open(it.place.xz).min(1).oneMinus());
+    const small = step(it.height, 4.2), fold = touchField.at(it.place.xz, small).z.mul(woken(it).min(1).oneMinus());
     const rest = touchField.gather(it.rest(positionGeometry), it.place.xyz, it.height, fold).toVar(), gust = wind.gust(rest.xz).toVar();
     const n = it.turn(attr('normal', 'vec3')).normalize().toVar();
     vNormal.assign(n);

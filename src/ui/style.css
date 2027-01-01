@@ -458,6 +458,11 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 .night .song .tone { stroke: var(--own); }
 .night .song .tone.sung path:first-child { fill: color-mix(in srgb, var(--own) 34%, transparent); }
 .sounding .song .tone path:first-child { animation: sounding var(--lasts) ease-out calc(var(--at) + 0.35s) backwards; }
+/* A garden sounds more than once, and its page knows when. */
+.song.garden .tone { stroke-width: 0.65; }
+.song.garden .tone.heart { stroke-width: 0.95; }
+.song.garden .tone.heart path:first-child { fill: color-mix(in srgb, var(--own) 80%, transparent); }
+.sounding .song.garden .tone path:first-child { animation: var(--play); }
 @keyframes sounding { 0% { fill: color-mix(in srgb, var(--own) 40%, transparent); stroke-width: 1; } 14% { fill: color-mix(in srgb, var(--own) 45%, #fff); stroke-width: 3; } }
 
 .page { display: flex; flex-direction: column; padding: clamp(32px, 6.4vh, 60px) clamp(36px, 4.8vw, 76px) clamp(26px, 5vh, 46px) clamp(28px, 3.4vw, 50px); overflow: auto; }

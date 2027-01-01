@@ -102,6 +102,10 @@ export class Subjects {
     const { bloomtail, signs } = wildlife.company.lodgers;
     if (bloomtail.present) add('bloomtail', bloomtail, 0.4 * bloomtail.size, 0.55 * bloomtail.size, L.bloomtail, weight * 1.15);
     for (const s of signs) { const page = s.nest ? NESTS[s.guest] : 'trace'; add(page, Company.middle(s), 0, reachOf(s), L[page], W.sign); }
+    // A garden that plays: the light, and everybody around the oldest plant.
+    const { gardenSong: song } = world, light = song.playing ? song.light(0) : null;
+    if (light) add('plays', light, 0, 1.3, L.plays, W.rare * 1.15);
+    if (light && song.bed) add('plays', song.bed.heart, Math.min(1.3, song.bed.heart.height * 0.6), 2, L.plays, W.rare * 1.15);
     const { moths } = this, all = moths ? Math.min(quality.moths, moths.length / 4) : 0;
     for (let i = 0; i < all; i++) add('moth', { x: moths![i * 4], y: moths![i * 4 + 1], z: moths![i * 4 + 2] }, 0, CONFIG.wildlife.moths.span * 0.5, L.moth);
     const i = wildlife.moths.sitter * 4, { at } = wildlife.noseMoth;

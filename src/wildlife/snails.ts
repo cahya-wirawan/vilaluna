@@ -53,6 +53,9 @@ export class Snail {
 
   touched(): boolean { this.hide('touch'); this.flash = 1; return true; }
 
+  /** Its shell lights up once, and it goes on. */
+  shine(): void { this.flash = Math.max(this.flash, 0.7); }
+
   private hide(what: SnailSound): void {
     if (this.mood !== 'hide' || what === 'touch') this.onSound(what);
     this.mood = 'hide';

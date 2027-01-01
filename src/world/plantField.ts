@@ -5,6 +5,7 @@ import {
 import { CONFIG } from '../config.ts';
 import { thrift } from '../core/thrift.ts';
 import { asIndex, inBytes, inShorts, LEAF_FAN, LEAF_SIZE } from '../rendering/leafPacking.ts';
+import { NEVER } from '../rendering/plantNote.ts';
 import { reflectIn } from '../rendering/reflection.ts';
 import { castIn } from '../rendering/sun.ts';
 import { individual } from './forestPlan.ts';
@@ -113,6 +114,8 @@ export class PlantField {
   private readonly centres: Vector3[];
   private readonly radii: number[];
   private readonly random: number[];
+  /** When each of them has sounded last, in a garden that plays. */
+  private readonly rung: number[];
   /** Small ones hand over to simpler shapes sooner. */
   private readonly haste: number[];
   private readonly size: { height: number; radius: number; hangs: boolean };
@@ -132,6 +135,7 @@ export class PlantField {
     this.radii = rows.map((r) => Math.hypot(size.radius, size.height * 0.5) * r.scale);
     this.random = rows.map((_, i) => individual(i));
     this.haste = rows.map(() => 1);
+    this.rung = rows.map(() => NEVER);
     this.levels = levels.map((level) => {
       const buffer = new InstancedInterleavedBuffer(new Float32Array((rows.length + CONFIG.planting.most) * 12), 12);
       const meshes = level.parts.map(({ geometry, material }) => {
@@ -165,6 +169,7 @@ export class PlantField {
     this.centres.push(new Vector3());
     this.radii.push(0);
     this.haste.push(1);
+    this.rung.push(NEVER);
     this.grow(row);
   }
 
@@ -177,10 +182,18 @@ export class PlantField {
     this.changed = true;
   }
 
+  /** It sounds, and its light begins then. */
+  ring(row: PlantRow, at: number): void {
+    const i = this.rows.lastIndexOf(row);
+    if (i < 0) return;
+    this.rung[i] = at;
+    this.changed = true;
+  }
+
   remove(row: PlantRow): void {
     const i = this.rows.lastIndexOf(row);
     if (i < 0) return;
-    for (const list of [this.rows, this.random, this.centres, this.radii, this.haste]) list.splice(i, 1);
+    for (const list of [this.rows, this.random, this.centres, this.radii, this.haste, this.rung]) list.splice(i, 1);
     this.changed = true;
   }
 
@@ -220,7 +233,7 @@ export class PlantField {
       const a = l.buffer.array as Float32Array;
       l.now.forEach((i, n) => {
         const r = this.rows[i];
-        a.set([r.x, r.y, r.z, r.yaw, r.scale, r.stretch, r.hue, r.sky, this.height * r.scale, this.random[i], r.lean, 0], n * 12);
+        a.set([r.x, r.y, r.z, r.yaw, r.scale, r.stretch, r.hue, r.sky, this.height * r.scale, this.random[i], r.lean, this.rung[i]], n * 12);
       });
       for (const m of l.meshes) {
         (m.geometry as InstancedBufferGeometry).instanceCount = l.now.length;
