@@ -1,7 +1,7 @@
 {
   "name": "vilaluna",
   "private": true,
-  "version": "1.16.0",
+  "version": "1.17.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -54,6 +54,8 @@
     "test:journal": "node tools/test-journal.ts",
     "test:song": "node tools/test-song.ts",
     "test:gift": "node tools/test-gift.ts",
+    "test:postcard": "node tools/test-postcard.ts",
+    "test:first": "node tools/test-first.ts",
     "test:music": "node tools/test-music.ts",
     "test:leaf": "node tools/test-leaf.ts",
     "test:guests": "node tools/run-parallel.ts tools/test-guests.ts 5",

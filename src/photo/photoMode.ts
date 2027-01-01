@@ -4,6 +4,7 @@ import { CONFIG } from '../config.ts';
 import type { Input } from '../player/input.ts';
 import type { World } from '../world/world.ts';
 import { handheld } from '../core/device.ts';
+import type { View } from '../gift/postcard.ts';
 import { edge, PhotoPanel } from './photoPanel.ts';
 
 const P = CONFIG.photo, RAD = Math.PI / 180;
@@ -23,6 +24,10 @@ export class PhotoMode {
   onSaved: (file: string) => void = () => {};
   /** Someone wants this picture in the journal. */
   onKeep: () => void = () => {};
+  /** Someone wants to send it to a friend. */
+  onSend: () => void = () => {};
+  /** Something lies over it, and takes the keys: the camera stays as it is. */
+  resting = false;
   private readonly camera: PerspectiveCamera;
   private readonly world: World;
   private readonly canvas: HTMLCanvasElement;
@@ -45,10 +50,10 @@ export class PhotoMode {
     this.camera = o.camera; this.world = o.world; this.canvas = o.canvas; this.body = o.body;
     this.panel = new PhotoPanel(o.root, {
       zoom: (v) => { this.fov = v; }, tilt: (v) => { this.roll = v * RAD; }, light: (v) => { this.world.exposure = 2 ** v; }, blur: (v) => { this.blur = v; },
-      focus: (v) => { this.focus = v; }, time: (v) => { this.world.clock.set(v); }, large: (v) => { this.large = v; }, save: () => this.save(), keep: () => this.onKeep(), close: () => this.close(),
+      focus: (v) => { this.focus = v; }, time: (v) => { this.world.clock.set(v); }, large: (v) => { this.large = v; }, save: () => this.save(), keep: () => this.onKeep(), send: () => this.onSend(), close: () => this.close(),
     });
     addEventListener('keydown', (e) => {
-      if (!this.active || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!this.active || this.resting || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === 'Escape') this.close();
       else if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) this.save();
       else if (e.code === 'KeyH') this.panel.fold();
@@ -57,7 +62,7 @@ export class PhotoMode {
     addEventListener('keyup', (e) => this.held.delete(e.code));
     addEventListener('blur', () => this.held.clear());
     o.canvas.addEventListener('wheel', (e) => {
-      if (!this.active) return;
+      if (!this.active || this.resting) return;
       e.preventDefault();
       this.fov = Math.min(P.fov[1], Math.max(P.fov[0], this.fov * Math.exp(e.deltaY * 0.0012)));
       this.panel.setZoom(this.fov);
@@ -81,7 +86,9 @@ export class PhotoMode {
     this.blur = 1;
     this.world.exposure = 1;
     this.held.clear();
-    this.panel.open({ zoom: this.fov, hour: this.world.dreams.look ? null : this.world.clock.hour, large: this.large }); // a dream has its own light
+    this.resting = false;
+    const awake = !this.world.dreams.look; // a dream has its own light, and nobody else can get there
+    this.panel.open({ zoom: this.fov, hour: awake ? this.world.clock.hour : null, large: this.large, send: awake });
   }
 
   close(): void {
@@ -119,8 +126,15 @@ export class PhotoMode {
   get look(): { yaw: number; pitch: number } { return { yaw: this.yaw, pitch: this.pitch }; }
   get gentle(): number { return Math.min(1, this.fov / 60); }
 
+  /** All that one needs to take the same picture again. */
+  get view(): View {
+    const { x, y, z } = this.at;
+    return { eye: { x, y, z }, yaw: this.yaw, pitch: this.pitch, roll: this.roll, fov: this.fov, shape: this.camera.aspect, light: Math.log2(this.world.exposure), blur: this.blur, focus: this.focus };
+  }
+
   /** Moves the camera. Takes the place of the player while photo mode is on. */
   update(input: Input, dt: number): void {
+    if (this.resting) return;
     const c = this.camera, slow = this.gentle;
     if (input.zoom !== 1) {
       this.fov = Math.min(P.fov[1], Math.max(P.fov[0], this.fov / input.zoom));

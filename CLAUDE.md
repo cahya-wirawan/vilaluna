@@ -49,7 +49,7 @@ Such classes report what happens through callbacks (`onFound`, `onAnswer`, …),
 
 **A plant's place in its list matters.** `individual(i)` gives each plant a random number from its index within its kind, and shaders and game logic have to arrive at the same one. Don't reorder or filter plants on one side only.
 
-**Saved data** is one object, `Kept` in `src/core/keepsake.ts`, in `localStorage`. Everything read from it or from a gift link counts as untrusted and is checked by a `recall…` or `restore` function. New fields need a default, because older forests don't have them.
+**Saved data** is one object, `Kept` in `src/core/keepsake.ts`, in `localStorage`. Everything read from it or from the link of a gift or a postcard counts as untrusted and is checked by a `recall…` or `restore` function. New fields need a default, because older forests don't have them. Links that people have already sent (`src/gift/code.ts`) have to keep working.
 
 **Keys and fingers:** every text that names a key needs a version for touch: `byHand(touch, keys)` in the interface, and an entry in `src/guide/touchWords.ts` for each sentence of the guided walk about keys or the mouse. `test:handheld` finds missing ones.
 

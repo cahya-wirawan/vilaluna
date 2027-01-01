@@ -289,7 +289,7 @@ function* stillness(g: Guide): Act {
   yield* g.tap('journal');
   g.check('a picture in the journal', yield* g.until(() => journal.has('at-foot'), 4));
   yield* g.wait(1);
-  yield* g.say('Save PNG would put it into your downloads. The guide leaves that to you.');
+  yield* g.say('Save PNG would put it into your downloads, and Postcard would make a link of it: whoever opens that stands right here. The guide leaves both to you.');
   yield* g.silence();
   yield* g.tap('photo');
   g.check('leave photo mode', !photo.active);
@@ -1436,7 +1436,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'tree', title: 'The great fan tree', seconds: 34, run: greatTree },
   { name: 'seed', title: 'A seed', seconds: 49, run: aSeed },
   { name: 'night', title: 'Nightfall', seconds: 41, run: nightfall },
-  { name: 'still', title: 'Stillness, and a picture', seconds: 63, run: stillness },
+  { name: 'still', title: 'Stillness, and a picture', seconds: 66, run: stillness },
   { name: 'young', title: 'The young grazer', seconds: 60, run: youngGrazer },
   { name: 'secret', title: 'What only it knows', seconds: 45, run: aSecret },
   { name: 'family', title: 'The family asleep', seconds: 55, run: familyAsleep },

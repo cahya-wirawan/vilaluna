@@ -340,6 +340,80 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
   user-select: text;
 }
 
+/* A postcard is a print on the same leaves that the journal is made of. First the one to send, over photo mode. */
+.postcard {
+  position: fixed;
+  right: clamp(14px, 2.4vw, 36px);
+  bottom: clamp(14px, 3.4vh, 36px);
+  width: min(430px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  padding: 11px 11px 15px;
+  border-radius: 18px 5px 20px 6px;
+  background: #cfdcc2;
+  color: #17333a;
+  animation: put-down 0.5s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.postcard[hidden], .postcard [hidden] { display: none; }
+.postcard img { display: block; width: 100%; max-height: 42dvh; object-fit: cover; border-radius: 11px 2px 12px 3px; }
+.postcard > :not(img) { margin-left: 8px; margin-right: 8px; }
+.postcard h2 { margin-top: 13px; margin-bottom: 0; font: 400 25px / 1.15 var(--serif); }
+.postcard p { margin-top: 7px; margin-bottom: 0; font-size: 15px; line-height: 1.45; }
+.postcard input { width: calc(100% - 16px); margin-top: 12px; margin-bottom: 0; padding: 9px 12px; border: 1px solid rgba(23, 51, 58, 0.34); border-radius: 8px; background: rgba(255, 255, 255, 0.34); color: #17333a; font: 14px var(--sans); text-overflow: ellipsis; }
+.postcard .actions { gap: 9px; margin-top: 11px; }
+.postcard .actions button, .visit .actions button { padding: 8px 17px; font-size: 14.5px; }
+.postcard .copy, .visit .step { background: #17333a; border-color: #17333a; color: #f6ecdc; }
+.postcard .copy { min-width: 9.2em; }
+.postcard .copy:hover, .visit .step:hover { background: #285059; border-color: #285059; }
+.postcard .quiet, .visit .quiet { border-color: rgba(23, 51, 58, 0.45); color: #17333a; }
+.postcard .quiet:hover, .visit .quiet:hover { background: rgba(23, 51, 58, 0.1); border-color: #17333a; }
+.postcard input:focus-visible, .postcard button:focus-visible, .visit button:focus-visible { outline: 2px solid #17333a; outline-offset: 2px; }
+.postcard .done { margin-left: auto; }
+.postcard .small { margin-top: 12px; font-size: 13px; color: rgba(23, 51, 58, 0.8); }
+#ui:has(.postcard:not([hidden])) :is(.photo, .touch, .note) { visibility: hidden; }
+.calm .postcard { animation: none; }
+
+#ui:has(.visit:not([hidden], .going)) .note { visibility: hidden; }
+
+/* Then the one that somebody has got. The picture in the frame is the canyon itself, and it is alive. */
+.visit { position: fixed; inset: 0; overflow: hidden; }
+.visit[hidden] { display: none; }
+.visit .print {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  border-radius: 11px 2px 0 0;
+  box-shadow: 0 0 0 11px #cfdcc2, 0 0 0 200vmax rgba(14, 32, 38, 0.8);
+  cursor: pointer;
+  animation: said 0.9s ease;
+}
+.visit .strip {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 22px;
+  width: max(calc(100% + 22px), min(560px, calc(100vw - 30px)));
+  padding: 15px 18px 16px;
+  border-radius: 0 0 20px 6px;
+  background: #cfdcc2;
+  color: #17333a;
+  translate: -50% 0;
+  cursor: default;
+}
+.visit p { margin: 0; font: 400 21px / 1.25 var(--serif); }
+.visit .actions { flex-wrap: nowrap; gap: 9px; }
+.visit .actions button { white-space: nowrap; }
+.visit.going { pointer-events: none; }
+.visit.going .print { opacity: 0; scale: 1.5; transition: opacity 1.1s ease 0.1s, scale 1.3s cubic-bezier(0.5, 0, 0.8, 0.6); }
+.visit.going .strip { opacity: 0; transition: opacity 0.25s ease; }
+.calm .visit .print { animation: none; }
+.calm .visit.going .print { scale: none; transition-duration: 0.3s; }
+
 /* Photo mode: what the journal says, and the picture once it is on its page. */
 .photo .found { min-height: 2.9em; margin: 12px 0 0; font-size: 15px; color: var(--haze); }
 .photo .found.fresh { color: var(--amber); }
@@ -576,6 +650,7 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 .fingers .guide { left: calc(12px + var(--left)); bottom: calc(12px + var(--bottom)); }
 .fingers .guide .steer button { padding: 10px 14px; }
 .fingers .stats { top: calc(12px + var(--top)); left: calc(12px + var(--left)); }
+.fingers .postcard { left: calc(14px + var(--left)); right: auto; top: calc(12px + var(--top)); bottom: auto; width: min(430px, calc(100vw - 28px)); max-height: calc(100dvh - 24px - var(--top) - var(--bottom)); }
 .fingers .kept-card { left: calc(16px + var(--left)); bottom: auto; top: calc(16px + var(--top)); width: min(200px, 30vw); }
 .fingers .welcome { padding: calc(22px + var(--top)) calc(24px + var(--right)) calc(22px + var(--bottom)) calc(24px + var(--left)); touch-action: pan-y; overscroll-behavior: contain; }
 .fingers .welcome:not(.loading) { background: linear-gradient(to top, rgba(14, 32, 38, 0.9), rgba(14, 32, 38, 0.66)); }
@@ -608,7 +683,7 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 @media (orientation: portrait) {
   /* The hint lies under the ring, because there is no room beside it. */
   .fingers .reach span { left: 50%; top: 34px; width: max-content; max-width: 78vw; translate: -50% 0; white-space: pre-line; text-align: center; }
-  .fly { bottom: calc(146px + var(--bottom)); }
+  .fly { bottom: calc(196px + var(--bottom)); }
   .fingers .note { top: calc(78px + var(--top)); max-width: calc(100vw - 32px); }
   .fingers .touch.sky-open ~ .note { top: calc(142px + var(--top)); }
   .fingers .gift-card { top: calc(78px + var(--top)); }
@@ -617,6 +692,10 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 }
 /* In the guided walk, two cards can be open at once. Upright one lies above the other, otherwise side by side. */
 @media (orientation: portrait) and (max-width: 700px) {
+  .fingers .photo .actions { flex-wrap: wrap; }
+  .postcard .actions { gap: 7px; }
+  .postcard .actions button { padding: 9px 13px; font-size: 14px; }
+  .postcard .copy { min-width: 8.8em; }
   .fingers.photographing .guide { top: calc(12px + var(--top)); bottom: auto; }
   .fingers .guide .steer { gap: 6px; flex-wrap: nowrap; }
   .fingers .guide .steer button { padding: 10px 11px; white-space: nowrap; }
@@ -631,6 +710,13 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 }
 /* A phone that lies on its side is wide, but not high: one column there, too. */
 @media (max-height: 520px) {
+  .visit .strip { flex-wrap: nowrap; padding: 9px 14px 10px; }
+  .visit p { font-size: 17px; }
+  .visit .actions button { padding: 7px 14px; font-size: 14px; }
+  .postcard:not([hidden]) { display: grid; grid-template-columns: 50% 1fr; column-gap: 8px; width: min(760px, calc(100vw - 28px - var(--left) - var(--right))); }
+  .postcard img { grid-row: 1 / 7; height: 100%; max-height: none; }
+  .postcard > :not(img) { grid-column: 2; }
+  .postcard h2 { margin-top: 2px; font-size: 21px; }
   .fingers .guide { width: min(380px, 48vw); padding: 12px 16px; }
   .fingers .guide .way { display: none; }
   .fingers .guide .steer { margin-top: 9px; }

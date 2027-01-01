@@ -9,7 +9,7 @@ const P = CONFIG.photo;
 const SAVE = () => (hands.touch ? 'Save' : 'Save PNG');
 /** Long edge of a large picture. A phone has no room for the largest. */
 export const edge = handheld ? P.handEdge : P.longEdge;
-interface Hooks { zoom(v: number): void; tilt(v: number): void; light(v: number): void; blur(v: number): void; focus(v: number | null): void; time(v: number): void; large(v: boolean): void; save(): void; keep(): void; close(): void }
+interface Hooks { zoom(v: number): void; tilt(v: number): void; light(v: number): void; blur(v: number): void; focus(v: number | null): void; time(v: number): void; large(v: boolean): void; save(): void; keep(): void; send(): void; close(): void }
 
 const clock = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const metres = (v: number) => (v < 10 ? `${v.toFixed(1)} m` : `${Math.round(v)} m`);
@@ -34,8 +34,8 @@ export class PhotoPanel {
     root.append(this.element);
   }
 
-  /** `hour`: null where the time can't be turned. */
-  open(o: { zoom: number; hour: number | null; large: boolean }): void {
+  /** `hour`: null where the time can't be turned. `send`: the picture can become a postcard. */
+  open(o: { zoom: number; hour: number | null; large: boolean; send: boolean }): void {
     const h = this.hooks, title = el('h2'), rows: HTMLElement[] = [], zoom = slider({ label: 'Zoom', min: P.fov[0], max: P.fov[1], step: 0.5, value: o.zoom, show: (v) => `${Math.round(v)}°`, onInput: h.zoom });
     title.textContent = 'Photo';
     this.zoom = zoom;
@@ -49,13 +49,16 @@ export class PhotoPanel {
     }
     if (o.hour !== null) rows.push(slider({ label: 'Time of day', min: 0, max: 23.95, step: 0.05, value: o.hour, show: clock, onInput: h.time }).row);
     rows.push(toggle(`Large picture (${edge} pixels)`, o.large, h.large));
-    const save = el('button', 'quiet'), back = el('button', 'quiet back'), actions = el('div', 'actions'), help = el('p');
-    save.type = back.type = 'button';
+    const save = el('button', 'quiet'), send = el('button', 'quiet send'), back = el('button', 'quiet back'), actions = el('div', 'actions'), help = el('p');
+    save.type = send.type = back.type = 'button';
     save.textContent = SAVE();
+    send.textContent = 'Postcard';
+    send.hidden = !o.send;
     back.textContent = 'Back';
     save.addEventListener('click', h.save);
+    send.addEventListener('click', h.send);
     back.addEventListener('click', h.close);
-    actions.append(this.keep, save, back);
+    actions.append(this.keep, save, send, back);
     // On a small screen the picture comes first, and what can be set waits behind a button.
     const more = el('button', 'quiet more');
     more.type = 'button';

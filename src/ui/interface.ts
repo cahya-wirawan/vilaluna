@@ -6,6 +6,7 @@ import { keyName, settings, type Action } from '../core/settings.ts';
 import { el } from './dom.ts';
 import { GiftCard } from './giftCard.ts';
 import { GuidePanel } from './guidePanel.ts';
+import { PictureFrame, PostcardSheet } from './postcard.ts';
 import { SettingsPanel } from './settingsPanel.ts';
 
 const LOADING = 'Finding a way down to the terraces.';
@@ -24,7 +25,7 @@ const PROMISES: Record<string, string> = {
   'lamp-dark': 'wake it with your light', 'lamp-lit': 'trade your colour for its colour', handlamp: 'take the lamp flower',
   boat: 'step onto the leaf', ashore: 'step ashore', overboard: 'slip into the water', lily: 'wake it',
   parasol: 'take the leaf along', aboard: 'sail away', step: 'let it ring',
-  leafseed: 'take it along', graft: 'set it on its stalk', bare: 'feel the stalk', shoot: 'feel the young leaf', rolled: 'feel the leaf',
+  spark: 'hold out your hand', leafseed: 'take it along', graft: 'set it on its stalk', bare: 'feel the stalk', shoot: 'feel the young leaf', rolled: 'feel the leaf',
   'sky-harp': 'pluck the string', 'sky-nest': 'hold out your hand', 'sky-pool': 'stir the stars', 'sky-sleepers': 'wake them softly', 'sky-seat': 'sit down here', 'sky-cups': 'tip the cup', 'sky-vent': 'ask for a deep breath',
   planet: 'lay a hand on the planet', keepsake: 'pick it up',
   waterbell: 'let it ring', drifter: 'light it up', whale: 'lay a hand on it',
@@ -51,6 +52,9 @@ export class Interface {
   readonly guide = new GuidePanel();
   /** A seed for a friend: the tune, and the link. */
   readonly gift = new GiftCard();
+  /** A view for a friend: the card with its link, and the picture that somebody else has sent. */
+  readonly postcard = new PostcardSheet();
+  readonly visit = new PictureFrame();
   /** What has become of the link that someone has followed. */
   private news = '';
   private readonly welcome = el('section', 'welcome open loading');
@@ -68,6 +72,8 @@ export class Interface {
   private readonly root: HTMLElement;
   /** How long the guided walk takes. */
   minutes = 0;
+  /** They have never been here. Then a few keys are enough to begin with. */
+  newcomer = false;
   private clock: Clock = { hour: 0, held: false, name: '' };
 
   constructor(root: HTMLElement) {
@@ -75,7 +81,7 @@ export class Interface {
     this.welcome.innerHTML = '<h1>Vilaluna</h1><p>' + LOADING + '</p><div class="progress"><i></i></div>';
     this.stats.hidden = true;
     this.notice.setAttribute('role', 'status');
-    root.append(this.veil, this.ring, this.stats, this.notice, this.guide.element, this.gift.element, this.welcome, this.settings.element);
+    root.append(this.visit.element, this.veil, this.ring, this.stats, this.notice, this.guide.element, this.gift.element, this.postcard.element, this.welcome, this.settings.element);
     this.settings.onClose = () => this.openSettings(false);
     hands.watch((touch) => { root.classList.toggle('fingers', touch); this.reaching = ''; if (this.welcome.querySelector('dl')) this.drawKeys(); });
     settings.watch((s) => { root.classList.toggle('mirrored', s.mirrored); root.classList.toggle('calm', s.reducedMotion); if (this.welcome.querySelector('dl')) this.drawKeys(); });
@@ -86,7 +92,7 @@ export class Interface {
     if (bar) bar.style.width = `${Math.round(share * 100)}%`;
   }
 
-  /** Says what has become of a link to a gift, on the loading screen and on the welcome screen. Empty: nothing any more. */
+  /** Says what has become of a link that a friend has sent, on the loading screen and on the welcome screen. Empty: nothing any more. */
   arrival(text: string): void {
     this.news = text;
     this.welcome.querySelector('.gift')?.remove();
@@ -96,11 +102,11 @@ export class Interface {
     this.welcome.querySelector('h1')?.after(line);
   }
 
-  /** On a phone or a tablet nothing is loaded before somebody says so: it is a lot, and may cost them money. */
-  async small(gift: boolean): Promise<void> {
+  /** On a phone or a tablet nothing is loaded before somebody says so: it is a lot, and may cost them money. `sent`: what a friend has sent them. */
+  async small(sent: string | null): Promise<void> {
     const { welcome } = this, before = welcome.innerHTML, go = el('button'), copy = el('button', 'quiet'), row = el('div', 'actions'), say = el('p');
     welcome.innerHTML = '<h1>Vilaluna</h1>';
-    say.textContent = `${gift ? 'A friend has sent you a seed. ' : 'A quiet canyon on a moon far from here. '}It takes about 65 MB to load, so a wireless network is best.${innerHeight > innerWidth ? ' Held sideways, your screen shows the most of it.' : ''}`;
+    say.textContent = `${sent ? `A friend has sent you ${sent}. ` : 'A quiet canyon on a moon far from here. '}It takes about 65 MB to load, so a wireless network is best.${innerHeight > innerWidth ? ' Held sideways, your screen shows the most of it.' : ''}`;
     for (const b of [go, copy]) b.type = 'button';
     go.textContent = 'Load the canyon';
     copy.textContent = 'Copy the link for later';
@@ -149,7 +155,7 @@ export class Interface {
       <h1>Vilaluna</h1>
       <p>${returning ? 'The canyon will wait for you.' : 'A quiet canyon on a moon far from here. There is nothing to win and nowhere you need to be.'}</p>
       <div class="actions"><button type="button" class="enter">${returning ? 'Return' : 'Enter'}</button><button type="button" class="quiet tour">Show me around</button><button type="button" class="quiet book">Journal</button><button type="button" class="quiet options">Settings</button></div>
-      <p class="about">Show me around: a guided walk of about ${this.minutes} minutes to every place, with everything one can do there. Your own forest stays as it is.</p>
+      <p class="about">${!returning && this.newcomer ? `Enter, and a small light will meet you. It shows you the first steps, and you can leave it at any time.<br>` : ''}Show me around: a guided walk of about ${this.minutes} minutes to every place, with everything one can do there. Your own forest stays as it is.</p>
       <div class="time">
         <label>Time of day <input type="range" min="0" max="23.95" step="0.05"><output></output></label>
         <label><input type="checkbox"> Hold this time</label>
@@ -157,6 +163,7 @@ export class Interface {
       <dl></dl>
       <p class="source">Vilaluna is open source. <a href="${CONFIG.repository}" target="_blank" rel="noopener">See the code on GitHub</a> <span>Version ${version}</span></p>`;
     this.arrival(this.news);
+    this.few = !returning && this.newcomer;
     this.drawKeys();
     this.welcome.classList.remove('loading');
     this.welcome.classList.add('open');
@@ -172,10 +179,14 @@ export class Interface {
     enter.focus({ preventScroll: true });
   }
 
+  /** Only those keys that one needs to begin with. */
+  private few = false;
+
   /** What each key does, with the keys the player has chosen. */
   private drawKeys(): void {
     const keys = (a: Action) => settings.values.keys[a].map(keyName).join(' or ') || 'no key', first = (a: Action) => (settings.values.keys[a][0] ? keyName(settings.values.keys[a][0]) : '?');
-    if (hands.touch) return this.list(TOUCH);
+    if (hands.touch) return this.list(this.few ? TOUCH.filter(([key]) => ['Left thumb', 'Right thumb', 'Tap', 'Hum', 'Sit'].includes(key)).map(([key, what]) => [key, what.split(/[.,]/)[0]]) : TOUCH);
+    if (this.few) return this.list([[`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [first('sit'), 'sit and be still'], [first('hum'), 'hold to hum'], [first('touch'), 'touch'], ['Esc', 'shows all the other keys']]);
     const rows: [string, string][] = [
       [`${first('forward')} ${first('left')} ${first('back')} ${first('right')}`, 'walk'], ['Mouse', 'look'], [keys('brisk'), 'walk faster'], [keys('sit'), 'sit and be still. In deep water: slip under, and rise again'], ['Under water', 'swim where you look'], [settings.values.keys.hum.length ? `${keys('hum')} or right click` : 'Right click', 'hold to hum. Look up or down for higher and lower notes'], [settings.values.keys.touch.length ? `${keys('touch')} or left click` : 'Left click', 'touch what is close, catch, plant or throw a seed, climb on, get off'], [keys('photo'), 'photo mode'], [keys('journal'), 'field journal, and in photo mode: keep the picture there'],
       [keys('glide'), 'a leaf that carries you, once you have found one: open it, or set down'], [keys('lamp'), 'a lamp flower of your own, once you have found one'], [keys('give'), 'beside a plant of your own: give a seed of it to a friend'], [keys('hold'), 'hold this time'], [`${first('timeBack')} ${first('timeAhead')}`, 'turn time back, ahead'], [keys('rain'), 'start or stop rain'], [keys('stats'), 'statistics'], ['Esc', 'free the mouse'],

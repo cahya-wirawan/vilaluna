@@ -10,6 +10,14 @@ A quiet walk through an alien forest, in your web browser. You explore a canyon 
 
 **[Play Vilaluna in your browser](https://cahya-wirawan.github.io/vilaluna/)**. It runs on computers, phones and tablets. You need a current version of Chrome, Edge or Safari. The first visit loads about 65 MB, so on a phone a wireless network is best.
 
+## Your first visit
+
+Choose **Enter**, and a small light comes up from the canyon to meet you. It shows you how to sit still, how to hum and how to plant a seed, one after the other, and then the way up the great fan tree.
+
+![A small warm light with a short trail hovers over the grass at dusk, in front of the roots of a great glasslike tree; a grazer sleeps beside them](docs/images/first-day.jpg)
+
+You don't have to follow it. Walk off, and it leaves you alone.
+
 ## Run it on your own computer
 
 You need [Node.js](https://nodejs.org) 24 or newer (tested with 24.12) and a current version of Chrome, Edge or Safari.
@@ -85,6 +93,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **An old song:** five who live in the canyon each know a piece of it. Sit down with them and listen.
 - **A garden of your own:** plant a few seeds close together, go for a walk, and look at the ground when you come back. Later, [let them hear your voice](#a-garden-that-plays).
 - **A gift for a friend:** a seed from your garden travels in a link, together with a tune that you hum.
+- **A postcard from the canyon:** send a view to a friend, and they [step right into it](#a-postcard-from-the-canyon).
 - **The animals' day:** they sleep, wake, drink and shelter from the rain, each at its own time.
 - **Dreams:** if you sit with those who sleep, [you may fall asleep too](#dreams).
 - **Four seasons:** each lasts three days in the canyon, a little over half an hour, and each brings [its own visitors](#the-seasons).
@@ -231,6 +240,16 @@ When your friend opens the link, a seed is waiting a few steps from where they b
 
 Everything is in the link itself: the kind of plant, its colours and the tune. No server stores the gift, and the link contains nothing about you. If a link gets damaged on the way, the game says so and your friend's forest stays as it was.
 
+### A postcard from the canyon
+
+If you find a view that somebody else should see, press `P` for photo mode, turn to what you like and choose **Postcard**. You get a link to send.
+
+![A view of the canyon in a pale frame, like a postcard, with two buttons: Step into the picture, and Put it away](docs/images/postcard.jpg)
+
+Whoever opens the link sees your picture first. Then they step into it, and stand where you stood, at the same hour, in the same season and weather. From there they can walk wherever they like. The day on the card is only borrowed: after the next night, their own days go on.
+
+As with the gift, everything is in the link itself. No server stores it, and it contains nothing about you.
+
 ### The field journal
 
 In photo mode (`P`), the game recognises what your picture is about: an animal, a plant, a place, or something in the sky. Press `J` to keep the picture on its page of the journal. If the subject is too small or too far from the middle, the panel tells you.
@@ -243,7 +262,7 @@ Enter saves the view in photo mode as a PNG file, with or without the journal.
 
 ### Seeds and time
 
-Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how old it is by now, what it has shown you, your leaf, what you've found on the floating rocks, how you've seen the little tree, what you've dreamed, the old stones you've seen, the seeds from friends, the song, how often you've heard your garden play and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
+Plants, stones and animals react when you touch them or hum. You can catch the seeds that flowers let go, and plant them or throw them onto green ground. They keep growing while you're away. A day lasts 12 minutes, and the forest looks quite different at night. Your plants and their guests, the places you've found, the young grazer's trust and how old it is by now, what it has shown you, your leaf, what you've found on the floating rocks, how you've seen the little tree, what you've dreamed, what the light of your first day has shown you, the old stones you've seen, the seeds from friends, the song, how often you've heard your garden play and the pictures in your journal are saved in your browser only. To delete them, choose **Forget all of it** in the settings.
 
 ## Browsers and speed
 
@@ -265,7 +284,7 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | `npm run build` | Checks the types and writes the finished game to `dist/` (about 66 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 44 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 46 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -281,7 +300,7 @@ The version number is in [package.json](package.json), and the welcome screen sh
 | [src/rendering](src/rendering) | Materials, light, sky, mist and picture effects |
 | [src/audio](src/audio) | Music and sounds, all made while you play |
 | [src/player](src/player) | Walking, swimming, gliding, sitting, humming, touching and riding |
-| [src/gift](src/gift) | Seeds for friends: giving, the link, and where they arrive |
+| [src/gift](src/gift) | Seeds and postcards for friends: the links, and what happens when somebody opens them |
 | [src/guide](src/guide) | The guided walk |
 | [src/journal](src/journal) | The field journal: its pages, sketches and how it recognises things |
 | [src/photo](src/photo), [src/ui](src/ui) | Photo mode, menus and settings |
@@ -327,6 +346,7 @@ Add these to the address, for example `http://localhost:5173/?quality=low&time=2
 | `young=half`, `grown`, `bud` or `little` | You're friends with a young grazer that is this far in its life. Your saved forest isn't used or changed. The last two give a secret away |
 | `music` | Starts beside a grown garden that is ready to play. Your saved forest isn't used or changed |
 | `tour`, or for example `tour=garden` | Starts the guided walk, at a chapter if you name one |
+| `first` | The small light comes to meet you again. Your saved forest isn't used or changed |
 | `fresh` | Ignores your saved forest and journal, and doesn't change them |
 | `touch` | Shows the game as on a phone. The mouse takes the place of a finger |
 | `webgl` | Uses WebGL 2 instead of WebGPU |

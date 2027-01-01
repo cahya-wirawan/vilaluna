@@ -193,7 +193,7 @@ export class Moths {
         this.waits[i] = M.stay[0] + this.rnd() * (M.stay[1] - M.stay[0]);
         this.goals[i] = this.choose(f, night, visitor);
       }
-      const g = (i === HOSTED && this.settled) || this.goals[i], shines = (visitor.lamp ?? 0) > 0.3, visits = i === near && (visitor.calm > 0.4 || shines), out = shines ? 1.9 : 3.4;
+      const g = (i === HOSTED && (this.drawn ?? this.settled)) || this.goals[i], shines = (visitor.lamp ?? 0) > 0.3, visits = i === near && (visitor.calm > 0.4 || shines), out = shines ? 1.9 : 3.4;
       const x = visits ? visitor.x + fx * out : g.x, z = visits ? visitor.z + fz * out : g.z, y = visits ? (visitor.level === 'aloft' ? visitor.y : this.land.height(x, z)) + 1.7 : g.y, r = visits ? (shines ? 1.7 : 2.4) : g.r;
       const dx = x - f.x, dy = y - f.y, dz = z - f.z, d = Math.hypot(dx, dy, dz), step = Math.min(d, M.speed * 0.6 * dt, d * soft);
       if (d > 0.01) { f.x += (dx / d) * step; f.y += (dy / d) * step; f.z += (dz / d) * step; }
@@ -227,6 +227,13 @@ export class Moths {
 
   /** The one that comes to sit down, or -1. */
   get sitter(): number { return this.perch.value.w > 0.5 ? this.percher.value : -1; }
+
+  /** The same flock keeps near a light, whatever else it has to do. Null: no longer. */
+  draw(haunt: Haunt | null): void {
+    if (haunt && !this.drawn && this.fresh.value > 0) this.flocks[HOSTED].set(haunt.x, haunt.y, haunt.z, haunt.r);
+    this.drawn = haunt;
+  }
+  private drawn: Haunt | null = null;
 
   /** One flock moves in at a place, or is free again. */
   settle(haunt: Haunt | null): void {

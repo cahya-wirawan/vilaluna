@@ -32,6 +32,7 @@ import { SeasonSounds } from './seasons.ts';
 import { DreamSounds } from './dreams.ts';
 import type { Dream } from '../world/dreams.ts';
 import { FlightSounds, type FlightSound } from './flight.ts';
+import { SparkSounds, type SparkSound } from './spark.ts';
 import { SailingSounds, type SailingSound } from './sailing.ts';
 import { LampSounds, type LampSound } from './lamps.ts';
 
@@ -61,6 +62,7 @@ export class Soundscape {
   private carvings!: CarvingSounds;
   private lamps!: LampSounds;
   private flights!: FlightSounds;
+  private sparks!: SparkSounds;
   private sailing!: SailingSounds;
   private gardens!: GardenSounds;
   private singers: Singers | null = null;
@@ -135,6 +137,7 @@ export class Soundscape {
     this.carvings = new CarvingSounds(e, harmony);
     this.lamps = new LampSounds(e, harmony);
     this.flights = new FlightSounds(e, harmony);
+    this.sparks = new SparkSounds(e, harmony);
     this.sailing = new SailingSounds(e, harmony);
     this.gardens = new GardenSounds(e, harmony);
     world.openNight.onOpen = (flower) => this.voice.flower(flower, 0.05, Math.floor(flower.individual * 8));
@@ -216,8 +219,8 @@ export class Soundscape {
   }
 
   /** The touch key. Animals, lamps and hidden places have voices of their own. */
-  touch(kind: 'animal' | 'rolled' | 'leafseed' | 'bare' | 'graft' | 'shoot' | 'bud' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'keepsake' | 'surface' | 'boat' | 'ashore' | 'overboard' | 'lily' | DeepReach['kind'] | Touched, at: Place, size: number): void {
-    if (!this.engine || kind === 'animal' || kind === 'rolled' || kind === 'leafseed' || kind === 'bare' || kind === 'graft' || kind === 'shoot' || kind === 'bud' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol' || kind === 'keepsake' || kind === 'boat' || kind === 'ashore' || kind === 'overboard' || kind === 'lily') return;
+  touch(kind: 'animal' | 'spark' | 'rolled' | 'leafseed' | 'bare' | 'graft' | 'shoot' | 'bud' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'keepsake' | 'surface' | 'boat' | 'ashore' | 'overboard' | 'lily' | DeepReach['kind'] | Touched, at: Place, size: number): void {
+    if (!this.engine || kind === 'animal' || kind === 'spark' || kind === 'rolled' || kind === 'leafseed' || kind === 'bare' || kind === 'graft' || kind === 'shoot' || kind === 'bud' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol' || kind === 'keepsake' || kind === 'boat' || kind === 'ashore' || kind === 'overboard' || kind === 'lily') return;
     if (kind === 'surface' || kind === 'whale' || kind === 'drifter' || kind === 'waterbell' || kind === 'anemone' || kind === 'shelf' || kind === 'weed' || kind === 'sap' || kind === 'sand') return this.depths.touch(kind, at);
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
@@ -320,6 +323,11 @@ export class Soundscape {
   /** Something about a lamp. `index`: which of them, while light runs from one to the next. */
   lamp(what: LampSound, at: Place, index = 0): void {
     if (this.engine) this.lamps.play(what, at, index);
+  }
+
+  /** The small light of the first day. */
+  spark(what: SparkSound, at: Place): void {
+    if (this.engine) this.sparks.play(what, at);
   }
 
   /** The leaf that carries somebody through the air. */

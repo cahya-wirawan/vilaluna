@@ -8,6 +8,25 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.17.0 (2027-01-01)
+
+Somebody meets you on your first day, and you can send a view to a friend.
+
+### New
+
+- On your first visit, a small light comes up from the canyon to meet you. It shows you one thing at a time: how to sit still, how to hum, how to plant a seed, and the way up the great fan tree. If you'd rather find your own way, walk off. It leaves you alone, and waits above the great tree
+- Postcards: in photo mode, **Postcard** turns your view into a link. Whoever opens it sees your picture and can step into it. They stand where you stood, at the same hour, in the same season and weather
+- The guided walk mentions the postcard, too
+
+### Changed
+
+- The welcome screen of a new forest only names the keys you need at first. The menu still shows all of them
+- Forests from older versions don't meet the light. Only a new forest does, and **Forget all of it** in the settings would delete yours
+
+### Better
+
+- Messages no longer replace each other before you've read them, when the light or the empty stalk has something to say
+
 ## 1.16.0 (2027-01-01)
 
 The leaf that carries you is no longer just picked. You grow it.

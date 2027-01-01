@@ -29,6 +29,8 @@ export type Reach =
   | { kind: 'parasol'; at: Place; index: number }
   /** One that is still rolled up. The seed that is missing there, the bare stalk, the same with the seed above it, and the young leaf on it. */
   | { kind: 'rolled' | 'leafseed' | 'bare' | 'graft' | 'shoot'; at: Place }
+  /** The small light of the first day. */
+  | { kind: 'spark'; at: Place }
   | { kind: 'seed'; at: Place; seed: Seed }
   /** Ground for the seed in the hand. With `why`, it would not grow there. */
   | { kind: 'soil'; at: Place; why: Refusal | null }
@@ -87,6 +89,8 @@ export class Touching {
   onParasol: (index: number) => void = () => {};
   /** A hand on one that is rolled up, on the seed of such a leaf, or on the stalk where it belongs. */
   onLeafSeed: (what: 'rolled' | 'leafseed' | 'bare' | 'graft' | 'shoot', at: Place) => void = () => {};
+  /** A hand on the small light. */
+  onSpark: (at: Place) => void = () => {};
   /** The kind of plant in the seed that the player carries. */
   carried: string | null = null;
   /** What makes it the seed of one certain plant, if it is one. */
@@ -174,6 +178,8 @@ export class Touching {
     const seed = world.seeds.near(eye, ahead, Math.min(P.reach, solid + 0.1, water)), drifting: Reach | null = seed && seed.kind !== this.carried ? { kind: 'seed', at: seed, seed } : null;
     let poor: Reach | null = null;
     if (!this.carried && drifting) return drifting;
+    const spark = world.firstDay.find(eye, ahead, solid);
+    if (spark !== null) return { kind: 'spark', at: on(spark) };
     const lamp = this.lampAt(eye, ahead, solid);
     if (lamp) return lamp;
     const sails = this.sailing(eye, ahead, solid, water);
@@ -270,7 +276,7 @@ export class Touching {
       case 'bud': return new Color(world.wildlife.cradle.colour);
       case 'year': return new Color(YEAR[world.yearTree.season]);
       case 'ember': return new Color(CONFIG.lamps.colour);
-      case 'leafseed': case 'graft': case 'shoot': return new Color(CONFIG.ownLeaf.light.colour);
+      case 'spark': case 'leafseed': case 'graft': case 'shoot': return new Color(CONFIG.ownLeaf.light.colour);
       case 'whale': case 'drifter': case 'waterbell': case 'anemone': case 'shelf': case 'weed': case 'sap': return world.deep.answers.colourOf(reach);
       default: return null;
     }
@@ -356,6 +362,10 @@ export class Touching {
       case 'parasol':
         this.reach = null;
         this.onParasol(reach.index);
+        break;
+      case 'spark':
+        world.firstDay.greet();
+        this.onSpark(at);
         break;
       case 'rolled': case 'leafseed': case 'bare': case 'graft': case 'shoot':
         this.reach = null;

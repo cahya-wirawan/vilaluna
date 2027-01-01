@@ -7,6 +7,7 @@ import type { Arrival } from '../gift/gifts.ts';
 import { CONFIG } from '../config.ts';
 import { startsOf, type Melody } from '../world/melody.ts';
 import { el } from './dom.ts';
+import { CopyButton, local } from './link.ts';
 
 const T = CONFIG.gift.tune, SVG = 'http://www.w3.org/2000/svg';
 
@@ -20,9 +21,6 @@ export const ARRIVALS: Record<Arrival, string> = {
   newer: 'This gift comes from a newer version of Vilaluna. Close all its tabs and open the link again.',
 };
 
-/** Whether a link would only work on this computer. */
-const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
-
 export class GiftCard {
   readonly element = el('aside', 'gift-card');
   onAgain: () => void = () => {};
@@ -34,11 +32,10 @@ export class GiftCard {
   private readonly keys = el('p', 'keys-line');
   private readonly parcel = el('div', 'parcel');
   private readonly link = el('input');
-  private readonly copy = el('button', 'copy');
+  private readonly copy = new CopyButton(this.link);
   private readonly share = el('button', 'quiet');
   private readonly repeat = el('button', 'quiet');
   private readonly small = el('p', 'small');
-  private copied = 0;
   /** With fingers there is no key for it: the plant shall keep the tune that it knows, or has just heard. */
   onEnough: () => void = () => {};
   private readonly enough = el('button', 'quiet enough');
@@ -50,18 +47,15 @@ export class GiftCard {
     this.score.setAttribute('class', 'score');
     this.score.setAttribute('viewBox', '0 0 300 54');
     this.score.setAttribute('aria-hidden', 'true');
-    Object.assign(this.link, { type: 'text', readOnly: true, spellcheck: false });
     this.link.setAttribute('aria-label', 'Link to your gift');
-    this.link.addEventListener('focus', () => this.link.select());
     const again = el('button', 'quiet'), done = el('button', 'quiet done'), press = (b: HTMLButtonElement, text: string, run: () => void) => { b.type = 'button'; b.textContent = text; b.addEventListener('click', run); };
-    press(this.copy, 'Copy the link', () => void this.toClipboard());
     press(this.share, 'Share', () => void navigator.share?.({ title: 'Vilaluna', text: 'I have a seed for you, from my forest.', url: this.link.value }).catch(() => {}));
     press(this.repeat, 'Hear it again', () => this.onRepeat());
     press(again, 'Hum another tune', () => this.onAgain());
     press(done, 'Done', () => this.onClose());
     this.share.hidden = typeof navigator.share !== 'function';
     const row = el('div', 'actions'), more = el('div', 'actions');
-    row.append(this.copy, this.share);
+    row.append(this.copy.element, this.share);
     more.append(this.repeat, again, done);
     this.parcel.append(this.link, row, more, this.small);
     press(this.enough, '', () => this.onEnough());
@@ -92,21 +86,8 @@ export class GiftCard {
     this.link.value = link;
     this.repeat.hidden = !melody.length;
     this.small.textContent = local ? 'The game runs on your own computer, so this link only works here. A link from the page on the internet works everywhere.' : 'The link holds the plant and its tune, and nothing about you.';
-    this.label('Copy the link');
-    this.copy.focus({ preventScroll: true });
-  }
-
-  private label(text: string): void { clearTimeout(this.copied); this.copy.textContent = text; }
-
-  private async toClipboard(): Promise<void> {
-    try { await navigator.clipboard.writeText(this.link.value); } catch {
-      // Some browsers refuse. The link is selected then, and the usual keys copy it.
-      this.link.focus();
-      this.label('Press Ctrl C or Cmd C');
-      return;
-    }
-    this.label('Copied');
-    this.copied = window.setTimeout(() => this.label('Copy the link'), 2600);
+    this.copy.reset();
+    this.copy.element.focus({ preventScroll: true });
   }
 
   /** Notes as small leaves along the time: higher ones further up, longer ones longer. `sounding`: each lights up when it is heard. */

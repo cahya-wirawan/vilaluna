@@ -72,8 +72,9 @@ import { collisionMesh } from './geometry.ts';
 import { Garden, type GardenPlan } from './garden.ts';
 import { GardenMap } from '../rendering/gardenMap.ts';
 import { Crown } from './crown.ts';
+import { FirstDay } from './firstDay.ts';
 import { LeafSeed } from './leafSeed.ts';
-import { addCrown, crownPlants, crownRoot, crownSteps } from './crownPlan.ts';
+import { addCrown, crownPlants, crownRoot, crownSteps, crownWay } from './crownPlan.ts';
 import { FlyingLeaf } from './flyingLeaf.ts';
 import { SkyMesh } from './skyMesh.ts';
 import { addSkyRocks, SKY_ROCKS, skyPlants, skySpots } from './skyPlan.ts';
@@ -215,6 +216,8 @@ export class World {
   /** The seed of a parasol leaf, and the leaf that the player grows from it. */
   readonly leafSeed: LeafSeed;
   readonly seedLight: SeedLight;
+  /** The light that meets those who have never been here. */
+  readonly firstDay: FirstDay;
   /** What there is to find, and what has been found. */
   readonly places: Places;
   /** What only the young grazer knows, until it shows it to a friend. */
@@ -353,6 +356,7 @@ export class World {
     this.seedWind = new SeedWind({ seeds: this.seeds, seedAt: (at) => this.seedAt(at), colourAt: (at, shade) => this.colourAt(at, shade), ground: (at) => this.garden.ground({ ...at, y: at.y + 2 }) }, [...foreign.values()]);
     this.gardenLights = new GardenLights(atmosphere);
     this.seedLight = new SeedLight(atmosphere);
+    this.firstDay = this.meetNewcomers();
     this.songLights = new SongLights(atmosphere, this.land.height(CONFIG.world.heroTree.x, CONFIG.world.heroTree.z));
     const { stones, spawn } = CONFIG.world, foot = garden.path.filter(([x, y, z]) => y < this.land.height(x, z) + 3.5).map(([x, , z]) => ({ x, z, r: 2.6 }));
     this.places = new Places(placesOf(garden, this.rafts, this.water.foot, { tree: root, onRock: (at) => this.onRock(at) }));
@@ -515,6 +519,17 @@ export class World {
     return this.flowers.filter((f) => off(f) < within).sort((a, b) => off(a) - off(b));
   }
 
+  /** The light of the first day, and what it has to know about the canyon. The ways on foot are only made for those who meet it. */
+  private meetNewcomers(): FirstDay {
+    const { wildlife, land, crown, leafSeed } = this, { foot } = crown, { tip } = leafSeed, bells = this.plants.filter((p) => p.species === 'bell' && Math.abs(p.y - land.height(p.x, p.z)) < 1).map((p) => ({ x: p.x, y: p.y + p.height * 0.86, z: p.z })), off = (p: { x: number; z: number }, q: { x: number; z: number }) => Math.hypot(p.x - q.x, p.z - q.z);
+    return new FirstDay({
+      height: (x, z) => land.height(x, z), free: (x, z) => wildlife.onFoot.free(x, z), nearest: (p, home, reach) => wildlife.onFoot.nearest(p, home, reach), clear: (a, b) => wildlife.onFoot.clear(a, b), search: (a, b, limit) => wildlife.onFoot.search(a, b, limit, 300),
+      bells: (at, within) => bells.filter((b) => off(b, at) < within).sort((a, b) => off(a, at) - off(b, at)), soil: (at, kind) => this.planting.refuse(kind, at) === null,
+      up: crownWay.filter((_, i) => i % 3 === 0 || i === crownWay.length - 1).map((p) => ({ x: foot.x + p.x, y: foot.y + p.y, z: foot.z + p.z })), tip: { x: tip.x, y: tip.y + 0.3, z: tip.z },
+      seed: () => (leafSeed.stage === 'lost' ? { x: leafSeed.at.x, y: leafSeed.at.y + 0.15, z: leafSeed.at.z } : null),
+    });
+  }
+
   /** Ferns, reeds and flowers around a place. */
   plantsNear(at: { x: number; z: number }, within: number): Plant[] {
     return this.plants.filter((p) => Math.abs(p.x - at.x) < within && Math.abs(p.z - at.z) < within);
@@ -662,7 +677,10 @@ export class World {
     this.hideOutdoors(this.cave.deep || this.deep.hidden);
     if (dt > 0) this.step(feet);
     if (dt > 0) this.crown.update(dt, feet.level === 'aloft' && !feet.flies ? feet : null);
-    this.seedLight.update(camera, this.leafSeed, this.night);
+    const { firstDay } = this, drawn = firstDay.haunt ?? (firstDay.kept.state === 'leads' && firstDay.next === 'still' ? CONFIG.world.lookout : null);
+    this.wildlife.lure = firstDay.lure;
+    this.wildlife.moths.draw(drawn && { x: drawn.x, y: ('y' in drawn ? drawn.y : this.land.height(drawn.x, drawn.z) + 1) + 0.5, z: drawn.z, r: 1.7, tree: false });
+    this.seedLight.update(camera, this.leafSeed, firstDay, this.night);
     if (dt > 0 && !feet.flies) this.places.update(dt, feet);
     const { wonders } = this, sheltered = this.cave.inside || this.deep.inside;
     this.farStorm.update(dt, this.weather.storm, feet.yaw, sheltered);

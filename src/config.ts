@@ -669,6 +669,24 @@ export const CONFIG = {
     /** At night a plant sings its tune to someone this close, and again after so many seconds. `loud`: its voice then, and `asked`: when someone touches it or has just taught it, as shares of the player's own. */
     sings: { within: 13, every: [26, 48] as [number, number], loud: 0.48, asked: 0.72, light: 0.7 },
   },
+  /** A view from photo mode that fits into a link. What it holds is in gift/postcard.ts. */
+  postcard: {
+    /** The space that a camera can be in, in metres. Older links stay valid only as long as these numbers stay the same. So does `reach`: how far the camera may be from its owner. */
+    room: { x: [-120, 200] as [number, number], y: [-60, 120] as [number, number], z: [-230, 100] as [number, number] },
+    reach: 16,
+    /** The distances for which it can be sharp, and how upright or how wide a picture can be: width by height. */
+    focus: [0.6, 90] as [number, number], shape: [0.4, 2.7] as [number, number],
+    /** Whoever steps into it stands where its sender stood, or at most this far beside it. If its sender was flying or swimming, the nearest ground may be this far away. Up in the garden and down in the cave, the ground may be this much higher or lower. */
+    aside: 4, shore: 45, step: 1.2,
+    /** From this hour on, the canyon goes on with its own season and its own weather. Every night is over by then. */
+    morning: 5.1,
+    /** Seconds from the view of the picture to one's own eyes, and how far away it may be for that, in metres. From further away it fades. */
+    glide: 2.4, near: 7,
+    /** The friend's picture on the screen: the room around it in pixels, at the sides and above and below, and the widest angle from top to bottom that the camera takes for it, in degrees. */
+    frame: { side: 26, end: 104, low: 74, widest: 104 },
+    /** Longer side of the small picture on the card, in pixels. */
+    picture: 640,
+  },
   /** Animals that settle where the player has planted something. */
   /**
    * What the player has planted close together is a piece of music, and the ground is its sheet. In the middle stands the oldest plant,
@@ -938,6 +956,30 @@ export const CONFIG = {
     bud: { heart: 1.24, rim: 1.96, wound: 2.3, folds: 5, deep: 0.3 },
     /** After so many seconds on the landing the seed shows itself: with a flare of light, and with a sailkin that flies over to it. Then it does so again after this many more. */
     hint: { after: 20, again: 75 },
+  },
+
+  /** The light that meets those who have never been here. */
+  firstDay: {
+    /** Seconds until it comes. It rises this far ahead of them and so far below, and stops this far in front of their eyes. */
+    begins: 4.5, meet: { from: 17, below: 7, seconds: 3.6, ahead: 2.7 },
+    /** It keeps this far ahead on the way, or on bends at most so far, and only this far up the tree until they are on the way up. It flies at this height, no faster than this. Somebody belongs to the way as long as they are this close to it, and has arrived this close to its end. Ways are at most so long. */
+    ahead: 5.5, most: 13, step: 1.6, high: 1.25, speed: 5, beside: 7, near: 5.5, limit: 190,
+    /** It calls after so many seconds without a step forward. If it is further than this angle from where they look, it comes back to them first. */
+    beckons: 7, unseen: 0.5,
+    /** Somebody is this far away for so many seconds: they would rather go their own way. */
+    lost: { far: 24, after: 16 },
+    /** To sit still: it rests on a flower that is this close and hardly further than this angle from where they look (an upright phone shows little more), or so far ahead. A moth comes after so many seconds. It is enough after at least, or at most, this many. Whoever sits down further away than this is joined by it. */
+    still: { within: 9, side: 0.33, ahead: 3.4, after: 1.5, least: 9, most: 24, beside: 7 },
+    /** To hum: it looks this far for flowers, and likes those that have so many around them this close, itself included. */
+    flowers: { within: 90, around: 5, least: 4 },
+    /** How high above a flower it rests, how long it is glad, and how long its light flares, in seconds. */
+    above: 0.28, glad: 2.6, flares: 2.4,
+    /** On the landing it stays so many seconds while somebody is this close, and then takes so many to fly home. While it waits for somebody, it stands this far above the stalk. */
+    lingers: 11, landing: 7, home: 11, star: 6.5,
+    /** How far a hand reaches for it, and how close to it one has to look. */
+    reach: 3, close: 0.45,
+    /** Its light: colour, size in metres, how much that grows with each metre of distance, and how bright it is by day and at night. Then the thread behind it: how many points, and the seconds from one to the next. */
+    light: { colour: '#ffdc90', size: 0.27, grows: 0.019, day: 2.3, night: 1.7, flare: 0.9, trail: 18, every: 0.045 },
   },
 
   /** The lamp flowers of those who lived here before: the old ones that still stand in the canyon, asleep, and the one that somebody may carry. They glow at night. */

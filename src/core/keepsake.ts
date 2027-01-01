@@ -1,4 +1,5 @@
 // What the forest remembers from one visit to the next. Kept in this browser only.
+import { newDay } from '../world/firstDay.ts';
 import { storageKey } from './storage.ts';
 
 const KEY = storageKey('forest'), OPEN = storageKey('open'), VERSION = 1;
@@ -47,9 +48,11 @@ export interface Kept {
   dreams: unknown;
   /** How often they have heard their garden play, checked by `GardenSong.restore`. */
   music: unknown;
+  /** What the light of the first day has shown them, checked by `recallDay` before it is used. Forests from before there was one have null, and do without it. */
+  first: unknown;
 }
 
-const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null, grown: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [], turned: 0 }, carved: { seen: [], way: false }, lamps: { own: false, out: false, colour: null, lit: null }, leaf: false, sprout: null, rocks: [], lilies: [], year: [], dreams: null, music: 0 });
+const nothing = (): Kept => ({ at: Date.now(), sown: [], guests: null, seed: null, trait: null, gifts: null, young: { trust: 0, visits: null, worn: null, grown: null }, found: [], shown: [], tune: null, song: null, days: { next: 0, seen: [], turned: 0 }, carved: { seen: [], way: false }, lamps: { own: false, out: false, colour: null, lit: null }, leaf: false, sprout: null, rocks: [], lilies: [], year: [], dreams: null, music: 0, first: newDay() });
 
 /** `off`: neither reads nor writes anything, for tests and measurements. */
 export class Keepsake {
@@ -127,7 +130,7 @@ const read = (): Kept => {
       days: { next: Number.isInteger(next) && next >= 0 && next < 1e6 ? next : 0, seen: strings(s.days?.seen), turned: [1, 2, 3].includes(Number(s.days?.turned)) ? Number(s.days?.turned) : 0 },
       carved: { seen: strings(s.carved?.seen), way: s.carved?.way === true },
       lamps: { own: s.lamps?.own === true, out: s.lamps?.out === true, colour: s.lamps?.colour, lit: s.lamps?.lit },
-      leaf: s.leaf === true, sprout: s.sprout, rocks: strings(s.rocks), lilies: strings(s.lilies), year: strings(s.year), dreams: s.dreams, music: s.music,
+      leaf: s.leaf === true, sprout: s.sprout, rocks: strings(s.rocks), lilies: strings(s.lilies), year: strings(s.year), dreams: s.dreams, music: s.music, first: s.first ?? null,
     };
   } catch { return empty; }
 };

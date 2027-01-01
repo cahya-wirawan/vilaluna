@@ -8,15 +8,15 @@ import { onPlanet } from './planet.ts';
 
 const W = CONFIG.wonders, ROUND = W.first.length;
 export type Wonder = 'eclipse' | 'stars' | 'bloom';
-const KINDS: readonly Wonder[] = ['eclipse', 'stars', 'bloom'];
-export const isWonder = (v: unknown): v is Wonder => KINDS.includes(v as Wonder);
+export const WONDERS: readonly Wonder[] = ['eclipse', 'stars', 'bloom'];
+export const isWonder = (v: unknown): v is Wonder => WONDERS.includes(v as Wonder);
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 /** The order of the three in one round of days. */
 const order = (round: number): Wonder[] => {
-  const rnd = random(CONFIG.world.seed + 101 * round + 7), left = [...KINDS];
-  return KINDS.map(() => left.splice(Math.floor(rnd() * left.length), 1)[0]);
+  const rnd = random(CONFIG.world.seed + 101 * round + 7), left = [...WONDERS];
+  return WONDERS.map(() => left.splice(Math.floor(rnd() * left.length), 1)[0]);
 };
 
 /** What a day brings, or the night after it. The days of a round go in pairs, and one day of each pair is a rare one. */

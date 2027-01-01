@@ -1,6 +1,6 @@
 /** What the guide says to those who play with their fingers, in place of a sentence about keys. tools/test-handheld.ts watches that none is missing. */
 export const TOUCH_WORDS: Record<string, string> = {
-  'Save PNG would put it into your downloads. The guide leaves that to you.': 'Save would give you the picture itself. The guide leaves that to you.',
+  'Save PNG would put it into your downloads, and Postcard would make a link of it: whoever opens that stands right here. The guide leaves both to you.': 'Save would give you the picture itself, and Postcard would make a link of it: whoever opens that stands right here. The guide leaves both to you.',
   'The mouse looks around.': 'Your right thumb looks around.',
   'These keys walk. There is no hurry here, and nothing to win.': 'Your left thumb walks. There is no hurry here, and nothing to win.',
   'Hold this one as well to walk faster.': 'Push it further to walk faster.',

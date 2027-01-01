@@ -15,6 +15,8 @@ import { thrift } from './core/thrift.ts';
 import { Gifts, type Arrival } from './gift/gifts.ts';
 import { Giving } from './gift/giving.ts';
 import { openLink } from './gift/letter.ts';
+import { cardLink, footing, LentDay, openCard, skyOf, type OpenedCard, type Postcard } from './gift/postcard.ts';
+import { Visiting } from './gift/visiting.ts';
 import { Guide } from './guide/guide.ts';
 import { Shelter } from './guide/shelter.ts';
 import { TOUR } from './guide/tour.ts';
@@ -46,6 +48,7 @@ import { Post } from './rendering/post.ts';
 import { createRenderer, drawOnce, NoGraphics } from './rendering/renderer.ts';
 import { ARRIVALS } from './ui/giftCard.ts';
 import { Interface } from './ui/interface.ts';
+import { CARD_NEWS } from './ui/postcard.ts';
 import { TouchControls } from './ui/touchControls.ts';
 import { ageOf, isVisit, recallChildhood, recallWorn, stageOf, type Stage } from './wildlife/childhood.ts';
 import type { Presence } from './wildlife/wildlife.ts';
@@ -56,6 +59,7 @@ import { heir, nameOf, NAMES, SCARCE, recall, recallTrait, REFUSALS } from './wo
 import { sampleGarden } from './world/gardenScore.ts';
 import type { Guest } from './world/guests.ts';
 import { World } from './world/world.ts';
+import { dayOver, newDay, recallDay, type Lesson } from './world/firstDay.ts';
 import { newSprout, recallSprout } from './world/leafSeed.ts';
 import { isWonder, type Wonder } from './world/wonders.ts';
 import { DREAMS, isDream, KEEPSAKES } from './world/dreams.ts';
@@ -70,9 +74,12 @@ const ui = new Interface(root);
 /** Someone has followed a link to a gift. It waits here until the forest is there. */
 let link = flags.bench ? null : openLink(location.href);
 if (link) ui.arrival('why' in link ? ARRIVALS[link.why] : 'A friend has sent you a seed. The canyon is on its way.');
+/** The same for a postcard. */
+const sent = flags.bench ? null : openCard(location.href);
+if (sent) ui.arrival(CARD_NEWS['why' in sent ? sent.why : 'coming']);
 
 const start = async (): Promise<void> => {
-  if (handheld) await ui.small(link !== null && 'gift' in link);
+  if (handheld) await ui.small(link && 'gift' in link ? 'a seed' : sent && 'card' in sent ? 'a postcard' : null);
   trying(true);
   if (!flags.bench && !flags.fresh) claimForest();
   const slow = setTimeout(() => ui.waiting(), CONFIG.startup.graphicsPatience * 1000);
@@ -85,9 +92,9 @@ const start = async (): Promise<void> => {
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
-  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, seasons, yearTree, carved, rim, lamps, skyRocks, leafSeed } = world, { young, company, cradle } = world.wildlife, lantern = new Lantern(world, player, camera);
+  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, seasons, yearTree, carved, rim, lamps, skyRocks, leafSeed, firstDay } = world, { young, company, cradle } = world.wildlife, lantern = new Lantern(world, player, camera);
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn, grown: cradle.kept }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, sprout: leafSeed.state, rocks: [...skyRocks.known], lilies: world.lilies.known, year: [...yearTree.known], dreams: world.dreams.kept, music: world.gardenSong.heard })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname), conducting = new Conducting({ world, player, sound });
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn, grown: cradle.kept }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, sprout: leafSeed.state, rocks: [...skyRocks.known], lilies: world.lilies.known, year: [...yearTree.known], dreams: world.dreams.kept, music: world.gardenSong.heard, first: world.firstDay.kept })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname), conducting = new Conducting({ world, player, sound });
   planting.restore(recall(keepsake.first.sown, planting.kinds, keepsake.away));
   /** Those who have come, or have built a nest, while nobody was there. */
   let news = guests.restore(keepsake.first.guests, keepsake.away);
@@ -136,6 +143,8 @@ const start = async (): Promise<void> => {
   gliding.own = keepsake.first.leaf || (flags.leaf !== null && flags.leaf !== 'seed' && flags.leaf !== 'empty');
   // Whoever has a leaf already finds all the others open.
   leafSeed.restore(recallSprout(keepsake.first.sprout), gliding.own || flags.bench, keepsake.away);
+  // Those who have never been here are met by a small light.
+  firstDay.restore(flags.bench || (flags.fresh && !flags.first) ? dayOver() : recallDay(keepsake.first.first));
   gliding.warm = (at) => world.rising(at);
   gliding.closed = () => rim.state !== 'there';
   if (flags.music) {
@@ -174,6 +183,28 @@ const start = async (): Promise<void> => {
   touching.boating = boating;
   /** Somebody who dreams still sits where they fell asleep, as far as anybody else in the canyon can tell. */
   const presence = (): Presence => (dreaming.presence ?? { ...player.body.position, eye: player.eyes.height, yaw: player.eyes.yaw, speed: player.speed, sitting: player.stillness.sitting, level: riding.active ? 'aloft' : boating.active ? 'land' : world.garden.below(player.body.position) ? 'below' : gliding.active || world.garden.aloft(player.body.position) ? 'aloft' : 'land', flies: riding.active || gliding.active, lamp: lantern.shows });
+  // A postcard from a friend. They stand where it was taken, in the weather of that hour, and see what their friend has seen.
+  const lent = new LentDay({ clock: world.clock, seasons, weather, wonders }), visiting = new Visiting(camera), screen = () => ({ width: innerWidth, height: innerHeight });
+  /** Where they were before, and whether they stand now where their friend stood. */
+  let before = { ...player.body.position, yaw: 0, pitch: 0, aloft: false }, beside = true;
+  const unpack = (card: Postcard): void => {
+    const { yaw, pitch } = player.look, { garden } = world, at = player.body.position;
+    if (!visiting.active) before = { ...at, yaw, pitch, aloft: garden.aloft(at) };
+    lent.lend(card);
+    world.wildlife.migrants.settle();
+    const spot = footing(card, {
+      free: (x, z) => world.wildlife.onFoot.free(x, z), nearest: (p, home, reach) => world.wildlife.onFoot.nearest(p, home, reach), ground: (x, z, from, aloft) => world.physics.groundHeight(x, z, from, aloft),
+      open: (at, level) => (level === 'below' ? garden.below(at) : garden.within(at) || (garden.aloft(at) && (world.onRock(at) ? gliding.own : !rim.holds(at) || rim.state === 'there'))),
+    });
+    beside = spot?.there ?? false;
+    const down = beside ? card.pitch : Math.max(-0.35, Math.min(0.35, card.pitch));
+    if (spot) player.place(spot.x, spot.z, (card.yaw * 180) / Math.PI, (down * 180) / Math.PI, spot.aloft, spot.from);
+    else player.home();
+    visiting.show(card);
+    visiting.update(0, camera.fov, screen());
+    world.exposure = visiting.light;
+  };
+  if (sent && 'card' in sent) unpack(sent.card);
   world.update(camera, presence());
   const hideAgain = world.showAll();
   await post.compile();
@@ -220,8 +251,8 @@ const start = async (): Promise<void> => {
   /** How still they are. In a dream nobody sits. */
   const calm = () => (dreaming.active ? 0 : still.value);
   let sinceStats = 0, hurry = 0, rescues = 0, fov = camera.fov, exporting = false, solid = 80;
-  /** menu: the welcome screen is open. photo: time stands still and the camera is free. book: the journal is open. gift: the link to a gift is on the screen. */
-  let mode: 'menu' | 'play' | 'photo' | 'book' | 'gift' = 'menu', entered = false;
+  /** menu: the welcome screen is open. photo: time stands still and the camera is free. book: the journal is open. gift: the link to a gift is on the screen. card: a postcard from a friend is. */
+  let mode: 'menu' | 'play' | 'photo' | 'book' | 'gift' | 'card' = 'menu', entered = false;
 
   /** What begins only once somebody is there to see it. */
   let arrive = () => {};
@@ -252,7 +283,7 @@ const start = async (): Promise<void> => {
   // Buttons for fingers, and what a finger points at.
   const controls = new TouchControls(input), through = new Vector3();
   root.prepend(controls.element);
-  controls.onMenu = () => { if (mode === 'photo') photo.close(); else if (mode === 'play') openMenu(true); };
+  controls.onMenu = () => { if (mode === 'photo') leavePhoto(); else if (mode === 'play') openMenu(true); };
   /** The direction from the eyes through this point of the screen, from -1 to 1 across and up. */
   const along = (x: number, y: number): Vector3 => through.set(x, y, 0.5).unproject(camera).sub(camera.position).normalize().clone();
   const pointAt = (at: { x: number; y: number }) => {
@@ -260,7 +291,7 @@ const start = async (): Promise<void> => {
     touching.point(camera.position, [[0, 0], [0, a], [0, -a], [b, 0], [-b, 0]].map(([x, y]) => along(at.x + x, at.y + y)), (ahead) => world.physics.distance(camera.position, ahead, 80, player.body.collider) ?? 80);
   };
   input.onPoint = (at) => {
-    if (mode === 'photo') return photo.panel.fold();
+    if (mode === 'photo') return photo.resting ? undefined : photo.panel.fold();
     if (mode !== 'play') return;
     if (riding.active) return stepOff();
     if (dreaming.active) return dreaming.touch(camera.position, along(at.x, at.y));
@@ -281,8 +312,9 @@ const start = async (): Promise<void> => {
     if (!guide.active) settings.change((v) => { v.weather = 'natural'; });
     ui.note(on ? 'Clouds are drawing in' : 'The rain moves on');
   }));
+  const leavePhoto = () => (ui.postcard.isOpen ? ui.postcard.onClose() : photo.close());
   input.on('photo', () => {
-    if (mode === 'photo') return photo.close();
+    if (mode === 'photo') return leavePhoto();
     if (mode !== 'play') return;
     giving.cancel();
     mode = 'photo';
@@ -301,6 +333,16 @@ const start = async (): Promise<void> => {
   photo.onSaved = (file) => ui.note(file ? `Saved ${file}` : 'The picture could not be saved. Try the smaller size', 4);
 
   photo.onKeep = () => void fieldwork.keep();
+  // The picture as a postcard. Whoever is in the air or in the water could not be followed, so a friend stands on the ground below.
+  photo.onSend = () => {
+    if (photo.resting || photo.size) return;
+    photo.resting = true;
+    const feet = { ...player.body.position }, off = riding.active || gliding.active || boating.active || player.diving.active, card: Postcard = {
+      ...photo.view, hour: clock.hour, season: seasons.now, sky: skyOf(weather), wonder: wonders.now, feet, level: off ? 'land' : world.garden.below(feet) ? 'below' : world.garden.aloft(feet) ? 'aloft' : 'land',
+    };
+    void photo.snap(CONFIG.postcard.picture, 0.88).then((shot) => { if (photo.active) ui.postcard.show(card, cardLink(card, location.href), shot?.picture ?? null); });
+  };
+  ui.postcard.onClose = () => { ui.postcard.hide(); photo.resting = false; };
   fieldwork.onKept = (kept, lasting) => {
     last = kept.page;
     ui.kept(pageOf(kept.page)!.title, kept.url);
@@ -311,7 +353,7 @@ const start = async (): Promise<void> => {
   const read = () => { ui.clearKept(); book.open(world.night > 0.5, last, guide.active); last = undefined; };
   input.on('journal', () => {
     if (book.isOpen) return book.onClose();
-    if (mode === 'photo') return void fieldwork.keep();
+    if (mode === 'photo') return void (photo.resting || fieldwork.keep());
     if (mode !== 'play') return;
     giving.cancel();
     mode = 'book';
@@ -374,10 +416,78 @@ const start = async (): Promise<void> => {
     return arrival;
   };
   receive();
+  // A postcard is on the screen. Behind it the canyon is as their friend has seen it, and it waits for them.
+  const showCard = (card: Postcard): void => {
+    mode = 'card';
+    input.active = false;
+    ui.hideWelcome();
+    ui.visit.show(card);
+    sound.menu(true);
+  };
+  /** Seconds until the canyon may speak again, so that they can read how to walk. */
+  let unread = 0;
+  /** It has been looked at, so it leaves the address line. */
+  const putCardAway = () => { ui.arrival(''); if (!flags.fresh) history.replaceState(null, '', location.pathname + location.search); };
+  ui.visit.onStep = () => {
+    if (visiting.state !== 'shows') return;
+    putCardAway();
+    sound.start();
+    sound.menu(false);
+    if (hands.touch) fillScreen();
+    void input.lock();
+    lent.begin(settings.values.weather);
+    ui.visit.open();
+    const { x, y, z } = player.body.position;
+    visiting.step({ x, y: y + CONFIG.player.eyeHeight, z }, settings.values.reducedMotion);
+  };
+  visiting.onFade = () => ui.blink();
+  visiting.onArrive = () => {
+    fov = 0; // the camera had the angle of the picture
+    world.exposure = 1;
+    mode = 'play';
+    input.active = true;
+    const first = !entered;
+    entered = true;
+    arrive();
+    unread = beside && !first ? 0 : 7;
+    if (!beside) ui.note('Your friend was where no path leads. This is the ground closest to it', 6);
+    else if (first) ui.note(byHand('The left thumb walks, the right one looks around. The menu shows everything else', `${walkKeys()} to walk, the mouse to look around. Esc shows everything else`), 6);
+  };
+  ui.visit.onAway = () => {
+    putCardAway();
+    ui.blink();
+    ui.visit.hide();
+    visiting.leave();
+    lent.giveBack(settings.values.weather);
+    world.wildlife.migrants.settle();
+    world.exposure = 1;
+    fov = 0;
+    player.place(before.x, before.z, (before.yaw * 180) / Math.PI, (before.pitch * 180) / Math.PI, before.aloft, before.y + 1.6);
+    openMenu(entered);
+  };
+  /** Somebody opens one while they are here already. */
+  const openLate = (card: OpenedCard): void => {
+    if ('why' in card) { if (mode === 'play') ui.note(CARD_NEWS[card.why], 7); else ui.arrival(CARD_NEWS[card.why]); return; }
+    giving.cancel();
+    if (ui.postcard.isOpen) ui.postcard.onClose();
+    if (mode === 'photo') photo.close();
+    if (book.isOpen) book.onClose();
+    dreaming.abort();
+    riding.abort();
+    boating.abort();
+    still.rest();
+    ui.blink();
+    unpack(card.card);
+    showCard(card.card);
+    document.exitPointerLock();
+  };
   // The link was opened in a tab where the forest is there already.
   addEventListener('hashchange', () => {
     link = openLink(location.href);
+    const late = openCard(location.href);
+    if (!link && !late) return;
     if (guide.active) guide.end(); // it gives the forest back first
+    if (late) setTimeout(() => openLate(late), 300);
     if (link) setTimeout(() => {
       const arrival = receive();
       if (arrival && mode === 'play') ui.note(arrival === 'new' ? 'A seed from a friend has arrived where your visits begin' : ARRIVALS[arrival], 7);
@@ -414,6 +524,8 @@ const start = async (): Promise<void> => {
     leafSeed.hum(world.wildlife.visitor);
     if (world.deep.inside) return world.deep.answers.hum({ x: camera.position.x, y: camera.position.y, z: camera.position.z }, hushed);
     if (world.garden.below(at)) return cave.hum(at, hushed);
+    if (firstDay.shown > 0.5 && Math.hypot(firstDay.at.x - at.x, firstDay.at.z - at.z) < 12) { firstDay.greet(); sound.spark('greets', firstDay.at); }
+    firstDay.learn('hum');
     humField.begin(at.x, at.z);
     if (!hushed && Math.hypot(at.x - circle.x, at.z - circle.z) < circle.radius + 5) stones.round.hum(CONFIG.cave.song.old);
     if (!hushed) world.flowersNear(at, H.reach * 0.85).slice(0, 7).forEach((f, i) => sound.flower(f, 0.35 + humField.delay(at, f) + i * 0.09, i));
@@ -434,7 +546,7 @@ const start = async (): Promise<void> => {
   };
   humming.onEnd = () => sound.hum(false);
   // The guide has words of its own for it.
-  singing.onSay = (text, seconds) => { if (mode === 'play' && !guide.active) ui.note(text, seconds); };
+  singing.onSay = (text, seconds) => aside(text, seconds);
   singing.onKeep = () => keepsake.write();
   // In the water, stillness comes by itself when nobody moves.
   still.onChange = (sitting) => ui.still(sitting, player.diving.active ? null : boating.active ? 'Be still. The leaf finds its own way' : undefined);
@@ -464,7 +576,7 @@ const start = async (): Promise<void> => {
     else if (what === 'planted' && touching.rooting.at(-1)?.gift) ui.note(touching.rooting.at(-1)?.melody ? 'It will grow, and at night it hums the tune that your friend has given it' : 'It will grow, also while you are away', 6);
     else if (what === 'planted' && planting.count === 0) ui.note('It will grow, also while you are away', 4.5);
     const sown = what === 'planted' && touching.rooting.at(-1);
-    if (sown) conducting.planted(sown.kind, sown);
+    if (sown) { conducting.planted(sown.kind, sown); firstDay.learn('seed'); }
     keepsake.write();
   };
   touching.onAnswer = (kind, at, share) => sound.answer(kind, at, share);
@@ -523,6 +635,8 @@ const start = async (): Promise<void> => {
     sown: 'Your leaf has only just been planted, up in the great fan tree. It waits for somebody to hum',
     woken: 'Your leaf is still rolled up. It needs one night', open: 'Your leaf has opened, at the top of the great fan tree. It waits for you there',
   };
+  /** The keys that they walk with, as they have set them. */
+  const walkKeys = () => (['forward', 'left', 'back', 'right'] as const).map((a) => keyOf(a) ?? '').filter(Boolean).join(' ');
   const leafKey = () => byHand('The leaf button', keyOf('glide') ?? 'A key of your choice in the settings');
   const sail = () => {
     if (gliding.active) return gliding.turnDown();
@@ -548,7 +662,7 @@ const start = async (): Promise<void> => {
   /** From far away a sound comes from that direction, close enough to be heard. */
   const toward = (at: { x: number; y: number; z: number }, near = 9) => { const { x, y, z } = camera.position, d = Math.hypot(at.x - x, at.y - y, at.z - z), k = Math.min(1, near / (d || 1)); return { x: x + (at.x - x) * k, y: y + (at.y - y) * k, z: z + (at.z - z) * k }; };
   const gleam = (at: { x: number; y: number; z: number }, reach: number, strength: number) => lightRings.begin(at, new Color(CONFIG.ownLeaf.light.colour), reach, strength * (0.4 + 0.6 * world.dark));
-  leafSeed.onEmpty = () => say('Three leaves are rolled up here, as tight as buds. A fourth stalk is bare. The wind has taken its leaf', 7);
+  leafSeed.onEmpty = () => show('Three leaves are rolled up here, as tight as buds. A fourth stalk is bare. The wind has taken its leaf', 7);
   leafSeed.onShine = (at, times) => {
     sound.leaf('star', toward(at, 14));
     if (times % 2) world.wildlife.treetop.sailkins.scout(at);
@@ -603,6 +717,46 @@ const start = async (): Promise<void> => {
     else if (gliding.own) say('It is still young. In a moment it will unroll', 3);
     else say(stage === 'sown' || stage === 'woken' ? 'Rolled up as tight as a bud. It waits for the small one' : 'Rolled up as tight as a bud. Nobody can open it, and it seems to wait for something', 5);
   };
+  // The light of the first day. It shows one thing after the other, with as few words as it can.
+  const sparkles = (at: { x: number; y: number; z: number }, reach: number) => lightRings.begin(at, new Color(CONFIG.firstDay.light.colour), reach, 0.3 + 0.4 * world.dark);
+  const TEACHES: Record<Lesson, () => string> = {
+    still: () => `It rests here for a while. ${byHand('The Sit button sets', `${keyOf('sit') ?? 'A key of your choice in the settings'} sits`)} you down beside it`,
+    hum: () => `${byHand('Keep your thumb on Hum', `Hold ${keyOf('hum') ?? 'the right mouse button'}, and you hum`)}. These flowers like that`,
+    seed: () => `${byHand('Tap a flower', `${keyOf('touch') ?? 'A click'} is your hand. Lay it on a flower`)}, and it gives you a seed`,
+    up: () => '',
+  };
+  /** One thing at a time. Everything else can be told later. */
+  const shownAround = () => firstDay.kept.state === 'leads' && firstDay.doing !== 'away';
+  /** The words of the light stay until they have been read. What others have to say on their own account waits that long. */
+  let taken = 0;
+  const show = (text: string, seconds = 6) => { say(text, seconds); if (mode === 'play') taken = performance.now() + seconds * 1000; };
+  const aside = (text: string, seconds: number): void => {
+    const wait = taken - performance.now();
+    if (wait > 0) setTimeout(() => aside(text, seconds), wait + 300); else say(text, seconds);
+  };
+  let leads = 0;
+  firstDay.onRise = (at) => sound.spark('comes', toward(at));
+  firstDay.onMeet = () => show('A small light. It seems to have been waiting for you', 5);
+  firstDay.onRest = (lesson, at) => { sound.spark('rests', at); if (TEACHES[lesson]()) show(TEACHES[lesson](), 8); };
+  firstDay.onLearnt = (lesson, at, here) => {
+    keepsake.write();
+    if (!here) return;
+    sound.spark('glad', at);
+    sparkles(at, 2.2);
+    if (lesson === 'still') show('The longer you are still, the closer everything comes. Get up whenever you like', 6);
+    if (lesson === 'hum') show('They answer, each with a note of its own. Most of what lives here does', 6);
+  };
+  firstDay.onLead = (lesson, at) => { sound.spark('leads', at); if (lesson === 'up') show('Now it wants to go up into the great fan tree', 6); else if (leads++ === 0) show('It flies ahead, and waits for you', 5); };
+  firstDay.onBeckon = (at) => sound.spark('calls', toward(at));
+  firstDay.onWait = (at) => { sound.spark('leads', toward(at)); keepsake.write(); show('The small light flies ahead, to the top of the great fan tree. It has time', 6); };
+  firstDay.onLeave = (at) => { sound.spark('leaves', at); sparkles(at, 3); };
+  firstDay.onHome = (at) => {
+    sound.spark('home', toward(at, 14));
+    leafSeed.flare = 1;
+    keepsake.write();
+    show(`It has flown home, to what shines out there on the heath. From here on the canyon is yours. ${byHand('The menu', 'Esc')} shows everything that you can do`, 9);
+  };
+  touching.onSpark = (at) => { sound.spark('greets', at); sparkles(at, 1.4); };
   /** The journal colours the leaf: each chapter one field. Looked at every now and then, since pages fill in many ways. */
   let painted = -1, whole: Set<string> | null = null;
   const colourLeaf = (dt: number) => {
@@ -734,7 +888,7 @@ const start = async (): Promise<void> => {
   };
   /** Not while a menu is open or a picture is taken, and not to someone in the cave or in the deep, who can't see any of it. */
   const tell = () => {
-    if (guide.active || mode !== 'play' || cave.inside || world.deep.inside) return;
+    if (shownAround() || guide.active || mode !== 'play' || cave.inside || world.deep.inside) return;
     if (wonders.now && !wonders.seen.has(wonders.now)) { ui.note(RARE[wonders.now], 5); wonders.seen.add(wonders.now); }
     else if (turning ?? !seasons.seen.has(seasons.now)) {
       // Everybody begins in the deep green, and has no need to hear about it.
@@ -770,10 +924,10 @@ const start = async (): Promise<void> => {
   // Friendship with the young grazer, and what it knows about the canyon.
   young.onNews = (what) => {
     // Not in the middle of a song. It can say so another time.
-    if (what === 'curious' && singing.song.stage !== 'quiet') return false;
+    if (what === 'curious' && (singing.song.stage !== 'quiet' || shownAround())) return false;
     if (what === 'curious' && young.trust < 0.3 && mode === 'play' && !guide.active) ui.note('The young grazer is curious. Stay still, and hum to it', 5);
     if (what === 'friend') { ui.note('The young grazer trusts you. It will walk with you, and come when you hum', 7); keepsake.write(); }
-    if (what === 'lead' && mode === 'play') ui.note('It wants to show you something', 4.5);
+    if (what === 'lead') { if (guide.active) { if (mode === 'play') ui.note('It wants to show you something', 4.5); } else aside('It wants to show you something', 4.5); }
   };
   // What only the young grazer knows. It says so with a title, and the first time also what to do there.
   finds.onFound = (find) => {
@@ -809,7 +963,7 @@ const start = async (): Promise<void> => {
   const lampKey = () => byHand('The lamp button', keyOf('lamp') ?? 'A key of your choice in the settings'), learned = new Set<string>();
   /** Says something once per visit. */
   const teach = (what: string, text: string, seconds = 6, after = 0, anyway = false) => {
-    if (learned.has(what) || guide.active) return;
+    if (learned.has(what) || guide.active || (shownAround() && !anyway)) return;
     learned.add(what);
     setTimeout(() => { if (mode === 'play' && !guide.active) ui.note(text, seconds, anyway); }, after * 1000);
   };
@@ -1043,7 +1197,7 @@ const start = async (): Promise<void> => {
     bloomtail: ['Small footprints, and a leaf with bites in it. You don\'t know anyone who does that', 'One of your flowers has legs', 'A small house of leaves. It lives here now'],
   };
   guests.onMeet = (guest, stage) => {
-    if (mode === 'play' && !guide.active) ui.note(MET[guest][stage - 1], 6);
+    aside(MET[guest][stage - 1], 6);
     news = [];
     keepsake.write();
   };
@@ -1078,7 +1232,7 @@ const start = async (): Promise<void> => {
     announced = -1;
     ui.note(gifts.waiting === 1 ? 'A seed from a friend is waiting, a few steps ahead' : `${gifts.waiting} seeds from friends are waiting, a few steps ahead`, 6);
   };
-  places.onFound = (place) => { if (mode === 'play') ui.note(place.title, 4); };
+  places.onFound = (place) => { if (guide.active) { if (mode === 'play') ui.note(place.title, 4); } else aside(place.title, 4); };
   ui.settings.remembers = () => {
     const n = planting.count, GUEST: Record<Guest, string> = { moths: 'moths', snail: 'a lamp snail', tumbler: 'a tumbler', bloomtail: 'a bloomtail' }, here = guests.here.map((g) => GUEST[g]), { shared, heard } = singing.song;
     const said = [
@@ -1098,7 +1252,7 @@ const start = async (): Promise<void> => {
       world.gardenSong.heard && 'You have heard your garden play.',
       journal.count && `Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.`,
     ].filter(Boolean).join(' ');
-    return said || (heard.size ? 'The canyon knows what you have found and heard.' : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : null);
+    return said || (heard.size ? 'The canyon knows what you have found and heard.' : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : firstDay.over || firstDay.kept.learnt.length ? 'The canyon knows that you have been here.' : null);
   };
   ui.settings.onForget = () => {
     planting.clear();
@@ -1139,6 +1293,9 @@ const start = async (): Promise<void> => {
     if (gliding.active) player.home();
     gliding.own = false;
     leafSeed.restore(newSprout(), false);
+    firstDay.restore(newDay());
+    ui.newcomer = true;
+    leads = 0;
     whole = null;
     beckons = 0;
     keepsake.write();
@@ -1163,7 +1320,8 @@ const start = async (): Promise<void> => {
   guide.onEnd = (back) => {
     ({ waited, offered, up } = told);
     asked = -1e9;
-    shelter.close(back);
+    shelter.close(back, guide.whole && guide.chapter >= TOUR.length - 2);
+    ui.newcomer = firstDay.next === 'still' && !firstDay.over;
     if (back) openMenu(entered);
     else entered = true;
   };
@@ -1181,7 +1339,9 @@ const start = async (): Promise<void> => {
   input.on('qualityHigh', () => changeQuality('high', clock));
   settings.watch((v) => {
     sound.volume(v.volume);
-    weather.mode = flags.rain ? 'rain' : isSky(flags.weather) ? flags.weather : flags.bench ? 'dry' : v.weather;
+    if (!lent.waits) weather.mode = flags.rain ? 'rain' : isSky(flags.weather) ? flags.weather : flags.bench ? 'dry' : v.weather;
+    // Whoever chooses a season of their own no longer wants the one from the postcard.
+    if (seasons.mode !== v.season && !lent.waits) lent.end();
     seasons.mode = v.season;
     world.wind.usual = CONFIG.forest.wind.strength * (v.reducedMotion ? 0.4 : 1);
     if (!flags.bench) resolution.enabled = v.dynamicResolution;
@@ -1212,7 +1372,9 @@ const start = async (): Promise<void> => {
   }
   if (flags.stats) ui.toggleStats(true);
   if (fellBack) ui.note('The last visit ended too early, so this one has a lighter picture. You can change it in the settings', 8);
+  ui.newcomer = firstDay.next === 'still' && !firstDay.over;
   if (bench) ui.hideWelcome();
+  else if (sent && 'card' in sent) showCard(sent.card);
   else ui.showWelcome(false);
   if (!bench && flags.tour !== null) {
     showAround(Math.max(0, TOUR.findIndex((c) => c.name === flags.tour)));
@@ -1237,7 +1399,7 @@ const start = async (): Promise<void> => {
       world.sail(dt, boating.state === 'aboard' && !dreaming.active ? { y: input.y, yaw: player.eyes.yaw, still: still.sitting, speed: settings.values.speed } : null, presence().level === 'land' ? player.body.position : null);
       if (gliding.active && gliding.time > 1.5 && boating.catches(player.body.position)) { gliding.abort(); boating.board(); }
       boating.update(dt);
-      if (!dreaming.active) { mention(dt); greet(dt); announce(dt); marvel(); beckon(dt); tell(); }
+      if (!dreaming.active && (unread -= dt) < 0) { mention(dt); greet(dt); announce(dt); marvel(); beckon(dt); tell(); }
       wakeBelow(dt);
       player.wade = world.water.depthAt(player.body.position);
       gliding.voice = humming.active;
@@ -1265,6 +1427,11 @@ const start = async (): Promise<void> => {
         camera.fov = fov = want;
         camera.updateProjectionMatrix();
       }
+      lent.update();
+      if (visiting.active) {
+        visiting.update(real, want, screen());
+        world.exposure = visiting.light;
+      }
     }
     input.endFrame();
     if (player.body.rescues !== rescues) { rescues = player.body.rescues; ui.blink(); }
@@ -1280,11 +1447,12 @@ const start = async (): Promise<void> => {
     }
     if (!photo.active) lantern.update(dt, humming.active, solid, riding.active || gliding.active);
     const wide = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+    if (mode === 'play' && unread < 0 && !guide.active) firstDay.update(dt, world.wildlife.visitor, { hidden: riding.active || gliding.active || dreaming.active || player.diving.active || boating.active, carries: touching.carried, visited: world.wildlife.visited });
     if (mode === 'play') leafSeed.update(dt, world.wildlife.visitor, { hour: clock.hour, hidden: riding.active || dreaming.active || player.diving.active, wide });
     colourLeaf(real);
     if (!photo.active) world.leaf.update(dt, { eye: camera.position, open: gliding.open, yaw: gliding.yaw, lean: gliding.lean, speed: gliding.speed, wide });
     post.stillness.value = photo.active ? 0 : calm();
-    post.blur.value = photo.active ? photo.blur : dreams.look === 'small' ? 0.4 : 1;
+    post.blur.value = photo.active ? photo.blur : visiting.active ? visiting.blur : dreams.look === 'small' ? 0.4 : 1;
     post.held.value = !photo.active && lamps.hand.own && lamps.hand.raised > 0 ? CONFIG.lamps.hand.sharp : 0;
     world.update(camera, presence(), dt, hurry);
     hurry = 0;
@@ -1312,7 +1480,7 @@ const start = async (): Promise<void> => {
       own: Boolean(reach && 'plant' in reach && !touching.carried && planting.owns(reach.plant)) && !giving.busy, held: clock.held, raining: weather.rain > 0.25,
     });
     stayAwake(mode !== 'menu' || guide.active);
-    post.update((photo.active && photo.focus) || Math.min(solid, world.wildlife.distance(camera.position, ahead), world.deep.distance(camera.position, ahead)), real);
+    post.update((photo.active ? photo.focus : visiting.focus) || Math.min(solid, world.wildlife.distance(camera.position, ahead), world.deep.distance(camera.position, ahead)), real);
     sound.update({ eye: camera.position, ahead, feet: player.body.position, still: still.value, speed: photo.active ? 0 : player.speed, wade: player.wade, brisk: input.brisk, flight: photo.active ? 0 : riding.active ? great.speed / CONFIG.ride.gentle.speed : (gliding.speed / CONFIG.glide.quick) * CONFIG.glide.voices.air }, real);
     world.reflect();
     post.render();
@@ -1335,7 +1503,7 @@ const start = async (): Promise<void> => {
     }
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { vilaluna: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, boating, boat, lilies, dreaming, singing, conducting, planting, gifts, giving, keepsake, thrift, guide, journal, fieldwork, book } });
+  if (import.meta.env.DEV) Object.assign(window, { vilaluna: { world, post, player, input, camera, renderer, resolution, CONFIG, samples, sound, photo, settings, touching, riding, boating, boat, lilies, dreaming, singing, conducting, lent, visiting, planting, gifts, giving, keepsake, thrift, guide, journal, fieldwork, book } });
 };
 
 start().catch((error: unknown) => {

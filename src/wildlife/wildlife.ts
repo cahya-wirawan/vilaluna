@@ -67,6 +67,10 @@ export class Wildlife {
   private readonly canopies: Canopy[];
   private thunder = 0;
   readonly noseMoth = new NoseMoth(random(CONFIG.world.seed + 37));
+  /** A light beside somebody who sits still. One of the moths comes to it, and `visited` says that it is there. */
+  lure: { x: number; y: number; z: number } | null = null;
+  visited = false;
+  private lured = -1;
 
   constructor(gltf: GLTF, land: Land, plan: ForestPlan, rocks: RockRow[], field: DataTexture, shading: AnimalShading & { garden: GardenMap }, level: WaterLevel, forest: GLTF, garden: GardenPlan, stones: { x: number; z: number; r: number }[], lodging: { aloft: Storey; plants: () => readonly Standing[] }, tree: { foot: { x: number; y: number; z: number }; floor: (at: { x: number; y: number; z: number }) => number; nest: SkySpot }) {
     this.group.name = 'wildlife';
@@ -106,7 +110,7 @@ export class Wildlife {
       this.shoal.update(dt, passer);
     }
     this.fish.update(camera, frustum);
-    if (dt > 0) this.noseMoth.update(dt, this.herd.everyone, passer, (at, yaw) => this.moths.sit(at, yaw));
+    if (dt > 0) this.seat(dt, passer);
     this.moths.update(dt, night, v.level === 'below' ? passer : v);
     this.moths.cull(camera, frustum, mirror);
     this.grazers.update(camera, frustum, mirror);
@@ -114,6 +118,17 @@ export class Wildlife {
     this.company.update(camera, frustum, passer, above, night, dt);
     this.treetop.update(camera, frustum, above, night, dt, wet);
     this.migrants.update(camera, frustum, passer, night, dt, sky?.rain ?? 0);
+  }
+
+  /** One moth at a time sits down somewhere: on a light, or on the nose of somebody who sleeps. */
+  private seat(dt: number, passer: Visitor): void {
+    const { moths, lure } = this;
+    if (lure && this.lured < 0) { moths.sit(null); this.lured = 0; }
+    if (!lure && this.lured >= 0) { moths.sit(null); this.lured = -1; }
+    if (!lure) { this.visited = false; this.noseMoth.update(dt, this.herd.everyone, passer, (at, yaw) => moths.sit(at, yaw)); return; }
+    const flight = moths.sit(lure, passer.yaw + 2.4);
+    this.lured += dt;
+    this.visited = flight >= 0 && this.lured > flight;
   }
 
   /** The player hums: animals notice, and come a little closer to trusting them. `hushed`: they sing something that everybody listens to, so nobody answers. */
