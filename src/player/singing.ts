@@ -23,6 +23,8 @@ export class Singing implements Choir {
   readonly song = new ForestSong();
   /** A line for the player, and how long it stays. */
   onSay: (text: string, seconds: number) => void = () => {};
+  /** Somebody is being shown something else. Then a piece that they hear in passing stays new to them, and its words wait for another time. */
+  busy: () => boolean = () => false;
   /** Something has happened that should not be lost. */
   onKeep: () => void = () => {};
   private readonly world: World;
@@ -46,6 +48,7 @@ export class Singing implements Choir {
     song.onFound = (piece, i) => this.find(piece, i);
     song.onHeard = (piece, first) => {
       if (!first) return;
+      if (this.busy()) return void song.heard.delete(piece.singer);
       this.onSay(song.heard.size === 1 ? `${KNOW[piece.singer]} a piece of an old song. Hum, and follow the lights with your eyes` : `${KNOW[piece.singer]} another piece of the song. Hum it with them`, 8);
       this.onKeep();
     };

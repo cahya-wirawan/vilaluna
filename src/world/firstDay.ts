@@ -39,22 +39,36 @@ export interface Ways {
   /** The seed that is missing on the stalk, while it still lies out on the heath. */
   seed(): Place | null;
 }
-/** `hidden`: nobody can follow it now, since they ride, fly, dive or dream. `carries`: the kind of the seed in their hand. `visited`: an animal has come to where it rests. */
-export interface DayTime { hidden: boolean; carries: string | null; visited: boolean }
+/** `hidden`: nobody can follow it now, since they ride, fly, dive or dream. `carries`: the kind of the seed in their hand. `seeds`: some float close enough to be caught. `visited`: an animal has come to where it rests. `view`: how far they see to each side, as an angle. */
+export interface DayTime { hidden: boolean; carries: string | null; seeds: boolean; visited: boolean; view: number }
+/** What it waits for now. `rest`: that they stay seated. `rise`: they have sat long enough, and may get up. `look`: it is out of their view. */
+export type Wish = 'sit' | 'rest' | 'rise' | 'look' | 'follow' | 'hum' | 'touch' | 'catch' | 'plant';
 
 const far = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 /** How far somebody is from a place on the way. Height counts more: the way up the tree winds, and passes above itself. */
 const along = (a: Place, b: Place) => Math.hypot(a.x - b.x, (a.y - b.y) * 3, a.z - b.z);
-/** How far from where somebody looks something is, as an angle on the map. */
-const aside = (v: Visitor, at: Spot) => { const a = Math.atan2(v.x - at.x, v.z - at.z) - v.yaw; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
+/** How far to the left of where somebody looks something is, as an angle on the map, and how far on either side. */
+const left = (v: Visitor, at: Spot) => { const a = Math.atan2(v.x - at.x, v.z - at.z) - v.yaw; return Math.atan2(Math.sin(a), Math.cos(a)); };
+const aside = (v: Visitor, at: Spot) => Math.abs(left(v, at));
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 export class FirstDay {
   kept: KeptDay = dayOver();
-  /** Where it is, whether it can be seen, 0..1, and the light in it: 0 as always, 1 it is glad. */
+  /** Where it is, whether it can be seen, 0..1, and the light in it: 0 as always, 1 it is glad. `glow`: it grows brighter while somebody sits beside it. */
   readonly at: Place = { x: 0, y: -999, z: 0 };
   shown = 0;
   flare = 0;
+  glow = 0;
+  /** Nobody has to guess what it waits for: this is said on the screen until it is done. */
+  wish: Wish | null = null;
+  /** Where it is for those who have to look for it: the shorter way to turn, and whether it is behind them. */
+  readonly side = { left: false, behind: false };
+  /** Seconds since it has left their view. */
+  private out = 0;
+  /** A hand could reach what is below it. */
+  private close = false;
+  /** How long it has wished for something else already. */
+  private turns = 0;
   /** The places where it has just been, the latest first. */
   readonly trail: Place[] = [];
   /** What it does: nothing yet, flying somewhere, leading along a way, or resting where there is something to learn. */
@@ -92,12 +106,17 @@ export class FirstDay {
   private lost = 0;
   private astray = 0;
   private idle = 0;
+  /** Seconds since it has begun to lead, and since somebody has last come closer. */
+  private led = 0;
+  private slow = 0;
   private patience: number = F.beckons;
   /** Where it rests, and for how long already. */
   private readonly rest: Place = { x: 0, y: 0, z: 0 };
   private rests = 0;
   private sat = 0;
   private soiled = false;
+  /** Seconds until it looks for ground once more. */
+  private looks = 0;
   private told = false;
   /** Seconds of joy before it goes on. */
   private glad = 0;
@@ -119,13 +138,13 @@ export class FirstDay {
 
   private away(): void {
     this.doing = 'away';
-    this.shown = this.flare = this.since = this.lost = this.astray = this.idle = this.rests = this.sat = this.glad = 0;
+    this.shown = this.flare = this.glow = this.since = this.lost = this.astray = this.idle = this.rests = this.sat = this.glad = 0;
     this.flight = this.searching = null;
     this.way = [];
     this.trail.length = 0;
     this.at.y = this.calm.y = -999;
     this.soiled = this.leaving = false;
-    this.target = null;
+    this.target = this.wish = null;
   }
 
   /** Where a moth may come and sit down, while somebody sits beside it. */
@@ -163,6 +182,42 @@ export class FirstDay {
   private target: Lesson | null = null;
 
   update(dt: number, v: Visitor, now: DayTime): void {
+    this.move(dt, v, now);
+    const sits = this.doing !== 'away' && this.next === 'still' && v.sitting, turn = left(v, this.at);
+    this.out = Math.abs(turn) > now.view ? this.out + dt : 0;
+    // Right behind them both ways are as short, and it stays with one of them.
+    if (Math.abs(turn) < 2.7 || this.out === 0) this.side.left = turn > 0;
+    this.side.behind = Math.abs(turn) > (this.side.behind ? 2 : 2.4);
+    const [near, away] = F.hints.hand, off = Math.hypot(v.x - this.at.x, v.z - this.at.z);
+    this.close = off < (this.close ? away : near);
+    const wish = this.wants(v, now);
+    this.glow += ((sits ? 1 - Math.exp(-this.sat / F.still.grows) : 0) - this.glow) * (1 - Math.exp(-dt / 0.8));
+    // Something new is only said once it is certain. Seeds drift out of reach and back again.
+    this.turns = wish === this.wish ? 0 : this.turns + dt;
+    if (wish === null || (this.wish !== null && this.wish !== 'catch') || this.turns > F.hints.steady) this.wish = wish;
+  }
+
+  /** What somebody has to do next, if they are there for it. */
+  private wants(v: Visitor, now: DayTime): Wish | null {
+    const { next, target, at } = this, off = Math.hypot(v.x - at.x, v.z - at.z);
+    if (this.kept.state !== 'leads' || this.doing === 'away' || this.shown < 0.5 || now.hidden) return null;
+    if (v.sitting && next === 'still') return 'rest';
+    if (this.doing !== 'rests') {
+      if (!this.way.length || v.sitting || off > F.lost.far) return null;
+      if (this.out > F.hints.look && this.slow > 0.7) return 'look';
+      return this.led < F.hints.follow || this.slow > F.hints.idle ? 'follow' : null;
+    }
+    if (this.glad > 0 || this.searching || off > F.hints.near) return null;
+    if (v.sitting && target !== next) return this.rests > F.hints.rise ? 'rise' : null;
+    if (target !== next) return null;
+    if (next === 'still') return 'sit';
+    if (next === 'hum') return 'hum';
+    if (next === 'seed' && !now.seeds && this.out > F.hints.look * 2.5) return 'look';
+    if (next !== 'seed') return null;
+    return now.carries ? 'plant' : now.seeds ? 'catch' : this.close ? 'touch' : 'follow';
+  }
+
+  private move(dt: number, v: Visitor, now: DayTime): void {
     this.clock += dt;
     this.flare = Math.max(0, this.flare - dt / F.flares);
     this.glad = Math.max(0, this.glad - dt);
@@ -284,7 +339,7 @@ export class FirstDay {
     this.foot = s.lesson === 'up' ? way.length : Infinity;
     if (s.lesson === 'up') way.push(...ways.up);
     this.way = way;
-    this.mine = this.lead = 0;
+    this.mine = this.lead = this.led = this.slow = 0;
     this.doing = 'leads';
     this.onLead(s.lesson, { ...calm });
   }
@@ -294,20 +349,22 @@ export class FirstDay {
     let best = this.mine, least = Infinity;
     for (let i = Math.max(0, this.mine - 12); i <= Math.min(last, this.mine + 26); i++) { const d = along(way[i], here); if (d < least) { least = d; best = i; } }
     const came = best > this.mine;
+    this.led += dt;
+    this.slow = came ? 0 : this.slow + dt;
     if (least < F.beside) this.mine = best;
     // It goes up the tree with them, not before them. Otherwise they would stand below it. Whoever hesitates is shown a few steps more.
     const climbs = v.level === 'aloft' || v.y - this.ways.height(v.x, v.z) > 0.35;
     // Whoever comes right up to it on a bend is on the way as well.
     const near = Math.hypot(here.x - this.at.x, here.z - this.at.z) < F.ahead * 0.8 && Math.abs(this.at.y - F.high - here.y) < 3, goal = Math.min(last, climbs ? last : this.foot + (F.step * (1 + Math.min(1.5, this.idle / 2))) / STEP, this.mine + F.most / STEP, Math.max(this.mine + F.ahead / STEP, near ? this.lead + 4 : 0));
-    // It never turns back, and waits for those who take their time.
-    this.lead += Math.max(0, Math.min((F.speed * dt) / STEP, (goal - this.lead) * (1 - Math.exp(-dt / 0.5))));
+    // It never turns back, and waits for those who take their time. It sets off slowly, so that their eyes can follow.
+    this.lead += Math.max(0, Math.min((F.speed * Math.min(1, 0.22 + this.led / 3.5) * dt) / STEP, (goal - this.lead) * (1 - Math.exp(-dt / 0.5))));
     const i = Math.floor(this.lead), t = this.lead - i, a = way[i], b = way[Math.min(last, i + 1)], k = 1 - Math.exp(-dt / 0.45);
     calm.x += (a.x + (b.x - a.x) * t - calm.x) * k;
     calm.y += (a.y + (b.y - a.y) * t + F.high - calm.y) * k;
     calm.z += (a.z + (b.z - a.z) * t - calm.z) * k;
     // Whoever sits down is not called. And it calls less and less often.
     if (came) { this.idle = 0; this.patience = F.beckons; }
-    else if (!v.sitting && (this.idle += dt) > this.patience) { this.idle = 0; this.patience *= 2; this.flare = 1; this.onBeckon({ ...this.at }); if (aside(v, this.at) > F.unseen) return this.fetch(v); }
+    else if (!v.sitting && (this.idle += dt) > this.patience) { this.idle = 0; this.patience *= 2; this.flare = 1; this.onBeckon({ ...this.at }); if (this.out > 0) return this.fetch(v); }
     // They have taken another way, and it takes that too.
     this.astray = least > F.beside ? this.astray + dt : 0;
     if (this.astray > 5 && v.level === 'land' && far(here, this.at) < F.lost.far) { this.astray = 0; return this.go(v); }
@@ -355,15 +412,17 @@ export class FirstDay {
     }
     // With a seed in their hand, it shows them where it would grow.
     if (target === 'seed' && now.carries && !this.soiled) {
+      if ((this.looks -= dt) > 0) return;
+      this.looks = 0.5;
       const soil = this.ground(v, now.carries);
-      this.soiled = true;
+      this.soiled = soil !== null;
       if (soil) { const to = { x: soil.x, y: soil.y + 0.55, z: soil.z }; this.send(() => to, 1.3, 0.4, () => { Object.assign(this.rest, to); this.doing = 'rests'; }); }
     } else if (!now.carries) this.soiled = false;
   }
 
   /** Green ground in front of somebody, where nothing else grows. */
   private ground(v: Visitor, kind: string): Place | null {
-    for (const d of [2.1, 2.7, 1.6, 3.4]) for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3]) {
+    for (const d of [1.9, 2.2, 1.6, 2.7, 3.4]) for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3]) {
       const a = v.yaw + turn, x = v.x - Math.sin(a) * d, z = v.z - Math.cos(a) * d, p = { x, y: this.ways.height(x, z), z };
       if (Math.abs(p.y - v.y) < 0.8 && this.ways.soil(p, kind)) return p;
     }

@@ -8,6 +8,18 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.17.1 (2027-01-01)
+
+The light of the first day now says what it's waiting for.
+
+### Better
+
+- Each step is asked for in plain words, with the key or button for it: sit down, follow, hum, touch a flower, catch a seed, plant it. The words stay until you've done it. Before, a hint showed once for a few seconds, and then the light just hung there
+- While you sit beside the light, it slowly grows brighter, so you can see that waiting is right
+- If the light is out of your view, a glow at the edge of the screen shows which way to turn. On the first hilltop it used to fly past you, and you couldn't see where to follow
+- On phones and tablets, the button you need glows
+- The grazers wait with their song until the light has shown you everything
+
 ## 1.17.0 (2027-01-01)
 
 Somebody meets you on your first day, and you can send a view to a friend.

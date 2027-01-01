@@ -33,7 +33,7 @@ export class SeedLight {
       const { x, y, z } = camera.position, away = (p: { x: number; y: number; z: number }) => Math.hypot(p.x - x, p.y - y, p.z - z), t = worldTime.value, calm = 0.9 + 0.1 * Math.sin(t * 1.3), flare = first.flare * first.flare, bright = F.day + (F.night - F.day) * night, n = first.trail.length, d = away(first.at);
       // The thread gets thinner toward its end, and can't be seen where it would only thicken the light itself.
       first.trail.forEach((p, i) => { const k = 1 - (i + 1) / (n + 1), off = Math.min(1, Math.hypot(p.x - first.at.x, p.y - first.at.y, p.z - first.at.z) / 0.3); glows.add(p, first.shown * k * k * 0.6 * off, (F.size * 0.5 + F.grows * 0.6 * away(p)) * (0.4 + 0.6 * k), 1, bright * 0.8, this.young); });
-      glows.add(first.at, first.shown, (F.size + F.grows * d) * (1 + 0.6 * flare) * calm, 1, bright * (1 + F.flare * flare) * calm, this.young);
+      glows.add(first.at, first.shown, (F.size + F.grows * d) * (1 + 0.6 * flare + F.glow[0] * first.glow) * calm, 1, bright * (1 + F.flare * flare + F.glow[1] * first.glow) * calm, this.young);
     }
     glows.end();
   }

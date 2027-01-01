@@ -62,6 +62,10 @@ export class Interface {
   private readonly veil = el('div', 'veil');
   private readonly notice = el('div', 'note');
   private noticeTimer = 0;
+  /** What somebody is asked to do, and the key for it. It stays there until it is done, and makes room for other notes. */
+  private wished = { text: '', key: '' };
+  /** A soft light at the edge of the screen: what they look for is on that side. */
+  private readonly edge = el('div', 'edge');
   /** A faint ring in the middle of the view: something is close enough to touch. */
   private readonly ring = el('div', 'reach', '<i></i><span></span>');
   private reaching = '';
@@ -81,7 +85,7 @@ export class Interface {
     this.welcome.innerHTML = '<h1>Vilaluna</h1><p>' + LOADING + '</p><div class="progress"><i></i></div>';
     this.stats.hidden = true;
     this.notice.setAttribute('role', 'status');
-    root.append(this.visit.element, this.veil, this.ring, this.stats, this.notice, this.guide.element, this.gift.element, this.postcard.element, this.welcome, this.settings.element);
+    root.append(this.visit.element, this.veil, this.edge, this.ring, this.stats, this.notice, this.guide.element, this.gift.element, this.postcard.element, this.welcome, this.settings.element);
     this.settings.onClose = () => this.openSettings(false);
     hands.watch((touch) => { root.classList.toggle('fingers', touch); this.reaching = ''; if (this.welcome.querySelector('dl')) this.drawKeys(); });
     settings.watch((s) => { root.classList.toggle('mirrored', s.mirrored); root.classList.toggle('calm', s.reducedMotion); if (this.welcome.querySelector('dl')) this.drawKeys(); });
@@ -255,16 +259,46 @@ export class Interface {
   private hushed = false;
   hush(on: boolean): void {
     this.hushed = on;
-    if (on) this.notice.classList.remove('on');
+    if (on) this.quiet();
   }
 
   /** A short line at the bottom of the screen that fades by itself. `anyway`: also in a dream. */
   note(text: string, seconds = 2.6, anyway = false): void {
     if (this.hushed && !anyway) return;
     this.notice.textContent = text;
+    this.notice.classList.remove('wish');
     this.notice.classList.add('on');
     clearTimeout(this.noticeTimer);
-    this.noticeTimer = window.setTimeout(() => this.notice.classList.remove('on'), seconds * 1000);
+    this.noticeTimer = window.setTimeout(() => this.quiet(), seconds * 1000);
+  }
+
+  /** The note is over. What is still wished for comes back once it has faded. */
+  private quiet(): void {
+    this.notice.classList.remove('on');
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = window.setTimeout(() => { this.noticeTimer = 0; this.showWish(); }, 700);
+  }
+
+  /** Asks for something, until told otherwise. Runs in every frame. `side`: where to look for it. */
+  wish(text = '', key = '', side: 'left' | 'right' | null = null): void {
+    const { wished } = this;
+    this.edge.classList.toggle('on', side !== null);
+    if (side) this.edge.dataset.side = side;
+    if (text === wished.text && key === wished.key) return;
+    this.wished = { text, key };
+    if (!this.noticeTimer) this.showWish();
+  }
+
+  private showWish(): void {
+    const { text, key } = this.wished, { notice } = this;
+    notice.classList.toggle('on', text !== '' && !this.hushed);
+    if (!text) return; // the old words fade away
+    notice.classList.add('wish');
+    notice.replaceChildren(text);
+    if (!key) return;
+    const cap = el('kbd');
+    cap.textContent = key;
+    notice.append(' ', cap);
   }
 
   /** `kind`: what a hand could touch now, or null. `why`: the reason if nothing would come of it. */
@@ -300,7 +334,7 @@ export class Interface {
   still(on: boolean, words: string | null = 'Be still. Walk to stand up again'): void {
     this.root.classList.toggle('still', on);
     if (on && words) this.note(words);
-    else this.notice.classList.remove('on');
+    else this.quiet();
   }
 
   /** Statistics would spoil a picture. */
@@ -346,7 +380,7 @@ export class Interface {
     const { lessons } = this, known = [...this.known];
     this.lessons = 5;
     this.known.clear();
-    return () => { this.lessons = lessons; this.known.clear(); for (const k of known) this.known.add(k); this.notice.classList.remove('on'); };
+    return () => { this.lessons = lessons; this.known.clear(); for (const k of known) this.known.add(k); this.quiet(); };
   }
 
   /** A slider on the screen, by its label. */

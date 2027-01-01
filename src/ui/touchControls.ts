@@ -17,6 +17,8 @@ export interface Around {
   /** A plant of the player's own is within reach. */
   own: boolean;
   held: boolean; raining: boolean;
+  /** The light of the first day waits for this button. */
+  asked: 'hum' | 'sit' | null;
 }
 
 /** The buttons for those who play with their fingers, and the ring below the thumb that walks. */
@@ -69,6 +71,7 @@ export class TouchControls {
     lit('sit', a.sitting);
     lit('hold', a.held);
     lit('rain', a.raining);
+    for (const name of ['hum', 'sit'] as const) this.buttons.get(name)!.classList.toggle('asked', a.asked === name);
     this.buttons.get('sky')!.setAttribute('aria-expanded', String(this.sky));
     if (a.water === 'under') this.name('sit', 'Rise', 'rise');
     else if (a.water === 'deep') this.name('sit', 'Dive', 'dive');

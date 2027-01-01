@@ -964,12 +964,14 @@ export const CONFIG = {
     begins: 4.5, meet: { from: 17, below: 7, seconds: 3.6, ahead: 2.7 },
     /** It keeps this far ahead on the way, or on bends at most so far, and only this far up the tree until they are on the way up. It flies at this height, no faster than this. Somebody belongs to the way as long as they are this close to it, and has arrived this close to its end. Ways are at most so long. */
     ahead: 5.5, most: 13, step: 1.6, high: 1.25, speed: 5, beside: 7, near: 5.5, limit: 190,
-    /** It calls after so many seconds without a step forward. If it is further than this angle from where they look, it comes back to them first. */
-    beckons: 7, unseen: 0.5,
+    /** It calls after so many seconds without a step forward. If they can't see it, it comes back to them first. */
+    beckons: 7,
     /** Somebody is this far away for so many seconds: they would rather go their own way. */
     lost: { far: 24, after: 16 },
     /** To sit still: it rests on a flower that is this close and hardly further than this angle from where they look (an upright phone shows little more), or so far ahead. A moth comes after so many seconds. It is enough after at least, or at most, this many. Whoever sits down further away than this is joined by it. */
-    still: { within: 9, side: 0.33, ahead: 3.4, after: 1.5, least: 9, most: 24, beside: 7 },
+    still: { within: 9, side: 0.33, ahead: 3.4, after: 1.5, least: 9, most: 24, beside: 7, /** It grows brighter while they sit: seconds until it has done most of that. */ grows: 8 },
+    /** What it waits for is said until it is done, to those who are this close. To follow it: for so many seconds, and again after so many without a step forward. To get up: after so many. To look for it: once it has been out of their view for so many. And whatever is new has to last this long. `hand`: a flower below it can be touched from this close, and until they are this far away. */
+    hints: { near: 12, hand: [2.5, 2.9], follow: 9, idle: 3, rise: 7, look: 0.8, steady: 0.6 },
     /** To hum: it looks this far for flowers, and likes those that have so many around them this close, itself included. */
     flowers: { within: 90, around: 5, least: 4 },
     /** How high above a flower it rests, how long it is glad, and how long its light flares, in seconds. */
@@ -979,7 +981,7 @@ export const CONFIG = {
     /** How far a hand reaches for it, and how close to it one has to look. */
     reach: 3, close: 0.45,
     /** Its light: colour, size in metres, how much that grows with each metre of distance, and how bright it is by day and at night. Then the thread behind it: how many points, and the seconds from one to the next. */
-    light: { colour: '#ffdc90', size: 0.27, grows: 0.019, day: 2.3, night: 1.7, flare: 0.9, trail: 18, every: 0.045 },
+    light: { colour: '#ffdc90', size: 0.27, grows: 0.019, day: 2.3, night: 1.7, flare: 0.9, /** How much larger and brighter it gets while somebody sits beside it. */ glow: [0.7, 0.55], trail: 18, every: 0.045 },
   },
 
   /** The lamp flowers of those who lived here before: the old ones that still stand in the canyon, asleep, and the one that somebody may carry. They glow at night. */

@@ -59,7 +59,7 @@ import { heir, nameOf, NAMES, SCARCE, recall, recallTrait, REFUSALS } from './wo
 import { sampleGarden } from './world/gardenScore.ts';
 import type { Guest } from './world/guests.ts';
 import { World } from './world/world.ts';
-import { dayOver, newDay, recallDay, type Lesson } from './world/firstDay.ts';
+import { dayOver, newDay, recallDay, type Wish } from './world/firstDay.ts';
 import { newSprout, recallSprout } from './world/leafSeed.ts';
 import { isWonder, type Wonder } from './world/wonders.ts';
 import { DREAMS, isDream, KEEPSAKES } from './world/dreams.ts';
@@ -547,9 +547,11 @@ const start = async (): Promise<void> => {
   humming.onEnd = () => sound.hum(false);
   // The guide has words of its own for it.
   singing.onSay = (text, seconds) => aside(text, seconds);
+  singing.busy = () => shownAround() && !guide.active;
   singing.onKeep = () => keepsake.write();
   // In the water, stillness comes by itself when nobody moves.
-  still.onChange = (sitting) => ui.still(sitting, player.diving.active ? null : boating.active ? 'Be still. The leaf finds its own way' : undefined);
+  // The light of the first day says itself how long to stay.
+  still.onChange = (sitting) => ui.still(sitting, player.diving.active || firstDay.wish === 'sit' ? null : boating.active ? 'Be still. The leaf finds its own way' : undefined);
   const swimming = new Swimming(world, player, sound, () => ui.blink());
   swimming.onSay = (text, seconds) => { if (mode === 'play' && !guide.active) ui.note(text, seconds); };
   /** A plant of a garden has just answered a hand with its own note. */
@@ -719,12 +721,20 @@ const start = async (): Promise<void> => {
   };
   // The light of the first day. It shows one thing after the other, with as few words as it can.
   const sparkles = (at: { x: number; y: number; z: number }, reach: number) => lightRings.begin(at, new Color(CONFIG.firstDay.light.colour), reach, 0.3 + 0.4 * world.dark);
-  const TEACHES: Record<Lesson, () => string> = {
-    still: () => `It rests here for a while. ${byHand('The Sit button sets', `${keyOf('sit') ?? 'A key of your choice in the settings'} sits`)} you down beside it`,
-    hum: () => `${byHand('Keep your thumb on Hum', `Hold ${keyOf('hum') ?? 'the right mouse button'}, and you hum`)}. These flowers like that`,
-    seed: () => `${byHand('Tap a flower', `${keyOf('touch') ?? 'A click'} is your hand. Lay it on a flower`)}, and it gives you a seed`,
-    up: () => '',
+  const handKey = () => { const key = keyOf('touch'); return key ? `${key} or click` : 'Click'; }, walkKey = () => keyOf('forward') ?? 'Walk';
+  /** What it waits for: the words for fingers, those for keys, and the key. They stay on the screen until it is done. */
+  const WISHES: Record<Wish, () => [touch: string, words: string, key?: string]> = {
+    sit: () => ['Sit down beside the light: tap Sit', 'Sit down beside the light', keyOf('sit') ?? 'A key of your choice in the settings'],
+    rest: () => ['Stay seated for a while, and watch the light', 'Stay seated for a while, and watch the light'],
+    rise: () => ['Whenever you like, tap Get up', 'Get up whenever you like', walkKey()],
+    look: () => { const where = `The light is ${firstDay.side.behind ? 'behind you' : firstDay.side.left ? 'on your left' : 'on your right'}`; return [`${where}: turn with your right thumb`, where, 'Turn with the mouse']; },
+    follow: () => [`Follow the light${firstDay.next === 'up' ? ', up into the great tree' : ''}: push your left thumb ahead`, `Follow the light${firstDay.next === 'up' ? ', up into the great tree' : ''}`, walkKey()],
+    hum: () => ['Hum to the flowers: keep your thumb on Hum', 'Hum to the flowers', `Hold ${keyOf('hum') ?? 'the right mouse button'}`],
+    touch: () => ['Tap the flower below the light', 'Touch the flower below the light', handKey()],
+    catch: () => ['Seeds! Tap one of them to catch it', 'Seeds! Look at one of them, and catch it', handKey()],
+    plant: () => ['Plant your seed: tap the green ground', 'Plant your seed: look at the green ground', handKey()],
   };
+  const askFor = (wish: Wish | null) => { if (!wish) return ui.wish(); const [touch, words, key] = WISHES[wish](); ui.wish(byHand(touch, words), hands.touch ? '' : key, wish === 'look' ? (firstDay.side.left ? 'left' : 'right') : null); };
   /** One thing at a time. Everything else can be told later. */
   const shownAround = () => firstDay.kept.state === 'leads' && firstDay.doing !== 'away';
   /** The words of the light stay until they have been read. What others have to say on their own account waits that long. */
@@ -734,19 +744,18 @@ const start = async (): Promise<void> => {
     const wait = taken - performance.now();
     if (wait > 0) setTimeout(() => aside(text, seconds), wait + 300); else say(text, seconds);
   };
-  let leads = 0;
   firstDay.onRise = (at) => sound.spark('comes', toward(at));
-  firstDay.onMeet = () => show('A small light. It seems to have been waiting for you', 5);
-  firstDay.onRest = (lesson, at) => { sound.spark('rests', at); if (TEACHES[lesson]()) show(TEACHES[lesson](), 8); };
+  firstDay.onMeet = () => show('A small light has come to meet you. It wants to show you something', 5);
+  firstDay.onRest = (_, at) => sound.spark('rests', at);
   firstDay.onLearnt = (lesson, at, here) => {
     keepsake.write();
     if (!here) return;
     sound.spark('glad', at);
     sparkles(at, 2.2);
-    if (lesson === 'still') show('The longer you are still, the closer everything comes. Get up whenever you like', 6);
+    if (lesson === 'still') show('The longer you are still, the closer everything comes', 6);
     if (lesson === 'hum') show('They answer, each with a note of its own. Most of what lives here does', 6);
   };
-  firstDay.onLead = (lesson, at) => { sound.spark('leads', at); if (lesson === 'up') show('Now it wants to go up into the great fan tree', 6); else if (leads++ === 0) show('It flies ahead, and waits for you', 5); };
+  firstDay.onLead = (lesson, at) => { sound.spark('leads', at); if (lesson === 'up') show('Now it wants to go up into the great fan tree', 6); };
   firstDay.onBeckon = (at) => sound.spark('calls', toward(at));
   firstDay.onWait = (at) => { sound.spark('leads', toward(at)); keepsake.write(); show('The small light flies ahead, to the top of the great fan tree. It has time', 6); };
   firstDay.onLeave = (at) => { sound.spark('leaves', at); sparkles(at, 3); };
@@ -1295,7 +1304,6 @@ const start = async (): Promise<void> => {
     leafSeed.restore(newSprout(), false);
     firstDay.restore(newDay());
     ui.newcomer = true;
-    leads = 0;
     whole = null;
     beckons = 0;
     keepsake.write();
@@ -1447,7 +1455,8 @@ const start = async (): Promise<void> => {
     }
     if (!photo.active) lantern.update(dt, humming.active, solid, riding.active || gliding.active);
     const wide = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
-    if (mode === 'play' && unread < 0 && !guide.active) firstDay.update(dt, world.wildlife.visitor, { hidden: riding.active || gliding.active || dreaming.active || player.diving.active || boating.active, carries: touching.carried, visited: world.wildlife.visited });
+    if (mode === 'play' && unread < 0 && !guide.active) firstDay.update(dt, world.wildlife.visitor, { hidden: riding.active || gliding.active || dreaming.active || player.diving.active || boating.active, carries: touching.carried, seeds: firstDay.next === 'seed' && world.seeds.easiest(camera.position, ahead, CONFIG.planting.reach + 0.5) !== null, visited: world.wildlife.visited, view: Math.atan(wide) });
+    askFor(mode === 'play' && !guide.active ? firstDay.wish : null);
     if (mode === 'play') leafSeed.update(dt, world.wildlife.visitor, { hour: clock.hour, hidden: riding.active || dreaming.active || player.diving.active, wide });
     colourLeaf(real);
     if (!photo.active) world.leaf.update(dt, { eye: camera.position, open: gliding.open, yaw: gliding.yaw, lean: gliding.lean, speed: gliding.speed, wide });
@@ -1478,6 +1487,7 @@ const start = async (): Promise<void> => {
     if (hands.touch) controls.update({
       mode: guide.active || (mode !== 'play' && mode !== 'photo') ? 'away' : mode, water: player.diving.active ? 'under' : player.diving.offers ? 'deep' : 'none', sitting: still.sitting, lamp: lamps.hand.own && !dreaming.active, lampOut: lamps.hand.out, leaf: gliding.own && !dreaming.active, flying: gliding.active,
       own: Boolean(reach && 'plant' in reach && !touching.carried && planting.owns(reach.plant)) && !giving.busy, held: clock.held, raining: weather.rain > 0.25,
+      asked: guide.active ? null : firstDay.wish === 'hum' ? 'hum' : firstDay.wish === 'sit' || firstDay.wish === 'rise' ? 'sit' : null,
     });
     stayAwake(mode !== 'menu' || guide.active);
     post.update((photo.active ? photo.focus : visiting.focus) || Math.min(solid, world.wildlife.distance(camera.position, ahead), world.deep.distance(camera.position, ahead)), real);

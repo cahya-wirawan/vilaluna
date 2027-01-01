@@ -16,6 +16,8 @@ Choose **Enter**, and a small light comes up from the canyon to meet you. It sho
 
 ![A small warm light with a short trail hovers over the grass at dusk, in front of the roots of a great glasslike tree; a grazer sleeps beside them](docs/images/first-day.jpg)
 
+A line on the screen always says what the light is waiting for, and which key or button to use. If you lose sight of it, a glow at the edge of the screen shows which way to turn.
+
 You don't have to follow it. Walk off, and it leaves you alone.
 
 ## Run it on your own computer

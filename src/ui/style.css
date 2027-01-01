@@ -185,6 +185,17 @@ button.key.waiting { border-color: var(--amber); color: var(--amber); }
 }
 
 .note.on { opacity: 1; transition-duration: 0.25s; }
+/* What the light of the first day waits for. The dot is the light. */
+.note.wish { transition-duration: 0.7s; }
+.note.wish::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: #ffdc90; box-shadow: 0 0 9px 2px rgba(255, 220, 144, 0.65); vertical-align: 1px; }
+/* It is on this side of them, out of view. */
+.edge { position: fixed; inset: 0 auto 0 0; width: min(24vw, 260px); background: radial-gradient(ellipse 100% 46% at 0% 50%, rgba(255, 220, 144, 0.72), rgba(255, 220, 144, 0.26) 42%, transparent 72%); opacity: 0; pointer-events: none; transition: opacity 0.9s ease; }
+.edge[data-side='right'] { inset: 0 0 0 auto; scale: -1 1; }
+.edge::after { content: ''; position: absolute; left: 16px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: #fff3d2; box-shadow: 0 0 16px 7px rgba(255, 220, 144, 0.9), 0 0 46px 20px rgba(255, 220, 144, 0.45); animation: toward 1.7s ease-in-out infinite alternate; }
+@keyframes toward { from { translate: 9px 0; } to { translate: -5px 0; } }
+.calm .edge::after { animation: none; }
+.edge.on { opacity: 1; }
+.note kbd { display: inline-block; min-width: 27px; margin-left: 6px; padding: 2px 9px; border: 1px solid rgba(246, 236, 220, 0.45); border-radius: 7px; font: 13px / 1.3 var(--sans); text-align: center; white-space: nowrap; }
 
 .reach {
   position: fixed;
@@ -609,6 +620,9 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 .control:hover { background: rgba(14, 32, 38, 0.44); border-color: rgba(246, 236, 220, 0.34); }
 .control.down { background: rgba(240, 180, 106, 0.42); border-color: var(--amber); scale: 1.06; }
 .control[aria-pressed='true'], .control[aria-expanded='true'] { border-color: var(--amber); color: #ffdfb0; }
+.control.asked { border-color: #ffdc90; color: #ffe9bd; animation: asked 2.6s ease-in-out infinite alternate; }
+@keyframes asked { from { box-shadow: 0 0 6px 1px rgba(255, 220, 144, 0.25); } to { box-shadow: 0 0 20px 6px rgba(255, 220, 144, 0.6); } }
+.calm .control.asked { animation: none; box-shadow: 0 0 16px 4px rgba(255, 220, 144, 0.5); }
 
 .thumb { right: calc(20px + var(--right)); bottom: calc(20px + var(--bottom)); width: 164px; height: 164px; }
 .thumb .control { position: absolute; }
@@ -627,6 +641,7 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 .touch[data-mode='photo'] .thumb, .touch[data-mode='photo'] .corner, .touch[data-mode='photo'] .heaven { display: none; }
 .touch[data-mode='photo'] .fly { display: grid; }
 .still .touch .thumb, .still .touch .corner { opacity: 0.36; transition-duration: 4s; }
+.still .touch .thumb:has(.asked) { opacity: 0.8; transition-duration: 0.8s; }
 .mirrored .thumb { right: auto; left: calc(20px + var(--left)); }
 .mirrored .thumb .to-hum { right: auto; left: 0; }
 .mirrored .thumb .to-sit { right: auto; left: 98px; }
