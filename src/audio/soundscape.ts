@@ -216,8 +216,8 @@ export class Soundscape {
   }
 
   /** The touch key. Animals, lamps and hidden places have voices of their own. */
-  touch(kind: 'animal' | 'bud' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'keepsake' | 'surface' | 'boat' | 'ashore' | 'overboard' | 'lily' | DeepReach['kind'] | Touched, at: Place, size: number): void {
-    if (!this.engine || kind === 'animal' || kind === 'bud' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol' || kind === 'keepsake' || kind === 'boat' || kind === 'ashore' || kind === 'overboard' || kind === 'lily') return;
+  touch(kind: 'animal' | 'rolled' | 'leafseed' | 'bare' | 'graft' | 'shoot' | 'bud' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'keepsake' | 'surface' | 'boat' | 'ashore' | 'overboard' | 'lily' | DeepReach['kind'] | Touched, at: Place, size: number): void {
+    if (!this.engine || kind === 'animal' || kind === 'rolled' || kind === 'leafseed' || kind === 'bare' || kind === 'graft' || kind === 'shoot' || kind === 'bud' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol' || kind === 'keepsake' || kind === 'boat' || kind === 'ashore' || kind === 'overboard' || kind === 'lily') return;
     if (kind === 'surface' || kind === 'whale' || kind === 'drifter' || kind === 'waterbell' || kind === 'anemone' || kind === 'shelf' || kind === 'weed' || kind === 'sap' || kind === 'sand') return this.depths.touch(kind, at);
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);

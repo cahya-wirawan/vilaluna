@@ -38,7 +38,7 @@ export const flags = {
   stone: params.get('stone'),
   /** The player has a lamp of their own from the start. */
   lamp: params.has('lamp'),
-  /** The player has a parasol leaf from the start. top: and stands on the landing where they grow. */
+  /** The player has a parasol leaf from the start. top: and stands on the landing where they grow. empty: stands there without one. seed: stands beside the seed that is missing there. */
   leaf: params.get('leaf'),
   /** The game begins at night beside the sleeping grazers, and this dream comes at once: planet, sea or small. */
   dream: params.get('dream'),

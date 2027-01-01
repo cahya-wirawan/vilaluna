@@ -17,6 +17,7 @@ import type { Act, Chapter, Guide } from './guide.ts';
 import { bellHeart } from '../world/deepPlan.ts';
 import type { Course } from '../world/lake.ts';
 import { BLOOM } from '../world/leafBoatShape.ts';
+import { newSprout } from '../world/leafSeed.ts';
 import type { SkyName } from '../world/skyPlan.ts';
 import { bridgeWay, CAVE_BACK, CAVE_WAY, climb, CRYSTALS, DEEP, FLIGHT, LAND, PADS, PLACES } from './ways.ts';
 import { distanceTo, wrapAngle } from './steps.ts';
@@ -538,12 +539,52 @@ function* intoCrown(g: Guide): Act {
   } finally { crown.onStep = onStep; }
 }
 
+/** The seed of such a leaf, its stalk, a voice and a night. */
+function* ownLeaf(g: Guide): Act {
+  const { world } = g.game, { leafSeed, crown, clock } = world, { top } = CONFIG.crown, high = crown.foot.y + top.y;
+  const at = (up = 0) => (): Place => ({ x: leafSeed.at.x, y: leafSeed.at.y + up, z: leafSeed.at.z }), bud = (): Place => ({ x: leafSeed.tip.x, y: leafSeed.tip.y + 0.5 * crown.parasols[crown.own].leaf, z: leafSeed.tip.z });
+  try {
+    leafSeed.restore({ ...newSprout(), seen: true }, false);
+    const { x, z } = leafSeed.at;
+    yield* g.scene({ x: x - 4.5, z: z + 5.5, yaw: -40, pitch: -4, hour: 20.1 });
+    g.look(at(0.15));
+    yield* g.say('The great leaves at the top of the fan tree are rolled up at first, and one stalk is bare. The wind has carried its seed out to the heath.');
+    yield* g.wait(2);
+    yield* g.say('By night one sees it from afar. Hum, and it comes to you.', 'hum');
+    yield* g.hold('hum', 1.4);
+    g.check('the seed comes', yield* g.until(() => leafSeed.stage === 'along', 4));
+    yield* g.wait(1.8);
+    yield* g.scene({ x: crown.foot.x + top.x - 0.35, z: crown.foot.z + top.z + 0.2, yaw: 0, pitch: 22, aloft: true, from: high + 1, hour: 20.4 });
+    leafSeed.take();
+    g.look(at(0.1));
+    yield* g.until(() => leafSeed.stage === 'along' && Math.hypot(leafSeed.at.x - leafSeed.tip.x, leafSeed.at.y - leafSeed.tip.y, leafSeed.at.z - leafSeed.tip.z) < 0.35, 5);
+    yield* g.say('Up here it knows where it belongs. A hand sets it on its stalk.', 'touch');
+    yield* g.touch('graft', leafSeed.tip, { limit: 4 });
+    g.check('the seed is on its stalk', yield* g.until(() => leafSeed.stage === 'sown', 1));
+    if (leafSeed.stage === 'along') leafSeed.sow();
+    g.look(bud);
+    yield* g.wait(1.4);
+    yield* g.say('What is so small needs a voice, and then a night.', 'hum');
+    yield* g.hold('hum', 1.6);
+    g.check('the bud grows', yield* g.until(() => leafSeed.stage === 'woken', 3));
+    yield* g.wait(3.5);
+    yield* g.hold('timeAhead', 12, () => clock.hour > 5.4 && clock.hour < 12);
+    g.check('in the morning it opens', yield* g.until(() => leafSeed.open, 4));
+    yield* g.until(() => crown.parasols[crown.own].rolled < 0.45, 5);
+    yield* g.say('In the morning it opens, and the others open with it. But this one is yours.');
+    yield* g.wait(3.4);
+    g.look(() => ({ x: leafSeed.tip.x - 0.3, y: leafSeed.tip.y, z: leafSeed.tip.z + 0.6 }));
+    yield* g.say('Whatever you find in the canyon gives it colour. Each chapter of your journal paints one of its fields.');
+    yield* g.wait(4);
+  } finally { leafSeed.restore(newSprout(), true); }
+}
+
 function* aLeaf(g: Guide): Act {
-  const { world, player } = g.game, { gliding } = player, { crown } = world, { sailkins } = world.wildlife.treetop, { top } = CONFIG.crown, way = climb(crown.foot).high.at(-1)!;
-  yield* g.scene({ follows: true, ...way, yaw: 62, aloft: true, from: crown.foot.y + top.y + 1, hour: 9.4 });
+  const { world, player } = g.game, { gliding } = player, { crown } = world, { sailkins } = world.wildlife.treetop, { top } = CONFIG.crown;
+  yield* g.scene({ follows: true, x: crown.foot.x + top.x, z: crown.foot.z + top.z + 0.2, yaw: 20, aloft: true, from: crown.foot.y + top.y + 1, hour: 9.4 });
   gliding.own = false;
-  const leaf = [2, 1, 0].map((i) => crown.parasols[i]).find((p) => p.grown > 0.7) ?? crown.parasols[2];
-  yield* g.say('Some leaves up here pull at their stalks. Take one by the hand, and it is yours.', 'touch');
+  const leaf = [crown.own, 2, 1, 0].map((i) => crown.parasols[i]).find((p) => p.grown > 0.7) ?? crown.parasols[2];
+  yield* g.say('The leaves up here pull at their stalks. Take yours by the hand.', 'touch');
   yield* g.touch('parasol', { x: leaf.x, y: leaf.y + 1.3 * leaf.size, z: leaf.z }, { limit: 4 });
   g.check('take a parasol leaf', gliding.own);
   gliding.own = true;
@@ -1402,6 +1443,7 @@ export const TOUR: readonly Chapter[] = [
   { name: 'growing', title: 'Growing up', seconds: 75, run: growingUp },
   { name: 'dream', title: 'A dream', seconds: 45, run: aDream },
   { name: 'crown', title: 'Up into the crown', seconds: 44, run: intoCrown },
+  { name: 'sprout', title: 'A leaf of your own', seconds: 44, run: ownLeaf },
   { name: 'leaf', title: 'A leaf that flies', seconds: 53, run: aLeaf },
   { name: 'rocks', title: 'Where nobody walks', seconds: 39, run: skyRocks },
   { name: 'rain', title: 'Rain', seconds: 34, run: rain },

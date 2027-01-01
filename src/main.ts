@@ -20,11 +20,12 @@ import { Shelter } from './guide/shelter.ts';
 import { TOUR } from './guide/tour.ts';
 import { Book } from './journal/book.ts';
 import { CarvingBook } from './journal/carvingBook.ts';
+import { LeafPage, SAMPLE, sharesOf } from './journal/leafPage.ts';
 import { ScorePage } from './journal/scorePage.ts';
 import { Songbook } from './journal/songbook.ts';
 import { Fieldwork } from './journal/fieldwork.ts';
 import { Journal } from './journal/journal.ts';
-import { pageOf } from './journal/pages.ts';
+import { CHAPTERS, pageOf } from './journal/pages.ts';
 import { Store } from './journal/store.ts';
 import { PhotoMode } from './photo/photoMode.ts';
 import { Conducting } from './player/conducting.ts';
@@ -39,6 +40,7 @@ import { Singing } from './player/singing.ts';
 import { Swimming } from './player/swimming.ts';
 import { Touching } from './player/touching.ts';
 import { humField } from './rendering/humField.ts';
+import { paintLeaf } from './rendering/leafPaint.ts';
 import { lightRings } from './rendering/lightRings.ts';
 import { Post } from './rendering/post.ts';
 import { createRenderer, drawOnce, NoGraphics } from './rendering/renderer.ts';
@@ -54,6 +56,7 @@ import { heir, nameOf, NAMES, SCARCE, recall, recallTrait, REFUSALS } from './wo
 import { sampleGarden } from './world/gardenScore.ts';
 import type { Guest } from './world/guests.ts';
 import { World } from './world/world.ts';
+import { newSprout, recallSprout } from './world/leafSeed.ts';
 import { isWonder, type Wonder } from './world/wonders.ts';
 import { DREAMS, isDream, KEEPSAKES } from './world/dreams.ts';
 import { recallTune } from './world/caveSong.ts';
@@ -82,9 +85,9 @@ const start = async (): Promise<void> => {
   ui.waiting(false);
   const world = await World.load(renderer, import.meta.env.BASE_URL, flags.time, (share) => ui.progress(share * 0.9));
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
-  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, seasons, yearTree, carved, rim, lamps, skyRocks } = world, { young, company, cradle } = world.wildlife, lantern = new Lantern(world, player, camera);
+  const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, seasons, yearTree, carved, rim, lamps, skyRocks, leafSeed } = world, { young, company, cradle } = world.wildlife, lantern = new Lantern(world, player, camera);
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn, grown: cradle.kept }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, rocks: [...skyRocks.known], lilies: world.lilies.known, year: [...yearTree.known], dreams: world.dreams.kept, music: world.gardenSong.heard })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname), conducting = new Conducting({ world, player, sound });
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn, grown: cradle.kept }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, sprout: leafSeed.state, rocks: [...skyRocks.known], lilies: world.lilies.known, year: [...yearTree.known], dreams: world.dreams.kept, music: world.gardenSong.heard })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname), conducting = new Conducting({ world, player, sound });
   planting.restore(recall(keepsake.first.sown, planting.kinds, keepsake.away));
   /** Those who have come, or have built a nest, while nobody was there. */
   let news = guests.restore(keepsake.first.guests, keepsake.away);
@@ -130,7 +133,9 @@ const start = async (): Promise<void> => {
   if (keepsake.first.carved.way) rim.open();
   lamps.restore(keepsake.first.lamps);
   const { gliding } = player;
-  gliding.own = keepsake.first.leaf || flags.leaf !== null;
+  gliding.own = keepsake.first.leaf || (flags.leaf !== null && flags.leaf !== 'seed' && flags.leaf !== 'empty');
+  // Whoever has a leaf already finds all the others open.
+  leafSeed.restore(recallSprout(keepsake.first.sprout), gliding.own || flags.bench, keepsake.away);
   gliding.warm = (at) => world.rising(at);
   gliding.closed = () => rim.state !== 'there';
   if (flags.music) {
@@ -140,7 +145,8 @@ const start = async (): Promise<void> => {
     guests.restore(Object.fromEntries(Object.entries(guests.kept).map(([guest, s]) => [guest, { ...s, stage: s.home ? 3 : 0, met: true, since: 0 }])));
     player.place(x - 3.4, z + 6.2, -28, -6);
   }
-  if (flags.leaf === 'top') { const { foot } = world.crown, { top } = CONFIG.crown; player.place(foot.x + top.x - 0.6, foot.z + top.z + 0.5, 205, 2, true); }
+  if (flags.leaf === 'seed') { const { x, z } = leafSeed.at; player.place(x - 1.2, z + 4.6, -15, -4); }
+  if (flags.leaf === 'top' || flags.leaf === 'empty') { const { foot } = world.crown, { top } = CONFIG.crown; player.place(foot.x + top.x - 0.6, foot.z + top.z + 0.5, 205, 2, true); }
   if (flags.lamp && !lamps.hand.own) lamps.hand.restore(true, true, null);
   const stats = new Stats(renderer), resolution = new DynamicResolution(), timer = new Timer(), size = new Vector2();
   timer.connect(document);
@@ -204,7 +210,7 @@ const start = async (): Promise<void> => {
   const photo = new PhotoMode({ camera, world, canvas, root, body: player.body });
   // The field journal: pictures from photo mode, each on a page of its own. What the player has found already has a title there.
   const journal = new Journal(new Store(flags.bench || flags.fresh)), fieldwork = new Fieldwork({ world, renderer, camera, photo, journal, body: player.body });
-  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page.startsWith('dream-') ? DREAMS.some((d) => page === `dream-${d}` && dreams.known.has(d)) : page.startsWith('rock-') ? skyRocks.all.some((s) => page === `rock-${s.name}` && skyRocks.known.has(s.name)) : page.startsWith('find-') ? finds.all.some((f) => page === `find-${f.name}` && finds.known.has(f.name)) : page === 'plays' ? conducting.heard > 0 : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new CarvingBook(carved.known, lamps), new ScorePage(conducting, keyOf), new Songbook(singing, keyOf));
+  const book = new Book(journal, (page) => (page.startsWith('at-') ? places.found.has(page.slice(3)) : page.startsWith('dream-') ? DREAMS.some((d) => page === `dream-${d}` && dreams.known.has(d)) : page.startsWith('rock-') ? skyRocks.all.some((s) => page === `rock-${s.name}` && skyRocks.known.has(s.name)) : page.startsWith('find-') ? finds.all.some((f) => page === `find-${f.name}` && finds.known.has(f.name)) : page === 'plays' ? conducting.heard > 0 : page === 'rain' || (isWonder(page) && wonders.seen.has(page)) || (isSight(page) && weather.seen.has(page))), new CarvingBook(carved.known, lamps), new ScorePage(conducting, keyOf), new LeafPage({ own: () => player.gliding.own, sprout: () => leafSeed.state, pages: () => (guide.active ? SAMPLE : book.filled) }), new Songbook(singing, keyOf));
   root.append(book.element);
   void journal.load();
   /** Seconds that the canyon has been there without trouble. */
@@ -405,6 +411,7 @@ const start = async (): Promise<void> => {
     sound.hum(true, singing.tone);
     guide.touched('hum');
     if (!hushed && !guide.active && ++hums === 2) ui.note('Look up or down while you hum, and your voice follows', 5);
+    leafSeed.hum(world.wildlife.visitor);
     if (world.deep.inside) return world.deep.answers.hum({ x: camera.position.x, y: camera.position.y, z: camera.position.z }, hushed);
     if (world.garden.below(at)) return cave.hum(at, hushed);
     humField.begin(at.x, at.z);
@@ -509,10 +516,17 @@ const start = async (): Promise<void> => {
   };
   great.onHeard = () => { if (mode === 'play') { offered = 1; ui.note('A great sky ray has noticed you, out over the canyon', 5); } };
   // The parasol leaf. One grows on top of the great fan tree, and whoever has taken it keeps it.
+  const NOTHING_YET = {
+    lost: 'You have nothing that could carry you. At the very top of the great fan tree, something large is still rolled up',
+    known: 'You have nothing that could carry you. The leaf that is missing at the top of the great fan tree lies out on the heath, and shines at night',
+    along: 'The small leaf pulls with all its might, but you are too heavy for it. It wants to go to the top of the great fan tree',
+    sown: 'Your leaf has only just been planted, up in the great fan tree. It waits for somebody to hum',
+    woken: 'Your leaf is still rolled up. It needs one night', open: 'Your leaf has opened, at the top of the great fan tree. It waits for you there',
+  };
   const leafKey = () => byHand('The leaf button', keyOf('glide') ?? 'A key of your choice in the settings');
   const sail = () => {
     if (gliding.active) return gliding.turnDown();
-    if (!gliding.own) return void (guide.active || ui.note('You have nothing that could carry you. High up in the great fan tree, something large moves in the wind', 6));
+    if (!gliding.own) return void (guide.active || ui.note(NOTHING_YET[leafSeed.stage === 'lost' && leafSeed.state.seen ? 'known' : leafSeed.stage], 6));
     if (riding.active || player.diving.active || giving.busy || (boating.active && boating.state !== 'aboard')) return;
     if (cave.inside || world.deep.inside || (world.physics.distance(camera.position, { x: 0, y: 1, z: 0 }, 2.4, player.body.collider) ?? 9) < 2.4) return ui.note('There is no room for the leaf here', 3);
     boating.abort();
@@ -528,6 +542,80 @@ const start = async (): Promise<void> => {
     guide.touched('parasol');
     keepsake.write();
     if (!guide.active) ui.note(`It is yours now, and light as air. ${leafKey()} opens it`, 7);
+  };
+  // Until then it has to be grown. Its seed lies out on the heath, and the leaves at the top wait for it.
+  const say = (text: string, seconds = 6) => { if (mode === 'play' && !guide.active) ui.note(text, seconds); };
+  /** From far away a sound comes from that direction, close enough to be heard. */
+  const toward = (at: { x: number; y: number; z: number }, near = 9) => { const { x, y, z } = camera.position, d = Math.hypot(at.x - x, at.y - y, at.z - z), k = Math.min(1, near / (d || 1)); return { x: x + (at.x - x) * k, y: y + (at.y - y) * k, z: z + (at.z - z) * k }; };
+  const gleam = (at: { x: number; y: number; z: number }, reach: number, strength: number) => lightRings.begin(at, new Color(CONFIG.ownLeaf.light.colour), reach, strength * (0.4 + 0.6 * world.dark));
+  leafSeed.onEmpty = () => say('Three leaves are rolled up here, as tight as buds. A fourth stalk is bare. The wind has taken its leaf', 7);
+  leafSeed.onShine = (at, times) => {
+    sound.leaf('star', toward(at, 14));
+    if (times % 2) world.wildlife.treetop.sailkins.scout(at);
+    say(times === 1 ? 'The wind blows from here out over the heath. Something small is shining there' : 'There it is again, out on the heath: a small light', 6);
+  };
+  leafSeed.onAnswer = (at, near) => {
+    sound.leaf('star', toward(at));
+    if (leafSeed.stage === 'lost') teach('answers', near > 0.7 ? 'Something answers you, quite close' : 'Something small answers you, out on the heath', 5, 0.6);
+  };
+  leafSeed.onShy = (at, times) => {
+    sound.leaf('shy', at);
+    say(times === 1 ? 'Whoever runs only brings wind along, and it is off again' : 'It flies up again. Come slowly, or hum, and let it come to you', 5);
+  };
+  leafSeed.onTake = (at, called) => {
+    sound.leaf('found', at);
+    gleam(player.body.position, 2.6, 0.6);
+    guide.touched('leafseed');
+    keepsake.write();
+    say(`${called ? 'It has come to you: a' : 'A'} seed that hangs from a leaf of its own. It pulls ${leafSeed.state.seen ? 'back toward the great fan tree, where a stalk is bare' : 'upward, and toward the great fan tree'}`, 7);
+  };
+  leafSeed.onOver = (at) => { sound.leaf('star', at); say('It hangs quite still above the bare stalk. This is where it belongs', 5); };
+  leafSeed.onSow = (at) => {
+    sound.leaf('sown', at);
+    gleam(at, 2.4, 0.7);
+    guide.touched('graft');
+    keepsake.write();
+    say('It has rolled itself up, and holds on. What is so small grows best for those who hum to it', 7);
+  };
+  leafSeed.onWake = (at) => {
+    sound.leaf('shoot', at);
+    gleam(at, 3.2, 0.8);
+    guide.touched('shoot');
+    keepsake.write();
+    say('It has heard you, and it grows. Give it one night. In the morning it will open', 7);
+  };
+  leafSeed.onOpen = (at, index) => {
+    const near = Math.hypot(at.x - camera.position.x, at.y - camera.position.y, at.z - camera.position.z) < 12;
+    if (near || index === world.crown.own) sound.leaf('unfolds', toward(at, 12));
+    if (near) gleam(at, 2.6, 0.7);
+    if (index !== world.crown.own) return;
+    guide.touched('unfolds');
+    keepsake.write();
+    say(near ? 'Your leaf has opened, and now the others follow' : 'At the top of the great fan tree, your leaf has opened', 7);
+  };
+  touching.onLeafSeed = (what, at) => {
+    if (what === 'leafseed') return leafSeed.take();
+    if (what === 'graft') return void leafSeed.sow();
+    sound.leaf('rustles', at);
+    const { stage } = leafSeed;
+    if (what === 'bare') say('A bare stalk. What belongs on it has gone with the wind', 4);
+    else if (what === 'shoot') say(stage === 'sown' ? 'Small, and rolled up tight. It waits for a voice' : 'It is growing. One can feel it. It needs one night', 4);
+    else if (gliding.own) say('It is still young. In a moment it will unroll', 3);
+    else say(stage === 'sown' || stage === 'woken' ? 'Rolled up as tight as a bud. It waits for the small one' : 'Rolled up as tight as a bud. Nobody can open it, and it seems to wait for something', 5);
+  };
+  /** The journal colours the leaf: each chapter one field. Looked at every now and then, since pages fill in many ways. */
+  let painted = -1, whole: Set<string> | null = null;
+  const colourLeaf = (dt: number) => {
+    if ((painted -= dt) > 0) return;
+    painted = 1.5;
+    const pages = guide.active ? SAMPLE : book.filled;
+    if (gliding.own || leafSeed.open || guide.active) paintLeaf(sharesOf(pages));
+    if (guide.active) return;
+    const now = new Set<string>(CHAPTERS.filter((c) => pages[c.name][0] >= pages[c.name][1]).map((c) => c.name)), fresh = whole && CHAPTERS.find((c) => now.has(c.name) && !whole!.has(c.name));
+    whole = now;
+    if (!fresh || !gliding.own) return;
+    sound.leaf('painted', camera.position);
+    say(now.size === CHAPTERS.length ? 'Your journal is full. All patterns on your leaf are whole, and its notch has turned to gold' : `Nothing is missing in “${fresh.title}” any more. Its pattern on your leaf is whole`, 7);
   };
   gliding.onState = (state, fell) => {
     const at = { ...player.body.position };
@@ -1001,7 +1089,7 @@ const start = async (): Promise<void> => {
       gifts.waiting && `${gifts.waiting === 1 ? 'A seed from a friend waits' : `${gifts.waiting} seeds from friends wait`} to be planted.`,
       carved.known.size && (carved.whole ? 'You know the whole story of those who lived here before you.' : `You have seen ${carved.known.size === 1 ? 'one picture' : `${carved.known.size} pictures`} of those who lived here before you.`),
       lamps.hand.own && 'You carry a lamp flower.',
-      gliding.own && 'You have a parasol leaf that carries you through the air.',
+      gliding.own ? 'You have a parasol leaf that carries you through the air.' : leafSeed.stage === 'along' ? 'The seed of a parasol leaf is with you.' : (leafSeed.stage === 'sown' || leafSeed.stage === 'woken') && 'A leaf of your own grows at the top of the great fan tree.',
       lilies.known.length && (lilies.whole ? 'Every ripple lily on the lake is awake, and the wandering leaf knows you.' : `You have woken ${lilies.known.length === 1 ? 'one group' : `${lilies.known.length} groups`} of ripple lilies.`),
       skyRocks.known.size && (skyRocks.whole ? 'You know what all eight floating rocks keep.' : `You know what ${skyRocks.known.size === 1 ? 'one of the floating rocks keeps' : `${skyRocks.known.size} of the floating rocks keep`}.`),
       yearTree.known.size && (yearTree.whole ? 'You know the tree of the year in all four seasons.' : `You have woken the tree of the year in ${yearTree.known.size === 1 ? 'one season' : `${yearTree.known.size} seasons`}.`),
@@ -1050,6 +1138,8 @@ const start = async (): Promise<void> => {
     // Whoever is in the air gets down first.
     if (gliding.active) player.home();
     gliding.own = false;
+    leafSeed.restore(newSprout(), false);
+    whole = null;
     beckons = 0;
     keepsake.write();
     void journal.clear();
@@ -1189,7 +1279,10 @@ const start = async (): Promise<void> => {
       resize();
     }
     if (!photo.active) lantern.update(dt, humming.active, solid, riding.active || gliding.active);
-    if (!photo.active) world.leaf.update(dt, { eye: camera.position, open: gliding.open, yaw: gliding.yaw, lean: gliding.lean, speed: gliding.speed, wide: Math.tan((camera.fov * Math.PI) / 360) * camera.aspect });
+    const wide = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+    if (mode === 'play') leafSeed.update(dt, world.wildlife.visitor, { hour: clock.hour, hidden: riding.active || dreaming.active || player.diving.active, wide });
+    colourLeaf(real);
+    if (!photo.active) world.leaf.update(dt, { eye: camera.position, open: gliding.open, yaw: gliding.yaw, lean: gliding.lean, speed: gliding.speed, wide });
     post.stillness.value = photo.active ? 0 : calm();
     post.blur.value = photo.active ? photo.blur : dreams.look === 'small' ? 0.4 : 1;
     post.held.value = !photo.active && lamps.hand.own && lamps.hand.raised > 0 ? CONFIG.lamps.hand.sharp : 0;

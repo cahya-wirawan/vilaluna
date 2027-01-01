@@ -17,7 +17,8 @@ type Place = { x: number; y: number; z: number };
 /** A place on the rim of a leaf. `ox`, `oz`: the direction away from the tree. Whoever sits there faces the way. */
 export interface Perch extends Place { ox: number; oz: number; yaw: number; who: Sailkin | null }
 /** sit: on a branch. glide: to another one. join: beside somebody who flies. home: back to the tree. lean: under a hand. */
-export type SailkinMood = 'sit' | 'glide' | 'join' | 'home' | 'lean';
+/** scout: it flies out to something that it has seen, and circles above it. */
+export type SailkinMood = 'sit' | 'glide' | 'join' | 'home' | 'lean' | 'scout';
 export type SailkinSound = 'trill' | 'chirp' | 'purr' | 'wings';
 interface Curve { a: Place; b: Place; c: Place; d: Place; t: number; seconds: number }
 
@@ -62,6 +63,8 @@ export class Sailkin {
   private listen = 0;
   /** Which place beside the visitor it has. */
   slot = 0;
+  /** What it has flown out to. */
+  private readonly seen = { x: 0, y: 0, z: 0 };
   /** Seconds before it leaps after somebody. */
   waits = 0;
   private readonly rnd: () => number;
@@ -108,6 +111,16 @@ export class Sailkin {
   /** After somebody who flies by. */
   join(slot: number, seconds: number, waits: number): void { this.slot = slot; this.waits = waits; this.begin('join', seconds + waits); }
 
+  /** Out to something that it has seen from up here, and for so many seconds around above it. */
+  scout(at: Place, seconds: number): void {
+    if (this.perch.who === this) this.perch.who = null;
+    Object.assign(this.vel, { x: this.perch.ox * 2.2, y: 1.6, z: this.perch.oz * 2.2 });
+    Object.assign(this.seen, at);
+    this.onSound('trill');
+    this.pleased = 1;
+    this.begin('scout', seconds);
+  }
+
   /** Back to the tree. */
   leave(perch: Perch): void { this.claim(perch); this.curve = null; this.begin('home'); }
 
@@ -141,6 +154,11 @@ export class Sailkin {
       // Around those it flies with, never right in front of their eyes.
       const ex = this.x - visitor.x, ey = this.y - visitor.y - visitor.eye, ez = this.z - visitor.z, e = Math.hypot(ex, ey, ez) || 1, off = (Math.max(0, K.apart * 1.5 - e) * 2.6) / e;
       this.steer(dt, pace.x + dx * more + ex * off, pace.y + dy * more + ey * off, pace.z + dz * more + ez * off, floor, 1.2);
+    } else if (this.mood === 'scout') {
+      // Straight there, and then around it. The time counts from when it has come.
+      const S = K.scouts, dx = this.seen.x - this.x, dz = this.seen.z - this.z, d = Math.hypot(dx, dz) || 1, near = clamp(1 - (d - S.radius) / 9, 0, 1), turn = near * 1.45 + clamp((S.radius - d) * 0.3, -0.5, 0.6) * near, speed = lerp(K.speed * 1.9, S.speed, near), c = Math.cos(turn), s = Math.sin(turn);
+      if (near < 0.5) this.for_ = 0;
+      this.steer(dt, ((dx * c - dz * s) / d) * speed, clamp((this.seen.y + S.high - this.y) * 0.5, -3.5, 3.2), ((dz * c + dx * s) / d) * speed, floor, 2);
     } else if (this.mood === 'home') {
       const p = this.perch, to = { x: p.x + p.ox * 4.5, y: p.y + 1.2, z: p.z + p.oz * 4.5 }, dx = to.x - this.x, dy = to.y - this.y, dz = to.z - this.z, d = Math.hypot(dx, dy, dz) || 1, speed = K.speed * 1.9;
       if (d < 3.2) this.glideTo(p);
@@ -177,7 +195,7 @@ export class Sailkin {
   }
 
   /** It has flown beside them long enough. */
-  get tired(): boolean { return this.mood === 'join' && this.for_ > this.until; }
+  get tired(): boolean { return (this.mood === 'join' || this.mood === 'scout') && this.for_ > this.until; }
 
   private move(dt: number, visitor: Visitor): void {
     const { vel } = this, flat = Math.hypot(vel.x, vel.z), end = this.curve ? smooth(0.84, 1, this.curve.t) : 0, air = this.mood === 'join' && this.waits > 0 ? false : this.flying;
@@ -293,6 +311,7 @@ export class Sailkins {
         if (a.tired) this.dismiss(a);
         continue;
       }
+      if (a.mood === 'scout' && a.tired) { this.dismiss(a); continue; }
       if (a.restless(visitor, away)) {
         const from = a.perch, round = Math.atan2(from.ox, from.oz), to = this.free((p) => {
           const turn = Math.abs(wrapAngle(Math.atan2(p.ox, p.oz) - round)), far = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
@@ -317,6 +336,14 @@ export class Sailkins {
     this.rests = J.seconds[1] + 14;
     near.forEach((a, i) => a.join(i, lerp(J.seconds[0], J.seconds[1], this.rnd()), 0.1 + i * 0.7));
     this.onJoin();
+  }
+
+  /** One of them flies over to something that lies out there, and shows where it is. */
+  scout(at: Place): boolean {
+    const out = this.all.filter((a) => a.mood === 'sit').sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0];
+    if (!out || this.all.some((a) => a.mood === 'scout')) return false;
+    out.scout(at, K.scouts.seconds);
+    return true;
   }
 
   private dismiss(a: Sailkin): void {

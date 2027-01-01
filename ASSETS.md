@@ -31,6 +31,7 @@ Licence: MIT, see [LICENSE](LICENSE).
 | What waits on the eight floating rocks, the clouds below them, and the cloud lilies | `src/world/skyPlan.ts`, `src/world/skyShapes.ts`, `src/world/skyMesh.ts`, `src/rendering/skyMaterials.ts`, `src/rendering/atmosphere.ts`, `tools/membranes.ts` |
 | Lantern-caps, moon pads, bead rushes (Lowfen); sail trees, drift-globes, cushions (Windmoor) | `tools/membranes.ts`, `src/rendering/skinMaterial.ts` |
 | Great floating pads across the deep water of the Lowfen | `src/world/rafts.ts`, `tools/bake-forest.ts` |
+| The seed of a parasol leaf with its light, and the patterns on the leaf that grows from it | `src/world/leafSeed.ts`, `src/rendering/seedLight.ts`, `src/journal/leafPaint.ts`, `src/rendering/leafPaint.ts` |
 | The leaf that wanders over the lake, its blossom, the ripple lilies, and the light in its wake | `src/world/leafBoatShape.ts`, `src/rendering/leafBoatMaterial.ts`, `src/rendering/wake.ts` |
 | The great bud in the meadow | `src/world/budShape.ts`, `src/rendering/budMaterial.ts` |
 | Circle of eight singing stones on the Windmoor | `src/world/stoneCircle.ts`, `src/world/singingStones.ts`, `src/rendering/stoneMaterial.ts` |

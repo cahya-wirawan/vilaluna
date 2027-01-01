@@ -41,6 +41,8 @@ export interface QualityPreset {
   skyLight: number;
   /** Side of the drawing on a carved stone, in pixels. */
   carving: number;
+  /** The picture with the colours of somebody's own leaf: pixels along one side. */
+  leafPaint: number;
 }
 
 export const CONFIG = {
@@ -891,12 +893,51 @@ export const CONFIG = {
     roost: { rest: 1, inward: 1.34, high: 0.96, every: 0.35, seats: 6, thick: 0.062, free: 0.62 },
     /** Free of twigs: how far beside the way, and above it. Where somebody rests, the crown opens for the view, so many metres deep. */
     free: { beside: 0.4, above: 2.2, view: 5.5 },
-    /** Parasol leaves on the landing, which carry people through the air: degrees around its middle (0 is +X, 90 is +Z), and how large they are. */
-    parasols: { at: [8, 48, 172], out: 2.12, size: [0.96, 1.08, 0.9], reach: 2.6, /** Seconds until a new one has grown. */ regrows: 60 },
+    /**
+     * Parasol leaves on the landing, which carry people through the air: degrees around its middle (0 is +X, 90 is +Z), and how large they
+     * are. The last stalk is bare until somebody has brought its leaf back.
+     */
+    parasols: {
+      at: [8, 48, 172, 275], out: 2.12, size: [0.96, 1.08, 0.9, 1.04], reach: 2.6, /** Seconds until a new one has grown. */ regrows: 60,
+      /** A young one is rolled up. It unrolls once it is this large, and takes so many seconds for that. */
+      rolled: 0.8, unrolls: 5.5,
+    },
     /** Small plants along the way: kind, height of the way there, metres out from its middle, and size. */
     plants: [['bell0', 8.93, 1.75, 0.9], ['bell0', 9.05, 1.5, 0.7], ['fern0', 8.7, 1.05, 0.8], ['bell0', 16.62, 1.85, 0.95], ['fern1', 16.5, 1.35, 0.75], ['bell0', 16.75, 1.5, 0.75]] as [string, number, number, number][],
     /** A leaf rings when someone steps on it: how far its ring of light reaches, and how bright it is. */
     ring: { reach: 1.5, strength: 0.4 },
+  },
+
+  /** The seed of a parasol leaf that the wind has carried away, and the leaf that somebody grows from it, on the bare stalk on the landing. */
+  ownLeaf: {
+    /** Where the seed lies on the heath, in sight of the landing, and where it goes if somebody runs at it. */
+    at: [{ x: 101, z: 22 }, { x: 108.5, z: 26.5 }, { x: 104, z: 15 }, { x: 99, z: 29 }],
+    /** Its size as a share of a grown leaf, how high above the ground it hangs, and how far it bobs. */
+    size: 0.16, high: 0.5, bob: 0.07,
+    /** It shies away from those who come closer than this faster than that, so many times. Then it has got used to them. */
+    shy: { within: 3.4, speed: 2.7, times: 3, seconds: 2.6, high: 2.4 },
+    /** A hum from this close brings it to the hand. From further away it answers with its light. */
+    hears: 9, answers: 130, flares: 3.2,
+    /** How far a hand reaches for it, and how close to it one has to look. */
+    reach: 2.7, close: 0.42,
+    /** Its light: colour, size in metres, how much that grows with each metre of distance, and how bright it is by day and at night. */
+    light: { colour: '#ffe2a0', size: 0.2, grows: 0.019, day: 1.1, night: 1.9, flare: 1.3 },
+    /** Where it floats beside its finder: to the right, up and ahead of the eyes, in metres; on a narrow screen no further out than this share of the way to the edge. And how late it follows, in seconds. */
+    along: { hold: [-0.95, 0.12, 1.5], edge: 0.64, late: 0.32, pull: 0.06 },
+    /** It sees the bare stalk from this far away, and hangs so high above it. */
+    shows: 5.2, over: 0.16,
+    /** How large the young leaf is once it is on its stalk, and how large once somebody has hummed to it from this close, in metres. Then how much it grows each second before and after that. */
+    shoot: 0.2, full: 0.86, hums: 5, rises: 0.09, grows: 0.022,
+    /** It opens in the first morning after a night: from this hour to that one. Whoever holds the time, or has been away, waits no longer than this many seconds. */
+    opens: [5.3, 19], patience: 600, dark: [20.6, 4.2], /** Not in the first seconds of a visit. */ lets: 7,
+    /** Seconds from the opening of one leaf to that of the next. */
+    next: 1.4,
+    /** The colours on it, one field for each chapter of the journal: the radius of a leaf and of the picture in metres, how much they cover, and how bright they are at night. */
+    paint: { radius: 1.5, reach: 1.66, covers: 0.86, night: 0.5 },
+    /** Rolled up, a leaf is a bud that stands upright: how steep it rises at its heart and at its rim, in radians, how often it is wound, how many folds it has, and how deep they are. */
+    bud: { heart: 1.24, rim: 1.96, wound: 2.3, folds: 5, deep: 0.3 },
+    /** After so many seconds on the landing the seed shows itself: with a flare of light, and with a sailkin that flies over to it. Then it does so again after this many more. */
+    hint: { after: 20, again: 75 },
   },
 
   /** The lamp flowers of those who lived here before: the old ones that still stand in the canyon, asleep, and the one that somebody may carry. They glow at night. */
@@ -2376,7 +2417,9 @@ export const CONFIG = {
       joins: { most: 3, within: 46, room: 5, seconds: [26, 48], leash: 135 },
       /** Their places beside somebody who flies: to the right, up and ahead. */
       slots: [[2.1, -0.4, 4.1], [-2.5, 0.05, 5], [0.8, 0.65, 7]], /** Never closer to the eyes than this. */ apart: 2.3,
-      hears: 24, lod: 11, farthest: 95,
+      /** One of them flies out to the seed of a parasol leaf and circles above it: how wide, how high, how fast, and for how many seconds. */
+      scouts: { radius: 3.4, high: 3.2, speed: 4.4, seconds: 11 },
+      hears: 24, lod: 11, farthest: 105,
       voice: { trill: 0.045, wings: 0.05 },
       nightGlow: 0.75,
       leaf: '#79c95c', deep: '#1f7a4a', rim: '#ffcf6e', fur: '#f1e3c4', back: '#3d8f72', glow: '#8dffcf',
@@ -2581,10 +2624,10 @@ export const CONFIG = {
     default: 'medium' as QualityName,
     presets: {
       /** For phones: a small screen forgives simpler plants, and a warm phone forgives nothing. */
-      light: { maxPixels: 1100 * 510, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 46, skipMips: 1, anisotropy: 2, lodScale: 0.42, refraction: false, reflection: 0, occlusionSamples: 4, mistSteps: 5, focusBlur: false, bloomScale: 0.25, moths: 36, rainDrops: 360, triangles: 420_000, plainLand: true, leaves: 0.5, skyLight: 64, carving: 256 },
-      low: { maxPixels: 1280 * 720, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 80, skipMips: 1, anisotropy: 2, lodScale: 0.7, refraction: false, reflection: 0, occlusionSamples: 5, mistSteps: 7, focusBlur: false, bloomScale: 0.25, moths: 56, rainDrops: 600, triangles: 1_500_000, plainLand: false, leaves: 1, skyLight: 128, carving: 256 },
-      medium: { maxPixels: 1920 * 1080, msaa: true, shadowMapSize: 2048, shadowCascades: 3, shadowDistance: 118, skipMips: 0, anisotropy: 4, lodScale: 0.8, refraction: true, reflection: 0.4, occlusionSamples: 8, mistSteps: 9, focusBlur: true, bloomScale: 0.25, moths: 96, rainDrops: 1400, triangles: 1_500_000, plainLand: false, leaves: 1, skyLight: 256, carving: 512 },
-      high: { maxPixels: 2560 * 1440, msaa: true, shadowMapSize: 3072, shadowCascades: 3, shadowDistance: 190, skipMips: 0, anisotropy: 8, lodScale: 1.5, refraction: true, reflection: 0.55, occlusionSamples: 14, mistSteps: 20, focusBlur: true, bloomScale: 0.5, moths: 160, rainDrops: 2600, triangles: Infinity, plainLand: false, leaves: 1, skyLight: 256, carving: 512 },
+      light: { maxPixels: 1100 * 510, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 46, skipMips: 1, anisotropy: 2, lodScale: 0.42, refraction: false, reflection: 0, occlusionSamples: 4, mistSteps: 5, focusBlur: false, bloomScale: 0.25, moths: 36, rainDrops: 360, triangles: 420_000, plainLand: true, leaves: 0.5, skyLight: 64, carving: 256, leafPaint: 512 },
+      low: { maxPixels: 1280 * 720, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 80, skipMips: 1, anisotropy: 2, lodScale: 0.7, refraction: false, reflection: 0, occlusionSamples: 5, mistSteps: 7, focusBlur: false, bloomScale: 0.25, moths: 56, rainDrops: 600, triangles: 1_500_000, plainLand: false, leaves: 1, skyLight: 128, carving: 256, leafPaint: 512 },
+      medium: { maxPixels: 1920 * 1080, msaa: true, shadowMapSize: 2048, shadowCascades: 3, shadowDistance: 118, skipMips: 0, anisotropy: 4, lodScale: 0.8, refraction: true, reflection: 0.4, occlusionSamples: 8, mistSteps: 9, focusBlur: true, bloomScale: 0.25, moths: 96, rainDrops: 1400, triangles: 1_500_000, plainLand: false, leaves: 1, skyLight: 256, carving: 512, leafPaint: 1024 },
+      high: { maxPixels: 2560 * 1440, msaa: true, shadowMapSize: 3072, shadowCascades: 3, shadowDistance: 190, skipMips: 0, anisotropy: 8, lodScale: 1.5, refraction: true, reflection: 0.55, occlusionSamples: 14, mistSteps: 20, focusBlur: true, bloomScale: 0.5, moths: 160, rainDrops: 2600, triangles: Infinity, plainLand: false, leaves: 1, skyLight: 256, carving: 512, leafPaint: 1024 },
     } satisfies Record<QualityName, QualityPreset>,
   },
 

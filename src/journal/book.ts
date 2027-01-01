@@ -9,10 +9,11 @@ import { CHAPTERS, PAGES, type Chapter, type Page } from './pages.ts';
 import { sketch } from './sketches.ts';
 import { STONE_PAGES } from './carvingBook.ts';
 import { LAMP_PAGE } from './lampPage.ts';
+import { LEAF_PAGE } from './leafPage.ts';
 import { SCORE_PAGE } from './scorePage.ts';
 import { SONG_PAGES, type OwnPages, type Playable } from './songbook.ts';
 
-const COLUMNS = 3, EVERY = [...STONE_PAGES, ...PAGES, LAMP_PAGE, SCORE_PAGE, ...SONG_PAGES], ALL: readonly Page[] = CHAPTERS.flatMap((c) => EVERY.filter((p) => p.chapter === c.name));
+const COLUMNS = 3, EVERY = [...STONE_PAGES, ...PAGES, LAMP_PAGE, SCORE_PAGE, LEAF_PAGE, ...SONG_PAGES], ALL: readonly Page[] = CHAPTERS.flatMap((c) => EVERY.filter((p) => p.chapter === c.name));
 
 /** The leaf, on 1000 by 640: its scalloped edge, and a vein to every notch in it. Between the midrib and the edge the veins fade, so that nothing runs through the words. */
 const LEAF = (() => {
@@ -98,6 +99,18 @@ export class Book {
   }
 
   get isOpen(): boolean { return !this.element.hidden; }
+
+  /** How many pages of each chapter are filled, and how many there are. The page about the leaf that they colour does not count. */
+  get filled(): Record<Chapter, [number, number]> {
+    const out = Object.fromEntries(CHAPTERS.map((c) => [c.name, [0, 0]])) as unknown as Record<Chapter, [number, number]>;
+    for (const p of ALL) {
+      if (p === LEAF_PAGE) continue;
+      const count = out[p.chapter];
+      count[1]++;
+      if (this.ownerOf(p)?.done(p.name) ?? this.journal.has(p.name)) count[0]++;
+    }
+    return out;
+  }
 
   /** `night`: by the light that it is read in. `at`: the page to begin with. */
   open(night: boolean, at?: string, quiet = false): void {

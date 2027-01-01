@@ -27,6 +27,8 @@ export type Reach =
   | { kind: 'tree' | 'lantern' | 'sail' | 'flower' | 'globe' | 'fern' | 'raft' | 'step' | 'sapling'; at: Place; plant: Plant }
   /** One of the parasol leaves on top of the great fan tree. */
   | { kind: 'parasol'; at: Place; index: number }
+  /** One that is still rolled up. The seed that is missing there, the bare stalk, the same with the seed above it, and the young leaf on it. */
+  | { kind: 'rolled' | 'leafseed' | 'bare' | 'graft' | 'shoot'; at: Place }
   | { kind: 'seed'; at: Place; seed: Seed }
   /** Ground for the seed in the hand. With `why`, it would not grow there. */
   | { kind: 'soil'; at: Place; why: Refusal | null }
@@ -83,6 +85,8 @@ export class Touching {
   onBoat: (what: 'boat' | 'overboard' | 'ashore', at: Place, shore?: Shore) => void = () => {};
   /** They take a parasol leaf. */
   onParasol: (index: number) => void = () => {};
+  /** A hand on one that is rolled up, on the seed of such a leaf, or on the stalk where it belongs. */
+  onLeafSeed: (what: 'rolled' | 'leafseed' | 'bare' | 'graft' | 'shoot', at: Place) => void = () => {};
   /** The kind of plant in the seed that the player carries. */
   carried: string | null = null;
   /** What makes it the seed of one certain plant, if it is one. */
@@ -151,8 +155,10 @@ export class Touching {
   find(eye: Place, ahead: Place, solid: number): Reach | null {
     const { world } = this, on = (d: number): Place => ({ x: eye.x + ahead.x * d, y: eye.y + ahead.y * d, z: eye.z + ahead.z * d }), R = T.reach;
     if (this.offers(eye, ahead)) return { kind: 'ride', at: on(3) };
+    const sprout = world.leafSeed.find(eye, ahead, solid);
+    if (sprout) return { kind: sprout.part === 'seed' ? 'leafseed' : sprout.part, at: on(sprout.far) };
     const parasol = world.crown.find(eye, ahead, solid);
-    if (parasol) return { kind: 'parasol', at: on(parasol.far), index: parasol.index };
+    if (parasol) return parasol.rolled ? { kind: 'rolled', at: on(parasol.far) } : { kind: 'parasol', at: on(parasol.far), index: parasol.index };
     if (world.submerged !== null) return this.below(eye, ahead, solid, world.submerged);
     const animal = world.wildlife.hit(eye, ahead);
     if (animal && animal.distance < R.grazer && animal.distance < solid + 0.4) return { kind: 'animal', at: on(animal.distance), who: animal.who };
@@ -264,6 +270,7 @@ export class Touching {
       case 'bud': return new Color(world.wildlife.cradle.colour);
       case 'year': return new Color(YEAR[world.yearTree.season]);
       case 'ember': return new Color(CONFIG.lamps.colour);
+      case 'leafseed': case 'graft': case 'shoot': return new Color(CONFIG.ownLeaf.light.colour);
       case 'whale': case 'drifter': case 'waterbell': case 'anemone': case 'shelf': case 'weed': case 'sap': return world.deep.answers.colourOf(reach);
       default: return null;
     }
@@ -349,6 +356,10 @@ export class Touching {
       case 'parasol':
         this.reach = null;
         this.onParasol(reach.index);
+        break;
+      case 'rolled': case 'leafseed': case 'bare': case 'graft': case 'shoot':
+        this.reach = null;
+        this.onLeafSeed(reach.kind, at);
         break;
       case 'find':
         world.finds.touch(reach.find);

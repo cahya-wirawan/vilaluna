@@ -24,6 +24,7 @@ const PROMISES: Record<string, string> = {
   'lamp-dark': 'wake it with your light', 'lamp-lit': 'trade your colour for its colour', handlamp: 'take the lamp flower',
   boat: 'step onto the leaf', ashore: 'step ashore', overboard: 'slip into the water', lily: 'wake it',
   parasol: 'take the leaf along', aboard: 'sail away', step: 'let it ring',
+  leafseed: 'take it along', graft: 'set it on its stalk', bare: 'feel the stalk', shoot: 'feel the young leaf', rolled: 'feel the leaf',
   'sky-harp': 'pluck the string', 'sky-nest': 'hold out your hand', 'sky-pool': 'stir the stars', 'sky-sleepers': 'wake them softly', 'sky-seat': 'sit down here', 'sky-cups': 'tip the cup', 'sky-vent': 'ask for a deep breath',
   planet: 'lay a hand on the planet', keepsake: 'pick it up',
   waterbell: 'let it ring', drifter: 'light it up', whale: 'lay a hand on it',

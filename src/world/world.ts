@@ -19,6 +19,7 @@ import { FallingStars } from '../rendering/fallingStars.ts';
 import { createLampGlow } from '../rendering/lampLight.ts';
 import { lightRings } from '../rendering/lightRings.ts';
 import { GardenLights } from '../rendering/gardenLights.ts';
+import { SeedLight } from '../rendering/seedLight.ts';
 import { SongLights } from '../rendering/songLights.ts';
 import { nightColour, shadeAt } from '../rendering/night.ts';
 import { touchField } from '../rendering/touchField.ts';
@@ -71,6 +72,7 @@ import { collisionMesh } from './geometry.ts';
 import { Garden, type GardenPlan } from './garden.ts';
 import { GardenMap } from '../rendering/gardenMap.ts';
 import { Crown } from './crown.ts';
+import { LeafSeed } from './leafSeed.ts';
 import { addCrown, crownPlants, crownRoot, crownSteps } from './crownPlan.ts';
 import { FlyingLeaf } from './flyingLeaf.ts';
 import { SkyMesh } from './skyMesh.ts';
@@ -210,6 +212,9 @@ export class World {
   /** The music of the player's garden, and the light that goes around meanwhile. */
   readonly gardenSong: GardenSong;
   readonly gardenLights: GardenLights;
+  /** The seed of a parasol leaf, and the leaf that the player grows from it. */
+  readonly leafSeed: LeafSeed;
+  readonly seedLight: SeedLight;
   /** What there is to find, and what has been found. */
   readonly places: Places;
   /** What only the young grazer knows, until it shows it to a friend. */
@@ -338,6 +343,7 @@ export class World {
     const parasols = this.forest.fields[plan.kinds.findIndex((k) => k.name === 'parasol0')], leaves = crownSteps.map((s) => this.plants.find((p) => p.species === 'step' && Math.hypot(p.x - root.x - s.x, p.y - root.y - s.y, p.z - root.z - s.z) < 0.02)!);
     this.crown = new Crown(root, parasols);
     this.leaf = new FlyingLeaf(parasols);
+    this.leafSeed = new LeafSeed(this.crown, parasols, (x, z) => this.land.height(x, z));
     this.crown.onStep = (s, at, i) => this.ringLeaf(leaves[i], at, s.share);
     this.openNight = new OpenNight(this);
     // One seed of every kind there is, wherever it grows.
@@ -346,6 +352,7 @@ export class World {
     this.anywhere = [...foreign.keys()];
     this.seedWind = new SeedWind({ seeds: this.seeds, seedAt: (at) => this.seedAt(at), colourAt: (at, shade) => this.colourAt(at, shade), ground: (at) => this.garden.ground({ ...at, y: at.y + 2 }) }, [...foreign.values()]);
     this.gardenLights = new GardenLights(atmosphere);
+    this.seedLight = new SeedLight(atmosphere);
     this.songLights = new SongLights(atmosphere, this.land.height(CONFIG.world.heroTree.x, CONFIG.world.heroTree.z));
     const { stones, spawn } = CONFIG.world, foot = garden.path.filter(([x, y, z]) => y < this.land.height(x, z) + 3.5).map(([x, , z]) => ({ x, z, r: 2.6 }));
     this.places = new Places(placesOf(garden, this.rafts, this.water.foot, { tree: root, onRock: (at) => this.onRock(at) }));
@@ -396,7 +403,7 @@ export class World {
     this.boat.others = () => this.wildlife.bodies();
     this.scene.fogNode = this.atmosphere.fogNode();
     this.outdoors.name = 'outdoors';
-    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.budMesh.mesh, this.boatMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far, this.gardenLights.mesh);
+    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.budMesh.mesh, this.boatMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far, this.gardenLights.mesh, this.seedLight.mesh);
     this.scene.add(this.outdoors, this.lampMesh.hand, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
   }
 
@@ -655,6 +662,7 @@ export class World {
     this.hideOutdoors(this.cave.deep || this.deep.hidden);
     if (dt > 0) this.step(feet);
     if (dt > 0) this.crown.update(dt, feet.level === 'aloft' && !feet.flies ? feet : null);
+    this.seedLight.update(camera, this.leafSeed, this.night);
     if (dt > 0 && !feet.flies) this.places.update(dt, feet);
     const { wonders } = this, sheltered = this.cave.inside || this.deep.inside;
     this.farStorm.update(dt, this.weather.storm, feet.yaw, sheltered);

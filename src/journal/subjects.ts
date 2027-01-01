@@ -90,7 +90,7 @@ export class Subjects {
     const { sailkins, noddlings } = wildlife.treetop;
     for (const s of sailkins.all) add('sailkin', s, 0, 0.5 * s.size, L.sailkin);
     for (const n of noddlings.all) add('noddling', n, 0.45 * n.size, 0.55 * n.size, L.noddling);
-    for (const p of world.crown.parasols) if (p.grown > 0.8) add('parasol', p, 1.4 * p.size, 1.4 * p.size, L.parasol, W.tree);
+    for (const p of world.crown.parasols) if (p.grown > 0.8 && p.rolled < 0.35) add('parasol', p, 1.4 * p.size, 1.4 * p.size, L.parasol, W.tree);
     const { migrants } = wildlife, { yearTree } = world;
     for (const w of migrants.whirlets.all) if (w.here > 0.9) add('whirlet', w, 0, 0.6 * w.size, L.whirlet);
     for (const t of migrants.thrums.all) if (t.here > 0.9) add('thrum', t, 0, 0.5 * t.size, L.thrum);

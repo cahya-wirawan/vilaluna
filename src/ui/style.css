@@ -429,6 +429,10 @@ button.plate.now, button.plate.now:focus-visible { outline: none; }
 .plate.now .sheet { outline: 2px solid var(--mark); outline-offset: 3px; }
 .journal button:focus-visible { outline: 2px solid var(--mark); outline-offset: 3px; }
 .sheet img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sketch.painted { opacity: 0.95; }
+.sketch.painted .blade { fill: #57a548; stroke: #cdeaa6; stroke-width: 2; }
+.sketch.painted .ribs { stroke: #d9f2b4; stroke-width: 1; opacity: 0.75; }
+.sketch.painted .heart { fill: #fff3c4; stroke: none; }
 .sketch { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
 .sketch .fine { stroke-width: 0.7; }
 .night .sketch { stroke: var(--mark); filter: drop-shadow(0 0 2.5px var(--mark)); }

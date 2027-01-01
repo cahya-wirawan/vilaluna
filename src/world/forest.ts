@@ -44,7 +44,7 @@ export class Forest {
     const wood = (name: string, lod: number) => ({ geometry: once(`${name}_wood_lod${lod}`, woodGeometry), material: bark });
     const few = quality.leaves, large = few ** -0.42;
     const leaves = (name: string, level: number, share = 1, grow = 1) => ({ geometry: unfoldLeaves(gltf.scene.getObjectByName(`${name}_leaves`) as Points, level, share, grow), material: leaf });
-    const thin = createSkinMaterial(shading), skin = (name: string, lod: number) => ({ geometry: once(`${name}_skin_lod${lod}`, skinGeometry), material: thin });
+    const thin = createSkinMaterial(shading), sail = createSkinMaterial(shading, true), skin = (name: string, lod: number) => ({ geometry: once(`${name}_skin_lod${lod}`, skinGeometry), material: name.startsWith('parasol') ? sail : thin });
     const [t0, t1, t2] = L.trees.map((d) => d * k), h0 = L.hero * k, h1 = L.heroFar * k, [p0, p1] = L.plants.map((d) => d * k);
     const nearShadow = L.shadow, farShadow = quality.shadowDistance;
 

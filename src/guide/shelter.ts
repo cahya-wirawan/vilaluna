@@ -11,6 +11,7 @@ import type { Tune } from '../world/stoneCircle.ts';
 import type { Guests } from '../world/guests.ts';
 import type { Dream, Keepsake as Left } from '../world/dreams.ts';
 import type { Lamps } from '../world/lamps.ts';
+import { newSprout, type KeptSprout } from '../world/leafSeed.ts';
 import type { Seasons } from '../world/seasons.ts';
 import type { Weather } from '../world/weather.ts';
 import type { Wonders } from '../world/wonders.ts';
@@ -18,7 +19,7 @@ import type { KeptChildhood, Worn } from '../wildlife/childhood.ts';
 import type { Game } from './guide.ts';
 
 interface Aside {
-  at: number; sown: Sown[]; guests: Guests['kept']; seed: string | null; trait: Trait | null; gifts: Gifts['kept']; trust: number; visits: number; worn: Worn[]; grown: KeptChildhood; found: string[]; shown: string[]; tune: Tune | null; song: ForestSong['kept']; carved: string[]; way: boolean; lamps: Lamps['all']; leaf: boolean; rocks: string[]; year: string[]; season: Seasons['only'];
+  at: number; sown: Sown[]; guests: Guests['kept']; seed: string | null; trait: Trait | null; gifts: Gifts['kept']; trust: number; visits: number; worn: Worn[]; grown: KeptChildhood; found: string[]; shown: string[]; tune: Tune | null; song: ForestSong['kept']; carved: string[]; way: boolean; lamps: Lamps['all']; leaf: boolean; sprout: KeptSprout; rocks: string[]; year: string[]; season: Seasons['only'];
   hour: number; day: number; only: Wonders['only']; sky: Weather['only']; held: boolean; rain: number; wet: number; stats: boolean; lessons: () => void;
   dreams: { known: Dream[]; day: Dream[] }; left: Left | null; lilies: string[]; music: number;
   feet: { x: number; y: number; z: number }; look: { yaw: number; pitch: number }; aloft: boolean; /** Height of the eyes of someone who was in the water. */ dived: number | null;
@@ -47,7 +48,7 @@ export class Shelter {
     this.keepsake.paused = true;
     this.journal.lend();
     this.aside = {
-      at: performance.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, trust: young.trust, visits: young.visits, worn: young.worn.splice(0), grown: cradle.kept, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, carved: [...carved.known], way: rim.state !== 'asleep', lamps: lamps.all, leaf: player.gliding.own, rocks: [...world.skyRocks.known], year: [...world.yearTree.known], season: world.seasons.only,
+      at: performance.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, trust: young.trust, visits: young.visits, worn: young.worn.splice(0), grown: cradle.kept, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, carved: [...carved.known], way: rim.state !== 'asleep', lamps: lamps.all, leaf: player.gliding.own, sprout: world.leafSeed.state, rocks: [...world.skyRocks.known], year: [...world.yearTree.known], season: world.seasons.only,
       dreams: world.dreams.kept, left: world.dreams.lies, lilies: world.lilies.known, music: world.gardenSong.heard,
       hour: clock.hour, day: clock.day, only: wonders.only, sky: weather.only, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
       feet: { ...player.body.position }, look: player.look, aloft: garden.aloft(player.body.position), dived: player.diving.state === 'under' ? player.diving.eye : null,
@@ -65,6 +66,8 @@ export class Shelter {
     world.boat.reset();
     player.gliding.abort();
     player.gliding.own = false;
+    // The leaves at the top are open, except in the chapter about them.
+    world.leafSeed.restore(newSprout(), true);
     planting.clear();
     gifts.clear();
     guests.restore(null);
@@ -132,6 +135,7 @@ export class Shelter {
     world.wildlife.migrants.settle();
     // Whoever walks on alone from the air still gets down softly.
     player.gliding.own = a.leaf;
+    world.leafSeed.restore(a.sprout, a.leaf, away);
     young.visits = a.visits;
     for (const w of a.worn) w.age += away;
     young.worn.splice(0, Infinity, ...a.worn);

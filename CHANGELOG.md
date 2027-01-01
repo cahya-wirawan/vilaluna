@@ -8,6 +8,21 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.16.0 (2027-01-01)
+
+The leaf that carries you is no longer just picked. You grow it.
+
+### New
+
+- At the top of the great fan tree, the parasol leaves are rolled up now, and one stalk is bare. What belongs there has gone with the wind, and it's up to you to bring it home
+- Your leaf gets its colours from you. Each chapter of the field journal paints a pattern of its own on it, and the patterns grow with what you've found. By day the sun shines through them, and at night they glow
+- The journal has a page about your leaf
+- A new chapter in the guided walk
+
+### Changed
+
+- New forests start without a leaf that can fly. If you already have one, it stays yours, all leaves at the top are open, and your journal paints it right away
+
 ## 1.15.0 (2027-01-01)
 
 Your garden has something to say.

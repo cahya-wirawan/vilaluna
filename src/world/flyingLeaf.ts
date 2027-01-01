@@ -1,4 +1,5 @@
 // The parasol leaf above the head of somebody who sails through the air. It is a plant like those on the landing, and is drawn with them.
+// A hue above 1 says that it is their own, and wears the colours of their journal.
 import { CONFIG } from '../config.ts';
 import type { Bed } from './crown.ts';
 import type { PlantRow } from './plantField.ts';
@@ -10,7 +11,7 @@ export interface Hang { eye: Place; open: number; yaw: number; lean: number; spe
 
 export class FlyingLeaf {
   private readonly bed: Bed & { remove(row: PlantRow): void };
-  private readonly row: PlantRow = { x: 0, y: -999, z: 0, yaw: 0, scale: 0.01, stretch: 1, hue: 0.35, sky: 1, lean: 0 };
+  private readonly row: PlantRow = { x: 0, y: -999, z: 0, yaw: 0, scale: 0.01, stretch: 1, hue: 1.35, sky: 1, lean: 0 };
   private there = false;
   private time = 0;
 

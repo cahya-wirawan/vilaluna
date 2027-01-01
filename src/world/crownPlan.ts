@@ -116,6 +116,9 @@ export const crownRim = (height: number): Place & { ox: number; oz: number } => 
 export interface Parasol extends Place { yaw: number; size: number }
 export const crownParasols: readonly Parasol[] = C.parasols.at.map((deg, i) => { const a = (deg * Math.PI) / 180; return { x: T.x + Math.cos(a) * C.parasols.out, y: T.y - 0.05, z: T.z + Math.sin(a) * C.parasols.out, yaw: Math.PI / 2 - a, size: C.parasols.size[i] }; });
 
+/** The top of its stalk, where all ribs meet. */
+export const parasolTip = (p: Parasol): Place => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [x, y, z] = [0.1, 2.72, 0.16]; return { x: p.x + (x * c + z * s) * p.size, y: p.y + y * p.size, z: p.z + (z * c - x * s) * p.size }; };
+
 /** All that grows there in the form of the forest's plan, with the name of its kind at the end. The parasols are not among them, since they come and go. */
 export const crownPlants = (foot: Place): (number | string)[][] => [
   ...crownSteps.map((s, i) => [foot.x + s.x, foot.y + s.y, foot.z + s.z, s.yaw, s.size, 1, (i * 0.381) % 1, 0.95, 0, s.side === 0 ? 'step1' : s.flat ? 'step3' : s.side > 0 ? 'step0' : 'step2']),
