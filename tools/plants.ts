@@ -21,8 +21,8 @@ const bezier = (a: V3, b: V3, c: V3, d: V3, t: number): V3 => mix3(mix3(mix3(a, 
 
 /** One tube. `flow` is the distance from the root tip, `flex` how freely a point moves in the wind. */
 export interface Strand { points: V3[]; radii: number[]; flow: number[]; flex: number[]; ao: number[]; phase: number; /** Its points lie close together already, see `fine` in WoodDetail. */ fine?: boolean; /** A hanging thread. */ hangs?: boolean }
-/** `keep`: a leaf on thin wood that would look bare without it. Such leaves are the last to go where the game draws only a share of them. */
-export interface Leaf { at: V3; facing: V3; stem: V3; size: number; random: number; flex: number; phase: number; ao: number; keep?: boolean }
+/** `keep`: a leaf on thin wood that would look bare without it. Such leaves are the last to go where the game draws only a share of them. `hangs`: it grows on a hanging thread. */
+export interface Leaf { at: V3; facing: V3; stem: V3; size: number; random: number; flex: number; phase: number; ao: number; keep?: boolean; hangs?: boolean }
 export interface Plant { strands: Strand[]; leaves: Leaf[]; height: number; radius: number; trunk: number }
 export interface Pad { c: V3; r: number; h: number }
 
@@ -302,7 +302,7 @@ const thread = (at: V3, L: number, r: number, leaf: number, flex0: number, phase
   const N = Math.round(L / (leaf * 0.52));
   for (let n = 1; n <= N; n++) {
     const t = n / N, a = n * 2.39996 + drift, side: V3 = [Math.cos(a), -0.55, Math.sin(a)];
-    leaves.push({ at: pos(t), stem: norm(side), facing: norm([Math.cos(a) * 0.8, 0.7, Math.sin(a) * 0.8]), size: leaf * (1.05 - 0.5 * t) * (0.8 + 0.4 * rnd()), random: rnd(), flex: clamp(flex0 + (1 - flex0) * t, 0, 1), phase, ao: 0.9 });
+    leaves.push({ at: pos(t), stem: norm(side), facing: norm([Math.cos(a) * 0.8, 0.7, Math.sin(a) * 0.8]), size: leaf * (1.05 - 0.5 * t) * (0.8 + 0.4 * rnd()), random: rnd(), flex: clamp(flex0 + (1 - flex0) * t, 0, 1), phase, ao: 0.9, hangs: true });
   }
   return { strand: { points, radii, flow, flex, ao, phase, hangs: true }, leaves };
 };

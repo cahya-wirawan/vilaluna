@@ -3,6 +3,7 @@
 import { CONFIG } from '../config.ts';
 import type { IslandPlan } from './islands.ts';
 import type { CollisionMesh } from './physics.ts';
+import { SKY_ROCKS } from './skyPlan.ts';
 
 const W = CONFIG.glide.warm;
 type Place = { x: number; y: number; z: number };
@@ -22,9 +23,9 @@ export const warmAt = ({ x, y, z }: Place, falls: readonly Place[]): number => {
 export interface Flank { x: number; z: number; low: number; top: number; out: Float32Array }
 const SIDES = 40, F = CONFIG.skyRocks.flank;
 
-/** For the first `count` rocks. `shape`: what rock `i` looks like. */
-export const flanksOf = ({ items }: Pick<IslandPlan, 'items'>, count: number, shape: (rock: number) => CollisionMesh): Flank[] => items.slice(0, count).map(({ x, y, z }, i) => {
-  const out = new Float32Array(SIDES), { positions: p } = shape(i);
+/** For the eight rocks that have something to find, and for the one above the clouds. `shape`: what rock `i` looks like. */
+export const flanksOf = ({ items }: Pick<IslandPlan, 'items'>, shape: (rock: number) => CollisionMesh): Flank[] => items.flatMap(({ name }, i) => (i < SKY_ROCKS.length || name === 'dawn' ? [i] : [])).map((i) => {
+  const { x, y, z } = items[i], out = new Float32Array(SIDES), { positions: p } = shape(i);
   let top = -Infinity;
   for (let k = 0; k < p.length; k += 3) {
     const dx = p[k] - x, dz = p[k + 2] - z, d = Math.hypot(dx, dz), a = (Math.atan2(dz, dx) / (Math.PI * 2) + 1) * SIDES, side = Math.round(a) % SIDES;

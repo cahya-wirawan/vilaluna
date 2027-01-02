@@ -77,8 +77,8 @@ if (mine()) {
     const up = body.position, still = diving.state === 'dry' && Math.hypot(up.x - before.x, up.z - before.z) < 0.3 && Math.abs(up.y - before.y) < 0.15;
     if (!still) report(false, `${p.name}: up again where they were (${diving.state}, ${(up.y - before.y).toFixed(2)} m)`);
   }
-  report(['main', 'eye', 'basin', 'bay', 'lower', 'west'].every((n) => deep.includes(n)), `one can dive, and comes up again, in: ${deep.join(', ')}`);
-  report(shallow.includes('step1') && shallow.includes('mirror') && !deep.includes('tarn'), `too shallow for it: ${shallow.join(', ')}`);
+  report(['main', 'eye', 'basin', 'bay', 'lower', 'west', 'tarn'].every((n) => deep.includes(n)), `one can dive, and comes up again, in: ${deep.join(', ')}`);
+  report(shallow.includes('step1') && shallow.includes('mirror') && shallow.includes('mere'), `too shallow for it: ${shallow.join(', ')}`);
   // Dry land, and the edge of a pool.
   const { body, diving } = swimmer();
   body.teleport(-15.5, -118);

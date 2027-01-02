@@ -21,7 +21,7 @@ const started = Date.now();
 const log = (text: string) => console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)}s  ${text}`);
 
 const course = watercourse();
-const C = 0.25, X0 = -116, Z0 = -216, NX = 1010, NZ = 1170;
+const C = 0.25, X0 = -116, Z0 = -216, NX = 1072, NZ = 1170;
 const map = await GroundMap.read(OUT + 'terrain.glb', X0, Z0, NX, NZ, C);
 const ground = (x: number, z: number) => map.sample(map.y, x, z);
 const rocks = (JSON.parse(await readFile(OUT + 'rocks.json', 'utf8')) as { rocks: number[][] }).rocks;

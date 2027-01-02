@@ -8,6 +8,30 @@ The three numbers follow [semantic versioning](https://semver.org), adapted to a
 - **Second number:** there's something new to see or do.
 - **Third number:** something was repaired or improved.
 
+## 1.18.0 (2027-01-02)
+
+The Windmoor is in bloom, and it ends above the clouds.
+
+### New
+
+- The heath has become a high meadow full of flowers. Blossom trees in pink, white and violet stand around a lake, springs fall into it from a hill, and on the hill grows a very old tree with flowers that hang like rain. At night all of it glows, and slow waves of light follow the wind through the grass
+- In the east, the land stops. Below lies a sea of clouds with towers of rock in it, and snowy mountains far behind
+- Seven hollow rocks stand along this edge, and the wind blows through them. Each takes a note from your hand or your voice. What happens once all of them are awake is for you to find out
+- White wings turn over the clouds. They're shy, and they have good manners
+- With your own leaf, you can sail out over the clouds. The air that climbs along the cliffs carries you, and the wind brings you back. Out there, an island is in bloom
+- The journal has five new pages, and the guided walk two new chapters
+- The blossom trees play along in a garden that makes music, with a voice like a harp
+
+### Changed
+
+- The circle of singing stones and your plants on the heath are still there. Only what you had planted where the lake and the hill are now has moved a few steps to the side
+- The sky rays have another way around, past the old tree
+
+### Better
+
+- On computers, the journal had lost the leaf that its pages are written on, so its text lay right over the forest and was hard to read. It had been like that since 1.17.1, and now the leaf is back
+- Chapters of the journal with more than nine pages fit on one sheet, in smaller pictures
+
 ## 1.17.2 (2027-01-01)
 
 Starting takes much less memory, which iPads need most.

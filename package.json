@@ -1,7 +1,7 @@
 {
   "name": "vilaluna",
   "private": true,
-  "version": "1.17.2",
+  "version": "1.18.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -16,6 +16,7 @@
     "bake:forest": "node tools/bake-forest.ts",
     "bake:shapes": "node tools/bake-forest.ts --shapes",
     "bake:islands": "node tools/bake-islands.ts",
+    "bake:vale": "node tools/bake-vale.ts",
     "bake:animals": "node tools/bake-animals.ts",
     "bake:cave": "node tools/bake-cave.ts",
     "bake:deep": "node tools/bake-deep.ts",
@@ -58,6 +59,7 @@
     "test:first": "node tools/test-first.ts",
     "test:music": "node tools/test-music.ts",
     "test:leaf": "node tools/test-leaf.ts",
+    "test:edge": "node tools/test-edge.ts",
     "test:guests": "node tools/run-parallel.ts tools/test-guests.ts 5",
     "assets:grazer": "node tools/encode-grazer-texture.mjs",
     "test:grazer-texture": "node tools/test-grazer-texture.mjs",

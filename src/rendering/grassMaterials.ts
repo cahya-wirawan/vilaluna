@@ -13,7 +13,7 @@ import { lightRings } from './lightRings.ts';
 import { mapUv } from './mapUv.ts';
 import { breathe, nightHue, shadeOf } from './night.ts';
 import { attr, colour, passed, within, type PlantShading } from './plantMaterials.ts';
-import { inFen, onMoor, regional } from './regions.ts';
+import { DRIFTS, drifts, inFen, onMoor, regional } from './regions.ts';
 import { season } from './season.ts';
 import { hill } from './shared.ts';
 import { touchField } from './touchField.ts';
@@ -48,6 +48,8 @@ const cellOf = ({ noise, field, garden }: PlantShading, o: Ring) => {
   return { xz, random, ground, moor, fen, lawn, wide, mid, fertile, fade };
 };
 type Cell = ReturnType<typeof cellOf>;
+/** Where the flowers of the Windmoor stand, for vertex shaders. */
+const driftsAt = (noise: PlantShading['noise'], xz: Vec2): Vec4 => { const look = ([metres, shift]: readonly [number, number]) => texture(noise, xz.div(metres).add(shift)).level(int(0)) as unknown as Vec4; return drifts(look(DRIFTS.broad), look(DRIFTS.fine)); };
 
 /** The green of moss, grass and clover at a place. */
 const greenOf = ({ atmosphere }: PlantShading, { wide, mid, fen, lawn, moor }: Cell): Vec3 => {
@@ -130,21 +132,24 @@ export const createGrassMaterial = (shading: PlantShading, o: Ring & { broad: nu
 
 /**
  * Clover that covers the ground in patches, small flowers that stand together in drifts, or mushrooms in rings. The geometry comes from
- * grass.ts: `position` is a corner around the end of the stalk, `aBit` says how far up the stalk it sits (x), how far out in its
+ * grass.ts. Spires and lilies are the tall flowers of the Windmoor. `position` is a corner around the end of the stalk, `aBit` says how far up the stalk it sits (x), how far out in its
  * leaf (y), whether it belongs to a petal (z), and which leaf it is (w).
  */
-export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clover' | 'flower' | 'cap'): TranslucentMaterial => {
-  const { atmosphere, wind, noise } = shading, m = new TranslucentMaterial({ metalness: 0, side: DoubleSide }), flower = kind !== 'clover', cap = kind === 'cap';
+export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clover' | 'flower' | 'cap' | 'spire' | 'lily'): TranslucentMaterial => {
+  const { atmosphere, wind, noise } = shading, m = new TranslucentMaterial({ metalness: 0, side: DoubleSide }), flower = kind !== 'clover', cap = kind === 'cap', spire = kind === 'spire', grand = spire || kind === 'lily';
   m.name = kind;
   const detail = vegetationTexture('meadow'), vSurface = passed('vec2', 'vMeadowSurface');
   const vNormal = passed('vec3', 'vMeadowNormal'), vTint = passed('vec3', 'vMeadowTint'), vNight = passed('vec3', 'vMeadowNight'), vLook = passed('vec4', 'vMeadowLook');
-  const P = cap ? M.caps : flower ? M.flowers : M.clover;
+  const P = cap ? M.caps : spire ? M.spires : grand ? M.lilies : flower ? M.flowers : M.clover;
 
   m.positionNode = Fn(() => {
     const cell = cellOf(shading, o), { xz, random, ground, moor, fen, fertile, fade } = cell;
+    const drifts4 = flower && !cap ? driftsAt(noise, xz as unknown as Vec2).toVar() : null;
     const drift = texture(noise, xz.div(P.patches).add(cap ? 0.83 : flower ? 0.31 : 0.67)).level(int(0)).toVar(), [low, high] = P.where;
     // Mushrooms stand along the lines of the same height in the noise, and those close up to rings.
     const thick = cap ? hill(drift.g.sub((low + high) / 2).div((high - low) / 2) as unknown as Float) : smoothstep(flower ? season.flowers.sub(1).max(0).mul(-0.045).add(low) : low, high, drift.g), here = thick.mul(P.most).add(P.least).mul(cap ? season.caps : flower ? season.flowers : 1).add(flower && !cap ? season.flowers.sub(1).max(0).mul(0.11) : 0).toVar();
+    if (grand) here.assign(moor.mul(spire ? drifts4!.x : drifts4!.y).mul(P.most).mul(season.flowers.clamp(0.25, 1.2)));
+    else if (kind === 'flower') here.assign(here.max(moor.mul(drifts4!.z).mul(0.95).mul(season.flowers.min(1))));
     const grow = (flower ? smoothstep(0, 0.05, here.sub(random.z)) : step(random.z, here)).mul(smoothstep(0.12, 0.45, fertile)).mul(fade).mul(flower ? 1 : moor.mul(0.8).oneMinus()).mul(touchField.free(xz)).toVar(), out = vec3(xz.x, ground.r.sub(1), xz.y).toVar();
     If(grow.greaterThan(0.001), () => {
       const bit = attr('aBit', 'vec4'), touch = touchField.at(xz).toVar(), bent = touch.xy.length().min(1).toVar(), own = random.w;
@@ -156,12 +161,12 @@ export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clov
       const n = turn(attr('normal', 'vec3')).normalize().toVar();
       vNormal.assign(n);
       const tone = texture(noise, xz.div(29)).level(int(0)).b.add(own.sub(0.5).mul(0.24)).toVar(), petals = P.colours.map(colour);
-      const petal = mix(mix(petals[0], petals[1], smoothstep(0.42, 0.5, tone)), petals[2], smoothstep(0.56, 0.62, tone));
+      const own4 = grand ? drifts4!.w.add(own.sub(0.5).mul(0.15)).toVar() : tone, petal = grand ? petals.slice(1).reduce((mixed, c, i) => mix(mixed, c, smoothstep([0.44, 0.52, 0.6][i] - 0.012, [0.44, 0.52, 0.6][i] + 0.012, own4)) as unknown as Vec3, petals[0]) : mix(mix(petals[0], petals[1], smoothstep(0.42, 0.5, tone)), petals[2], smoothstep(0.56, 0.62, tone));
       vTint.assign(mix(greenOf(shading, cell).mul(flower ? 0.9 : 1.5).add(flower ? vec3(0) : vec3(0.03, 0.06, 0.012).mul(atmosphere.verdure)), petal, bit.z));
       if (!cap) vTint.assign(mix(vTint, season.white, season.rime.mul(bit.y).mul(own.mul(0.5).add(0.3))));
       vLook.assign(vec4(bit.y, ground.a, bit.z, own));
       if (detail) vSurface.assign(attr('aSurface', 'vec2'));
-      const glow = nightHue(xz.x as unknown as Float, ground.r, shadeOf(xz, own as unknown as Float)).mul(breathe(time as unknown as Float, random.z as unknown as Float)).mul(atmosphere.stars).mul(bit.z).mul(open.mul(2).add(1)).mul(P.glow);
+      const glow = nightHue(xz.x as unknown as Float, ground.r, shadeOf(xz, own as unknown as Float)).mul(breathe(time as unknown as Float, random.z as unknown as Float)).mul(atmosphere.stars).mul(bit.z).mul(open.mul(2).add(1)).mul(grand ? gust.mul(1.5).add(0.35) : 1).mul(P.glow);
       vNight.assign(lightOn(shading, cell, touch.w as unknown as Float).mul(vTint).mul(CONFIG.waves.ground).mul(1.2).add(glow));
       normalLocal.assign(n);
       out.assign(vec3(xz.x, ground.r.sub(0.01).add(bit.x.mul(tall).mul(bent.mul(0.72).oneMinus())), xz.y).add(turn(positionGeometry).mul(size)).add(vec3(lean.x, push.mul(-0.3), lean.y)));
@@ -173,7 +178,7 @@ export const createMeadowMaterial = (shading: PlantShading, o: Ring, kind: 'clov
   // Clover wears a pale band, and is darker where its leaves meet. Flowers have a warm heart.
   const green = vTint.mul(far.mul(0.55).add(0.6)).mul(own.mul(0.3).add(0.85)).add(flower ? vec3(0) : vTint.add(vec3(0.05, 0.07, 0.04)).mul(hill(far.sub(0.52).div(0.12) as unknown as Float).mul(0.5)));
   // A mushroom is deep in colour on top and nearly white at its rim, its gills and its stalk.
-  const bright = cap ? mix(vTint.mul(0.85), vec3(0.93, 0.95, 0.9), smoothstep(0.62, 1.02, far).mul(0.75).max(smoothstep(0.44, 0.42, far))) : mix(colour(M.heart), vTint.mul(far.mul(0.25).add(0.75)), smoothstep(0.2, 0.36, far));
+  const bright = cap ? mix(vTint.mul(0.85), vec3(0.93, 0.95, 0.9), smoothstep(0.62, 1.02, far).mul(0.75).max(smoothstep(0.44, 0.42, far))) : spire ? mix(vTint.mul(0.62), mix(vTint, vec3(1), 0.16), far) : mix(colour(grand ? M.lilies.heart : M.heart), vTint.mul(far.mul(0.25).add(0.75)), smoothstep(grand ? 0.1 : 0.2, grand ? 0.42 : 0.36, far));
   const grain = detail ? texture(detail, vSurface.clamp(0, 1)) : undefined;
   const base = flower ? mix(green, bright, petal) : green;
   const variation = grain ? mix(float(1), grain.r.mul(0.85).add(0.58).mul(grain.a.mul(0.2).add(0.82)), flower ? float(0.45) : float(0.85)) : float(1);

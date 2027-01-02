@@ -19,7 +19,7 @@ import type { Course } from '../world/lake.ts';
 import { BLOOM } from '../world/leafBoatShape.ts';
 import { newSprout } from '../world/leafSeed.ts';
 import type { SkyName } from '../world/skyPlan.ts';
-import { bridgeWay, CAVE_BACK, CAVE_WAY, climb, CRYSTALS, DEEP, FLIGHT, LAND, PADS, PLACES } from './ways.ts';
+import { bridgeWay, CAVE_BACK, CAVE_WAY, climb, CLOUD_FLIGHT, CRYSTALS, DEEP, FLIGHT, LAND, PADS, PLACES } from './ways.ts';
 import { distanceTo, wrapAngle } from './steps.ts';
 
 type Place = { x: number; y: number; z: number };
@@ -945,13 +945,16 @@ function* leafBoat(g: Guide): Act {
 }
 
 function* windmoor(g: Guide): Act {
-  const { world } = g.game, { newcomers } = world.wildlife;
-  yield* g.scene({ ...LAND.heath, yaw: -75, hour: 16.6 });
-  yield* g.say('The Windmoor, a high heath above the canyon. Sky rays glide over it, and sail trees lean into the wind.');
-  yield* g.aim(aside(g, 40, 2), 0.1);
+  const { world } = g.game, { newcomers } = world.wildlife, { hill } = CONFIG.world.heath, top = { x: hill.x, y: CONFIG.world.heath.level + hill.height + 8, z: hill.z };
+  yield* g.scene({ ...LAND.pass, yaw: -37, pitch: -2, hour: 16.6 });
+  yield* g.say('The Windmoor, a green valley high above the canyon. It has a lake of its own, and a very old tree.');
+  yield* g.wait(1);
+  yield* g.aim(top, 0.05);
+  yield* g.wait(2.5);
+  yield* g.say('Sky rays glide over it, and sail trees lean into the wind.');
   g.look(() => { const r = newcomers.rays.all.slice().sort((a, b) => distanceTo(a, feet(g)) - distanceTo(b, feet(g)))[0]; return { x: r.x, y: r.y, z: r.z }; });
   yield* g.wait(5);
-  const sail = treeOf(g, 134.8, 1.7);
+  const sail = treeOf(g, 91.9, 31.8);
   yield* g.approach(sail, sail.trunk + 1.3);
   yield* g.say('Touch a sail tree to call a gust. The drift-globes in its way let go of their seeds.', 'touch');
   yield* g.touch('sail', bark(g, sail));
@@ -966,11 +969,14 @@ function* windmoor(g: Guide): Act {
     yield* g.aim({ x: globe.x, y: globe.y + globe.height + 2.6, z: globe.z }, 0.1);
     yield* g.wait(2);
   }
-  yield* g.say('The brook of the heath begins in a tarn, and falls from there into the Lowfen.');
-  yield* g.to(LAND.tarn, { brisk: true });
-  g.look({ x: PLACES.tarn.x, y: CONFIG.world.pools.find((p) => p.name === 'tarn')!.level, z: PLACES.tarn.z });
+  const level = CONFIG.world.pools.find((p) => p.name === 'tarn')!.level;
+  yield* g.move({ ...LAND.tarn, yaw: 20, pitch: -6 });
+  g.look({ x: PLACES.tarn.x, y: level + 0.6, z: PLACES.tarn.z });
+  yield* g.say('Springs rise below the old tree and fall into the lake. What runs over goes on, down into the Lowfen.');
+  g.check('see the lake', yield* g.found('tarn'));
   yield* g.wait(2);
-  g.check('see the tarn', yield* g.found('tarn'));
+  yield* g.aim(top, 0.05);
+  yield* g.wait(2.5);
   const nearest = () => newcomers.tumblers.all.slice().sort((a, b) => distanceTo(a, feet(g)) - distanceTo(b, feet(g)))[0];
   yield* g.say('Tumblers live here too. When they are startled, they curl up and roll away.');
   yield* g.approach(nearest(), 5, { pace: 0.8, near: 0.6 });
@@ -979,6 +985,62 @@ function* windmoor(g: Guide): Act {
   g.look(() => ({ x: tumbler.x, y: tumbler.y + 0.25, z: tumbler.z }));
   yield* g.wait(3.5);
   g.check('meet a tumbler', distanceTo(tumbler, feet(g)) < 14);
+}
+
+function* theEdge(g: Guide): Act {
+  const { world } = g.game, { pipes } = world, { cloudwings } = world.wildlife, last = 3, rock = pipes.spots[last], { mouth } = rock;
+  yield* g.scene({ ...LAND.edge, yaw: -92, pitch: -5, hour: 18.1, ready: () => { pipes.restore({ notes: pipes.spots.map((_, i) => (i === last ? -1 : (i * 2 + 1) % CONFIG.pipes.song.notes)), heard: 0 }); } });
+  yield* g.say('Here the land stops, and a sea of clouds begins. The wind climbs up from it, through seven hollow rocks.');
+  yield* g.wait(1.5);
+  yield* g.approach(rock, 2.1, { look: mouth });
+  yield* g.say('A hand lets one of them sing, and it keeps its note. From then on the wind plays it.', 'touch');
+  yield* g.touch('pipe', mouth, { which: (r) => r.kind === 'pipe' && r.index === last });
+  const first = pipes.notes[last];
+  g.check('the rock has a note', first >= 0);
+  yield* g.wait(1);
+  yield* g.say('Hum beside it, and it takes over your note: a high one when you look up, a low one when you look down.', 'hum');
+  yield* g.aim(aside(g, 0, 17), 0.06);
+  yield* g.hold('hum', 1.3);
+  g.check(`it takes over another note (${first}, ${pipes.notes[last]})`, pipes.notes[last] > first || pipes.notes[last] === CONFIG.pipes.song.notes - 1);
+  const along = { x: pipes.spots[1].x, y: pipes.spots[1].y + 1.4, z: pipes.spots[1].z };
+  yield* g.walk([LAND.edge], { look: along, pace: 0.7 });
+  yield* g.say('Once all seven are awake, the wind runs along the edge and plays them together.');
+  g.check('the whole edge plays', yield* g.until(() => pipes.playing, 7));
+  yield* g.wait(3);
+  g.look({ yaw: -92 * RAD, pitch: -3 * RAD });
+  yield* g.wait(3);
+  yield* g.say('Cloudwings live out there, and never come to land. Only for somebody who is calm.', 'sit');
+  yield* g.tap('sit');
+  cloudwings.invite();
+  const comes = yield* g.until(() => cloudwings.guest !== null, 14), who = cloudwings.guest;
+  if (who) g.look(() => ({ x: who.x, y: who.y + 0.8, z: who.z }));
+  g.check('a cloudwing comes down to the edge', comes && (yield* g.until(() => cloudwings.guest?.landed === true, 16)));
+  yield* g.wait(3);
+  yield* g.say('This one wanted to know who lets the rocks sing.');
+  yield* g.wait(5);
+}
+
+function* overClouds(g: Guide): Act {
+  const { gliding } = g.game.player, { out, isle, end } = CLOUD_FLIGHT, { hill } = CONFIG.world.heath;
+  yield* g.scene({ ...LAND.edge, yaw: -60, pitch: 0, hour: 7.6 });
+  gliding.own = true;
+  yield* g.say('With your leaf you don\'t have to stop here. The wind climbs up the cliffs, and takes you with it.', 'glide');
+  yield* g.silence();
+  yield* g.tap('glide');
+  if (!g.check('the wind at the edge carries', yield* g.until(() => gliding.state === 'air', 3))) return;
+  let high = -Infinity, low = Infinity;
+  yield* g.fly([...out, ...isle], [
+    { from: 1, say: 'You can\'t fall into the clouds. They carry you, and far out the wind turns you back.' },
+    { from: 3, say: 'And over there, something is in bloom.' },
+  ], () => { high = Math.max(high, feet(g).y); low = Math.min(low, feet(g).y); });
+  g.check(`far out above the clouds (${low.toFixed(0)} to ${high.toFixed(0)} m)`, high > 36 && low > CONFIG.world.vale.clouds + 6);
+  g.look(() => ({ yaw: Math.atan2(feet(g).x - end.x, feet(g).z - end.z), pitch: end.pitch }));
+  yield* g.until(() => !gliding.active || (!gliding.out && distanceTo(feet(g), end) < 9), 14);
+  if (gliding.active && !gliding.coming) yield* g.tap('glide');
+  g.check('land on the island', (yield* g.until(() => gliding.state === 'ground', 12)) && (yield* g.found('isle')));
+  yield* g.aim({ x: hill.x, y: feet(g).y + 2, z: hill.z }, 0.08);
+  yield* g.say('An island with a meadow and three trees. From here you see all of the Windmoor, and the same wind brings you home.');
+  yield* g.wait(3);
 }
 
 function* stones(g: Guide): Act {
@@ -1453,7 +1515,9 @@ export const TOUR: readonly Chapter[] = [
   { name: 'fen', title: 'The Lowfen at night', seconds: 67, run: lowfen },
   { name: 'sail', title: 'The wandering leaf', seconds: 57, run: leafBoat },
   { name: 'deep', title: 'The singing deep', seconds: 98, run: singingDeep },
-  { name: 'moor', title: 'The Windmoor', seconds: 45, run: windmoor },
+  { name: 'moor', title: 'The Windmoor', seconds: 44, run: windmoor },
+  { name: 'edge', title: 'The edge above the clouds', seconds: 48, run: theEdge },
+  { name: 'clouds', title: 'Out over the clouds', seconds: 36, run: overClouds },
   { name: 'stones', title: 'The singing stones', seconds: 38, run: stones },
   { name: 'cave', title: 'The cave of echoes', seconds: 71, run: hiddenCave },
   { name: 'song', title: 'The song of the forest', seconds: 72, run: oldSong },

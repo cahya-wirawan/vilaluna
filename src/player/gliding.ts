@@ -1,6 +1,7 @@
 // Sailing through the air below a parasol leaf. It goes where the player looks, a hum lifts it, and it always lands softly. Has no
 // browser or Three.js dependency, so tools/test-crown.ts can run it.
 import { CONFIG } from '../config.ts';
+import type { CloudAir } from '../world/cloudAir.ts';
 import type { CharacterBody, Physics } from '../world/physics.ts';
 
 const G = CONFIG.glide, R = CONFIG.rim;
@@ -33,6 +34,12 @@ export class Gliding {
   time = 0;
   /** How fast the air rises at a place, in m/s. */
   warm: (at: Place) => number = () => 0;
+  /** What the air does above the valley of clouds. Null above the land. */
+  sea: (at: Place) => CloudAir | null = () => null;
+  /** They are above the clouds, where they can't come down. */
+  out = false;
+  /** They wanted to, or they are as far out as it goes. */
+  onOut: (why: 'down' | 'far') => void = () => {};
   /** Nobody is to land on the ledge of the canyon wall yet. */
   closed: () => boolean = () => false;
   onState: (state: GlidingState, fell: boolean) => void = () => {};
@@ -64,12 +71,17 @@ export class Gliding {
   }
 
   /** The key for it goes down while they are in the air: they want to get down, or on after all. */
-  turnDown(): void { if (this.state === 'air') this.coming = !this.coming; }
+  turnDown(): void {
+    if (this.state !== 'air') return;
+    if (this.out) this.onOut('down');
+    else this.coming = !this.coming;
+  }
 
   /** Ends it at once. Whoever calls this puts the player somewhere. */
   abort(): void {
     if (!this.active) return;
     this.state = 'ground';
+    this.out = false;
     this.lean = this.open = 0;
     this.onState('ground', false);
   }
@@ -96,7 +108,10 @@ export class Gliding {
     const left = wrap(o.yaw - this.yaw), turn = clamp(left * G.follows, -G.turn, G.turn);
     this.yaw = wrap(this.yaw + turn * dt);
     this.lean += (turn / G.turn - this.lean) * (1 - Math.exp(-dt / G.bank.seconds));
-    this.room = at.y - (this.physics.groundHeight(at.x, at.z, at.y + 0.4, true, false) ?? -99);
+    const ground = this.physics.groundHeight(at.x, at.z, at.y + 0.4, true, false) ?? -99, air = this.sea(at), sea = air && ground < air.floor ? air : null;
+    this.room = at.y - (sea ? Math.max(ground, sea.clouds) : ground);
+    this.out = sea !== null;
+    if (sea) this.coming = false;
 
     const look = Math.sin(o.pitch), low = Math.max(0, -look), high = Math.max(0, look), back = Math.max(0, -o.y), on = Math.max(0, o.y);
     let ahead = (G.speed + (G.quick - G.speed) * clamp(low * 1.5) - G.speed * 0.3 * clamp(high * 1.3)) * (1 + 0.22 * on), sinks = G.sinks + (G.floats - G.sinks) * clamp(high * 2.2) + G.dives * low ** 1.25;
@@ -117,9 +132,11 @@ export class Gliding {
       ahead = Math.max(this.pace, G.off.ahead * smooth(0, 0.8, k));
       if (k >= 1) { this.state = 'air'; this.onState('air', false); }
     }
+    // Nobody sinks into the clouds, and whoever comes back from below the edge is lifted over it.
+    if (sea) rise = Math.max(rise, Math.min(G.clouds.most, (sea.floor - at.y) * G.clouds.pull));
     if (rise > 0) rise *= 1 - smooth(G.ceiling[0], G.ceiling[1], at.y);
     // Close to the ground it slows down by itself.
-    const F = G.flare, close = this.state === 'air' && rise < 0 ? 1 - smooth(0.2, F.from, this.room) : 0;
+    const F = G.flare, close = this.state === 'air' && rise < 0 && !sea ? 1 - smooth(0.2, F.from, this.room) : 0;
     ahead += (Math.min(ahead, F.ahead) - ahead) * close;
     rise += (Math.max(rise, -F.sinks) - rise) * close;
     // From further up too, for those who come down fast.
@@ -131,10 +148,15 @@ export class Gliding {
     wish.z = -Math.cos(this.yaw) * this.pace;
     wish.y = rise;
     if (this.closed()) this.keepOff(at, wish);
+    if (sea) {
+      wish.x += sea.x;
+      wish.z += sea.z;
+      if (sea.back > 0.35) this.onOut('far');
+    }
     const { x, y, z } = at, touched = body.soar(wish, dt, brakes ? 0.12 : close || this.coming ? G.settle * 0.6 : G.settle);
     // Between two rocks or in a fork of roots nothing touches the feet, and yet they get no further.
     this.held = rise < 0 && Math.hypot(at.x - x, at.y - y, at.z - z) < G.held.speed * dt ? this.held + dt : 0;
-    if (this.state === 'air' && this.time > 0.35 && (touched || this.held > G.held.seconds || (this.room < 0.16 && v.y <= 0.05)) && this.hum < 0.5) this.land();
+    if (!sea && this.state === 'air' && this.time > 0.35 && (touched || this.held > G.held.seconds || (this.room < 0.16 && v.y <= 0.05)) && this.hum < 0.5) this.land();
   }
 
   /** The wind around the ledge pushes them away. */
@@ -148,6 +170,7 @@ export class Gliding {
 
   private land(): void {
     this.state = 'ground';
+    this.out = false;
     this.coming = false;
     this.body.settle();
     this.onState('ground', false);

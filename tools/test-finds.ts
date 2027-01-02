@@ -28,8 +28,9 @@ const stories: [name: string, run: () => void][] = [];
 stories.push(['the places', () => {
   const finds = new Finds(height), { all } = finds, places = placesOf(garden, raftSpots(), { x: 0, z: 0 }, { tree: crownRoot(plan), onRock: () => false }).filter((p) => p.level === 'land' && p.name !== 'foot'), water = watercourse(), { spawn } = CONFIG.world, home = CONFIG.wildlife.grazers.home;
   check(all.length === 7 && new Set(all.map((f) => FIND_TITLES[f.name])).size === 7, 'there are seven hidden places, each with a name of its own');
-  const close = all.flatMap((a) => all.filter((b) => b !== a).map((b) => apart(a, b))), known = all.flatMap((f) => places.map((p) => apart(f, p) - p.r - f.r));
+  const close = all.flatMap((a) => all.filter((b) => b !== a).map((b) => apart(a, b))), known = all.flatMap((f) => places.filter((p) => !p.holds).map((p) => apart(f, p) - p.r - f.r));
   check(Math.min(...close) > F.farthest, `they are far apart: only one is ever drawn (${Math.min(...close).toFixed(0)} m, drawn up to ${F.farthest} m)`);
+  check(all.every((f) => places.every((p) => !p.holds?.(f))), 'and none of them at the edge above the clouds');
   check(Math.min(...known) > 8, `none of them lies at a place that everybody finds (${Math.min(...known).toFixed(0)} m off)`);
   check(all.every((f) => roaming(f.x, f.z) > 2 && f.y > CONFIG.world.fen.water + 0.1), 'all are inside the canyon and above the water');
   const small = plan.plants.map((p) => apart({ x: p[0], z: p[2] }, all.reduce((a, b) => (apart(a, { x: p[0], z: p[2] }) < apart(b, { x: p[0], z: p[2] }) ? a : b)))), inside = plan.plants.filter((p) => all.some((f) => apart(f, { x: p[0], z: p[2] }) < f.r + 0.15));

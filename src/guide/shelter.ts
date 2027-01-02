@@ -6,6 +6,8 @@ import type { Keepsake } from '../core/keepsake.ts';
 import type { Journal } from '../journal/journal.ts';
 import type { Gifts } from '../gift/gifts.ts';
 import { recall, type Sown, type Trait } from '../world/growth.ts';
+import { onIsle } from '../world/places.ts';
+import { LAND } from './ways.ts';
 import type { ForestSong } from '../world/forestSong.ts';
 import type { Tune } from '../world/stoneCircle.ts';
 import type { Guests } from '../world/guests.ts';
@@ -13,6 +15,7 @@ import type { Dream, Keepsake as Left } from '../world/dreams.ts';
 import type { Lamps } from '../world/lamps.ts';
 import { dayOver, type KeptDay } from '../world/firstDay.ts';
 import { newSprout, type KeptSprout } from '../world/leafSeed.ts';
+import type { KeptPipes } from '../world/windPipes.ts';
 import type { Seasons } from '../world/seasons.ts';
 import type { Weather } from '../world/weather.ts';
 import type { Wonders } from '../world/wonders.ts';
@@ -22,7 +25,7 @@ import type { Game } from './guide.ts';
 interface Aside {
   at: number; sown: Sown[]; guests: Guests['kept']; seed: string | null; trait: Trait | null; gifts: Gifts['kept']; trust: number; visits: number; worn: Worn[]; grown: KeptChildhood; found: string[]; shown: string[]; tune: Tune | null; song: ForestSong['kept']; carved: string[]; way: boolean; lamps: Lamps['all']; leaf: boolean; sprout: KeptSprout; rocks: string[]; year: string[]; season: Seasons['only'];
   hour: number; day: number; only: Wonders['only']; sky: Weather['only']; held: boolean; rain: number; wet: number; stats: boolean; lessons: () => void;
-  dreams: { known: Dream[]; day: Dream[] }; left: Left | null; lilies: string[]; music: number; first: KeptDay;
+  dreams: { known: Dream[]; day: Dream[] }; left: Left | null; lilies: string[]; music: number; pipes: KeptPipes; first: KeptDay;
   feet: { x: number; y: number; z: number }; look: { yaw: number; pitch: number }; aloft: boolean; /** Height of the eyes of someone who was in the water. */ dived: number | null;
 }
 
@@ -50,7 +53,7 @@ export class Shelter {
     this.journal.lend();
     this.aside = {
       at: performance.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, trust: young.trust, visits: young.visits, worn: young.worn.splice(0), grown: cradle.kept, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, carved: [...carved.known], way: rim.state !== 'asleep', lamps: lamps.all, leaf: player.gliding.own, sprout: world.leafSeed.state, rocks: [...world.skyRocks.known], year: [...world.yearTree.known], season: world.seasons.only,
-      dreams: world.dreams.kept, left: world.dreams.lies, lilies: world.lilies.known, music: world.gardenSong.heard, first: world.firstDay.kept,
+      dreams: world.dreams.kept, left: world.dreams.lies, lilies: world.lilies.known, music: world.gardenSong.heard, pipes: world.pipes.kept, first: world.firstDay.kept,
       hour: clock.hour, day: clock.day, only: wonders.only, sky: weather.only, held: clock.held, rain: weather.rain, wet: weather.wet, stats: ui.showsStats, lessons: ui.keepLessons(),
       feet: { ...player.body.position }, look: player.look, aloft: garden.aloft(player.body.position), dived: player.diving.state === 'under' ? player.diving.eye : null,
     };
@@ -88,6 +91,7 @@ export class Shelter {
     world.yearTree.restore([]);
     world.dreams.restore(null);
     world.gardenSong.restore(0);
+    world.pipes.restore(null);
     young.visits = cradle.shown = 0;
     cradle.restore({ dawns: 0, bud: null, little: null });
     young.renew(0, herd.all[0]);
@@ -130,6 +134,7 @@ export class Shelter {
     world.yearTree.restore(a.year);
     world.dreams.restore(a.dreams);
     world.gardenSong.restore(a.music);
+    world.pipes.restore(a.pipes);
     world.dreams.only = null;
     world.dreams.lies = a.left;
     world.seasons.only = a.season;
@@ -137,6 +142,8 @@ export class Shelter {
     world.wildlife.migrants.settle();
     // Whoever walks on alone from the air still gets down softly.
     player.gliding.own = a.leaf;
+    // And from the island over the clouds only a leaf leads back.
+    if (!back && !a.leaf && onIsle(player.body.position)) player.place(LAND.edge.x, LAND.edge.z, -88, -4);
     world.leafSeed.restore(a.sprout, a.leaf, away);
     // Whoever has seen everything doesn't have to be shown the first steps.
     world.firstDay.restore(toured ? dayOver() : a.first);

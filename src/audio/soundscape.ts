@@ -35,6 +35,9 @@ import { FlightSounds, type FlightSound } from './flight.ts';
 import { SparkSounds, type SparkSound } from './spark.ts';
 import { SailingSounds, type SailingSound } from './sailing.ts';
 import { LampSounds, type LampSound } from './lamps.ts';
+import { PipeSounds } from './pipes.ts';
+import { CloudwingSounds } from './cloudwings.ts';
+import type { PipeWhy } from '../world/windPipes.ts';
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export interface Volumes { master: number; music: number; nature: number; animals: number }
@@ -61,6 +64,8 @@ export class Soundscape {
   private dreams!: DreamSounds;
   private carvings!: CarvingSounds;
   private lamps!: LampSounds;
+  private pipes!: PipeSounds;
+  private cloudwings!: CloudwingSounds;
   private flights!: FlightSounds;
   private sparks!: SparkSounds;
   private sailing!: SailingSounds;
@@ -136,6 +141,8 @@ export class Soundscape {
     skyRocks.onRound = (secret, i) => this.skyRocks.round(secret, i);
     this.carvings = new CarvingSounds(e, harmony);
     this.lamps = new LampSounds(e, harmony);
+    this.pipes = new PipeSounds(e, harmony, world.pipes);
+    this.cloudwings = new CloudwingSounds(e, harmony, world.wildlife.cloudwings);
     this.flights = new FlightSounds(e, harmony);
     this.sparks = new SparkSounds(e, harmony);
     this.sailing = new SailingSounds(e, harmony);
@@ -219,8 +226,8 @@ export class Soundscape {
   }
 
   /** The touch key. Animals, lamps and hidden places have voices of their own. */
-  touch(kind: 'animal' | 'spark' | 'rolled' | 'leafseed' | 'bare' | 'graft' | 'shoot' | 'bud' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'step' | 'parasol' | 'keepsake' | 'surface' | 'boat' | 'ashore' | 'overboard' | 'lily' | DeepReach['kind'] | Touched, at: Place, size: number): void {
-    if (!this.engine || kind === 'animal' || kind === 'spark' || kind === 'rolled' || kind === 'leafseed' || kind === 'bare' || kind === 'graft' || kind === 'shoot' || kind === 'bud' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol' || kind === 'keepsake' || kind === 'boat' || kind === 'ashore' || kind === 'overboard' || kind === 'lily') return;
+  touch(kind: 'animal' | 'spark' | 'rolled' | 'leafseed' | 'bare' | 'graft' | 'shoot' | 'bud' | 'ride' | 'find' | 'sky' | 'year' | 'lamp' | 'ember' | 'handlamp' | 'pipe' | 'step' | 'parasol' | 'keepsake' | 'surface' | 'boat' | 'ashore' | 'overboard' | 'lily' | DeepReach['kind'] | Touched, at: Place, size: number): void {
+    if (!this.engine || kind === 'animal' || kind === 'spark' || kind === 'rolled' || kind === 'leafseed' || kind === 'bare' || kind === 'graft' || kind === 'shoot' || kind === 'bud' || kind === 'ride' || kind === 'find' || kind === 'sky' || kind === 'year' || kind === 'lamp' || kind === 'ember' || kind === 'handlamp' || kind === 'step' || kind === 'parasol' || kind === 'keepsake' || kind === 'boat' || kind === 'ashore' || kind === 'overboard' || kind === 'lily' || kind === 'pipe') return;
     if (kind === 'surface' || kind === 'whale' || kind === 'drifter' || kind === 'waterbell' || kind === 'anemone' || kind === 'shelf' || kind === 'weed' || kind === 'sap' || kind === 'sand') return this.depths.touch(kind, at);
     this.voice.touch(kind, at, size);
     if (kind === 'water' || kind === 'spring' || kind === 'raft') this.nature.splash(at, 0.3);
@@ -320,6 +327,18 @@ export class Soundscape {
     if (this.engine) this.carvings.way(what, at, index);
   }
 
+  /** One of the singing rocks gets a note, the great gust reaches it, or all of them begin to play. */
+  pipe(index: number, first: boolean, why: PipeWhy | 'wave'): void {
+    if (!this.engine) return;
+    if (why === 'wave') this.pipes.wave(index); else this.pipes.note(index, first, why);
+  }
+  edgePlays(seconds: number): void {
+    if (this.engine) this.pipes.play(seconds);
+  }
+  edgeStops(): void {
+    if (this.engine) this.pipes.stop();
+  }
+
   /** Something about a lamp. `index`: which of them, while light runs from one to the next. */
   lamp(what: LampSound, at: Place, index = 0): void {
     if (this.engine) this.lamps.play(what, at, index);
@@ -402,6 +421,8 @@ export class Soundscape {
     this.sailing.tick(0.1, { x: world.boat.x, y: CONFIG.world.fen.water, z: world.boat.z }, h.flight < 0 ? 0 : world.boat.pace, h.eye);
     this.singers?.tick();
     this.gardens.tick();
+    this.pipes.tick(h.eye, 0.1);
+    this.cloudwings.tick(h.eye);
     this.music.tick(setting);
   }
 }

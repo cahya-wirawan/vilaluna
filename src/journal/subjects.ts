@@ -8,6 +8,7 @@ import { reachOf } from '../wildlife/signs.ts';
 import { bellHeart } from '../world/deepPlan.ts';
 import { glowOf } from '../world/farStorm.ts';
 import { BLOOM } from '../world/leafBoatShape.ts';
+import { onIsle } from '../world/places.ts';
 import { onRim } from '../world/rimPlan.ts';
 import type { World } from '../world/world.ts';
 import { PLANT_PAGES } from './pages.ts';
@@ -19,7 +20,7 @@ const L = CONFIG.journal.least, W = CONFIG.journal.weight, RAD = Math.PI / 180;
 
 /** Things that don't move and are never gone: places, and the plants of the canyon. Planted ones are added as they are. */
 const placesIn = (world: World): Subject[] => {
-  const { garden, stones } = world, { plan } = garden, tarn = CONFIG.world.pools.find((p) => p.name === 'tarn')!, foot = world.water.foot, circle = CONFIG.world.stones, middle = plan.path[Math.floor(plan.path.length / 2)], ends = [plan.path[0], plan.path.at(-1)!];
+  const { garden, stones } = world, { plan } = garden, tarn = CONFIG.world.pools.find((p) => p.name === 'tarn')!, foot = world.water.foot, circle = CONFIG.world.stones, isle = world.isle, middle = plan.path[Math.floor(plan.path.length / 2)], ends = [plan.path[0], plan.path.at(-1)!];
   const arch = archAt(0.5), { spots } = stones, level = spots.reduce((sum, s) => sum + s.y + s.height / 2, 0) / spots.length, weight = W.place;
   return [
     { page: 'at-bridge', at: { x: middle[0], y: middle[1], z: middle[2] }, r: Math.hypot(ends[0][0] - ends[1][0], ends[0][2] - ends[1][2]) * 0.3, least: L.bridge, weight },
@@ -28,6 +29,9 @@ const placesIn = (world: World): Subject[] => {
     { page: 'at-arch', at: { x: arch.x, y: arch.y - 5, z: arch.z }, r: 17, least: L.arch, weight },
     { page: 'at-stones', at: { x: circle.x, y: level, z: circle.z }, r: circle.radius, least: L.stones, weight },
     { page: 'at-tarn', at: { x: tarn.x, y: tarn.level, z: tarn.z }, r: Math.min(tarn.rx, tarn.rz), least: L.tarn, weight },
+    // Any two of the hollow rocks beside each other are the edge.
+    ...world.pipeSpots.slice(1).map((s, i) => ({ page: 'at-edge', at: { x: (s.x + world.pipeSpots[i].x) / 2, y: s.y + 1, z: (s.z + world.pipeSpots[i].z) / 2 }, r: 4.5, least: L.edge, weight })),
+    { page: 'at-isle', at: { x: isle.x, y: isle.y + 4, z: isle.z }, r: 11, least: L.isle, weight },
   ];
 };
 
@@ -87,6 +91,7 @@ export class Subjects {
     for (const t of newcomers.tumblers.all) add('tumbler', t, 0.6 * t.size, 0.75 * t.size, L.tumbler);
     for (const r of newcomers.rays.all) add('ray', r, 0, 0.5 * r.span, L.ray);
     add('great', great, 0, 0.5 * great.span, L.great);
+    for (const c of wildlife.cloudwings.all) add('cloudwing', c, c.landed ? 0.7 * c.size : 0, (c.landed ? 0.75 : 1.3) * c.size, L.cloudwing);
     const { sailkins, noddlings } = wildlife.treetop;
     for (const s of sailkins.all) add('sailkin', s, 0, 0.5 * s.size, L.sailkin);
     for (const n of noddlings.all) add('noddling', n, 0.45 * n.size, 0.55 * n.size, L.noddling);
@@ -127,7 +132,8 @@ export class Subjects {
       if (p.kind !== 'tree' && wonders.bloom > 0.5) add('bloom', p, p.height * 0.5, r, 0.05, W.rare);
     }
     const feet = { x: eye.x, y: eye.y - 1, z: eye.z }, high = world.places.all.find((p) => p.name === 'crown')!;
-    if (world.onRock(feet)) around.push({ page: 'at-rock', weight: 0.5 });
+    if (onIsle(feet)) around.push({ page: 'at-isle', weight: 0.5 });
+    else if (world.onRock(feet)) around.push({ page: 'at-rock', weight: 0.5 });
     else if (garden.within(feet)) around.push({ page: 'at-garden', weight: 0.4 });
     if (Math.hypot(high.x - eye.x, high.z - eye.z) < high.r && high.holds!(feet)) around.push({ page: 'at-crown', weight: 0.5 });
     // The ledge is only a piece of the wall for those who can't get there.

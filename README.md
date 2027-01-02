@@ -31,7 +31,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 29 minutes that visits every place and shows what you can do there.
+Then open http://localhost:5173 and choose **Enter**. If you'd rather look around first, choose **Show me around**: a guided walk of about 31 minutes that visits every place and shows what you can do there.
 
 The sound starts when you enter. Headphones are worth it.
 
@@ -88,7 +88,7 @@ You can change all keys in the settings, along with the volumes, walking speed, 
 - **Eight floating rocks:** nobody has ever walked there, and each keeps [something of its own](#the-eight-floating-rocks).
 - **The Lowfen:** [a still lake](#the-lake-of-the-lowfen) between towers of rock, with lantern trees, floating pads that ring under your feet, long-legged mist-striders, and [a leaf that wanders](#a-leaf-that-wanders).
 - **The world under the water:** in two places, the lake of the Lowfen is much deeper than it looks.
-- **The Windmoor:** a windy heath with sail trees, tumblers and a circle of singing stones.
+- **The Windmoor:** a high meadow full of flowers, with a lake below a very old tree, a circle of singing stones, and an edge [where the clouds begin](#the-edge-above-the-clouds).
 - **A hidden cave:** it's behind one of the waterfalls.
 - **Old stones:** somebody lived here before you and left pictures. They only show when the moment is right.
 - **Lamp flowers:** buds on bent stems that sleep in a few places in the canyon. Each would like to hear a voice.
@@ -125,6 +125,16 @@ Eight of the rocks above the canyon have no bridge and no path. Only the leaf ta
 ![A harp of living roots with pale strings stands on a green floating rock, with the ringed planet behind it](docs/images/harp.jpg)
 
 The other seven are for you to find. Touch what you see there, hum to it, or sit down. At night, a pale light stands on every rock that you don't know yet, so you can choose the next one from the ground.
+
+### The edge above the clouds
+
+Up on the Windmoor the wind never quite rests. It runs through the grass in long waves, past blossom trees in pink, white and violet, over the lake, and on to where the land stops. Below lies a sea of clouds.
+
+![Evening sun over a lake between pink blossom trees: two waterfalls fall from a hill with a wide old tree, tall flowers stand in the grass, and snowy mountains rise behind](docs/images/windmoor.jpg)
+
+Seven hollow rocks stand along this edge, and the wind breathes in them without a note. Lay a hand on one, or hum beside it. Then try another, and listen to how they sound together.
+
+Out there, white wings turn slowly over the clouds. Nobody has ever caught up with them, and nobody has to. If you have a leaf, the air that climbs along the cliffs will carry it a long way out, and always back again.
 
 ### The lake of the Lowfen
 
@@ -258,7 +268,7 @@ In photo mode (`P`), the game recognises what your picture is about: an animal, 
 
 ![The field journal, a large open leaf: nine animals on the left, one page with a photo and a few lines on the right](docs/images/journal.jpg)
 
-There are 100 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, one for the song of the forest, a page that writes down what your garden plays, and one about your leaf. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
+There are 105 pages for pictures, a chapter that fills when you find old stones at the right moment and wake lamp flowers, one for the song of the forest, a page that writes down what your garden plays, and one about your leaf. Empty pages show a sketch and a hint about where to look. Press `J` while walking, or choose **Journal** on the welcome screen, to leaf through them with the mouse, the arrow keys or the direction pad. Each picture can be replaced by a better one, or saved as a file.
 
 Enter saves the view in photo mode as a PNG file, with or without the journal.
 
@@ -270,7 +280,7 @@ Plants, stones and animals react when you touch them or hum. You can catch the s
 
 The game uses WebGPU, and WebGL 2 where WebGPU isn't available.
 
-On a Mac with an M2 Pro, in Chrome at 1920 × 1080 and Medium quality, it runs at 60 frames per second in all 27 test views. If it's slow on your computer, press `1` for Low quality. High quality is meant for strong graphics chips.
+On a Mac with an M2 Pro, in Chrome at 1920 × 1080 and Medium quality, it runs at 60 frames per second in all 30 test views. If it's slow on your computer, press `1` for Low quality. High quality is meant for strong graphics chips.
 
 Phones start with a fourth level, Light, and tablets with Low. Light has a lower resolution, shadows only close by, and about a quarter fewer triangles than Low. You can change the level in the settings. If a level has been too much for the device, the next start uses Light.
 
@@ -283,10 +293,10 @@ The game is written in TypeScript with [Three.js](https://threejs.org) (WebGPU r
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the development server |
-| `npm run build` | Checks the types and writes the finished game to `dist/` (about 66 MB) |
+| `npm run build` | Checks the types and writes the finished game to `dist/` (about 71 MB) |
 | `npm run preview` | Serves `dist/` at http://localhost:4173 |
 | `npm run check` | Checks the types only |
-| `npm run test:walk` | Runs one of the 46 test suites; the others are listed in [package.json](package.json) |
+| `npm run test:walk` | Runs one of the 47 test suites; the others are listed in [package.json](package.json) |
 
 The version number is in [package.json](package.json), and the welcome screen shows it. [CHANGELOG.md](CHANGELOG.md) lists what each version brought.
 
@@ -320,6 +330,7 @@ The finished models and textures are in `public/assets`, so you only need this a
 | `npm run bake:water` | Pools, streams, waterfalls and mist | `bake`, `bake:islands` |
 | `npm run bake:forest` | Trees and plants | `bake` |
 | `npm run bake:shapes` | Only the shapes of trees and plants, such as the great fan tree with the way up. Every plant stays where it is | |
+| `npm run bake:vale` | The sea of clouds beyond the Windmoor, and the singing rocks at its edge | `bake` |
 | `npm run bake:animals` | Grazers | |
 | `npm run bake:cave` | What grows in the cave, such as crystals and roots | |
 | `npm run bake:deep` | What grows below the lake, such as weed, bells and shelves | |

@@ -214,7 +214,8 @@ export class Atmosphere {
       };
       // Of a way that is only partly in the valley, that part counts.
       const vale = inValley(positionWorld.z as unknown as Float).add(this.valley).mul(0.5).mul(this.enclosed.oneMinus()).toVar();
-      const depth = layer(this.airDensity, 0, H.air.falloff).add(layer(this.mistDensity, H.mist.level, H.mist.falloff)).add(layer(vale.mul(V.density) as unknown as Float, V.level, V.falloff, 0.5)).toVar(), white = float(0).toVar(), shade = float(1).toVar(), gleam = vec3(0).toVar();
+      const east = smoothstep(H.east.from, H.east.to, positionWorld.x).mul(this.enclosed.oneMinus()).toVar();
+      const depth = layer(this.airDensity.mul(east.mul(H.east.more).add(1)) as unknown as Float, 0, H.air.falloff).add(layer(this.mistDensity, H.mist.level, H.mist.falloff)).add(layer(vale.mul(V.density) as unknown as Float, V.level, V.falloff, 0.5)).toVar(), white = float(0).toVar(), shade = float(1).toVar(), gleam = vec3(0).toVar();
       If(this.bank.greaterThan(1e-5), () => {
         // Banks of it drift down the canyon. They are read halfway, so that they hang in the air and are not painted on what lies behind.
         const middle = cameraPosition.xz.add(ray.xz.mul(0.5)).div(M.bank).add(vec2(worldTime.mul(0.35), worldTime).mul(M.drift / M.bank));
@@ -226,7 +227,7 @@ export class Atmosphere {
       });
       const amount = exp(depth.negate()).oneMinus().min(H.maxOpacity).mul(this.under.oneMinus()); // water has a haze of its own, see underwater.ts
       const colour = this.radiance(vec3(dir.x, dir.y.max(0).add(0.04), dir.z).normalize()).toVar();
-      colour.assign(this.cooled(colour as unknown as Vec3, vale.mul(this.coolness(dir as unknown as Vec3)) as unknown as Float));
+      colour.assign(this.cooled(colour as unknown as Vec3, vale.max(east.mul(H.east.cool)).mul(this.coolness(dir as unknown as Vec3)) as unknown as Float));
       colour.assign(mix(colour, this.milky(colour as unknown as Vec3).mul(shade).add(gleam), white));
       return vec4(mix(output.rgb, colour, amount), output.a);
     })();

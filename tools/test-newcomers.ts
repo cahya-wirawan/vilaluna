@@ -245,7 +245,7 @@ if (mine()) {
   check(calls > 3 && banked > 0.25, `rays: circling, banking and calling (${calls} calls, bank up to ${((banked * 180) / Math.PI).toFixed(0)}°)`);
   check(worst.slow > 1.4 && worst.fast < 6 && worst.turn < W.rays.turnRate * 1.1, `rays: gliders, never abrupt (${worst.slow.toFixed(1)} to ${worst.fast.toFixed(1)} m/s, ${worst.turn.toFixed(2)} rad/s)`);
   // Someone sits down where the sky is open.
-  const home = R.air.home, open = (x: number, z: number) => { let high = 0; for (let a = 0; a < 12; a++) for (const d of [3, 6, 9]) high += Math.max(0, R.air.top(x + Math.sin(a * 0.524) * d, z + Math.cos(a * 0.524) * d) - heath.height(x, z) - 1); return high; };
+  const home = R.air.home, open = (x: number, z: number) => { let high = Math.max(0, 16 - R.air.room(x, z)); for (let a = 0; a < 12; a++) for (const d of [3, 6, 9]) high += Math.max(0, R.air.top(x + Math.sin(a * 0.524) * d, z + Math.cos(a * 0.524) * d) - heath.height(x, z) - 1); return high; };
   let seat = { x: home.x, z: home.z };
   for (let i = 0; i < 300; i++) { const p = { x: home.x + (rnd() - 0.5) * home.radius * 1.3, z: home.z + (rnd() - 0.5) * home.radius * 1.3 }; if (open(p.x, p.z) < open(seat.x, seat.z)) seat = p; }
   sit(seat.x, seat.z);

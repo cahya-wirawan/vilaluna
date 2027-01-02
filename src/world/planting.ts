@@ -104,8 +104,10 @@ export class Planting {
   restore(list: readonly Sown[]): void { for (const s of list) this.plant(this.settle(s)); }
 
   /** The land may have changed since. Up to version 1.11, the valley of the Lowfen was a wetland with many small ponds; now there is a lake. What stood where
-   * the lake is, or a new tower, moves to the nearest place where somebody could plant it today. */
+   * the lake is, or a new tower, moves to the nearest place where somebody could plant it today. The same on the Windmoor, which got its lake, its hill and
+   * its trees in version 1.18. */
   private settle(s: Sown): Sown {
+    if (s.x > P.moves.moor && s.z > P.moves.valley) return this.settleMoor(s);
     const { valley, water } = P.moves, height = (x: number, z: number) => this.at.below({ x, y: s.y, z }), y = height(s.x, s.z), dry = y > water + 0.06;
     if (s.z > valley || s.y > y + 3 || (dry && Math.abs(y - s.y) < 0.06)) return s;
     if (dry && y < s.y + 2) return { ...s, y };
@@ -114,6 +116,16 @@ export class Planting {
       if (z < valley && at.y > water + 0.06 && at.y < s.y + 3 && this.refuse(s.kind, at) === null) return { ...s, ...at };
     }
     return { ...s, y };
+  }
+
+  private settleMoor(s: Sown): Sown {
+    const fits = (x: number, z: number): Sown | null => { const at = { x, y: this.at.below({ x, y: 99, z }), z }; return at.y < s.y + 9 && this.refuse(s.kind, at) === null ? { ...s, ...at } : null; }, here = fits(s.x, s.z);
+    if (here) return Math.abs(here.y - s.y) < 0.06 ? s : here;
+    for (let r = 0.8; r < P.moves.most; r += 0.8) for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2 + s.own * 7, to = fits(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r);
+      if (to && to.x > P.moves.moor) return to;
+    }
+    return s;
   }
 
   /** Puts a seed into the ground. `sown` may come from an earlier visit, and be grown already. */

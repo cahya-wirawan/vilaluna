@@ -99,7 +99,7 @@ export const lit = (waves: LightWaves, stars: Float): Vec3 => varying(Fn(() => {
 export const ownLight = (stars: Float, share: () => Float, wood = false): Vec3 => varying(Fn(() => {
   const out = vec3(0).toVar();
   If(stars.greaterThan(0.01), () => {
-    const it = instance(), great = step(15, it.height).mul(inFen(it.place.y).oneMinus());
+    const it = instance(), great = step(18, it.height).mul(inFen(it.place.y).oneMinus());
     const hue = nightHue(it.place.x, it.place.y, shadeOf(it.place.xz, it.individual));
     out.assign((wood ? hue.mul(great.oneMinus()) : hue).mul(breathe(time, it.individual)).mul(share()).mul(stars));
   });
@@ -121,6 +121,9 @@ export const thin = (tint: Vec3, amount: number) => ({ lightDirection, lightColo
 
 // ---------------------------------------------------------------- leaves
 
+/** Blossoms of trees have a number below 0, which also holds their colour (see tools/bake-forest.ts). This is the number of a leaf without it. */
+const numberOf = (random: Float): Float => mix(random, random.mul(-3).fract(), step(random, -0.003)) as unknown as Float;
+
 /** Every leaf in the world. Geometry holds only anchors and fan coordinates; the shader builds the leaf. */
 export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): TranslucentMaterial => {
   const m = new TranslucentMaterial({ metalness: 0, side: DoubleSide });
@@ -130,7 +133,7 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
 
   m.positionNode = Fn(() => {
     const it = instance(), stemAo = attr('aStem', 'vec4'), leaf = attr('aLeaf', 'vec4').mul(vec4(LEAF_SIZE, 1, 1, 1)).toVar(), fan = attr('aFan', 'vec2').mul(LEAF_FAN).toVar();
-    const random = leaf.y, small = step(it.height, 4.2).toVar(), touched = woken(it).mul(small).toVar(), fold = touchField.at(it.place.xz, small).z.mul(touched.min(1).oneMinus()).toVar(), rest = touchField.gather(it.rest(positionGeometry), it.place.xyz, it.height, fold).toVar();
+    const random = numberOf(leaf.y as unknown as Float).toVar(), small = step(it.height, 4.2).toVar(), touched = woken(it).mul(small).toVar(), fold = touchField.at(it.place.xz, small).z.mul(touched.min(1).oneMinus()).toVar(), rest = touchField.gather(it.rest(positionGeometry), it.place.xyz, it.height, fold).toVar();
     const gust = wind.gust(rest.xz).toVar();
     const anchor = wind.sway({ rest, root: it.place.xyz, height: it.height, flex: leaf.z, phase: leaf.w, individual: it.individual, gust });
 
@@ -162,7 +165,7 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     vSide.assign(across);
     vFan.assign(fan);
     const rare = smoothstep(season.accent, season.accent.add(0.012), it.individual).mul(small);
-    vLook.assign(vec4(mix(it.hue, 1, rare), random, stemAo.w, it.sky));
+    vLook.assign(vec4(mix(it.hue, 1, rare), leaf.y, stemAo.w, it.sky));
     // Shadow lookups are nudged along this normal, so it always faces the sun.
     normalLocal.assign(n.mul(step(0, dot(n, atmosphere.lampDirection)).mul(2).sub(1)));
     return anchor.add(across.mul(fan.x.mul(shut)).add(stem.mul(fan.y)).add(tilted.mul(cup)).mul(size));
@@ -170,7 +173,7 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
 
   const outNormal = property('vec3', 'leafNormalOut'), outThrough = property('vec3', 'leafThrough'), outNight = property('vec3', 'leafNight'), outRim = property('float', 'leafRim'), outRough = property('float', 'leafRough');
   m.colorNode = Fn(() => {
-    const hue0 = vLook.x, random = vLook.y, fan = vFan;
+    const hue0 = vLook.x, random = numberOf(vLook.y as unknown as Float).toVar(), bloom = step(vLook.y, -0.003).toVar(), tone = vLook.y.mul(-3), fan = vFan;
     const toEye = cameraPosition.sub(positionWorld).toVar(), range = toEye.length().toVar();
     const fine = smoothstep(4, 15, range).oneMinus();
     const q = fan.sub(vec2(0, 0.16)), spread = within(q.length().div(0.82) as Float, LEAF_RIM).toVar();
@@ -179,15 +182,16 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     const pleat = sin(angle.mul(46)).toVar();
 
     // More leaves than those that open like petals are blossoms while the canyon is in bud.
-    const petal = smoothstep(season.blossoms, season.blossoms.add(0.012), random).toVar();
+    const petal = smoothstep(season.blossoms, season.blossoms.add(0.012), random).max(bloom).toVar();
     const jitter = random.mul(3.7).fract().sub(0.5);
     const hue = hue0.add(jitter.mul(0.22)).add(spread.mul(0.1)).clamp(0, 1);
     const base = palette(hue).toVar();
-    base.assign(mix(base, mix(season.heart as unknown as Vec3, season.petal as unknown as Vec3, smoothstep(0.35, 1, spread).mul(0.75)), petal));
+    const B = F.blossom, [pink, white, violet] = B.petals.map(colour), petals = mix(mix(pink, white, step(1, tone)), violet, step(2, tone)).mul(random.mul(B.varies).add(1 - B.varies / 2));
+    base.assign(mix(base, mix(mix(season.heart as unknown as Vec3, colour(B.heart), bloom), mix(season.petal as unknown as Vec3, petals, bloom), smoothstep(mix(0.35, 0.05, bloom), mix(1, 0.5, bloom), spread).mul(bloom.mul(0.25).add(0.75))), petal));
     const shade = spread.mul(0.55).add(0.62).mul(random.mul(0.35).add(0.82));
     const rib = pleat.mul(fine).mul(0.13).add(1);
     const rim = smoothstep(0.86, 1, spread).mul(0.35);
-    const albedo = mix(base.mul(shade).mul(rib), vec3(0.74, 0.88, 0.5), rim.mul(0.5)).toVar();
+    const albedo = mix(base.mul(shade).mul(rib), mix(vec3(0.74, 0.88, 0.5), base.mul(0.5).add(0.45), bloom), rim.mul(0.5)).toVar();
     // Frost begins at the rim, and only where a leaf lies open to the sky.
     const frost = season.rime.mul(smoothstep(0.42, 1.02, spread)).mul(random.mul(5.7).fract().mul(0.6).add(0.4)).mul(vLook.w.mul(0.8).add(0.2)).toVar();
     const relief = float(0).toVar();
@@ -202,7 +206,7 @@ export const createLeafMaterial = ({ atmosphere, wind, waves }: PlantShading): T
     albedo.assign(mix(albedo, season.white, frost.mul(0.72)));
 
     // Glow through the blade: fresher than the surface colour, darker along the ribs.
-    outThrough.assign(mix(base, base.mul(colour(F.leaf.through)).mul(2.1), 0.7).mul(spread.mul(0.5).add(0.7)).mul(rib.mul(1.6).sub(0.6)).mul(frost.mul(0.5).oneMinus()));
+    outThrough.assign(mix(base, base.mul(mix(colour(F.leaf.through).mul(2.1), vec3(1.15), bloom)), 0.7).mul(spread.mul(0.5).add(0.7)).mul(rib.mul(1.6).sub(0.6)).mul(frost.mul(0.5).oneMinus()));
 
     // Light of the waves runs along the ribs and gathers at the rim. Blossoms hold more of it.
     outNight.assign(mix(vec3(1), base.mul(2.4), 0.45).mul(spread.mul(spread).mul(0.8).add(0.12)).mul(rib.mul(3).sub(2).max(0.15)).mul(random.mul(5.3).fract().mul(0.8).add(0.6)).mul(petal.mul(2).add(1)));

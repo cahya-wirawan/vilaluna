@@ -12,13 +12,13 @@ import { MeshoptEncoder } from 'meshoptimizer';
 import { CONFIG } from '../src/config.ts';
 import { alongArch, archAt } from '../src/world/archPlan.ts';
 import { fbm2, noise2, random } from '../src/world/noise.ts';
-import { baseHeight, causewayDistance, clamp, CLIFFS, farRimDistance, fordAt, fordCut, inFen, poolAt, rampHalfLength, rampMask, rimDistance, shoreDistance, smooth, streamDistance, terraceEdge, wallDistance, watercourse } from '../src/world/terrainShape.ts';
+import { baseHeight, causewayDistance, clamp, CLIFFS, farRimDistance, fordAt, fordCut, heathDistance, inFen, poolAt, rampHalfLength, rampMask, rimDistance, shoreDistance, smooth, streamDistance, terraceEdge, valeDistance, wallDistance, watercourse } from '../src/world/terrainShape.ts';
 import { raftSpots } from '../src/world/rafts.ts';
 import { stoneSpots } from '../src/world/stoneCircle.ts';
 import { GroundMap } from './groundMap.ts';
 import { heroTree, pad } from './heroTree.ts';
 import { growCushion, growElder, growGlobe, growLantern, growLily, growPads, growRaft, growParasol, growRush, growLandingLeaf, growSail, growStep, type SkinPlant } from './membranes.ts';
-import { growBell, growFern, growReed, growTree, growVine, meshWood, type Plant, type Strand, type TreeSpec, type WoodDetail } from './plants.ts';
+import { growBell, growFern, growReed, growTree, growVine, meshWood, type Leaf, type Plant, type Strand, type TreeSpec, type WoodDetail } from './plants.ts';
 
 const W = CONFIG.world, F = CONFIG.forest;
 const OUT = new URL('../public/assets/', import.meta.url).pathname, SHAPES = process.argv.includes('--shapes');
@@ -38,6 +38,31 @@ log('ground map');
 const hero = W.heroTree, heroY = groundY(hero.x, hero.z) - 0.1, heroGround = (x: number, z: number) => groundY(hero.x + x, hero.z + z) - heroY;
 const seeded = (n: number) => random(F.seed + n * 131);
 const heroSpec = heroTree(() => seeded(0), heroGround);
+
+/** The old tree of the Windmoor: a short, thick trunk on a hill, and above it a roof of leaves that is wider than the tree is high. Long threads of blossoms hang from its edge. */
+const old = W.heath.tree, oldY = groundY(old.x, old.z) - 0.1, oldGround = (x: number, z: number) => Math.max(groundY(old.x + x, old.z + z) - oldY, -5);
+const oldSpec: TreeSpec = {
+  strands: 9, fork: [-0.9, 4.7, 0.5], braid: 1.42, twist: 1.5, rootLength: 7.4, rootRadius: 0.66,
+  pads: [
+    pad(-0.8, 14, 0.2, 5.2, 1.5), pad(6.3, 12.3, 2.2, 4.5, 1.25), pad(-7.4, 12, 1.7, 4.5, 1.2), pad(1.2, 12.6, 6.7, 4.2, 1.15), pad(0.4, 12.7, -6.6, 4.3, 1.2), pad(7.6, 11, -4.6, 3.7, 1),
+    pad(-6.3, 11.1, -5.5, 3.7, 1), pad(-5.6, 10.7, 7, 3.5, 0.95), pad(6.6, 10.3, 7.4, 3.2, 0.9), pad(11.4, 9.7, 0.6, 3.1, 0.85), pad(-11.6, 9.5, -1, 3.2, 0.85), pad(-10.4, 8.3, 4.6, 2.2, 0.6), pad(3.6, 8.9, -10.2, 2.5, 0.7),
+  ],
+  leafSize: [0.32, 0.56], leavesPerTip: 7, attractorsPerSquareMetre: 6.2, hanging: 110, tipRadius: 0.016,
+};
+
+/** Blossom trees: round, soft crowns, more blossoms than leaves. */
+const blossoms: TreeSpec[] = [
+  // Cloud: low and wide.
+  { strands: 3, fork: [0.35, 2.1, 0.1], braid: 0.21, twist: 1.9, rootLength: 1.4, rootRadius: 0.62, pads: [pad(0.3, 4.6, 0, 1.95, 1), pad(1.9, 3.8, 0.7, 1.4, 0.75), pad(-1.5, 3.9, 0.9, 1.45, 0.78), pad(0.2, 3.6, -1.7, 1.4, 0.7), pad(0.9, 3.3, 2, 1.1, 0.55)], leafSize: [0.14, 0.25], leavesPerTip: 7, attractorsPerSquareMetre: 17, hanging: 12, tipRadius: 0.008 },
+  // Spray: taller, leaning, in three steps.
+  { strands: 3, fork: [-0.5, 3, 0.2], braid: 0.19, twist: 2.4, rootLength: 1.2, rootRadius: 0.6, pads: [pad(-0.7, 6, 0.1, 1.75, 0.95), pad(1.1, 5, 0.6, 1.35, 0.72), pad(-2.1, 4.9, -0.7, 1.35, 0.7), pad(-0.2, 4.3, 1.7, 1.15, 0.6), pad(0.4, 4, -1.5, 1.05, 0.55)], leafSize: [0.14, 0.24], leavesPerTip: 7, attractorsPerSquareMetre: 18, hanging: 16, tipRadius: 0.008 },
+];
+/** Which share of its leaves is pink, white and violet, in the crown and on the hanging threads. All others are green. */
+const TONES: Record<string, { crown: [number, number, number]; hangs: [number, number, number] }> = {
+  oldtree0: { crown: [0, 0.03, 0.1], hangs: [0, 0.12, 0.84] },
+  blossom0: { crown: [0.7, 0.08, 0], hangs: [0.8, 0.1, 0] },
+  blossom1: { crown: [0.07, 0.7, 0], hangs: [0.05, 0.85, 0] },
+};
 
 /** The species of the fan trees. Each is drawn once; placement varies size, turn, lean and colour. */
 const species: ((rnd: () => number) => TreeSpec)[] = [
@@ -69,6 +94,8 @@ const kinds: Kind[] = [
   ...[0, 1].map((i): Kind => ({ name: `reed${i}`, plant: growReed(seeded(40 + i)), detail: SMALL })),
   ...[0].map((i): Kind => ({ name: `bell${i}`, plant: growBell(seeded(50 + i)), detail: SMALL })),
   ...[0, 1].map((i): Kind => ({ name: `vine${i}`, plant: growVine(seeded(60 + i)), detail: SMALL })),
+  { name: 'oldtree0', plant: growTree(oldSpec, seeded(61), oldGround), detail: [{ minRadius: 0, sides: 11, step: 0.5 }, { minRadius: 0.026, sides: 7, step: 1.1 }, { minRadius: 0.062, sides: 5, step: 1.7 }] },
+  ...blossoms.map((spec, i): Kind => ({ name: `blossom${i}`, plant: growTree(spec, seeded(63 + i), () => 0), detail: TREE })),
 ];
 log('grown');
 
@@ -105,7 +132,7 @@ const kindOf = (k: number) => ([...kinds, ...skins][k].plant.trunk > 0 ? 'tree' 
 // ---------------------------------------------------------------- placement
 
 const { rocks, gone } = JSON.parse(await readFile(OUT + 'rocks.json', 'utf8')) as { rocks: number[][]; /** They have made way for the fords. */ gone: number[][] }, once = [...rocks, ...gone];
-const rnd = random(F.seed + 1);
+let rnd = random(F.seed + 1);
 type Row = [x: number, y: number, z: number, yaw: number, scale: number, stretch: number, hue: number, sky: number, lean: number, kind: number];
 const rows: Row[] = [];
 const row = (kind: string, x: number, y: number, z: number, yaw: number, scale: number, stretch: number, hue: number, lean = 0) =>
@@ -183,7 +210,7 @@ const archNear = (x: number, z: number): number => { const p = archAt(alongArch(
 {
   // Trees on the heads of the towers. Those beyond the far rim stand outside the map.
   const top = (x: number, z: number) => (z > Z0 + 2 ? groundY(x, z) : baseHeight(x, z));
-  for (const s of W.spires) if (s.canyon) {
+  for (const s of W.spires) if (s.canyon && s.x < 200) {
     const n = s.r > 6 ? 3 : 2, turn = rnd() * 6.283;
     for (let i = 0; i < n; i++) {
       const a = turn + i * (6.283 / n) + rnd() * 0.6, off = i ? s.r * (0.3 + 0.14 * rnd()) : s.r * 0.12, x = s.x + Math.cos(a) * off, z = s.z + Math.sin(a) * off, y = top(x, z);
@@ -246,20 +273,13 @@ scatter({
   chance: (x, z) => { const d = shoreDistance(x, z); return inFen(x, z) && wallDistance(x, z) < -0.8 && !rockNear(x, z, 0.05) && !rampNear(x, z, 0.5) && d < 0.15 && d > -2.4 && causewayDistance(x, z) > 1.5 ? smooth(0.05, 0.32, noise2(x / 5.5, z / 5.5, F.seed + 131)) : 0; },
 });
 
-// ---- the Windmoor keeps the plants it had before the Lowfen became a lake
-{
-  const kept = (JSON.parse(await readFile(new URL('./heath.json', import.meta.url), 'utf8')) as { plants: (number | string)[][] }).plants;
-  for (const p of kept) rows.push([...(p.slice(0, 9) as number[]), names.indexOf(p[9] as string)] as Row);
-  log(`heath: ${kept.length} plants kept`);
-}
-
-{
-  // Hanging gardens on the new cliffs: walk outward from random points until the ground drops away, and hang a curtain there.
+/** Hangs curtains over cliffs: walks outward from random points until the ground drops away. Returns how many it has hung. */
+const hang = (o: { count: number; tries: number; at: () => [number, number]; skip: (x: number, z: number) => boolean }): number => {
   let made = 0;
   const spots: [number, number][] = [];
-  for (let n = 0; n < 300000 && made < F.fen.vines; n++) {
-    const x = -106 + rnd() * 250, z = -214 + rnd() * 152;
-    if (groundY(x, z) < -9 || slopeAt(x, z) > 0.3 || rampNear(x, z, 1) || wallDistance(x, z) > 24 || groundY(x, z) > 40 || (rimDistance(x, z) < -6 && x < 64)) continue;
+  for (let n = 0; n < o.tries && made < o.count; n++) {
+    const [x, z] = o.at();
+    if (o.skip(x, z)) continue;
     if (rnd() > smooth(-0.15, 0.35, noise2(x / 12, z / 12, F.seed + 41))) continue;
     const a = rnd() * 6.283, dx = Math.cos(a), dz = Math.sin(a), y = groundY(x, z);
     let t = 0;
@@ -278,6 +298,88 @@ scatter({
     row(`vine${Math.floor(rnd() * 2)}`, ex, groundY(ex, ez) + 0.02, ez, Math.atan2(Math.cos(face), Math.sin(face)), clamp((drop / 3.3) * (0.8 + rnd() * 0.5), 0.7, 2.1), 1, groveHue(ex, ez) + 0.1);
     made++;
   }
+  return made;
+};
+
+// ---- the Windmoor. It draws from numbers of its own, so that nothing else moves when it changes.
+{
+  const shared = rnd, O = F.moor, H = W.heath, MOOR: Region = { x0: 82, x1: 182, z0: -54, z1: 74 };
+  rnd = random(F.seed + 901);
+  // The curtains on its cliffs toward the terraces and the bay stay where they were.
+  const hung = (JSON.parse(await readFile(new URL('./heath.json', import.meta.url), 'utf8')) as { vines: (number | string)[][] }).vines;
+  for (const p of hung) rows.push([...(p.slice(0, 9) as number[]), names.indexOf(p[9] as string)] as Row);
+  row('oldtree0', old.x, oldY, old.z, 0, 1, 1, 0.42);
+  // Room for the roots, the stones, the landing, the lamp, whatever lies on the ground, and the ways.
+  const S = W.stones, L = CONFIG.lamps.at.heath, { song } = CONFIG.carved.at, face = (song.yawDeg * Math.PI) / 180, { bed, breath } = CONFIG.finds.at, land = CONFIG.ride.landings[3];
+  const open: [x: number, z: number, r: number][] = [
+    [old.x, old.z, 5.5], [S.x, S.z, S.radius + 2.4], [L.x, L.z, 2], [song.x, song.z, 2.1], ...[1.8, 3.4, 5].map((d): [number, number, number] => [song.x + Math.sin(face) * d, song.z + Math.cos(face) * d, 1.4]),
+    [bed[0], bed[1], 2.2], [breath[0], breath[1], 2.4], [land.x, land.z, 3], ...CONFIG.ownLeaf.at.map(({ x, z }): [number, number, number] => [x, z, 2]), ...O.open,
+  ];
+  taken.push(...open);
+  /** Metres to the nearest of the lines along which one looks out from the pass, over the lake and over the clouds. No crown stands there. */
+  const view = (x: number, z: number) => Math.min(...O.views.map(([ax, az, bx, bz]) => { const t = clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1); return Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z); }));
+  const meres = W.pools.filter((p) => p.name === 'tarn' || p.name === 'mere'), shore = (x: number, z: number) => Math.min(...meres.map((p) => (Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz) - 1) * Math.min(p.rx, p.rz)));
+  const inland = (x: number, z: number, edge: number) => heathDistance(x, z) < -edge && valeDistance(x, z) < -edge && groundY(x, z) > 27 && poolAt(x, z).inside < 0.02 && streamDistance(x, z) > 1.1 && !passNear(x, z);
+  const patch = (x: number, z: number, size: number, n: number) => fbm2(x / size, z / size, 2, F.seed + n);
+  // Blossoms stand together in groves: along the lake, below the hill and where one comes in.
+  for (const [x, z, scale, kind] of O.trees) { row(`blossom${kind}`, x, groundY(x, z) - 0.1, z, rnd() * 6.283, scale, 1, groveHue(x, z), (rnd() - 0.5) * 0.1); taken.push([x, z, 1.5]); }
+  scatter({
+    name: 'blossom', variants: 2, count: O.blossoms, gap: 4.6, room: 1.3, region: MOOR, scale: () => 0.72 + 0.5 * rnd(),
+    chance: (x, z) => (inland(x, z, 4) && shore(x, z) > 1.2 && view(x, z) > 7 && !rockNear(x, z, 0.5) && !rampNear(x, z, 1) ? smooth(0.02, 0.3, patch(x, z, 15, 911)) : 0),
+    y: (x, z) => groundY(x, z) - 0.1,
+  });
+  scatter({
+    name: 'tree', variants: 5, count: O.trees5, gap: 7, room: 1.3, region: MOOR, scale: () => 0.6 + 0.32 * rnd(),
+    chance: (x, z) => (inland(x, z, 3) && shore(x, z) > 2 && view(x, z) > 8 && !rockNear(x, z, 0.5) && x < 150 ? smooth(0.1, 0.35, patch(x, z, 17, 912)) : 0),
+    y: (x, z) => groundY(x, z) - 0.1,
+  });
+  // Sails stand in the wind, near the edge and on the open heights. They all turn out of it alike.
+  const wind = Math.atan2(-Math.cos((F.wind.towardsDeg * Math.PI) / 180), Math.sin((F.wind.towardsDeg * Math.PI) / 180));
+  scatter({
+    name: 'sail', variants: 2, count: O.sails, gap: 9, room: 1.5, region: MOOR, scale: () => 0.72 + 0.5 * rnd(), yaw: () => wind + (rnd() - 0.5) * 0.7,
+    chance: (x, z) => (inland(x, z, 2.6) && shore(x, z) > 5 && view(x, z) > 5.5 && !rockNear(x, z, 0.8) ? smooth(-16, -5, Math.max(heathDistance(x, z), valeDistance(x, z))) * 0.8 + 0.06 : 0),
+  });
+  scatter({
+    name: 'globe', variants: 2, count: O.globes, gap: 2.4, room: 0.5, region: MOOR, scale: () => 0.75 + 0.6 * rnd(),
+    chance: (x, z) => (inland(x, z, 1.4) && shore(x, z) > 2 && !rockNear(x, z, 0.3) ? smooth(0.05, 0.4, patch(x, z, 12, 913)) : 0),
+  });
+  scatter({
+    name: 'cushion', variants: 2, count: O.cushions, gap: 0.85, region: MOOR, scale: () => 0.7 + 0.75 * rnd(), steep: 0.3,
+    chance: (x, z) => (inland(x, z, 0.5) && shore(x, z) > 0.5 && !rockNear(x, z, 0.1) ? Math.max(smooth(0.1, 0.42, patch(x, z, 8, 914)), rockNear(x, z, 0.7) ? 0.7 : 0, 0.5 * smooth(-4, -1, valeDistance(x, z))) : 0),
+  });
+  scatter({
+    name: 'fern', variants: 2, count: O.ferns, gap: 0.8, region: MOOR, scale: () => 0.85 + 0.7 * rnd(), steep: 0.3,
+    chance: (x, z) => { const d = shore(x, z); return inland(x, z, 1) && d > 0.5 && !rockNear(x, z, 0.05) ? Math.max(0.8 * smooth(9, 1, d) * smooth(-0.1, 0.25, patch(x, z, 7, 915)), rockNear(x, z, 0.6) ? 0.5 : 0, 0.7 * smooth(15, 7, Math.hypot(x - old.x, z - old.z)) * smooth(0, 0.3, patch(x, z, 6, 916))) : 0; },
+  });
+  scatter({
+    name: 'bell', variants: 1, count: O.bells, gap: 0.55, region: MOOR, scale: () => 0.95 + 0.7 * rnd(),
+    chance: (x, z) => (inland(x, z, 1) && shore(x, z) > 0.4 ? smooth(0.12, 0.4, patch(x, z, 9, 917)) : 0),
+  });
+  scatter({
+    name: 'reed', variants: 2, count: O.reeds, gap: 0.45, region: MOOR, scale: () => 0.8 + 0.55 * rnd(),
+    chance: (x, z) => { const d = shore(x, z); return heathDistance(x, z) < -2 && d < 0.35 && d > -1.5 && !rockNear(x, z, 0.05) ? smooth(0, 0.3, noise2(x / 5.5, z / 5.5, F.seed + 918)) : 0; },
+  });
+  const made = hang({ count: O.vines, tries: 200000, at: () => { const a = rnd() * 6.283, far = rnd() * 12; return rnd() < 0.3 ? [H.hill.x + Math.cos(a) * far, H.hill.z + Math.sin(a) * far] : [140 + rnd() * 44, -58 + rnd() * 134]; }, skip: (x, z) => groundY(x, z) < 26 || slopeAt(x, z) > 0.3 || heathDistance(x, z) > 2 || streamDistance(x, z) < 1.2 });
+  log(`vines of the moor: ${hung.length} + ${made}/${O.vines}`);
+  // The heads of the towers in the clouds. They stand outside the map.
+  for (const s of W.spires) if (s.canyon && s.x > 200) {
+    const n = s.r > 8 ? 4 : s.r > 6 ? 3 : 2, turn = rnd() * 6.283;
+    for (let i = 0; i < n; i++) {
+      const a = turn + i * (6.283 / n) + rnd() * 0.6, off = i ? s.r * (0.3 + 0.16 * rnd()) : s.r * 0.12, x = s.x + Math.cos(a) * off, z = s.z + Math.sin(a) * off, y = baseHeight(x, z);
+      if (y < s.top - 5) continue;
+      const pink = rnd() < 0.5;
+      row(pink ? `blossom${Math.floor(rnd() * 2)}` : `tree${[0, 6, 3][Math.floor(rnd() * 3)]}`, x, y - 0.35, z, rnd() * 6.283, (pink ? 1 : 0.55) + 0.35 * rnd(), 1, groveHue(x, z), (rnd() - 0.5) * 0.12);
+    }
+  }
+  rnd = shared;
+}
+
+{
+  // Hanging gardens on the cliffs of the fen.
+  const made = hang({
+    count: F.fen.vines, tries: 300000, at: () => [-106 + rnd() * 250, -214 + rnd() * 152],
+    skip: (x, z) => groundY(x, z) < -9 || slopeAt(x, z) > 0.3 || rampNear(x, z, 1) || wallDistance(x, z) > 24 || groundY(x, z) > 40 || (rimDistance(x, z) < -6 && x < 64),
+  });
   log(`vine: ${made}/${F.fen.vines}`);
 }
 
@@ -324,14 +426,16 @@ scatter({
       continue;
     }
     const kind = kinds[r[9]];
-    if (!/hero|tree/.test(kind.name)) continue;
-    const c = Math.cos(r[3]), s = Math.sin(r[3]), spec = kind.name === 'hero' ? heroSpec : species[Number(kind.name.slice(4))](seeded(20 + Number(kind.name.slice(4))));
+    if (!/hero|tree|blossom/.test(kind.name)) continue;
+    const number = Number(kind.name.slice(-1)), c = Math.cos(r[3]), s = Math.sin(r[3]), spec = kind.name === 'hero' ? heroSpec : kind.name === 'oldtree0' ? oldSpec : kind.name.startsWith('blossom') ? blossoms[number] : species[number](seeded(20 + number));
     each(r[0], r[2], kind.plant.trunk * r[4] * 1.5 + 0.1, (o, d) => { field[o * 4 + 1] *= smooth(0.7, 1, d); });
     for (const p of spec.pads) {
       const px = p.c[0] * r[4], pz = p.c[2] * r[4];
       each(r[0] + c * px + s * pz, r[2] - s * px + c * pz, p.r * r[4] * 1.6 + 0.8, (o, d) => { field[o * 4 + 3] = 1 - (1 - field[o * 4 + 3]) * (1 - 0.62 * smooth(1, 0.15, d)); });
     }
   }
+  // Whoever reads beyond the map gets its last column. Above the valley of clouds nothing may grow there.
+  for (let k = 0; k < N; k++) if (Math.abs(Z0 + (k + 0.5) * CELL - 10) < 90) { field[(k * N + N - 1) * 4] = Math.min(field[(k * N + N - 1) * 4], W.vale.clouds - 4); field[(k * N + N - 1) * 4 + 1] = 0; }
   const half = new Uint16Array(field.length), f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
   for (let i = 0; i < field.length; i++) {
     f32[0] = field[i];
@@ -376,12 +480,19 @@ scatter({
     // Those that must stay move forward, into the first part of it.
     const place = new Map(leaves.map((q, i) => [q, q.keep ? i * CONFIG.crown.braid.keeps : i]));
     leaves.sort((a, b) => place.get(a)! - place.get(b)!);
-    // The shader draws leaves with random > 0.96 as petals, so only bell flowers may have them.
+    // The shader draws leaves with random > 0.96 as petals, so only bell flowers may have them. Blossoms of trees have a number below 0,
+    // which also says what colour they are: 0 to -1/3 is pink, then come white and violet.
+    const tones = TONES[name], tone = seeded(98), numberOf = (q: Leaf): number => {
+      if (name.startsWith('bell')) return q.random;
+      if (!tones) return q.random * 0.95;
+      const t = tone(), [pink, white, violet] = q.hangs ? tones.hangs : tones.crown, which = t < pink ? 0 : t < pink + white ? 1 : t < pink + white + violet ? 2 : -1;
+      return which < 0 ? q.random * 0.95 : -(which + 0.02 + 0.96 * q.random) / 3;
+    };
     const prim = doc.createPrimitive().setMode(Primitive.Mode.POINTS)
       .setAttribute('POSITION', acc(T.VEC3, leaves.flatMap((q) => q.at)))
       .setAttribute('NORMAL', acc(T.VEC3, leaves.flatMap((q) => q.facing)))
       .setAttribute('_STEM', acc(T.VEC4, leaves.flatMap((q) => [...q.stem, q.ao])))
-      .setAttribute('_LEAF', acc(T.VEC4, leaves.flatMap((q) => [q.size, name.startsWith('bell') ? q.random : q.random * 0.95, q.flex, q.phase])));
+      .setAttribute('_LEAF', acc(T.VEC4, leaves.flatMap((q) => [q.size, numberOf(q), q.flex, q.phase])));
     scene.addChild(doc.createNode(`${name}_leaves`).setMesh(doc.createMesh().addPrimitive(prim)));
     counts[name] = `${leaves.length} leaves, wood ${tris.join('/')}, ${plant.height.toFixed(1)} m`;
   }
@@ -416,18 +527,19 @@ const capsules = (strands: Strand[], minRadius: number, below: (x: number, z: nu
   }
   return out;
 };
-const heroKind = kinds[0].plant;
+const heroKind = kinds[0].plant, oldKind = kinds.find((k) => k.name === 'oldtree0')!.plant;
 const json = {
   fields: ['x', 'y', 'z', 'yaw', 'scale', 'stretch', 'hue', 'sky', 'lean', 'kind'],
   kinds: [...kinds, ...skins].map((k) => ({ name: k.name, height: +k.plant.height.toFixed(3), radius: +k.plant.radius.toFixed(3), trunk: +k.plant.trunk.toFixed(3), ...('levels' in k.plant ? { skin: true } : {}) })),
   heroCapsules: capsules(heroKind.strands, 0.17, (x, z) => groundY(hero.x + x, hero.z + z) - heroY + 2.6),
+  oldCapsules: capsules(oldKind.strands, 0.15, (x, z) => groundY(old.x + x, old.z + z) - oldY + 2.6),
   plants: rows,
 };
 if (SHAPES) {
   const before = JSON.parse(await readFile(OUT + 'forest.json', 'utf8')) as typeof json;
   // New kinds may only come after the old ones, or every plant would turn into another.
   before.kinds.forEach((k, i) => { if (json.kinds[i]?.name !== k.name) throw new Error(`${k.name} is no longer in its place. Run the whole bake.`); });
-  Object.assign(json, { plants: before.plants, heroCapsules: before.heroCapsules });
+  Object.assign(json, { plants: before.plants, heroCapsules: before.heroCapsules, oldCapsules: before.oldCapsules });
 }
 await writeFile(OUT + 'forest.json', JSON.stringify(json));
 log(`forest.json ${((await stat(OUT + 'forest.json')).size / 1e3).toFixed(0)} kB, ${rows.length} plants, ${json.heroCapsules.length} hero capsules`);

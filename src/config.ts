@@ -35,6 +35,8 @@ export interface QualityPreset {
   triangles: number;
   /** Land and walls far away take the simple shapes that are otherwise only for mirrors and distant shadows. */
   plainLand: boolean;
+  /** Thin layers on top of the sea of clouds. */
+  cloudLayers: number;
   /** Share of the leaves on a tree. The fewer, the larger each of them is. */
   leaves: number;
   /** Side of the images of the sky that light everything, in pixels. There is one for each time of day, six sides each: 256 takes 52 MB in all, 64 takes 3. */
@@ -135,7 +137,26 @@ export const CONFIG = {
      */
     heath: { x: 131, z: 10, halfX: 50, halfZ: 60, round: 28, level: 31, roll: 5.2, pass: { z: 50, halfWidth: 3.6, from: 61, to: 85 }, knoll: { x: 91, z: -30, radius: 9, height: 2.6 },
       // A shallow dale that leads the brook of the heath to its fall into the bay of the fen.
-      dale: { path: [[121, -14], [112, -27], [106, -38], [102, -52]], width: 8, from: 30.6, to: 29.7 } },
+      dale: { path: [[116, -18], [110, -29], [106, -38], [102, -52]], width: 8, from: 30.6, to: 29.7 },
+      /** Level ground around its lake, this far beyond the shore, in metres. */
+      shore: 5,
+      /** The hill of the old tree. Toward the lake it ends in a cliff, for the falls. On all other sides one can walk up, over `slope` metres. `face`: where the cliff looks. */
+      hill: { x: 148, z: -20, radius: 10.5, height: 6.8, slope: 19, face: [-0.963, 0.27] as [number, number] },
+      /** The old tree on top of it. */
+      tree: { x: 148.6, z: -19.6 },
+      /** A round nose of land that reaches out over the clouds. */
+      bow: { x: 172.5, z: 16, radius: 9.5 } },
+    /**
+     * [bake] The valley of clouds, where the land ends to the right of the Windmoor. `north`, `south`: where its sides begin, as x and z, and how
+     * far they spread with each metre out. `steps`: the cliffs below the edge. `hills`: how uneven its ground is. `peaks`: the mountains beyond it.
+     */
+    vale: {
+      north: [163, -53, -0.46] as [number, number, number], south: [176, 71, 0.5] as [number, number, number],
+      steps: [{ at: 0, drop: 11 }, { at: 4.5, drop: 15 }, { at: 12, drop: 22 }], hills: 8,
+      peaks: { from: 390, to: 500, base: 20, high: 150 },
+      /** Height of the sea of clouds. Not baked. */
+      clouds: 15,
+    },
 
     /** The part of the world covered by the maps of the ground, of mist and of night light: middle and half width. */
     map: { x: 36, z: -68, half: 148 },
@@ -158,7 +179,9 @@ export const CONFIG = {
       { name: 'eye', x: -15, z: -133, rx: 13, rz: 11, depth: 1.5, level: -12.15, open: true },
       { name: 'west', x: -62, z: -122, rx: 8, rz: 7.5, depth: 1.2, level: -12.15, open: true },
       { name: 'bay', x: 88, z: -110, rx: 13, rz: 10, depth: 1.4, level: -12.15, open: true },
-      { name: 'tarn', x: 121, z: -14, rx: 6, rz: 5, depth: 0.9, level: 30.5 },
+      // The lake of the Windmoor: two that run into each other.
+      { name: 'tarn', x: 125, z: -13, rx: 11.5, rz: 8.5, depth: 1.15, level: 30.5 },
+      { name: 'mere', x: 112.5, z: -21.5, rx: 9, rz: 7, depth: 1, level: 30.5 },
     ] as { name: string; x: number; z: number; rx: number; rz: number; depth: number; level: number; open?: boolean }[],
     /** [bake] Streams run downhill along these points. Where the ground drops away, they become waterfalls. */
     streams: [
@@ -171,7 +194,10 @@ export const CONFIG = {
       { width: 0.75, path: [[-11.8, -24], [-10, -27.6]] },
       { width: 0.95, path: [[-10, -27.6], [-9, -31], [-8, -36], [-6, -44]] },
       { width: 1, path: [[-4, -48], [-2, -54], [1, -59], [2, -64], [2.6, -69], [3, -75], [3, -80]] },
-      { width: 1, path: [[121, -14], [112, -27], [106, -38], [102, -50], [100, -56], [98, -63], [96, -71], [94, -80], [91, -94], [88, -110]] },
+      { width: 1, path: [[112.5, -21.5], [109.5, -30], [106, -38], [102, -50], [100, -56], [98, -63], [96, -71], [94, -80], [91, -94], [88, -110]] },
+      // Two springs below the old tree of the Windmoor, and their falls into the lake.
+      { width: 0.95, path: [[145.5, -15.4], [142, -15.8], [138.5, -15.2], [135, -14.4], [131, -13.8]] },
+      { width: 0.7, path: [[144.4, -24.6], [141, -25], [137.5, -24], [134, -21.5], [130, -18.5]] },
     ] as { width: number; path: [number, number][] }[],
     streamDepth: 0.3, // [bake]
     /** [bake:water] More mist runs down the terraces here, besides the mist that follows every stream. */
@@ -212,6 +238,14 @@ export const CONFIG = {
       { x: 8, z: -262, r: 9, top: 30, canyon: true },
       { x: 20, z: -268, r: 6.5, top: 12, canyon: true },
       { x: -104, z: -276, r: 9, top: 22, canyon: true },
+      // These stand in the sea of clouds beyond the Windmoor.
+      { x: 250, z: -12, r: 8.5, top: 43, canyon: true },
+      { x: 260, z: -19, r: 5, top: 28, canyon: true },
+      { x: 263, z: 40, r: 9.5, top: 49, canyon: true },
+      { x: 251.5, z: 46.5, r: 5.4, top: 31, canyon: true },
+      { x: 287, z: -47, r: 11, top: 57, canyon: true },
+      { x: 298.5, z: -38, r: 7, top: 34, canyon: true },
+      { x: 299, z: 9, r: 7, top: 40, canyon: true },
     ],
 
     /**
@@ -232,13 +266,14 @@ export const CONFIG = {
         { name: 'far', shape: 'bulb', x: -92, z: -290, bottom: 26, height: 64, radius: 24, distant: true },
         { name: 'farther', shape: 'hammer', x: 46, z: -318, bottom: 14, height: 62, radius: 18, turnDeg: 20, distant: true },
         { name: 'east', shape: 'bulb', x: 208, z: -62, bottom: 45, height: 40, radius: 13.5 },
-        { name: 'dawn', shape: 'stack', x: 206, z: 42, bottom: 54, height: 29, radius: 9 },
+        // It hangs over the valley of clouds, as high as the edge of the Windmoor. Only a leaf carries people there.
+        { name: 'dawn', shape: 'table', x: 208, z: 39, bottom: 18, height: 17, radius: 10.5, clear: 0.8 },
         { name: 'garden', shape: 'table', x: -39, z: -9, bottom: 19.5, height: 17.5, radius: 10.5 },
         // Groups of slim towers that stand far down the canyon.
         { name: 'needles', shape: 'needles', x: -52, z: -345, bottom: -62, height: 108, radius: 27, distant: true },
         { name: 'needles2', shape: 'needles', x: -128, z: -352, bottom: -62, height: 92, radius: 25, distant: true },
         { name: 'needles3', shape: 'needles', x: -96, z: -430, bottom: -62, height: 134, radius: 33, distant: true },
-      ] as { name: string; shape: 'bulb' | 'carrot' | 'hammer' | 'stack' | 'table' | 'needles'; x: number; z: number; bottom: number; height: number; radius: number; turnDeg?: number; /** Too far away for anyone to come close. */ distant?: boolean }[],
+      ] as { name: string; shape: 'bulb' | 'carrot' | 'hammer' | 'stack' | 'table' | 'needles'; x: number; z: number; bottom: number; height: number; radius: number; turnDeg?: number; /** Share of its radius that is meadow, with bushes around it. */ clear?: number; /** Too far away for anyone to come close. */ distant?: boolean }[],
       /** Sagging roots from one rock to another, or to a pillar. `at` is where they join, as a share of a rock's height. */
       bridges: [
         { from: 'great', at: 0.21, to: { x: -36, y: 11, z: -98 }, sag: 7, radius: 1.25 },
@@ -251,8 +286,11 @@ export const CONFIG = {
         trees: [[0.3, 'tree1', 0.72], [0.4, 'tree3', 0.8], [0.47, 'tree0', 0.95], [0.62, 'tree3', 0.66], [0.7, 'tree0', 0.78]] as [number, string, number][],
       },
       /** Water that falls from a crown into a pool far below, and trees that grow up there. */
-      springs: [{ from: 'twin', towardDeg: -8, width: 0.85, into: 'eye' }, { from: 'garden', towardDeg: 0, width: 0.6, into: 'main' }],
-      trees: { great: 3, twin: 1, hammer: 2, stack: 1, terrace: 1, east: 2, dawn: 1 } as Record<string, number>,
+      springs: [{ from: 'twin', towardDeg: -8, width: 0.85, into: 'eye' }, { from: 'garden', towardDeg: 0, width: 0.6, into: 'main' }, { from: 'dawn', towardDeg: 203, width: 0.75, into: 'clouds' }],
+      trees: { great: 3, twin: 1, hammer: 2, stack: 1, terrace: 1, east: 2 } as Record<string, number>,
+      /** Trees at chosen places on a crown: x and z from its middle, kind and size. And how many small plants grow around them. */
+      planted: { dawn: [[1.2, 1.6, 'blossom0', 1.3], [-4.4, 4.6, 'blossom1', 0.82], [5.4, -3.2, 'blossom0', 0.72]] } as Record<string, [x: number, z: number, kind: string, size: number][]>,
+      meadow: { globe0: 7, globe1: 5, cushion0: 9, cushion1: 8, fern0: 5, bell0: 7 } as Record<string, number>,
       /** Small stones that hover around the rocks. They rise and sink by `bob` metres and turn slowly. */
       stones: { count: 46, size: [0.35, 1.7], bob: [0.15, 0.55], riseSeconds: [9, 17], turnSeconds: [70, 180] },
       /**
@@ -435,12 +473,27 @@ export const CONFIG = {
   forest: {
     seed: 5209,
     /**
-     * [forest] The terraces keep the 1180 plants listed in tools/terraces.json, and the heath those in tools/heath.json. These are the
+     * [forest] The terraces keep the 1180 plants listed in tools/terraces.json, and the cliffs of the heath the vines in tools/heath.json. These are the
      * plants of the Lowfen. `boughs`: trees that lean over the lake at chosen places: x, z and size. `leaning`: more of them along the shore.
      */
     fen: {
       lanterns: 26, spacing: 8.5, rushes: 210, pads: 130, vines: 230, leaning: 11, umbrellas: 24, trees: 26, ferns: 190, bells: 110, reeds: 150,
       boughs: [[17.2, -89.5, 1.12], [4.4, -133.5, 0.98], [-16.2, -116.6, 0.8], [-38.4, -128.6, 1], [-27.8, -172.5, 1.05], [66.5, -107.2, 1]] as [number, number, number][],
+    },
+    /**
+     * [forest] The plants of the Windmoor. `trees`: blossom trees at chosen places: x, z, size, and 0 for the low pink ones or 1 for the
+     * taller white ones. `views`: lines from x, z to x, z along which one looks out, and where no crown stands. `open`: x, z and radius of
+     * places that stay free.
+     */
+    moor: {
+      blossoms: 24, trees5: 9, sails: 15, globes: 42, cushions: 190, ferns: 120, bells: 120, reeds: 80, vines: 56,
+      trees: [
+        [97, 17.5, 1.15, 0], [94.3, 22.4, 0.9, 1], [111.5, 36.4, 1.1, 1], [107.6, 40, 0.95, 0], // on both sides of the first view
+        [111.2, -5.4, 1.2, 0], [108.2, -8.6, 0.95, 1], [121.4, -25.6, 1.2, 0], [125.4, -27.8, 1, 1], [129.2, -25.4, 0.85, 0], [140.2, -4.6, 1.2, 0], [143.6, -1.8, 1, 1], [100.8, -19.6, 1.05, 0], // around the lake
+        [157.6, -11.6, 1.1, 0], [160.4, -27.4, 1, 1], [166.8, 4.4, 1.15, 0], [167.2, 30.4, 1.1, 1], [164.2, 33, 0.9, 0], // below the hill, and toward the edge
+      ] as [number, number, number, 0 | 1][],
+      views: [[92, 46, 128, 1], [128, 1, 146, -14], [132, 9, 176, 16], [156, 12, 178, -6], [160, 18, 181, 34]] as [number, number, number, number][],
+      open: [[178.4, -7, 2.6], [178.6, 0, 2.6], [176.6, 7, 2.6], [175.2, 13.6, 2.6], [176.6, 21, 2.6], [179, 28.6, 2.6], [180.8, 36, 2.6], [171.5, 15, 3]] as [number, number, number][],
     },
     /** [forest] Resolution of the map that tells grass how high and how fertile the ground is. */
     fieldSize: 896,
@@ -482,6 +535,8 @@ export const CONFIG = {
       through: '#c9f060',
       translucency: 1,
     },
+    /** Blossoms on trees: pink, white and violet, their heart, and how much darker or lighter single ones are. */
+    blossom: { petals: ['#ea86bf', '#f2eef6', '#8b78e0'], heart: '#f7d3e4', varies: 0.3 },
     bark: {
       /** Glass in the depth of a trunk, and the paler glass of its ridges and twigs. */
       glass: '#a9c79a',
@@ -527,7 +582,7 @@ export const CONFIG = {
       /** Height of a tuft, half the width of a blade, and the size of the clumps that it grows in. */
       height: 0.19, blade: 0.0185, clumps: 5.3,
       /** Tall feather-grass covers the Windmoor, sedge the Lowfen: how much taller they are, and the colour of the plumes. */
-      moor: 3.1, fen: 1.75, plume: '#d3e8b4' },
+      moor: 1.95, fen: 1.75, plume: '#d3e8b4' },
     /**
      * Small plants in the grass. `patches`: metres from one patch to the next. `where`: from which value of the noise one begins, and
      * where it is full. `most`, `least`: share of the places that are taken inside and outside of it. `fen`, `moor`: how much taller there.
@@ -538,9 +593,12 @@ export const CONFIG = {
       /** Mushrooms that stand in rings in the time of seeds. */
       caps: { to: 19, near: 8, spacing: 0.56, patches: 10, where: [0.5, 0.57], most: 0.85, least: 0.03, size: [0.03, 0.074], height: [0.06, 0.17], fen: 1.35, moor: 1.5, glow: 3.2, colours: ['#7fc9b0', '#9d93e6', '#e08fc0'] },
       heart: '#ffd27a',
+      /** The tall flowers of the Windmoor, in drifts: spires of many small blossoms, and lilies. Drawn in full up to `near`. */
+      spires: { to: 32, near: 9, spacing: 0.5, patches: 1, where: [0, 1], most: 0.74, least: 0, size: [0.052, 0.08], height: [0.42, 0.9], fen: 1, moor: 1, glow: 0.5, colours: ['#6a86ea', '#8b66dc', '#e68cc6', '#f1eafc'] },
+      lilies: { to: 30, near: 9, spacing: 0.66, patches: 1, where: [0, 1], most: 0.55, least: 0, size: [0.075, 0.125], height: [0.26, 0.52], fen: 1, moor: 1, glow: 0.4, colours: ['#f39ac8', '#fff6f4', '#f7b9d6', '#ffe88f'], heart: '#d6407f' },
     },
     /** Distance in metres at which each level of detail hands over to the next. `vineStem`: up to here a hanging vine keeps its stem and its shadow. `vineShare`: how many of its leaves are left further away. With too few of them its strands fall apart. */
-    lod: { hero: 7, heroFar: 100, trees: [11, 40, 88], shadow: 20, plants: [9, 22], plantCull: 62, vineCull: 130, vineStem: 48, vineShare: 0.9, skins: [9, 30], elder: 14, /** The leaves of the way up into the great tree, and the parasols on top, are seen so many times as far as other small plants. */ crown: [2, 3.2] },
+    lod: { hero: 7, heroFar: 100, oldFar: 58, trees: [11, 40, 88], shadow: 20, plants: [9, 22], /** Blossom trees get simpler at this share of the second distance for trees, and have a shadow up to so many metres. */ blossoms: 0.68, blossomShadow: 75, plantCull: 62, vineCull: 130, vineStem: 48, vineShare: 0.9, skins: [9, 30], elder: 14, /** The leaves of the way up into the great tree, and the parasols on top, are seen so many times as far as other small plants. */ crown: [2, 3.2] },
   },
 
   camera: { fov: 62, near: 0.12, far: 1600 },
@@ -604,8 +662,8 @@ export const CONFIG = {
     /** Plants that can grow at the same time, and how many of them may be trees. */
     most: 40,
     trees: 14,
-    /** Plants from older forests that move because the land has changed: north of this z, away from water at this height, so many metres at most. */
-    moves: { valley: -56, water: -12.15, most: 48 },
+    /** Plants from older forests that move because the land has changed: north of this z, away from water at this height, so many metres at most. And on the Windmoor, right of this x. */
+    moves: { valley: -56, water: -12.15, most: 48, moor: 77 },
     /** Seconds until a sprout stands there, and the share of its full height that it has by then. */
     sproutSeconds: 7,
     sprout: { tree: 0.12, small: 0.42 },
@@ -798,6 +856,46 @@ export const CONFIG = {
     },
   },
   /** What waits on the eight floating rocks that no way leads to. Only somebody with a parasol leaf gets there. */
+  /**
+   * The sea of clouds beyond the edge of the Windmoor. `wide`: how large its hills are, from the broad ones to the small ones, in metres.
+   * `high`: how far they rise. `drift`: metres per second. `soft`: over how many metres of depth it thins out at the shore. `thick`: how far
+   * the thin layers on top of it reach up, how soft their edges are (`wisps`), and how much each of them hides (`veil`).
+   */
+  cloudSea: {
+    wide: [190, 84, 27] as [number, number, number], high: 11, drift: 0.9, soft: 7, thick: 5.5, wisps: 0.36, veil: 0.6, /** How many metres a tatter of the thin layers is wide, and how deep these are torn. */ torn: [8.5, 0.5] as [number, number],
+    /** Light: of the sky, of the sun, how much brighter the side towards it is, and how dark it is between the hills. */
+    sky: 0.76, sun: 0.54, lit: 1.7, deep: 0.58, colour: '#f2f6fb',
+    /** At night the valley shines through from below, here and there, and the rings of the singing rocks run over it. */
+    through: 0.2, rings: 1.5,
+  },
+  /** Hollow rocks at the edge of the Windmoor, in which the wind sings. */
+  pipes: {
+    /**
+     * [bake:vale] Where each of them stands, which way its hollows look, its height in metres, how many hollows it has and how far its sides
+     * part there, how thick these are, how far it is turned on its way up (radians), and how far its top leans to the side.
+     */
+    rocks: [
+      { x: 178.4, z: -7, yawDeg: 74, high: 2.5, hollows: 1, wide: 0.86, thick: 0.4, twist: 0.35, lean: 0.3 },
+      { x: 178.6, z: 0, yawDeg: 58, high: 3.3, hollows: 2, wide: 0.68, thick: 0.34, twist: -0.75, lean: -0.35 },
+      { x: 176.6, z: 7, yawDeg: 69, high: 2, hollows: 1, wide: 1.02, thick: 0.38, twist: 0.2, lean: -0.15 },
+      { x: 175.2, z: 13.6, yawDeg: 78, high: 3.8, hollows: 3, wide: 0.6, thick: 0.33, twist: 1.05, lean: 0.42 },
+      { x: 176.6, z: 21, yawDeg: 96, high: 2.4, hollows: 1, wide: 0.8, thick: 0.42, twist: -0.4, lean: 0.4 },
+      { x: 179, z: 28.6, yawDeg: 84, high: 3.1, hollows: 2, wide: 0.7, thick: 0.36, twist: 0.6, lean: -0.45 },
+      { x: 180.8, z: 36, yawDeg: 102, high: 2.2, hollows: 1, wide: 0.92, thick: 0.37, twist: -0.25, lean: 0.2 },
+    ],
+    /** Up to how many metres they are drawn in full, and at all, and from which height of the eye on. Their light, from low notes to high ones, and how bright it is. */
+    lod: 20, farthest: 150, above: 24, colours: ['#8f7bff', '#5fa8ff', '#57e6d0', '#a6f0a0', '#ffc9e4'], glow: 1.1,
+    song: {
+      /** Each has so many notes to choose from. Metres from which a hand, and a voice, reaches one. Degrees to look up or down for its middle note, and from one note to the next. Seconds until a voice can change it again. */
+      notes: 5, reach: 2.7, hears: 5.5, middleDeg: -2, noteDeg: 9, slow: 0.45,
+      /** Once all are awake: seconds until they play together, how long that lasts, how long a gust takes from one end of the edge to the other, how long the last chord is, and how long they rest before they do it again. */
+      after: 4, seconds: 46, wave: 7.2, chord: 8, rest: 45,
+      /** How bright it gets in one that sleeps when a gust goes through it. */
+      asleep: 0.2,
+      /** Rings of light over the clouds, one for each rock that the great gust reaches: how far out they begin, how far they run and how strong they are. */
+      ring: { out: 12, reach: 34, strength: 0.9 },
+    },
+  },
   skyRocks: {
     /** The rock (its place in the list of rocks), where on it: x and z from its middle, and how wide: half of it. All in metres. */
     at: {
@@ -929,7 +1027,7 @@ export const CONFIG = {
   /** The seed of a parasol leaf that the wind has carried away, and the leaf that somebody grows from it, on the bare stalk on the landing. */
   ownLeaf: {
     /** Where the seed lies on the heath, in sight of the landing, and where it goes if somebody runs at it. */
-    at: [{ x: 101, z: 22 }, { x: 108.5, z: 26.5 }, { x: 104, z: 15 }, { x: 99, z: 29 }],
+    at: [{ x: 101, z: 22 }, { x: 108.5, z: 26.5 }, { x: 104, z: 15 }, { x: 98, z: 26.5 }],
     /** Its size as a share of a grown leaf, how high above the ground it hangs, and how far it bobs. */
     size: 0.16, high: 0.5, bob: 0.07,
     /** It shies away from those who come closer than this faster than that, so many times. Then it has got used to them. */
@@ -1044,7 +1142,7 @@ export const CONFIG = {
     at: {
       mist: { x: 3, z: -110, yawDeg: 68, wide: 1.5, thick: 0.6, high: 2.55, lean: 0.12, roll: -0.045, skew: 0.3, side: 1.9, mid: 1.3 },
       rain: { x: 9, z: -6.5, yawDeg: 72, wide: 1.72, thick: 0.74, high: 2.4, lean: 0.08, roll: 0.03, skew: -0.24, side: 2.05, mid: 1.24 },
-      song: { x: 132.5, z: -6, yawDeg: 66, wide: 1.4, thick: 0.56, high: 2.95, lean: 0.07, roll: 0.05, skew: 0.42, side: 1.85, mid: 1.42 },
+      song: { x: 131.5, z: -1.2, yawDeg: 66, wide: 1.4, thick: 0.56, high: 2.95, lean: 0.07, roll: 0.05, skew: 0.42, side: 1.85, mid: 1.42 },
       arrival: { x: -7.5, z: 50.5, yawDeg: 76, wide: 1.64, thick: 0.62, high: 2.36, lean: 0.24, roll: -0.04, skew: 0.2, side: 1.8, mid: 1.24 },
       tree: { x: 8.8, z: 14.6, yawDeg: -8, wide: 1.4, thick: 0.5, high: 2.35, lean: 0.06, roll: 0.03, skew: -0.2, side: 1.8, mid: 1.24 },
       deep: { x: -6.5, z: -107, yawDeg: 158, wide: 1.76, thick: 0.66, high: 2.5, lean: 0.14, roll: 0.03, skew: 0.16, side: 1.82, mid: 1.28 },
@@ -1318,6 +1416,10 @@ export const CONFIG = {
     garden: { note: 0.1, ground: 0.03, last: 0.085, guest: 0.05, near: 4.5, most: 30 },
     /** What the young grazer has shown: how loud each of them is. */
     finds: { moths: 0.06, grove: 0.075, star: 0.07, flower: 0.055, bed: 0.11, print: 0.085, breath: 0.075 },
+    /** Cloudwings: their calls, their wings, and how far away one hears them. */
+    cloudwings: { call: 0.13, wings: 0.7, hears: 95 },
+    /** The singing rocks: metres from which each is heard in full and at all, the wind in them, a note, a touch, and the chord below them when all of them play. */
+    pipes: { near: 6, hears: 60, air: 0.18, note: 0.15, touch: 0.1, valley: 0.04 },
     /** What waits on the floating rocks. */
     skyRocks: { string: 0.085, wind: 0.06, step: 0.06, star: 0.05, moths: 0.05, cup: 0.075, tip: 0.05, breath: 0.12, puff: 0.05, sea: 0.045, peep: 0.04, round: 0.05 },
     /** The tree of the year in each season, and the moment in which the year turns. */
@@ -1369,16 +1471,16 @@ export const CONFIG = {
     weight: { animal: 1.6, habit: 1.75, sign: 1.7, secret: 1.8, plant: 1, tree: 0.85, place: 0.8, planet: 1, rare: 1.6 },
     /** The least share of the picture's height that each has to fill. */
     least: {
-      moth: 0.07, grazer: 0.25, young: 0.2, little: 0.14, bud: 0.2, vigil: 0.3, fish: 0.1, strider: 0.28, snail: 0.11, ray: 0.1, tumbler: 0.12, great: 0.18,
+      moth: 0.07, grazer: 0.25, young: 0.2, little: 0.14, bud: 0.2, vigil: 0.3, fish: 0.1, strider: 0.28, snail: 0.11, ray: 0.1, cloudwing: 0.1, tumbler: 0.12, great: 0.18,
       rock: 0.22, 'rock-lily': 0.2,
       asleep: 0.24, drinking: 0.22, sheltered: 0.22, shaking: 0.2, tucked: 0.26, nose: 0.13,
-      fantree: 0.6, lantern: 0.6, sail: 0.55, globe: 0.4, bell: 0.24, fern: 0.32, reed: 0.36, cushion: 0.24, rush: 0.36,
+      fantree: 0.6, lantern: 0.6, sail: 0.55, blossom: 0.5, oldtree: 0.5, globe: 0.4, bell: 0.24, fern: 0.32, reed: 0.36, cushion: 0.24, rush: 0.36,
       trace: 0.16, cocoons: 0.16, pearls: 0.09, bowl: 0.16, bloomtail: 0.12, leafhouse: 0.18, plays: 0.2,
       whale: 0.3, drifter: 0.16, glint: 0.045, waterbell: 0.17, anemone: 0.17, shelf: 0.16, weed: 0.45,
       step: 0.3, parasol: 0.42, sailkin: 0.12, noddling: 0.16,
       secret: 0.24, leaf: 0.3, lily: 0.1, petals: 0.09,
       whirlet: 0.1, thrum: 0.13, keeper: 0.13, frostwing: 0.18, year: 0.42,
-      hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, arch: 0.45, stones: 0.4, tarn: 0.4, rim: 0.15, hill: 0.17, planet: 0.25,
+      hero: 0.6, elder: 0.6, raft: 0.24, bridge: 0.45, garden: 0.4, foot: 0.4, arch: 0.45, stones: 0.4, tarn: 0.4, edge: 0.3, isle: 0.3, rim: 0.15, hill: 0.17, planet: 0.25,
     },
   },
   /** Humming: what the player's voice does to the plants around. The voice itself is in `audio`. */
@@ -1464,9 +1566,9 @@ export const CONFIG = {
       // Out over the terraces and down along the falls into the Lowfen.
       [-9, 37, -21], [6, 35.5, -34], [12, 32, -54], [9, 27, -74], [4, 21, -94], [0, 14.5, -114], [-5, 9, -133], [-13, 4.5, -151], [-28, 2, -163], [-44, 1, -160], [-51, 0, -143], [-52, -1, -124],
       // Under the hanging root of the great rock, along the foot of the falls, and up through the bay.
-      [-55, -2, -106], [-54.5, -0.8, -89], [-44, 2.5, -76.5], [-27, 6, -73.5], [-7, 9.5, -77], [13, 13, -86], [34, 17, -98], [58, 22, -107], [82, 27, -104], [104, 32.5, -92], [118, 38, -74],
-      // Over the Windmoor and its singing stones.
-      [124, 43.5, -53], [128, 47.5, -30], [131, 49.5, -6], [131, 50, 16], [123, 50, 36], [106, 49, 46], [84, 47.5, 48], [62, 46, 49],
+      [-55, -2, -106], [-54.5, -0.8, -89], [-44, 2.5, -76.5], [-27, 6, -73.5], [-7, 9.5, -77], [13, 13, -86], [34, 17, -98], [58, 22, -107], [82, 27, -104], [104, 32.5, -92], [113, 38, -74],
+      // Over the lake on the Windmoor, past its old tree, and over the singing stones.
+      [111, 43.5, -53], [109, 47.5, -30], [112, 49.5, -8], [121, 50, 14], [120, 50, 35], [105, 49, 46], [84, 47.5, 48], [62, 46, 49],
       // Past the great tree, between its crown and the garden, and around to the edge.
       [40, 43.5, 49], [18, 41, 47], [-1, 38.5, 41], [-13, 36, 27], [-17, 35, 9], [-16, 35.5, -10], [-16, 37, -30], [-24, 37, -48], [-40, 36, -56], [-53, 35, -48], [-54, 35.2, -33],
     ],
@@ -1577,6 +1679,21 @@ export const CONFIG = {
     held: { speed: 0.25, seconds: 0.7 },
     /** Around the ledge on the canyon wall the air pushes back, until its stones have come down: how far, and how hard. */
     ledge: { from: 11, push: 7 },
+    /** Over the valley of clouds. Nobody can land there, so the air carries them, and it brings them back. */
+    clouds: {
+      /** [x, z] of the invisible wall around it, from the northern end of the edge to the southern one. */
+      fence: [[171.5, -41.2], [190, -53], [224, -51], [237, -31], [238, 26], [247, 58], [230, 75], [197, 76], [172.9, 61]] as [number, number][],
+      /** How fast the air rises along the edge, from how many metres before it to how far out, and how fast it does everywhere else above the clouds. It reaches `inland` metres back from the ends of the wall. Above `high` metres it is calm. */
+      up: 2.6, begins: -20, full: -10, inland: 16, beside: 17, over: 0.35, high: 54,
+      /** Metres above the middle of the clouds: their tops, and how low one can get. */
+      top: 1.5, above: 5.5,
+      /** Close to the edge one is lifted over it: from and to so many metres beyond it, so many metres above its ground, which counts as at least `level`. */
+      rim: { from: -2.9, to: 30, above: 2.6, level: 30 },
+      /** How strongly the air carries: m/s for each metre that somebody is too low, and at most. */
+      pull: 1.1, most: 4.6,
+      /** Closer than `from` metres to the wall the wind blows back, and hardest at `keeps`. In m/s. */
+      back: { from: 20, keeps: 5, push: 9.5 },
+    },
     /** Degrees that the view leans in a bend, and seconds to get there. */
     bank: { deg: 5, seconds: 0.7 },
     /** The leaf above the head: where the middle of its cap is (to the right, up and ahead of the eyes), how large it is, seconds to open, and how far it leans in a bend. */
@@ -1676,8 +1793,8 @@ export const CONFIG = {
       farthest: 130, near: 26, shadow: 40,
       colours: { bark: '#a9b3a2', deep: '#4f5a50', moss: '#4f8a3c', drop: '#8dffd0', gold: '#ffe08a', husk: '#d58fd0', core: '#ffb45e', ice: '#cfeeff', blossom: '#ffe6f0', rim: '#f07fb4' },
     },
-    /** What drifts through the air: petals by day in the time of buds, and glittering ice in the time of frost. `box`: metres around the camera. */
-    flurry: { count: 340, box: [30, 9], petals: { size: 0.026, fall: 0.42, colours: ['#fff3ee', '#f7b6d6'] }, ice: { size: 0.007, fall: 0.11, glint: 2.4 } },
+    /** What drifts through the air: petals by day in the time of buds, and glittering ice in the time of frost. `box`: metres around the camera. `moor`: how many of the petals are in the air on the Windmoor in every season, 0..1. */
+    flurry: { moor: 0.6, count: 340, box: [30, 9], petals: { size: 0.026, fall: 0.42, colours: ['#fff3ee', '#f7b6d6'] }, ice: { size: 0.007, fall: 0.11, glint: 2.4 } },
   },
   /**
    * The great bud, from which the next small grazer comes. It sprouts at dawn in the time of buds, once the young one has grown up.
@@ -2274,8 +2391,8 @@ export const CONFIG = {
     },
     fish: {
       /** How many live in each pool at first, and how many fit in it. */
-      living: { main: 9, upper: 3, mirror: 3, step1: 1, step2: 1, step3: 1, lower: 5, basin: 3, eye: 8, west: 3, bay: 7, tarn: 2 } as Record<string, number>,
-      most: { main: 11, upper: 4, mirror: 4, step1: 2, step2: 2, step3: 2, lower: 5, basin: 4, eye: 9, west: 4, bay: 8, tarn: 3 } as Record<string, number>,
+      living: { main: 9, upper: 3, mirror: 3, step1: 1, step2: 1, step3: 1, lower: 5, basin: 3, eye: 8, west: 3, bay: 7, tarn: 4, mere: 3 } as Record<string, number>,
+      most: { main: 11, upper: 4, mirror: 4, step1: 2, step2: 2, step3: 2, lower: 5, basin: 4, eye: 9, west: 4, bay: 8, tarn: 5, mere: 4 } as Record<string, number>,
       length: [0.72, 1.35],
       speed: 0.36,
       /** How far the swimming wave turns from head to tail, in radians. */
@@ -2361,6 +2478,8 @@ export const CONFIG = {
       /** Lowest and highest flight in metres, counted from the ground in the middle of their home, and least room to the ground and to crowns below. */
       height: [3.5, 15.5],
       clearance: 2.2,
+      /** Metres around a crown that is too high for them, in which they turn aside. */
+      around: 9,
       /** They also fly out this far over the land beyond the edge, in the direction `towards`. */
       beyond: { x: -1, z: 0, metres: 25 },
       /** Metres per second while gliding, and passing by a player. Then the fastest turn in radians per second. */
@@ -2387,6 +2506,28 @@ export const CONFIG = {
       glow: '#86ffe0',
     },
     /** Round feathery hoppers of the heath, who let the wind carry them. */
+    /** White birds over the sea of clouds. */
+    cloudwings: {
+      /** How large they are: a span of 3.2 metres at 1. */
+      size: [1, 1.2],
+      /** The round that each of them flies over the clouds: its middle (x and z), radius and height in metres. */
+      orbits: [[212, 2, 17, 34], [219, 22, 22, 39.5], [214, -16, 20, 30.5], [226, 6, 19, 43], [220, 40, 18, 35.5]] as [number, number, number, number][],
+      /** Metres per second, and beats per second. */
+      speed: 5, beat: 0.62,
+      /**
+       * Where they land: between which z and every how many metres, how far from the edge, how much room they need, and how far out their last glide
+       * begins. `away`: how close to somebody and how far from them that is at most.
+       */
+      perch: { from: -16, to: 44, step: 0.5, back: 2.2, room: 1.5, gate: 15, away: [4.2, 17] as [number, number] },
+      /** One comes to somebody who is this calm (0..1) within `reach` metres of the edge for `after` seconds, stays for so many seconds, and none comes again before `pause` is over. After all the rocks have sung, it takes much less, for `invited` seconds. */
+      calm: 0.55, reach: 15, after: 9, stays: [55, 95], pause: 70, invited: 60,
+      /** It flies off from someone who hurries past this close, or walks up closer than `tooClose`. It comes as close as `nearest` by itself, in leaps of `hop` metres. */
+      shy: 9, tooClose: 1.5, nearest: 2, hop: 1.7,
+      /** How far away one that stands there hears a voice, and those in the air. Seconds between two calls. */
+      hears: 22, calling: 75, calls: [18, 40],
+      lod: 26, farthest: 240, nightGlow: 0.75,
+      colours: { white: '#e4e9f0', shade: '#a9b6cc', rose: '#f2a9cd', violet: '#a99be8', beak: '#f0a074', legs: '#a98f9c', glow: '#bfe9ff' },
+    },
     bloomtail: {
       /** From nose to tail, in metres. */
       size: 0.46,
@@ -2549,6 +2690,8 @@ export const CONFIG = {
     air: { density: 0.0021, falloff: 60 },
     /** Mist lying in the canyon below the rim. */
     mist: { density: 0.035, level: -36, falloff: 8 },
+    /** Beyond the edge of the Windmoor lies more air, from this x on and in full from that one: how much more, and how cool it is. */
+    east: { from: 192, to: 300, more: 1.9, cool: 0.5 },
     /** Mist never hides more than this share of the view. */
     maxOpacity: 0.985,
     /**
@@ -2614,6 +2757,8 @@ export const CONFIG = {
   },
 
   ground: {
+    /** Snow on the mountains beyond the clouds: from this x on, and between these heights, in metres. */
+    snow: { from: 330, heights: [74, 112] as [number, number], colour: '#e9f1f7' },
     /** Metres covered by one texture repeat. */
     scale: { soil: 2.4, moss: 2.8, gravel: 2.6, rock: 3.2, cliff: 5.8, bark: 1.15 },
     /** Rock switches to a scan enlarged this much with distance, which hides the repeats. */
@@ -2631,7 +2776,7 @@ export const CONFIG = {
     /** How much of the open ground moss and grass cover, 0 to about 0.3. */
     mossCover: 0.29,
     /** Beyond the first grass the ground looks like a meadow: at which distances this begins and is complete, how much of it shows, and its colour. */
-    meadow: { from: [7, 26], share: 0.6, bright: 1.1, tint: '#fff0c8' },
+    meadow: { from: [7, 26], share: 0.6, bright: 1.1, tint: '#fff0c8', /** How much of the drifts of flowers shows on the moor, far away. */ flowers: 0.6 },
     /** How much moss and grass shine. With 1, a low sun would lay a brown glare over them. Rain gives the shine back, and so does the night. */
     mossShine: 0.12,
     /** How much moss, grass and clover keep their green in the warm light of morning and evening: 0 as in nature, 1 as at noon. */
@@ -2668,10 +2813,10 @@ export const CONFIG = {
     default: 'medium' as QualityName,
     presets: {
       /** For phones: a small screen forgives simpler plants, and a warm phone forgives nothing. */
-      light: { maxPixels: 1100 * 510, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 46, skipMips: 1, anisotropy: 2, lodScale: 0.42, refraction: false, reflection: 0, occlusionSamples: 4, mistSteps: 5, focusBlur: false, bloomScale: 0.25, moths: 36, rainDrops: 360, triangles: 420_000, plainLand: true, leaves: 0.5, skyLight: 64, carving: 256, leafPaint: 512 },
-      low: { maxPixels: 1280 * 720, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 80, skipMips: 1, anisotropy: 2, lodScale: 0.7, refraction: false, reflection: 0, occlusionSamples: 5, mistSteps: 7, focusBlur: false, bloomScale: 0.25, moths: 56, rainDrops: 600, triangles: 1_500_000, plainLand: false, leaves: 1, skyLight: 128, carving: 256, leafPaint: 512 },
-      medium: { maxPixels: 1920 * 1080, msaa: true, shadowMapSize: 2048, shadowCascades: 3, shadowDistance: 118, skipMips: 0, anisotropy: 4, lodScale: 0.8, refraction: true, reflection: 0.4, occlusionSamples: 8, mistSteps: 9, focusBlur: true, bloomScale: 0.25, moths: 96, rainDrops: 1400, triangles: 1_500_000, plainLand: false, leaves: 1, skyLight: 256, carving: 512, leafPaint: 1024 },
-      high: { maxPixels: 2560 * 1440, msaa: true, shadowMapSize: 3072, shadowCascades: 3, shadowDistance: 190, skipMips: 0, anisotropy: 8, lodScale: 1.5, refraction: true, reflection: 0.55, occlusionSamples: 14, mistSteps: 20, focusBlur: true, bloomScale: 0.5, moths: 160, rainDrops: 2600, triangles: Infinity, plainLand: false, leaves: 1, skyLight: 256, carving: 512, leafPaint: 1024 },
+      light: { cloudLayers: 2, maxPixels: 1100 * 510, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 46, skipMips: 1, anisotropy: 2, lodScale: 0.42, refraction: false, reflection: 0, occlusionSamples: 4, mistSteps: 5, focusBlur: false, bloomScale: 0.25, moths: 36, rainDrops: 360, triangles: 420_000, plainLand: true, leaves: 0.5, skyLight: 64, carving: 256, leafPaint: 512 },
+      low: { cloudLayers: 3, maxPixels: 1280 * 720, msaa: false, shadowMapSize: 1024, shadowCascades: 2, shadowDistance: 80, skipMips: 1, anisotropy: 2, lodScale: 0.7, refraction: false, reflection: 0, occlusionSamples: 5, mistSteps: 7, focusBlur: false, bloomScale: 0.25, moths: 56, rainDrops: 600, triangles: 1_500_000, plainLand: false, leaves: 1, skyLight: 128, carving: 256, leafPaint: 512 },
+      medium: { cloudLayers: 5, maxPixels: 1920 * 1080, msaa: true, shadowMapSize: 2048, shadowCascades: 3, shadowDistance: 118, skipMips: 0, anisotropy: 4, lodScale: 0.8, refraction: true, reflection: 0.4, occlusionSamples: 8, mistSteps: 9, focusBlur: true, bloomScale: 0.25, moths: 96, rainDrops: 1400, triangles: 1_500_000, plainLand: false, leaves: 1, skyLight: 256, carving: 512, leafPaint: 1024 },
+      high: { cloudLayers: 8, maxPixels: 2560 * 1440, msaa: true, shadowMapSize: 3072, shadowCascades: 3, shadowDistance: 190, skipMips: 0, anisotropy: 8, lodScale: 1.5, refraction: true, reflection: 0.55, occlusionSamples: 14, mistSteps: 20, focusBlur: true, bloomScale: 0.5, moths: 160, rainDrops: 2600, triangles: Infinity, plainLand: false, leaves: 1, skyLight: 256, carving: 512, leafPaint: 1024 },
     } satisfies Record<QualityName, QualityPreset>,
   },
 
@@ -2714,7 +2859,10 @@ export const CONFIG = {
       { name: 'elder', x: 6, z: -122, yawDeg: 52, pitchDeg: 10 },
       { name: 'fen-looking-back', x: -30, z: -180, yawDeg: 192, pitchDeg: 5 },
       { name: 'bay', x: 92, z: -92, yawDeg: 178, pitchDeg: 12 },
-      { name: 'heath', x: 125, z: 20, yawDeg: -30, pitchDeg: -3 },
+      { name: 'windmoor', x: 93, z: 43.6, yawDeg: -37, pitchDeg: -2 },
+      { name: 'moor-lake', x: 124, z: -1.8, yawDeg: 36, pitchDeg: 4 },
+      { name: 'moor-edge', x: 171, z: 9.8, yawDeg: -92, pitchDeg: -5 },
+      { name: 'moor-island', x: 204, z: 36, yawDeg: 75, pitchDeg: -6, aloft: true },
       { name: 'heath-edge', x: 100, z: -46, yawDeg: 30, pitchDeg: -10 },
       { name: 'root-bridge', x: -43.5, z: 24, yawDeg: -4, pitchDeg: 4, aloft: true },
       { name: 'garden', x: -41, z: -4, yawDeg: -28, pitchDeg: -8, aloft: true },

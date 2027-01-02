@@ -11,7 +11,7 @@ export interface Gift { /** Name of the plant. */ kind: string; /** 0..1, its ow
 export type Opened = { gift: Gift; code: string } | Flaw;
 
 /** Their place in this list goes into the link. New ones belong at the end, or older links would bring another plant. */
-export const KINDS = ['tree0', 'tree1', 'tree2', 'tree3', 'tree4', 'lantern0', 'sail0', 'globe0', 'bell0', 'fern0', 'fern1', 'reed0', 'reed1', 'cushion0', 'rush0', 'lily0'] as const;
+export const KINDS = ['tree0', 'tree1', 'tree2', 'tree3', 'tree4', 'lantern0', 'sail0', 'globe0', 'bell0', 'fern0', 'fern1', 'reed0', 'reed1', 'cushion0', 'rush0', 'lily0', 'blossom0', 'blossom1'] as const;
 
 const VERSION = 1;
 /** Bits for the version, the plant, its own number, its hue and the number of notes. Then for each note: step, length and rest. */

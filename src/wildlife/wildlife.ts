@@ -29,6 +29,8 @@ import { Migrants } from './migrants.ts';
 import type { YoungGrazer } from './youngGrazer.ts';
 import { crownsOf, rootsOf, trunksOf } from './bark.ts';
 import { bushesOf, canopiesOf, type Canopy } from './beds.ts';
+import { Cloudwings } from './cloudwings.ts';
+import { CloudwingMesh } from './cloudwingMesh.ts';
 import { Cradle } from './cradle.ts';
 import { NoseMoth, type Sky } from './daily.ts';
 
@@ -48,6 +50,9 @@ export class Wildlife {
   readonly treetop: Treetop;
   /** Those who come for one season only. */
   readonly migrants: Migrants;
+  /** Those who live in the wind over the sea of clouds. */
+  readonly cloudwings: Cloudwings;
+  private readonly cloudwingMesh: CloudwingMesh;
   /** Those who live where the player has planted something. */
   readonly company: Company;
   readonly calm = new Calm();
@@ -91,10 +96,13 @@ export class Wildlife {
     this.company = new Company({ newcomers: this.newcomers, moths: this.moths, breeze: shading.wind, land: { ground: land, level, obstacles }, ...lodging }, shading);
     this.treetop = new Treetop(tree.foot, tree.floor, tree.nest, shading);
     this.migrants = new Migrants({ land, level, plan, obstacles, crowns: crownsOf(plan), breeze: shading.wind }, shading);
-    this.group.add(this.treetop.group, this.migrants.group, this.grazers.group, this.moths.mesh, this.fish.mesh, this.newcomers.group, this.company.group);
+    this.cloudwings = new Cloudwings({ height: (x, z) => land.height(x, z), bodies: obstacles.filter((o) => o.x > 150) });
+    this.cloudwings.gust = (x, z) => shading.wind.gustAt(x, z);
+    this.cloudwingMesh = new CloudwingMesh(this.cloudwings.all, shading);
+    this.group.add(this.cloudwingMesh.crowd.group, this.treetop.group, this.migrants.group, this.grazers.group, this.moths.mesh, this.fish.mesh, this.newcomers.group, this.company.group);
   }
 
-  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, presence: Presence, night: number, dt: number, wet = 0, sky: Sky | null = null): void {
+  update(camera: PerspectiveCamera, frustum: Frustum, mirror: Frustum | null, presence: Presence, night: number, dt: number, wet = 0, sky: Sky | null = null, storm = 0): void {
     const v = Object.assign(this.visitor, presence);
     this.calm.update(dt, v.speed, v.sitting);
     v.calm = this.calm.value;
@@ -118,6 +126,8 @@ export class Wildlife {
     this.company.update(camera, frustum, passer, above, night, dt);
     this.treetop.update(camera, frustum, above, night, dt, wet);
     this.migrants.update(camera, frustum, passer, night, dt, sky?.rain ?? 0);
+    if (dt > 0) this.cloudwings.update(dt, passer, { rain: sky?.rain, storm });
+    this.cloudwingMesh.update(camera, frustum);
   }
 
   /** One moth at a time sits down somewhere: on a light, or on the nose of somebody who sleeps. */
@@ -141,6 +151,7 @@ export class Wildlife {
     this.newcomers.hear(this.passer, this.above);
     this.treetop.hear(this.above);
     this.migrants.hear(this.passer);
+    this.cloudwings.hear(this.passer);
     this.company.lodgers.hear(this.passer, this.above);
     this.great.hear(this.visitor);
   }
@@ -195,6 +206,7 @@ export class Wildlife {
     const { body } = this.cradle;
     if (body) yield body;
     yield* this.newcomers.bodies();
+    for (const c of this.cloudwings.all) if (c.landed) yield { x: c.x, z: c.z, r: 0.3 * c.size };
   }
 
   /** A hand on an animal. False if it turns away. */
@@ -228,6 +240,7 @@ export class Wildlife {
     bloomtail.balls(ball);
     if (nearest < before && nearest < (other?.distance ?? Infinity)) return { who: bloomtail, distance: nearest };
     nearest = before;
+    for (const c of this.cloudwings.all) { const was = nearest; c.balls(ball); if (nearest < was && nearest < (other?.distance ?? Infinity)) return { who: c, distance: nearest }; }
     if (other && other.distance < nearest) return other;
     return grazer && { who: { touched: (visitor) => this.herd.touch(grazer, visitor), young: grazer === this.herd.young }, distance: nearest };
   }

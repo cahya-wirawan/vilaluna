@@ -14,7 +14,7 @@ import { alongArch, onArch } from '../src/world/archPlan.ts';
 import type { ForestPlan } from '../src/world/forestPlan.ts';
 import type { GardenPlan } from '../src/world/garden.ts';
 import type { IslandPlan } from '../src/world/islands.ts';
-import { inFen, roaming, watercourse } from '../src/world/terrainShape.ts';
+import { inFen, roaming, valeDistance, watercourse } from '../src/world/terrainShape.ts';
 import type { FallRow } from '../src/world/water.ts';
 import { ENDS, LENGTH, POOL, ROCK, RUNNEL, along, downstream, waterLevel } from './gardenShape.ts';
 import { GroundMap } from './groundMap.ts';
@@ -107,7 +107,8 @@ const onFeet = (x: number, z: number): boolean => { const t = alongArch(x, z); r
   check('stones have room', stone > 0.05 && low > 3 && pair > 0, `${plan.stones.length} stones, ${stone.toFixed(2)} m to a rock, ${low.toFixed(1)} m to the land, ${pair.toFixed(2)} m to each other`);
   for (const f of plan.falls) {
     const g = CONFIG.water.fall.gravity, surface = watercourse().surface(f.footX, f.footZ);
-    check('the fall lands in water', surface !== null && Math.abs(surface.y - f.end) < 0.1 && ground(f.footX, f.footZ) < f.end - 0.1, `${(f.end - ground(f.footX, f.footZ)).toFixed(2)} m deep at ${f.footX.toFixed(1)}, ${f.footZ.toFixed(1)}`);
+    if (surface === null && valeDistance(f.footX, f.footZ) > 4) check('the fall ends in the clouds', f.end < CONFIG.world.vale.clouds + 1 && f.end > CONFIG.world.vale.clouds - 12, `${(f.end - CONFIG.world.vale.clouds).toFixed(1)} m from their top`);
+    else check('the fall lands in water', surface !== null && Math.abs(surface.y - f.end) < 0.1 && ground(f.footX, f.footZ) < f.end - 0.1, `${(f.end - ground(f.footX, f.footZ)).toFixed(2)} m deep at ${f.footX.toFixed(1)}, ${f.footZ.toFixed(1)}`);
     let clear = 1e9;
     for (let y = f.y - 3; y > f.end + 0.5; y -= 0.5) { const out = f.speed * Math.sqrt((2 * (f.y - y)) / g), x = f.x + f.dx * out, z = f.z + f.dz * out; clear = Math.min(clear, y - ground(x, z)); for (const a of near) if (Math.hypot(a.x - x, a.y - y, a.z - z) < a.radius + 3) clear = Math.min(clear, nearest(a.body, x, y, z)); }
     check('the fall is free', clear > 0.4, `${clear.toFixed(2)} m of room`);

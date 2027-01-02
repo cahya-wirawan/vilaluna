@@ -24,22 +24,23 @@ export interface Heirloom { kind: string; trait: Trait }
 /** Whether it would be a pity to lose the seed of this plant. */
 export const dear = (trait: Trait | null | undefined): trait is Trait => Boolean(trait && (trait.gift || trait.melody?.length));
 
-/** The plants that grow from the seeds of others. The hero tree and the elder of the fen have seeds of their smaller kin. */
-const HEIRS: Record<string, string> = { hero: 'tree2', elder: 'lantern0', lantern: 'lantern0', sail: 'sail0', globe: 'globe0', cushion: 'cushion0', rush: 'rush0', lily: 'lily0' };
+/** The plants that grow from the seeds of others. The hero tree, the elder of the fen and the old tree of the moor have seeds of their smaller kin. */
+const HEIRS: Record<string, string> = { hero: 'tree2', oldtree: 'blossom1', elder: 'lantern0', lantern: 'lantern0', sail: 'sail0', globe: 'globe0', cushion: 'cushion0', rush: 'rush0', lily: 'lily0' };
 /** The kind that a seed of this plant carries, or null if it has none. `name` with or without the number of its variant. */
 export const heir = (name: string, own = 0): string | null => {
   const species = name.replace(/\d+$/, '');
   if (HEIRS[species]) return HEIRS[species];
   // Those of the lake have seeds of the slender ones.
   if (species === 'tree') return /\d$/.test(name) ? `tree${Number(name.slice(4)) % 5}` : `tree${Math.floor(own * 5) % 5}`;
-  return species === 'fern' || species === 'reed' ? `${species}${own < 0.5 ? 0 : 1}` : species === 'bell' ? 'bell0' : null;
+  if (species === 'blossom' && /\d$/.test(name)) return name;
+  return species === 'fern' || species === 'reed' || species === 'blossom' ? `${species}${own < 0.5 ? 0 : 1}` : species === 'bell' ? 'bell0' : null;
 };
 
 /** This one grows on a single rock in the sky. Neither the wind nor an animal brings its seed. */
 export const SCARCE: readonly string[] = ['lily0'];
 
 /** What people would call it. */
-export const NAMES: Record<string, string> = { tree: 'a fan tree', lantern: 'a lantern tree', sail: 'a sail tree', globe: 'a drift-globe', bell: 'a bell flower', fern: 'a fern', reed: 'a reed', cushion: 'cushion moss', rush: 'a bead rush', lily: 'a cloud lily' };
+export const NAMES: Record<string, string> = { tree: 'a fan tree', blossom: 'a blossom tree', lantern: 'a lantern tree', sail: 'a sail tree', globe: 'a drift-globe', bell: 'a bell flower', fern: 'a fern', reed: 'a reed', cushion: 'cushion moss', rush: 'a bead rush', lily: 'a cloud lily' };
 export const nameOf = (kind: string): string => NAMES[kind.replace(/\d+$/, '')] ?? 'a plant';
 
 /** Share of its full height at an age in seconds: a sprout within moments, then ever more slowly. */
@@ -85,7 +86,7 @@ export const recallTrait = (v: unknown): Trait | null => {
   return number(t?.own, 0, 1) && number(t?.hue, 0, 1) ? { own: t.own, hue: t.hue, ...extras(t) } : null;
 };
 /** Whether a kind of plant can grow from a seed at all. */
-export const sowable = (name: string): boolean => heir(name) === name || /^(tree|fern|reed)\d$/.test(name);
+export const sowable = (name: string): boolean => heir(name) === name || /^(tree|fern|reed|blossom)\d$/.test(name);
 /** Takes over what is sound in a stored list, and ignores the rest. `away`: seconds that have passed since it was stored. */
 export const recall = (list: unknown, kinds: readonly Kind[], away: number): Sown[] => {
   if (!Array.isArray(list)) return [];

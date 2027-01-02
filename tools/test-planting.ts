@@ -154,6 +154,17 @@ if (mine()) {
   const elsewhere = [old(1, 4, 26, height(4, 26)), old(1, 20, -150, 34), old(0, 110, -60, height(110, -60))];
   planting.restore(elsewhere);
   check(JSON.stringify(planting.sown) === JSON.stringify(elsewhere), 'plants on the terraces, on the heath and up in the air stay where they are');
+  planting.clear();
+  // And all over the Windmoor as it was before version 1.18, almost flat.
+  for (const t of plan.plants.filter((p) => plan.kinds[p[9]].trunk > 0 && p[0] > P.moves.moor - 5)) trees.push({ x: t[0], y: t[1], z: t[2], kind: 'tree', species: 'tree', individual: 0, height: 9, radius: 3, trunk: plan.kinds[t[9]].trunk * t[4] });
+  const moor = Array.from({ length: 36 }, (_, i) => old(i, 88 + (i % 9) * 9.5, -24 + Math.floor(i / 9) * 19, 31)), water2 = watercourse();
+  planting.restore(moor);
+  const now = planting.sown, wet = (s: { x: number; z: number }) => (water2.surface(s.x, s.z)?.y ?? -99) > height(s.x, s.z) - 0.02, far = now.map((s, i) => Math.hypot(s.x - moor[i].x, s.z - moor[i].z));
+  check(moor.filter(wet).length > 0 && now.length === 36 && !now.some(wet) && now.every((s) => Math.abs(s.y - height(s.x, s.z)) < 0.07), `${moor.filter(wet).length} of ${now.length} plants on the old Windmoor would stand in its lake, and now all are on dry ground`);
+  check(Math.max(...far) < 24 && far.filter((d) => d < 0.01).length > 14, `${far.filter((d) => d < 0.01).length} of them stay, and none moves further than ${Math.max(...far).toFixed(0)} m`);
+  const stable = JSON.stringify(now);
+  planting.clear(); planting.restore(now);
+  check(JSON.stringify(planting.sown) === stable, 'on the next visit they stay where they are');
 }
 
 const calm = new Calm(), visitor: Visitor = { x: 300, y: 0, z: 300, eye: 1.6, yaw: 0, speed: 0, calm: 0, alarm: 0, sitting: false, level: 'land' };

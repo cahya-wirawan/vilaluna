@@ -164,8 +164,15 @@ const M = W.heath;
 /** Signed distance to the edge of the heath. Negative inside. */
 export const heathDistance = (x: number, z: number): number => {
   const dx = Math.abs(x - M.x) - M.halfX + M.round, dz = Math.abs(z - M.z) - M.halfZ + M.round;
-  const d = Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(0, Math.max(dx, dz)) - M.round;
+  const d = Math.min(Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(0, Math.max(dx, dz)) - M.round, Math.hypot(x - M.bow.x, z - M.bow.z) - M.bow.radius);
   return d + 4.6 * noise2(x / 27, z / 27, S + 220) + 1.5 * noise2(x / 8, z / 8, S + 221);
+};
+
+const MERES = W.pools.filter((p) => p.name === 'tarn' || p.name === 'mere');
+/** 0..1, how much a place belongs to the hill of the old tree. */
+const onHill = (x: number, z: number): number => {
+  const H = M.hill, dx = x - H.x, dz = z - H.z, r = Math.hypot(dx, dz) || 1, steep = smooth(0.05, 0.6, (dx * H.face[0] + dz * H.face[1]) / r);
+  return smooth(lerp(H.slope, 1.1, steep), 0, r - H.radius + 2.4 * noise2(x / 8, z / 8, S + 229));
 };
 
 const heathLevel = (x: number, z: number): number => {
@@ -176,10 +183,37 @@ const heathLevel = (x: number, z: number): number => {
     const d = Math.hypot(x - ax - ex * t, z - az - ez * t);
     if (d < near) { near = d; along = (i + t) / (path.length - 1); }
   }
-  const open = M.level + M.roll * fbm2(x / 38, z / 38, 2, S + 222) + 0.5 * fbm2(x / 9, z / 9, 2, S + 223) + 0.04 * noise2(x / 1.3, z / 1.3, S + 224)
+  let open = M.level + M.roll * fbm2(x / 38, z / 38, 2, S + 222) + 0.5 * fbm2(x / 9, z / 9, 2, S + 223) + 0.04 * noise2(x / 1.3, z / 1.3, S + 224)
     + k.height * Math.exp(-(((x - k.x) ** 2 + (z - k.z) ** 2) / k.radius ** 2));
-  return lerp(open, lerp(M.dale.from, M.dale.to, along) + 0.12 * noise2(x / 4, z / 4, S + 227), Math.exp(-((near / M.dale.width) ** 2)));
+  open = lerp(open, lerp(M.dale.from, M.dale.to, along) + 0.12 * noise2(x / 4, z / 4, S + 227), Math.exp(-((near / M.dale.width) ** 2)));
+  for (const p of MERES) open = lerp(open, p.level + 0.22 + 0.16 * noise2(x / 5, z / 5, S + 230), smooth(1.45, 0.85, Math.hypot((x - p.x) / (p.rx + M.shore), (z - p.z) / (p.rz + M.shore))));
+  return open + M.hill.height * onHill(x, z);
 };
+
+const V = W.vale;
+/** How far a place lies beyond the edge of the Windmoor, over the valley of clouds, in metres. Below 0 on the land around it. */
+export const valeDistance = (x: number, z: number): number => {
+  if (x < 140) return -99;
+  const [nx, nz, nk] = V.north, [sx, sz, sk] = V.south, bend = 5 * noise2(x / 30, z / 30, S + 231) + 1.6 * noise2(x / 9, z / 9, S + 232) + 22 * noise2(x / 75, z / 75, S + 238) * smooth(190, 250, x);
+  return Math.min(heathDistance(x, z) - 1.1, (z - nz - nk * (x - nx)) / Math.hypot(1, nk) + bend, (sz + sk * (x - sx) - z) / Math.hypot(1, sk) + bend);
+};
+/** The land ends in cliffs above the valley of clouds. Far behind it there are mountains. */
+const cutVale = (x: number, z: number, h: number): number => {
+  const v = valeDistance(x, z);
+  if (v < -13) return h;
+  const top = heathLevel(x, z) + 0.6;
+  h = lerp(lerp(h, Math.min(h, top), smooth(-13, -3, v)), top, smooth(-3, 1, v));
+  if (v > -2) h += smooth(18, 42, v) * V.hills * fbm2(x / 40, z / 40, 3, S + 233) - steps(V.steps, v, 0.9, x, z, 3);
+  const P = V.peaks, far = smooth(P.from, P.to, x + 50 * noise2(x / 90, z / 90, S + 234));
+  if (far > 0) {
+    const wx = x + 46 * noise2(x / 130, z / 130, S + 239), wz = z + 46 * noise2(x / 130 + 7, z / 130, S + 240), ridge = (size: number, n: number) => clamp(1 - Math.abs(1.7 * noise2(wx / size, wz / size, S + n)), 0, 1);
+    h = lerp(h, P.base + P.high * (ridge(230, 235) ** 1.5 * (0.6 + 0.24 * ridge(105, 236) + 0.16 * ridge(52, 241)) + 0.07 * fbm2(x / 46, z / 46, 3, S + 237)), far);
+  }
+  return h;
+};
+
+/** How much the layers of rock may bite into the land at a place, 0..1. People stand right at the edge above the clouds, so it is whole, and the layers begin below it. */
+export const lipCalm = (x: number, y: number, z: number): number => (valeDistance(x, z) > -5 ? 0.12 + 0.88 * smooth(0.5, 4.2, heathLevel(x, z) + 0.6 - y) : 1);
 
 /** 0..1, the pass between the highest terrace and the heath. */
 const passMask = (x: number, z: number): number => {
@@ -278,7 +312,7 @@ const landHeight = (x: number, z: number): number => {
     side += smooth(130, 210, wall) * 95 * smooth(0.12, 0.2, fbm2(x / 250, z / 250, 2, S + 150));
     side += smooth(130, 210, wall) * 45 * smooth(0.2, 0.26, fbm2(x / 170, z / 170, 2, S + 151));
   }
-  let h = raiseHeath(x, z, Math.max(ground, side), level);
+  let h = cutVale(x, z, raiseHeath(x, z, Math.max(ground, side), level));
 
   for (const s of W.spires) {
     if (s.canyon) { h = Math.max(h, towerHeight(s, x, z)); continue; }
@@ -300,7 +334,7 @@ const towerReach = (s: Spire, x: number, z: number): number => {
 };
 const towerHeight = (s: Spire, x: number, z: number): number => {
   if (Math.abs(x - s.x) > s.r * 2.2 || Math.abs(z - s.z) > s.r * 2.2) return -1e9;
-  const foot = farRimDistance(x, z) > 0 ? -CANYON_DEPTH - 4 : W.fen.water - 3, reach = towerReach(s, x, z);
+  const foot = s.x > 200 ? W.vale.clouds - 42 : farRimDistance(x, z) > 0 ? -CANYON_DEPTH - 4 : W.fen.water - 3, reach = towerReach(s, x, z);
   if (reach > towerRadius(0)) return -1e9;
   let lo = 0, hi = 1;
   for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (towerRadius(mid) > reach) lo = mid; else hi = mid; }

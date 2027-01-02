@@ -8,6 +8,8 @@ export const individual = (index: number): number => (index * 0.61803 + 0.17) % 
 export interface ForestPlan {
   kinds: { name: string; height: number; radius: number; trunk: number; /** Drawn as one thin-skinned mesh. */ skin?: boolean }[];
   heroCapsules: number[][];
+  /** The same for the old tree of the Windmoor. */
+  oldCapsules: number[][];
   plants: number[][];
 }
 

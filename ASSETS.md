@@ -35,6 +35,11 @@ Licence: MIT, see [LICENSE](LICENSE).
 | The small light that meets newcomers, and its sounds | `src/world/firstDay.ts`, `src/rendering/seedLight.ts`, `src/audio/spark.ts` |
 | The leaf that wanders over the lake, its blossom, the ripple lilies, and the light in its wake | `src/world/leafBoatShape.ts`, `src/rendering/leafBoatMaterial.ts`, `src/rendering/wake.ts` |
 | The great bud in the meadow | `src/world/budShape.ts`, `src/rendering/budMaterial.ts` |
+| Sea of clouds beyond the Windmoor | `tools/bake-vale.ts`, `src/world/valeMesh.ts`, `src/rendering/cloudSeaMaterial.ts` |
+| Rock towers in the clouds, and the mountains behind them | `src/world/terrainShape.ts`, `tools/bake-terrain.ts` |
+| The seven hollow rocks at the edge of the Windmoor, and the light and sound in them | `src/world/pipePlan.ts`, `src/world/windPipes.ts`, `src/rendering/pipeMaterial.ts`, `src/audio/pipes.ts` |
+| Blossom trees, the old tree on the hill, and the tall flowers of the meadow | `tools/plants.ts`, `tools/bake-forest.ts`, `src/world/grass.ts` |
+| Cloudwings | `src/wildlife/cloudwingShape.ts`, `src/wildlife/cloudwings.ts`, `src/rendering/cloudwingMaterial.ts`, `src/audio/cloudwings.ts` |
 | Circle of eight singing stones on the Windmoor | `src/world/stoneCircle.ts`, `src/world/singingStones.ts`, `src/rendering/stoneMaterial.ts` |
 | Hidden cave behind a waterfall: its rock, crystals, dripstones, roots and glowing pool | `src/world/caveShape.ts`, `src/world/cavePlan.ts`, `src/world/cave.ts`, `src/rendering/caveMaterials.ts`, `tools/bake-cave.ts` |
 | World below the lake of the Lowfen: its rock, weed, bells, anemones, shelves, bubbles and light | `src/world/deepShape.ts`, `src/world/deepPlan.ts`, `src/world/deep.ts`, `src/rendering/underwater.ts`, `src/rendering/deepMaterials.ts`, `tools/bake-deep.ts` |

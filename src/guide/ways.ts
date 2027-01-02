@@ -19,7 +19,8 @@ export const LAND = {
   /** At the foot of the green hill with the tree of the year, on top of it, and where the seedkeepers live nearby. */
   rise: spot(-35.6, 43.6), hill: spot(-41, 39.7), keepers: spot(-51.6, 45.8),
   fen: spot(4.2, -118.5), view: spot(-1.5, -122), striders: spot(1.2, -136.5),
-  heath: spot(128.4, 8.4), tarn: spot(125.6, -7.4),
+  /** On the Windmoor: where one comes over the pass, in the middle of it, by the lake, and before the hollow rocks at its edge. */
+  pass: spot(93, 43.6), heath: spot(128.4, 8.4), tarn: spot(124, -1.8), edge: spot(171, 9.8),
   stones: spot(124.6, 41.4),
   fall: spot(-2.4, -5.2),
   /** Toward the carved stone that waits for rain, and in front of it. */
@@ -51,6 +52,13 @@ export const FLIGHT = {
   round: [pass(-5, -17, -0.1), pass(-16, -24, 0.15), pass(-21, -10, 0.2), pass(-15, 1, 0.2), pass(-4, -3, 0.2), pass(-6, -14, 0.2), pass(-16, -15, 0.2), pass(-20, -3, 0.2)],
   home: [pass(-19, 12, 0.02), pass(-15, 28, -0.04), pass(-5, 35, -0.1)],
   end: pass(LAND.lookout.x, LAND.lookout.z, -0.15),
+} as const;
+
+/** And from the edge of the Windmoor: along the cliffs, far out over the clouds, and around to the island. */
+export const CLOUD_FLIGHT = {
+  out: [pass(184, 0, 0.06), pass(193, -18, 0.06), pass(210, -24, 0.02), pass(215, -10, 0), pass(214, 5, 0)],
+  isle: [pass(210, 20, -0.02)],
+  end: pass(205.4, 34.6, -0.12),
 } as const;
 
 /** Close enough to a point of the flight, or already past it. `least`: how close it has been. Nobody turns back for one. */

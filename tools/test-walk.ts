@@ -71,11 +71,13 @@ if (mine()) report(rockTops.length === ROCK_TOPS.length && rockTops.every((top, 
 
 const targets: [string, number, number][] = [
   ['hero clearing', CONFIG.world.heroTree.x - 4, CONFIG.world.heroTree.z + 5],
-  ...CONFIG.world.pools.map((p): [string, number, number] => [`${p.name} pool`, p.x + p.rx * 1.25, p.z]),
+  // East of the lake rises the hill with the old tree.
+  ...CONFIG.world.pools.map((p): [string, number, number] => p.name === 'tarn' ? ['lake of the heath', 124, -1.8] : [`${p.name} pool`, p.x + p.rx * 1.25, p.z]),
   ['front rim', 8, -57], ['back left', -58, 48], ['back right', 55, 45], ['front left', -48, -52], ['front right', 45, -54],
   ['elder of the fen', CONFIG.world.fen.elder.x + 6, CONFIG.world.fen.elder.z], ['far left of the fen', -80, -190], ['far right of the fen', 50, -188], ['far end of the bay', 116, -116],
   ['foot of the root bridge', garden.path[0][0], garden.path[0][2] + 1.5], ['below the garden', garden.x, garden.z],
   ['middle of the heath', 131, 10], ['back of the heath', 168, 56], ['front of the heath', 112, -42],
+  ['edge above the clouds', 171, 9.8], ['hill of the old tree', CONFIG.world.heath.hill.x + 4.5, CONFIG.world.heath.hill.z + 5],
 ];
 for (const [name, x, z] of targets) {
   if (!mine()) continue;

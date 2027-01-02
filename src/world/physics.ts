@@ -57,8 +57,8 @@ export class Physics {
       .setCollisionGroups(belongs(aloft ? ALOFT : LAND)));
   }
 
-  /** Tall invisible walls along the edge of the walkable area. Nobody can fall into the canyon. `top`: how high they reach at a place. */
-  addBoundary(top: (x: number, z: number) => number = () => 90): void {
+  /** Tall invisible walls along the edge of the walkable area. Nobody can fall into the canyon. `top`: how high they reach at a place. `gate`: here only those who walk are held, and a leaf carries people through. */
+  addBoundary(top: (x: number, z: number) => number = () => 90, gate: (x: number, z: number) => boolean = () => false): void {
     for (const [ax, az, bx, bz] of boundaryOutline()) {
       const dx = bx - ax, dz = bz - az, length = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx);
       const thickness = 0.6, high = top((ax + bx) / 2, (az + bz) / 2);
@@ -66,7 +66,7 @@ export class Physics {
         RAPIER.ColliderDesc.cuboid(length / 2 + 0.3, (high + 30) / 2, thickness)
           .setTranslation((ax + bx) / 2 + (dz / length) * thickness, (high - 30) / 2, (az + bz) / 2 - (dx / length) * thickness)
           .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
-          .setCollisionGroups(belongs(EDGE)),
+          .setCollisionGroups(belongs(gate((ax + bx) / 2, (az + bz) / 2) ? UNSEEN : EDGE)),
       );
     }
   }

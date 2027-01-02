@@ -3,6 +3,7 @@ import { CONFIG } from '../src/config.ts';
 import { Gliding } from '../src/player/gliding.ts';
 import { Crown } from '../src/world/crown.ts';
 import { CROWN_LENGTH, crownBraid, crownParasols, crownPlants, crownRests, crownRoot, crownSteps, crownWay, onCrown } from '../src/world/crownPlan.ts';
+import { cloudAirAt, edgeLift } from '../src/world/cloudAir.ts';
 import { CharacterBody } from '../src/world/physics.ts';
 import type { PlantRow } from '../src/world/plantField.ts';
 import { roaming } from '../src/world/terrainShape.ts';
@@ -117,6 +118,8 @@ const fly = (body: CharacterBody, g: Gliding, yawDeg: number, how: (t: number, g
   return { seconds: t, far: far(body.position, from), high, room, low, hard, end: { ...body.position }, path };
 };
 const body = walker(), g = new Gliding(body, physics);
+// Over the clouds beyond the Windmoor the air is as in the game.
+g.sea = cloudAirAt; g.warm = edgeLift;
 check('nobody flies without a leaf', !g.launch(0) && !g.active);
 g.own = true;
 {
@@ -161,15 +164,17 @@ g.own = true;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const starts: Place[] = [], M = CONFIG.world.map;
   while (starts.length < 60) { const x = M.x + (rnd() * 2 - 1) * M.half, z = M.z + (rnd() * 2 - 1) * M.half; if (inside(x, z)) starts.push({ x, y: 0, z }); }
-  let hard = 0, lost = 0, stuck = 0, late = 0, high = 0, behind = 0, ledge = 0;
+  let aloft = 0, hard = 0, lost = 0, stuck = 0, late = 0, high = 0, behind = 0, ledge = 0;
   g.closed = () => true;
   const where: string[] = [];
   for (const s of starts) {
     body.teleport(s.x, s.z);
     const hums = 10 + rnd() * 50, turn = (rnd() - 0.5) * 50, up = rnd() < 0.4, f = fly(body, g, rnd() * 360, (t, { yaw }) => ({ hum: t < hums, yaw: yaw / RAD + (Math.sin(t / 7) * 60 + turn), pitch: Math.sin(t / 5) * 25 + (up ? 8 : -4), y: Math.sin(t / 9) < -0.8 ? -1 : 0 }), 240);
+    // Above the clouds one may sail for as long as one likes.
+    if (g.active && cloudAirAt(f.end) !== null) { aloft++; g.abort(); continue; }
     if (g.active) { late++; g.abort(); where.push(`late ${s.x.toFixed(0)},${s.z.toFixed(0)} at ${f.end.x.toFixed(0)},${f.end.y.toFixed(0)},${f.end.z.toFixed(0)}`); }
     hard = Math.max(hard, f.hard); high = Math.max(high, f.high);
-    if (f.path.some((p) => !inside(p.x, p.z, 0.6) && far(p, { x: CONFIG.rim.x, y: 0, z: CONFIG.rim.z }) > 16)) { lost++; where.push(`outside from ${s.x.toFixed(0)},${s.z.toFixed(0)}`); }
+    if (f.path.some((p) => !inside(p.x, p.z, 0.6) && cloudAirAt(p) === null && far(p, { x: CONFIG.rim.x, y: 0, z: CONFIG.rim.z }) > 16)) { lost++; where.push(`outside from ${s.x.toFixed(0)},${s.z.toFixed(0)}`); }
     if (f.path.some((p) => p.z > 87)) behind++;
     if (f.path.some((p) => p.y > CONFIG.rim.level - 3 && Math.hypot((p.x - CONFIG.rim.x) / CONFIG.rim.halfX, (p.z - CONFIG.rim.z) / CONFIG.rim.halfZ) < 1)) ledge++;
     // They can walk on from where they have come down.
@@ -178,7 +183,7 @@ g.own = true;
     for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; Object.assign(body.velocity, { x: 0, y: 0, z: 0 }); body.carry(at.x, at.y + 0.02, at.z); for (let i = 0; i < 70; i++) body.move(Math.sin(a) * 1.9, Math.cos(a) * 1.9, DT); free = Math.max(free, far(body.position, at)); }
     if (free < 1) { stuck++; where.push(`stuck ${at.x.toFixed(1)},${at.y.toFixed(1)},${at.z.toFixed(1)}`); }
   }
-  check('60 flights all come down', late === 0, `${late} did not`);
+  check('60 flights all come down', late === 0 && aloft < 6, `${late} did not, ${aloft} are still over the clouds`);
   check('all of them softly', hard < 2.6, `${hard.toFixed(2)} m/s at most`);
   check('none leaves the canyon', lost === 0 && behind === 0 && high < G.ceiling[1] + 1, `${lost} outside, ${behind} behind the wall, ${high.toFixed(0)} m at most`);
   check('nobody gets to the ledge too early', ledge === 0, `${ledge}`);
@@ -226,12 +231,13 @@ g.own = true;
     hard = Math.max(hard, f.hard);
     const high = p.y > land.height(p.x, p.z) + 3;
     if (!g.active && high) { landed++; on.set(r.name, (on.get(r.name) ?? 0) + 1); if (!onIsland(islands, p) && !CONFIG.world.spires.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < s.r + 3)) stayed++; }
+    if (g.active && cloudAirAt(p) !== null) { g.abort(); continue; }
     if (g.active) { through++; where.push(`${r.name} still in the air at ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`); continue; }
     if (!high) continue;
     const at = { ...p }, away = Math.atan2(-(at.x - r.x), -(at.z - r.z)) / RAD, next = Math.max(...[0, 90, 180, 270].map((turn) => { g.abort(); Object.assign(body.velocity, { x: 0, y: 0, z: 0 }); body.carry(at.x, at.y + 0.03, at.z); return fly(body, g, away + turn, () => ({}), 12).far; }));
     if (next < 1.5) { held++; where.push(`${r.name} held at ${at.x.toFixed(1)},${at.y.toFixed(1)},${at.z.toFixed(1)}: ${next.toFixed(1)} m`); }
   }
-  check('people can land on every large floating rock', ['great', 'twin', 'carrot', 'hammer', 'stack', 'crumb', 'bay', 'terrace'].every((n) => (on.get(n) ?? 0) > 0), [...on].map(([n, c]) => `${n} ${c}`).join(', '));
+  check('people can land on every large floating rock', ['great', 'twin', 'carrot', 'hammer', 'stack', 'crumb', 'bay', 'terrace', 'dawn'].every((n) => (on.get(n) ?? 0) > 0), [...on].map(([n, c]) => `${n} ${c}`).join(', '));
   check('there they are neither lost nor held', through === 0 && held === 0 && stayed === 0 && hard < 3.2, `${landed} landings, ${hard.toFixed(2)} m/s at most`);
   for (const w of where.slice(0, 12)) console.log('     ', w);
 }

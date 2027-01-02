@@ -140,6 +140,60 @@ const planet = (p: Pen, x: number, y: number, r: number): Pen => {
   return p.thin(false);
 };
 
+/** A white flier of the clouds, seen from a little above. `beat`: how high its wings are. */
+const cloudwing = (p: Pen, beat = 1): Pen => {
+  // The long neck, the head with its pale crest, and the narrow body.
+  p.line([84, 53], [99, 49], [113, 44], [124, 37], [131, 33]).line([82, 60], [99, 55], [115, 49], [126, 41], [132, 38]);
+  p.line([131, 33], [136, 31], [141, 33], [150, 37], [141, 38], [136, 39], [132, 38]).dot(137.5, 34.4, 0.8).line([133, 32], [127, 27], [119, 26]).line([131, 33], [124, 30.5], [117, 31]);
+  p.line([84, 53], [70, 55], [54, 61], [44, 66]).line([82, 60], [68, 63], [55, 66], [44, 66]);
+  // Each wing has an arm, and long separate feathers behind it.
+  const wing = (root: P, elbow: P, tip: P, many: number, drop: number) => {
+    p.line(root, [(root[0] + elbow[0]) / 2 + 1, (root[1] + elbow[1]) / 2 - 2], elbow, [(elbow[0] + tip[0]) / 2 - 1, (elbow[1] + tip[1]) / 2 - 2], tip);
+    const on = (t: number): P => (t < 0.5 ? [root[0] + (elbow[0] - root[0]) * t * 2, root[1] + (elbow[1] - root[1]) * t * 2] : [elbow[0] + (tip[0] - elbow[0]) * (t * 2 - 1), elbow[1] + (tip[1] - elbow[1]) * (t * 2 - 1)]), ends: P[] = [];
+    for (let i = 0; i <= many; i++) { const t = i / many, [x, y] = on(t), l = 13 + 13 * Math.sin(t * 2.6); ends.push([x - l * (0.62 + 0.3 * t), y + l * (0.52 - 0.5 * t) * drop]); }
+    const edge: P[] = []; ends.forEach((e, i) => { if (i) { const q = ends[i - 1], [mx, my] = on((i - 0.5) / many); edge.push([(q[0] + e[0]) / 2 * 0.86 + mx * 0.14, (q[1] + e[1]) / 2 * 0.86 + my * 0.14]); } edge.push(e); });
+    p.line([root[0] - 16, root[1] + 3 * drop], ...edge, tip).thin();
+    ends.forEach((e, i) => { const [x, y] = on(i / many); if (i && i < many) p.line([x - 1, y + 1], [(x + e[0]) / 2, (y + e[1]) / 2 - 1], [e[0] * 0.94 + x * 0.06, e[1] * 0.94 + y * 0.06]); });
+    p.thin(false);
+  };
+  wing([90, 52], [84, 52 - 21 * beat], [52, 52 - 43 * beat], 8, 1); wing([88, 58], [92, 58 + 15 * beat], [68, 58 + 34 * beat], 8, -0.5);
+  // The tail, three long ribbons.
+  return p.line([45, 66], [32, 69], [22, 68], [10, 72]).line([45, 66], [33, 73], [22, 76], [13, 83]).line([45, 66], [34, 66], [24, 62], [14, 61]).thin().line([78, 57], [66, 59], [56, 62]).line([92, 54], [106, 50], [118, 44]).thin(false);
+};
+
+/** A trunk that has grown with the wind, and a cloud of blossoms on it. */
+const blossomTree = (p: Pen, x: number, foot: number, k: number): Pen => {
+  const q = (u: number, v: number): P => [x + u * k, foot - v * k];
+  p.line(q(-4, 0), q(-3, 7), q(-1, 15), q(3, 23), q(3, 31)).line(q(4, 0), q(3, 8), q(5, 15), q(8, 21), q(15, 28)).line(q(5.4, 25), q(5, 29), q(7, 34)).line(q(1, 20), q(-5, 26), q(-11, 29)).line(q(-4, 0), q(-9, -1.4)).line(q(4, 0), q(9, -1.2));
+  for (const [u, v, w] of [[-15, 33, 11], [2, 41, 14], [19, 34, 12], [-5, 30, 7]].slice(0, k > 1 ? 4 : 3)) {
+    const many = Math.round(6 + w * 0.5), rim = Array.from({ length: many * 2 }, (_, i): P => { const a = (i / many) * Math.PI, r = i % 2 ? 0.82 : 1.05 + 0.08 * Math.sin(i * 2.4 + u); return q(u + Math.cos(a) * w * r, v + Math.sin(a) * w * 0.62 * r); });
+    p.loop(...rim).thin();
+    const all = w * (k > 1 ? 0.7 : 0.3);
+    for (let i = 0; i < all; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / all) * 0.66, [bx, by] = q(u + Math.cos(a) * w * r, v + Math.sin(a) * w * 0.55 * r); if (k > 1) p.blossom(bx, by, 1.9 * k, 5); else p.dot(bx, by, 0.8); }
+    p.thin(false);
+  }
+  return p;
+};
+
+/** One very old tree: a short, divided trunk, and a crown much wider than it is high. */
+const oldTree = (p: Pen, x: number, foot: number, k: number, fine = true): Pen => {
+  const q = (u: number, v: number): P => [x + u * k, foot - v * k];
+  p.line(q(-13, -1), q(-7, 2), q(-5, 9), q(-6, 18), q(-16, 27), q(-30, 33)).line(q(13, -1.4), q(7, 2), q(5, 9), q(6, 17), q(17, 26), q(32, 33)).line(q(-2, 23), q(-8, 30), q(-13, 38)).line(q(-2, 23), q(1, 30), q(-1, 40)).line(q(3, 22), q(9, 31), q(15, 38)).line(q(3, 22), q(0, 20), q(-2, 23));
+  p.line(q(-52, 35), q(-46, 45), q(-32, 51), q(-16, 57), q(0, 59), q(17, 57), q(34, 51), q(47, 44), q(53, 34)).line(q(-52, 35), q(-42, 33), q(-34, 36), q(-24, 33), q(-12, 37), q(0, 35), q(12, 38), q(23, 33), q(34, 36), q(43, 32), q(53, 34)).thin();
+  if (fine) {
+    for (const [u, v, a] of [[-40, 39, 150], [-28, 44, 125], [-14, 49, 105], [1, 51, 90], [16, 49, 75], [30, 44, 55], [42, 38, 30], [-20, 39, 130], [-4, 43, 95], [12, 43, 80], [25, 38, 50]]) p.fan(...q(u, v), a, 6.6 * k, 120, 2);
+    p.line(q(-1.5, 2), q(-1, 10), q(-3, 19)).line(q(2, 1), q(2, 9), q(3, 17));
+    for (const [u, l] of [[-46, 9], [-37, 6], [-27, 10], [26, 7], [38, 10], [47, 6]]) p.line(q(u, 34), q(u - 0.6, 34 - l / 2), q(u, 34 - l));
+  } else for (const [u, v, a] of [[-32, 40, 140], [-10, 46, 105], [14, 46, 75], [34, 40, 40]]) p.fan(...q(u, v), a, 8 * k, 120, 1);
+  return p.thin(false);
+};
+
+/** The top of a bank of clouds, from x to x. */
+const clouds = (p: Pen, from: number, to: number, y: number, size: number): Pen => {
+  for (let x = from, i = 0; x < to; i++) { const w = size * (0.8 + 0.5 * ((i * 0.618) % 1)), h = w * (0.55 + 0.25 * ((i * 0.38) % 1)); p.arc(x + w / 2, y, w / 2, h / 2, 168, 12); x += w * 0.86; }
+  return p;
+};
+
 /** An opening in the moss, with blades around its edge. */
 const hollow = (p: Pen, x: number, y: number, w: number, h: number): Pen => {
   p.arc(x, y, w, h).thin().arc(x, y + h * 0.12, w * 0.9, h * 0.82, 188, 352);
@@ -538,10 +592,58 @@ const DRAW: Record<string, (p: Pen) => Pen> = {
     return p.line([26, 40], [20, 58], [18, 76]).line([136, 40], [140, 56], [142, 74]).line([4, 94], [80, 95], [156, 94]);
   },
   'at-tarn': (p) => {
-    p.arc(80, 74, 56, 14, 0, 360).thin().line([4, 50], [24, 42], [50, 46], [76, 38], [104, 45], [132, 38], [156, 46]);
-    planet(p.thin(false), 112, 20, 11);
-    p.thin().line([60, 72], [80, 74], [98, 72]).line([88, 79], [108, 81], [122, 78]);
-    return p.rings(66, 78, 9, 2).thin(false).grass(26, 70, 5, 26).grass(140, 78, 4, 22).grass(36, 88, 4, 16).thin().line([112, 66], [110, 70]).line([116, 66], [118, 70]);
+    // Two round waters that meet, the hill behind them with its tree, and the springs that come down from it.
+    planet(p, 137, 17, 8);
+    oldTree(p, 62, 44, 0.66, false);
+    p.line([0, 62], [16, 58], [32, 50], [48, 45], [62, 43.6], [78, 45], [94, 51], [110, 58], [128, 62], [160, 60]);
+    p.line([44, 47], [43, 55], [40, 60], [41, 66]).line([48, 46.4], [47.4, 54], [45, 60], [46, 66]).line([86, 48.4], [90, 55], [90, 60], [93, 65]).line([89.6, 49.8], [93.6, 56], [94, 60], [97, 64.4]);
+    p.line([14, 78], [22, 70], [42, 66.4], [62, 66.4], [78, 69.4], [92, 65.4], [114, 64.4], [134, 68], [142, 76], [134, 85], [112, 89], [92, 87], [80, 83.4], [64, 89.4], [40, 92], [20, 87], [14, 78]);
+    p.thin().line([45, 49], [44.6, 57], [42.6, 62]).line([88, 51], [91.4, 57], [92, 62]).line([104, 76], [118, 78], [128, 76]).line([26, 79], [38, 81], [48, 79]).line([56, 75], [66, 76.4], [74, 75]);
+    p.rings(44, 71, 6, 1).rings(96, 70, 6, 1).rings(110, 82, 7, 2).thin(false).grass(10, 92, 4, 15).grass(148, 88, 4, 17);
+    for (const [x, y, r] of [[18, 96, 3.4], [30, 97, 2.6], [128, 94, 3], [140, 97, 3.6], [153, 95, 2.6]]) p.line([x, y + 2], [x - 0.6, 100]).blossom(x, y, r, 5);
+    return p;
+  },
+  cloudwing: (p) => cloudwing(cloudwing(p.at(112, 2, 0.28), 0.8).at(6, 4, 0.2), 0.6) && clouds(cloudwing(p.at(0, -1)).at().thin(), -4, 162, 99, 24).thin(false),
+  blossom: (p) => {
+    blossomTree(p, 76, 94, 1.55);
+    p.line([14, 97], [40, 94.6], [66, 95], [92, 95], [120, 96], [148, 94]).grass(32, 94, 4, 7).grass(116, 95, 3, 6).grass(134, 94, 4, 8).thin();
+    // What has come loose drifts away with the wind.
+    for (const [x, y, a] of [[22, 58, 20], [34, 72, 60], [14, 76, -10], [126, 74, 35], [44, 84, 10], [138, 62, 70], [112, 84, -20], [8, 44, 40]]) p.leaf(x, y, a, 4.6, 2.6, false);
+    return p.thin(false);
+  },
+  oldtree: (p) => {
+    oldTree(p, 80, 84, 1.34);
+    p.line([0, 98], [24, 93], [50, 87], [66, 84.6]).line([95, 85], [114, 88], [138, 94], [160, 97]).grass(40, 90, 4, 6).grass(122, 91, 4, 7);
+    // Somebody, for the size of it.
+    p.line([104, 86], [104.4, 81], [105, 78]).line([106.4, 86.4], [105.8, 81]).arc(105, 76.4, 1.2);
+    return p.thin().line([56, 90], [70, 88], [88, 89], [102, 91]).line([30, 97], [60, 94.6], [96, 96], [126, 98]).thin(false);
+  },
+  'at-edge': (p) => {
+    // Hollow rocks on the last ground, and the wind that comes up from the clouds.
+    const pipe = (x: number, y: number, k: number, lean: number, holes: [number, number, number][]) => {
+      const q = (u: number, v: number): P => [x + (u - lean * v) * k, y - v * k];
+      p.line(q(-7, 0), q(-7.6, 9), q(-5.4, 19), q(-5.8, 29), q(-2.6, 37), q(2, 38.6), q(5.4, 34), q(5, 25), q(7.4, 15), q(6.4, 7), q(8.6, 0));
+      for (const [u, v, r] of holes) p.loop(q(u - r, v), q(u - r * 0.5, v + r * 1.5), q(u + r * 0.6, v + r * 1.4), q(u + r, v - 0.3), q(u + r * 0.3, v - r * 1.5), q(u - r * 0.7, v - r * 1.2));
+      p.thin().line(q(-4.4, 3), q(-4.8, 12), q(-3.4, 21)).line(q(3.6, 2), q(3.6, 9)).line(q(-3.4, 31), q(0, 32), q(3, 30.6)).line(q(-5, 23), q(0, 24), q(4.6, 22)).thin(false);
+    };
+    planet(p, 128, 20, 9);
+    pipe(95, 62, 0.56, 0.16, [[0, 27, 2.6], [1, 14, 2.2]]); pipe(68, 69, 0.84, 0.2, [[-0.6, 29, 2.6], [1, 17, 3], [-2, 8, 1.8]]); pipe(32, 78, 1.34, 0.22, [[0, 30, 2.8], [0.6, 18, 3.2], [-1.6, 9, 2]]);
+    p.line([0, 60], [8, 59], [20, 58.6]).line([41, 57.6], [50, 57.8], [60, 57]).line([73.6, 56.6], [80, 56.4], [90, 55.8]).line([98.6, 55.4], [106, 54.6], [113, 56], [112, 64], [116, 73], [111, 84], [115, 92], [112, 100]);
+    p.line([18, 79], [14, 79.6], [10, 79]).line([44, 78.6], [49, 79.2], [54, 78.6]).line([76, 69.6], [80, 70], [84, 69.6]).grass(8, 78, 4, 7).grass(53, 77, 3, 6).grass(83, 69, 3, 4).grass(84, 88, 4, 7).grass(22, 95, 4, 8).thin();
+    for (const [x, y, r] of [[60, 88, 2.2], [66, 91, 1.8], [36, 93, 2.4], [97, 76, 1.5], [102, 74, 1.3]]) p.line([x, y + 1.6], [x - 0.6, y + 6]).blossom(x, y, r, 5);
+    p.line([108, 60], [107, 70], [109, 80]).line([105, 84], [104, 92], [106, 98]);
+    clouds(p, 114, 162, 80, 15); clouds(p, 110, 164, 92, 20);
+    for (const [x, y, l] of [[150, 66, 30], [146, 56, 34], [152, 46, 40]]) p.line([x, y], [x - l * 0.35, y - 5], [x - l * 0.7, y - 4], [x - l, y - 11], [x - l - 5, y - 9], [x - l - 3, y - 5.4]);
+    return p.thin(false);
+  },
+  'at-isle': (p) => {
+    rock(p, 84, 54, 30);
+    blossomTree(p, 69, 53.4, 0.5); blossomTree(p, 90, 52.4, 0.8); blossomTree(p, 107, 54, 0.44);
+    // The spring, and what becomes of it.
+    p.line([56, 54], [51.6, 57], [50, 64], [50.4, 74], [49, 82]).line([60, 53.6], [55, 58], [53.6, 65], [54, 75], [54.6, 82]).thin().line([52.6, 60], [52, 69], [52.2, 78]).line([51, 85], [49, 89]).line([54, 86], [55.4, 90]);
+    clouds(p, -4, 60, 96, 22); clouds(p, 58, 164, 99, 26); clouds(p, 118, 164, 88, 16);
+    cloudwing(p.at(118, 8, 0.2).thin(false), 0.8).at();
+    return p.thin().line([0, 44], [8, 42], [13, 45], [14, 56], [11, 66], [14, 76]).grass(5, 43, 3, 4).thin(false).grass(79, 53, 3, 4);
   },
 
   'at-rim': (p) => {

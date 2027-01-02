@@ -117,7 +117,7 @@ const covered = (x: number, y: number, z: number, floor = true): number => {
   for (const [x0, y0, z0, x1, y1, z1] of COVER) best = Math.max(best, Math.min(x - x0, x1 - x, floor ? y - y0 : 1e9, y1 - y, z - z0, z1 - z));
   return best;
 };
-const MIDDLE: Box = [-180, -58, -300, 240, 110, 141];
+const MIDDLE: Box = [-180, -58, -300, 318, 110, 141];
 inner = INNER.map(({ name, box }) => {
   const v = new Volume(...box, CELL, 1);
   if (name === 'terraces') v.carve(CAVE_BOX, caveDistance);
@@ -222,12 +222,13 @@ for (const [n, { name, box, owns, across, along }] of INNER.entries()) {
   for (let k = 0; k < g.nz - 1; k++) for (let i = 0; i < g.nx - 1; i++) {
     const x = g.x0 + (i + 0.5) * g.c, z = g.z0 + (k + 0.5) * g.c;
     if (x > MIDDLE[0] + o && x < MIDDLE[3] - o && z > MIDDLE[2] + o && z < MIDDLE[5] - o) continue;
-    const a = k * g.nx + i;
-    index.push(a, a + g.nx, a + 1, a + 1, a + g.nx, a + g.nx + 1);
+    const a = k * g.nx + i, b = a + 1, c = a + g.nx, d = c + 1;
+    // Cut along the crest where there is one. Otherwise it would have teeth.
+    if (Math.abs(g.h[b] - g.h[c]) <= Math.abs(g.h[a] - g.h[d])) index.push(a, c, b, b, c, d); else index.push(a, c, d, a, d, b);
   }
   const mesh = await finish('far', { position, index: new Uint32Array(index) });
   sink(mesh, (x, _y, z) => Math.min(x - MIDDLE[0], MIDDLE[3] - x, z - MIDDLE[2], MIDDLE[5] - z), 0, 14, 6);
-  addMesh(doc, scene, buffer, material, 'far_0_lod0', simplify(mesh, 1.5));
+  addMesh(doc, scene, buffer, material, 'far_0_lod0', simplify(mesh, 1.1));
 }
 await mkdir(OUT, { recursive: true });
 await save(doc, 'terrain.glb');

@@ -2,7 +2,7 @@
 import { CONFIG } from '../src/config.ts';
 import { noise2 } from '../src/world/noise.ts';
 import {
-  baseHeight, causewayDistance, clamp, CLIFFS, farRimDistance, heathDistance, inFen, onRamp, onTower, poolAt, rampAside, rampHalfLength, rampMask, rimDistance, smooth, strata, strataScale, streamDistance, terraceEdge, wallDistance,
+  baseHeight, causewayDistance, clamp, CLIFFS, farRimDistance, heathDistance, inFen, lipCalm, onRamp, onTower, poolAt, rampAside, rampHalfLength, rampMask, rimDistance, smooth, strata, strataScale, streamDistance, terraceEdge, valeDistance, wallDistance,
 } from '../src/world/terrainShape.ts';
 
 const W = CONFIG.world;
@@ -74,14 +74,14 @@ export class Volume {
       const scale = steep > 0 ? strataScale(x, z) : 1, tower = steep > 0 ? onTower(x, z) : 0;
       // Falling water has worn the rock behind it smooth.
       const worn = steep > 0 ? 0.3 + 0.7 * smooth(0.9, 2.6, streamDistance(x, z)) : 1;
-      const soften = 1 / Math.sqrt(1 + g.slope[a] * g.slope[a]);
+      const soften = 1 / Math.sqrt(1 + g.slope[a] * g.slope[a]), edge = steep > 0 && valeDistance(x, z) > -5 && valeDistance(x, z) < 4;
       for (let j = 0; j < ny; j++) {
         const y = y0 + j * c, at = (k * ny + j) * nx + i;
         if (y > hi + 1.5) { this.d[at] = 1; continue; }
         if (y < lo - 1.5) { this.d[at] = -1; continue; }
         let h = g.h[a];
         if (steep > 0) {
-          const push = strata(x, y, z, scale, tower) * detail * worn;
+          const push = strata(x, y, z, scale, tower) * detail * worn * (edge ? lipCalm(x, y, z) : 1);
           h = g.sample(g.h, x + gx * push, z + gz * push);
         }
         this.d[at] = clamp((y - h) * soften, -1, 1);

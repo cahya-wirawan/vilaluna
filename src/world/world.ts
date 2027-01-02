@@ -77,8 +77,9 @@ import { LeafSeed } from './leafSeed.ts';
 import { addCrown, crownPlants, crownRoot, crownSteps, crownWay } from './crownPlan.ts';
 import { FlyingLeaf } from './flyingLeaf.ts';
 import { SkyMesh } from './skyMesh.ts';
-import { addSkyRocks, SKY_ROCKS, skyPlants, skySpots } from './skyPlan.ts';
+import { addSkyRocks, skyPlants, skySpots } from './skyPlan.ts';
 import { SkyRocks } from './skyRocks.ts';
+import { WindPipes } from './windPipes.ts';
 import { flankAt, flanksOf, warmAt, type Flank } from './warmAir.ts';
 import { Islands, type IslandPlan } from './islands.ts';
 import { Lake } from './lake.ts';
@@ -95,8 +96,11 @@ import { addStones, stoneSpots } from './stoneCircle.ts';
 import { Terrain } from './terrain.ts';
 import { Rim } from './rim.ts';
 import { RimMesh } from './rimMesh.ts';
+import { cloudGate, edgeLift } from './cloudAir.ts';
 import { addRim, boundaryTop, raiseRim, rimHeight, rimPlants } from './rimPlan.ts';
-import { addCave, addDeep, addGarden, addIslands, addPoolFloors, addTrunks, gardenPlants, onIsland } from './colliders.ts';
+import { addCave, addDeep, addGarden, addIslands, addPipes, addPoolFloors, addTrunks, gardenPlants, onIsland } from './colliders.ts';
+import { pipeSpots, type PipeSpot } from './pipePlan.ts';
+import { ValeMesh } from './valeMesh.ts';
 import { Water, type FallRow } from './water.ts';
 import { Wonders } from './wonders.ts';
 import { storeyAloft } from '../wildlife/company.ts';
@@ -121,6 +125,7 @@ interface Assets {
   cavePlan: CavePlan;
   deep: GLTF;
   deepPlan: DeepPlan;
+  vale: GLTF;
 }
 
 /** The weather of dreams. */
@@ -182,6 +187,12 @@ export class World {
   private readonly lastFeet = { x: 1e6, z: 1e6 };
   private readonly terrain: Terrain;
   private readonly rocks: Rocks;
+  /** The hollow rocks at the edge of the Windmoor, and what the wind plays in them. */
+  readonly pipeSpots: readonly PipeSpot[];
+  readonly pipes: WindPipes;
+  /** The island out over the clouds. */
+  readonly isle: IslandPlan['items'][number];
+  private readonly valeMesh: ValeMesh;
   private readonly islands: Islands;
   private readonly forest: Forest;
   readonly wind: Wind;
@@ -284,18 +295,22 @@ export class World {
     this.wonders = new Wonders(this.clock);
     this.land = new Land(assets.field);
     const isle = (level: number) => (i: number) => collisionMesh(assets.islands.scene.getObjectByName(`island_${i}_lod${level}`) as Mesh), spots = skySpots(assets.islandPlan, isle(0));
-    const { garden } = assets.islandPlan, low = this.bare(assets.plan, garden), root = crownRoot(low), high = [garden.plants, rimPlants() as GardenPlan['plants'], crownPlants(root) as GardenPlan['plants'], skyPlants(spots) as GardenPlan['plants']].flatMap((plants) => gardenPlants(low, { ...garden, plants })), plan: ForestPlan = { ...low, plants: [...low.plants, ...high] }, map = new GardenMap(garden);
+    const { garden } = assets.islandPlan, low = this.bare(assets.plan, garden), root = crownRoot(low), high = [garden.plants, rimPlants() as GardenPlan['plants'], crownPlants(root) as GardenPlan['plants'], skyPlants(spots) as GardenPlan['plants'], assets.islandPlan.plants as GardenPlan['plants']].flatMap((plants) => gardenPlants(low, { ...garden, plants })), plan: ForestPlan = { ...low, plants: [...low.plants, ...high] }, map = new GardenMap(garden);
     this.garden = new Garden(garden, this.land, physics, map);
     // Where the garden is, light falls on its floor. The land far below gets none.
     this.waves = new LightWaves(waveTrees(plan), (x, z) => (Math.hypot(x - garden.x, z - garden.z) < garden.radius ? garden.level : this.land.height(x, z)));
     const { atmosphere, waves } = this, ground = { atmosphere, waves, maps: assets.textures, noise, field, garden: map };
     const land0 = createGroundMaterial(ground, 'terrain');
-    this.flanks = flanksOf(assets.islandPlan, SKY_ROCKS.length, isle(1));
+    this.flanks = flanksOf(assets.islandPlan, isle(1));
     this.skyRocks = new SkyRocks(spots);
     this.terrain = new Terrain(assets.terrain, land0, physics);
+    this.pipeSpots = pipeSpots((x, z) => this.land.height(x, z));
+    this.pipes = new WindPipes(this.pipeSpots);
+    this.isle = assets.islandPlan.items.find((i) => i.name === 'dawn')!;
     this.rocks = new Rocks(assets.rockShapes, assets.rockRows.rocks, createGroundMaterial(ground, 'rock', { naturalRock: true }), physics);
     this.dreamMesh = new DreamMesh(atmosphere, noise);
     this.wind = new Wind(noise);
+    this.valeMesh = new ValeMesh(assets.vale, this.pipeSpots, { ...ground, wind: this.wind });
     this.forest = new Forest(assets.forest, plan, { ...ground, wind: this.wind }, assets.islandPlan.trees);
     this.islands = new Islands(assets.islands, assets.islandLeaves, assets.islandPlan, { ...ground, wind: this.wind }, spots);
     this.water = new Water(assets.water, assets.falls.falls, garden.pool, { atmosphere, waves, wind: this.wind, noise });
@@ -327,6 +342,7 @@ export class World {
     // Nothing sprouts where the player has planted a tree.
     this.wildlife.cradle.isFree = (at) => this.planting.standing.every((p) => p.aloft || Math.hypot(p.x - at.x, p.z - at.z) > CONFIG.bud.room);
     this.skyMesh = new SkyMesh(this.skyRocks, { ...ground, wind: this.wind });
+    this.pipes.gust = (x, z) => this.wind.gustAt(x, z);
     this.skyRocks.gust = (x, z) => this.wind.gustAt(x, z) * Math.min(1, this.wind.strength.value);
     this.wildlife.migrants.shares = this.seasons.share;
     this.wildlife.shoal.onSplash = (x, y, z, strength) => { this.water.burst(x, y, z, strength); this.onSplash({ x, y, z }, strength); };
@@ -383,6 +399,7 @@ export class World {
     const { cave } = this;
     this.air = { height: (x, z) => (cave.deep ? caveFloor(x, z) : land.height(x, z)), gust: (x, z) => (cave.inside ? 0 : wind.gustAt(x, z)), direction: wind.direction.value, get strength() { return cave.inside ? 0 : Math.min(1.1, wind.strength.value); } };
     addTrunks(physics, low);
+    addPipes(physics, this.pipeSpots);
     addTrunks(physics, { ...low, plants: high }, true);
     addGarden(physics, garden);
     addIslands(physics, low, assets.islandPlan, isle(1));
@@ -397,7 +414,8 @@ export class World {
     addCrown(physics, root, (x, z) => this.land.height(x, z));
     for (const l of this.lamps.old) physics.addPost(l.x, l.y, l.z, 0.07, false);
     physics.addPost(yx, this.yearTree.y, yz, 0.15, false);
-    physics.addBoundary(boundaryTop);
+    physics.addBoundary(boundaryTop, cloudGate);
+    physics.addFence(CONFIG.glide.clouds.fence, -30, 90);
     physics.commit();
     this.boat = new LeafBoat(new Lake(this.land, physics));
     this.lilies = new RippleLilies((x, z) => this.boat.lake.clearance(x, z));
@@ -407,7 +425,7 @@ export class World {
     this.boat.others = () => this.wildlife.bodies();
     this.scene.fogNode = this.atmosphere.fogNode();
     this.outdoors.name = 'outdoors';
-    this.outdoors.add(this.sky.mesh, this.terrain.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.budMesh.mesh, this.boatMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far, this.gardenLights.mesh, this.seedLight.mesh);
+    this.outdoors.add(this.sky.mesh, this.terrain.group, this.valeMesh.group, this.rocks.group, this.islands.group, this.forest.group, this.water.group, this.wildlife.group, this.motes.mesh, this.down.mesh, this.flurry.mesh, this.dreamMesh.group, this.stones.mesh, this.carvedMesh.group, this.rimMesh.group, this.lampMesh.group, this.findMesh.mesh, this.yearMesh.mesh, this.budMesh.mesh, this.boatMesh.mesh, this.skyMesh.group, this.skyMesh.far.mesh, this.rain.mesh, this.songLights.far, this.gardenLights.mesh, this.seedLight.mesh);
     this.scene.add(this.outdoors, this.lampMesh.hand, this.cave.group, this.deep.group, this.floor.prints.mesh, this.seeds.mesh, this.songLights.near);
   }
 
@@ -419,7 +437,7 @@ export class World {
   }
 
   static async load(renderer: WebGPURenderer, base: string, hour: number | undefined, onProgress: (share: number) => void): Promise<World> {
-    const total = TEXTURE_FILES + 18;
+    const total = TEXTURE_FILES + 19;
     let done = 0;
     const tick = () => onProgress(++done / total);
     const counted = async <T>(p: Promise<T>): Promise<T> => { const v = await p; tick(); return v; };
@@ -429,7 +447,7 @@ export class World {
       if (!r.ok) throw new Error(`${r.status} while loading ${file}`);
       return r;
     };
-    const [physics, terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, forest, plan, field, water, falls, mist, grazer, cave, cavePlan, deep, deepPlan, textures] = await Promise.all([
+    const [physics, terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, forest, plan, field, water, falls, mist, grazer, cave, cavePlan, deep, deepPlan, vale, textures] = await Promise.all([
       counted(Physics.create()),
       counted(gltf.loadAsync(`${base}assets/terrain.glb`)),
       counted(gltf.loadAsync(`${base}assets/rocks.glb`)),
@@ -448,9 +466,10 @@ export class World {
       counted(get('cave.json').then((r) => r.json() as Promise<CavePlan>)),
       counted(gltf.loadAsync(`${base}assets/deep.glb`)),
       counted(get('deep.json').then((r) => r.json() as Promise<DeepPlan>)),
+      counted(gltf.loadAsync(`${base}assets/vale.glb`)),
       loadGroundTextures(renderer, base, tick),
     ]);
-    const world = new World(renderer, physics, { terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, textures, forest, plan, field, water, falls, mist, grazer, cave, cavePlan, deep, deepPlan }, hour);
+    const world = new World(renderer, physics, { terrain, rockShapes, rockRows, islands, islandLeaves, islandPlan, textures, forest, plan, field, water, falls, mist, grazer, cave, cavePlan, deep, deepPlan, vale }, hour);
     await world.bakeLight();
     return world;
   }
@@ -632,7 +651,7 @@ export class World {
   /** How fast the air rises at a place, in m/s. */
   rising(at: { x: number; y: number; z: number }): number {
     const W = CONFIG.glide.warm;
-    return Math.max(W.up * Math.max(warmAt(at, this.landings), this.weather.wind * (1 - this.night) * W.wind), CONFIG.skyRocks.flank.up * flankAt(at, this.flanks), this.skyRocks.lift(at));
+    return Math.max(W.up * Math.max(warmAt(at, this.landings), this.weather.wind * (1 - this.night) * W.wind), CONFIG.skyRocks.flank.up * flankAt(at, this.flanks), this.skyRocks.lift(at), edgeLift(at));
   }
 
   /** 0 by day, 1 under the stars. Rain clouds don't count. */
@@ -717,7 +736,9 @@ export class World {
     const { seasons } = this, dry = 1 - this.weather.rain;
     this.down.update(Math.max(this.wind.blow.value, seasons.share.seeds * CONFIG.seasons.down) * (1 - this.night));
     if (look) this.flurry.update(look === 'planet' ? 1 : 0, 0);
-    else this.flurry.update(seasons.share.buds * (1 - 0.85 * this.night) * dry, Math.max(seasons.ice, seasons.rime * 0.6, seasons.share.frost * this.night * 0.5) * dry);
+    // On the Windmoor some petals are always on their way.
+    const loose = CONFIG.seasons.flurry.moor * (sheltered ? 0 : MathUtils.smoothstep(eye.x, 76, 90) * MathUtils.smoothstep(eye.y, 26, 30) * (1 - MathUtils.smoothstep(eye.x, 184, 198)));
+    if (!look) this.flurry.update(Math.max(seasons.share.buds, loose) * (1 - 0.85 * this.night) * dry, Math.max(seasons.ice, seasons.rime * 0.6, seasons.share.frost * this.night * 0.5) * dry);
     this.seedWind.update(dt, this.weather.wind * (1 - this.night), feet, this.wind.direction.value, sheltered || this.submerged !== null);
     // Neither rain nor fireflies fall or fly below the surface.
     if (this.submerged !== null) this.rain.mesh.visible = this.motes.mesh.visible = this.down.mesh.visible = this.flurry.mesh.visible = false;
@@ -728,6 +749,9 @@ export class World {
     if (dt > 0) this.guests.update(dt, dt + ahead, { x: camera.position.x, y: camera.position.y, z: camera.position.z, ahead: camera.getWorldDirection(this.looks) });
     if (this.outdoors.visible) this.sun.update();
     this.rocks.update(camera, this.frustum);
+    if (dt > 0) this.pipes.update(dt, 1 + 0.5 * this.weather.wind - 0.25 * this.night);
+    this.pipes.light.forEach((light, i) => this.valeMesh.states[i].set(light, this.pipes.tone[i], this.pipes.awake[i], 0));
+    this.valeMesh.update(camera, this.frustum);
     leafLight.update(this.atmosphere.sunDirection.value, dt);
     this.water.update(camera, this.frustum, feet, dt, this.cave.deep, sea ? null : this.submerged);
     const mirror = this.water.reflection.active ? this.water.reflection.frustum : null;
@@ -738,7 +762,7 @@ export class World {
     cradle.shown = this.finds.known.size;
     // Before the herd: when somebody moves the time to the last night of the bud, the grazers have to know about it before they settle.
     if (dt > 0 && !look) cradle.update(dt, { hour: this.clock.hour, day: this.clock.day, buds: this.seasons.share.buds > 0.5 || this.seasons.mode !== 'natural' }, this.wildlife.visitor);
-    this.wildlife.update(camera, this.frustum, mirror, feet, this.night, dt, this.weather.wet, { hour: this.clock.hour, rain: this.weather.rain });
+    this.wildlife.update(camera, this.frustum, mirror, feet, this.night, dt, this.weather.wet, { hour: this.clock.hour, rain: this.weather.rain }, this.weather.storm);
     const { young } = this.wildlife;
     if (dt > 0) this.finds.update(dt, this.wildlife.visitor, young.friend ? young : null);
     this.findMesh.update(camera, this.frustum, dt);

@@ -244,7 +244,7 @@ if (mine()) {
 }
 if (mine()) {
   // The small ones of the heath, with and without a rider above them.
-  let who = '', least = 99, head = 99, together = 0, joined = 0, below = 99, runs = 0, quick = 0, after = 0;
+  let who = '', least = 99, head = 99, aside = 99, together = 0, joined = 0, below = 99, runs = 0, quick = 0, after = 0;
   const air = new Rays(land, crownsOf(forest), breeze).air;
   for (let run = 0; run < 4; run++) {
     const rays = new Rays(land, crownsOf(forest), breeze), g = new GreatRay(rock), away = visitor({ z: 700, level: 'land' });
@@ -262,6 +262,7 @@ if (mine()) {
         head = Math.min(head, Math.hypot(flat, r.y - g.y - R.seat.up));
         if (r.mood === 'escort') { mates.add(r); if (d < 14) together += 1 / 30; }
         below = Math.min(below, r.y - air.top(r.x, r.z));
+        for (const c of air.towers) aside = Math.min(aside, Math.hypot(r.x - c.x, r.z - c.z) - c.r - r.span / 2);
         quick = Math.max(quick, Math.hypot(r.x - last[i].x, r.y - last[i].y, r.z - last[i].z) * 30);
         last[i] = { x: r.x, y: r.y, z: r.z };
       }
@@ -271,6 +272,7 @@ if (mine()) {
   }
   report(joined / runs >= 2 && together / runs > 20, `over the heath ${(joined / runs).toFixed(1)} small rays fly along, for ${(together / runs / Math.max(1, joined / runs)).toFixed(0)} s each`);
   report(least > 3.6 && head > 3.4, `they never come closer than ${least.toFixed(1)} m to the great one (${who}), ${head.toFixed(1)} m to the rider`);
+  report(air.towers.length > 0 && aside > 0.5, `and ${aside.toFixed(1)} m away from the crown of the old tree, which is too high for them`);
   report(below > 0.5 && quick < 11 && after === 0, `they stay ${below.toFixed(1)} m above the crowns, fly up to ${quick.toFixed(1)} m/s, and go home afterwards`);
 }
 console.log(failures ? `${failures} failed` : 'all passed');

@@ -9,7 +9,7 @@ import { CONFIG } from '../src/config.ts';
 import { distanceTo, lookOf, rideOn, Way } from '../src/guide/steps.ts';
 import { Gliding } from '../src/player/gliding.ts';
 import { warmAt } from '../src/world/warmAir.ts';
-import { bridgeWay, CAVE_BACK, CAVE_WAY, climb, CRYSTALS, DEEP, FLIGHT, isPast, LAND, PADS, PLACES } from '../src/guide/ways.ts';
+import { bridgeWay, CAVE_BACK, CAVE_WAY, climb, CLOUD_FLIGHT, CRYSTALS, DEEP, FLIGHT, isPast, LAND, PADS, PLACES } from '../src/guide/ways.ts';
 import { ON_FOOT, Paths, type Spot } from '../src/wildlife/paths.ts';
 import { bridgeFoot, obstaclesOf } from '../src/world/colliders.ts';
 import { inDeep } from '../src/world/deepShape.ts';
@@ -46,7 +46,7 @@ const walk = (body: CharacterBody, points: readonly Spot[], speed: number, near 
 const legs: [string, keyof typeof LAND, keyof typeof LAND, boolean][] = [
   ['to the overlook', 'lookout', 'overlook', false], ['down to the great tree', 'overlook', 'clearing', true], ['to the flowers', 'clearing', 'flowers', false], ['to the bells', 'moss', 'bells', false], ['over the moss', 'bells', 'clearing', false],
   ['along the great pool', 'shore', 'pool', false], ['to the foot of the spring', 'pool', 'foot', false], ['along the brook', 'stream', 'brook', false], ['to the bridge', 'brook', 'root', false], ['up to the tree of the year', 'rise', 'hill', false], ['around the seedkeepers', 'root', 'keepers', false],
-  ['to the old stone', 'slab', 'carving', false], ['to the old lamp', 'dusk', 'lamp', false], ['away from the elder', 'fen', 'view', false], ['to the striders', 'view', 'striders', false], ['to the tarn', 'heath', 'tarn', true],
+  ['to the old stone', 'slab', 'carving', false], ['to the old lamp', 'dusk', 'lamp', false], ['away from the elder', 'fen', 'view', false], ['to the striders', 'view', 'striders', false], ['over the pass to the lake', 'pass', 'tarn', true], ['to the edge above the clouds', 'heath', 'edge', true],
 ];
 for (const [name, from, to, brisk] of legs) {
   const a = LAND[from], b = LAND[to], body = new CharacterBody(physics);
@@ -129,10 +129,12 @@ for (const [name, from, to, brisk] of legs) {
   been.push({ x: circle.x, y: land.height(circle.x, circle.z), z: circle.z }, { x: fen.elder.x + 3, y: land.height(fen.elder.x + 3, fen.elder.z), z: fen.elder.z });
   const foot = { x: -25.7, z: -9 }, hall = CONFIG.world.cave.halls[0];
   been.push({ x: DEEP.shore.x, y: land.height(DEEP.shore.x, DEEP.shore.z), z: DEEP.shore.z });
+  // Where the flight over the clouds ends. tools/test-edge.ts flies all of it.
+  been.push({ x: CLOUD_FLIGHT.end.x, y: CONFIG.world.islands.rocks.find((r) => r.name === 'dawn')!.bottom + 17, z: CLOUD_FLIGHT.end.z });
   for (const p of [...DEEP.well, ...DEEP.hall, ...DEEP.blue]) been.push({ x: p.x, y: p.y - CONFIG.diving.eye, z: p.z });
   // Where the carved stones lead to is not told, and neither is what a leaf is good for beyond the first flight.
   for (const p of placesOf(garden, raftSpots(), foot, { tree: crownRoot(plan), onRock: () => false }).filter((q) => q.name !== 'rim' && q.name !== 'rock')) {
-    const levels = { land: (b: { x: number; y: number; z: number }) => Math.abs(b.y - land.height(b.x, b.z)) < 1.2, aloft: (b: { y: number }) => b.y > garden.level - 1.2, below: (b: { x: number; y: number; z: number }) => (b.y < 8.5 && distanceTo(b, hall) < 12) || inDeep(b.x, b.y + 0.4, b.z) };
+    const levels = { land: (b: { x: number; y: number; z: number }) => Math.abs(b.y - land.height(b.x, b.z)) < 1.2, aloft: (b: { x: number; y: number }) => b.y > garden.level - 1.2 || b.x > 190, below: (b: { x: number; y: number; z: number }) => (b.y < 8.5 && distanceTo(b, hall) < 12) || inDeep(b.x, b.y + 0.4, b.z) };
     const closest = been.filter(levels[p.level]).reduce((d, b) => Math.min(d, distanceTo(b, p)), Infinity);
     report(closest < p.r - 0.3, `${p.title}: comes as close as ${closest.toFixed(1)} m, it counts within ${p.r.toFixed(1)} m`);
   }

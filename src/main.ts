@@ -52,6 +52,7 @@ import { CARD_NEWS } from './ui/postcard.ts';
 import { TouchControls } from './ui/touchControls.ts';
 import { ageOf, isVisit, recallChildhood, recallWorn, stageOf, type Stage } from './wildlife/childhood.ts';
 import type { Presence } from './wildlife/wildlife.ts';
+import { cloudAirAt } from './world/cloudAir.ts';
 import { CARVING_TITLES, isCarving, STORY } from './world/carvings.ts';
 import { SETTINGS } from './world/carvedStones.ts';
 import { alike } from './world/handLamp.ts';
@@ -94,7 +95,7 @@ const start = async (): Promise<void> => {
   const camera = new PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, CONFIG.camera.near, CONFIG.camera.far);
   const player = new Player(world.physics, camera, (at) => world.water.levelAt(at.x, at.z, at.y)), input = new Input(canvas), touching = new Touching(world, player.body.collider), { great } = world.wildlife, riding = new Riding(player, great, world.garden), { planting, guests, places, finds, cave, stones, wonders, weather, seasons, yearTree, carved, rim, lamps, skyRocks, leafSeed, firstDay } = world, { young, company, cradle } = world.wildlife, lantern = new Lantern(world, player, camera);
   // What was planted on earlier visits has gone on growing. It has to be there before the first frame, for it takes shaders too.
-  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn, grown: cradle.kept }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, sprout: leafSeed.state, rocks: [...skyRocks.known], lilies: world.lilies.known, year: [...yearTree.known], dreams: world.dreams.kept, music: world.gardenSong.heard, first: world.firstDay.kept })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname), conducting = new Conducting({ world, player, sound });
+  const keepsake = new Keepsake(flags.bench || flags.fresh, () => ({ at: Date.now(), sown: [...planting.sown, ...touching.rooting], guests: guests.kept, seed: touching.carried, trait: touching.trait, gifts: gifts.kept, young: { trust: young.trust, visits: young.visits, worn: young.worn, grown: cradle.kept }, found: [...places.found], shown: [...finds.known], tune: cave.song.tune, song: singing.song.kept, days: { next: wonders.next, seen: [...wonders.seen, ...world.weather.seen, ...seasons.seen], turned: seasons.turned }, carved: { seen: [...carved.known], way: rim.state !== 'asleep' }, lamps: lamps.all, leaf: player.gliding.own, sprout: leafSeed.state, rocks: [...skyRocks.known], lilies: world.lilies.known, year: [...yearTree.known], dreams: world.dreams.kept, music: world.gardenSong.heard, pipes: world.pipes.kept, first: world.firstDay.kept })), sound = new Soundscape(world, settings.values.volume), singing = new Singing({ world, player, riding, sound }), gifts = new Gifts(world, sound), giving = new Giving(world, gifts, location.origin + location.pathname), conducting = new Conducting({ world, player, sound });
   planting.restore(recall(keepsake.first.sown, planting.kinds, keepsake.away));
   /** Those who have come, or have built a nest, while nobody was there. */
   let news = guests.restore(keepsake.first.guests, keepsake.away);
@@ -105,6 +106,7 @@ const start = async (): Promise<void> => {
   yearTree.restore(keepsake.first.year);
   world.dreams.restore(keepsake.first.dreams);
   world.gardenSong.restore(keepsake.first.music);
+  world.pipes.restore(keepsake.first.pipes);
   // Whoever has made friends before this was counted has been back at least once.
   young.visits = keepsake.first.young.visits ?? (young.friend ? 1 : 0);
   young.worn.push(...recallWorn(keepsake.first.young.worn, keepsake.away, (kind) => planting.kinds.some((k) => k.name === kind)));
@@ -146,6 +148,7 @@ const start = async (): Promise<void> => {
   // Those who have never been here are met by a small light.
   firstDay.restore(flags.bench || (flags.fresh && !flags.first) ? dayOver() : recallDay(keepsake.first.first));
   gliding.warm = (at) => world.rising(at);
+  gliding.sea = cloudAirAt;
   gliding.closed = () => rim.state !== 'there';
   if (flags.music) {
     const { x, z } = CONFIG.gardenSong.sample;
@@ -507,6 +510,8 @@ const start = async (): Promise<void> => {
   // A hum opens the flowers around, each with a note of its own. At night the trees join in. Someone who sings the song of the
   // forest is not interrupted: everybody listens then.
   let hums = 0;
+  /** They hum just for themselves, and whatever takes over their note listens. */
+  let voiced = false;
   humming.onBegin = () => {
     if (giving.listens) {
       sound.hum(true, singing.tone);
@@ -540,11 +545,12 @@ const start = async (): Promise<void> => {
     carved.hear(world.wildlife.visitor);
     rim.hear(at);
     lamps.hear(world.wildlife.visitor);
+    voiced = !hushed;
     if (!hushed) callLeaf(at);
     // Mist draws back from a voice.
     weather.part();
   };
-  humming.onEnd = () => sound.hum(false);
+  humming.onEnd = () => { voiced = false; sound.hum(false); };
   // The guide has words of its own for it.
   singing.onSay = (text, seconds) => aside(text, seconds);
   singing.busy = () => shownAround() && !guide.active;
@@ -559,7 +565,7 @@ const start = async (): Promise<void> => {
   touching.onSound = (kind, at, size) => {
     if (!sung) sound.touch(kind, at, size);
     sung = false;
-    if (kind === 'sky' || kind === 'year' || kind === 'bud') return guide.touched(kind); // each of them has words of its own, see below
+    if (kind === 'sky' || kind === 'year' || kind === 'bud' || kind === 'pipe') return guide.touched(kind); // each of them has words of its own, see below
     if (kind !== 'handlamp' || lamps.hand.own) ui.touched(kind); // too early is not learned
     guide.touched(kind);
     if (kind === 'sprout') keepsake.write();
@@ -793,6 +799,14 @@ const start = async (): Promise<void> => {
       if (world.water.depthAt(at) > 0.05) world.water.splash(at.x, at.z, 1.6);
       else lightRings.begin(at, world.colourAt(at, 0.6), 1.8, 0.4 * (0.35 + 0.65 * world.dark));
     }
+  };
+  let blown = -Infinity;
+  gliding.onOut = (why) => {
+    if (why === 'down') return ui.note('There are only clouds below you. Fly back to land, or to the island', 4);
+    // Once in a while is enough for those who try it again and again.
+    if (performance.now() - blown < 25000) return;
+    blown = performance.now();
+    ui.note('Further out the wind blows you back. Turn around', 5);
   };
   // The wandering leaf. It goes where they look, and its waves wake the ripple lilies in quiet corners of the lake.
   const aheadKey = () => { const [key] = settings.values.keys.forward; return byHand('Push the left thumb ahead to hurry it', key ? `Hold ${keyName(key)} to hurry it` : 'Walk ahead to hurry it'); };
@@ -1038,6 +1052,39 @@ const start = async (): Promise<void> => {
     if (name === 'vent' && why !== 'rain' && gliding.own) teach('vent', 'Its breath is strong enough to carry you', 5, 0.4);
   };
   skyRocks.onCarry = () => { if (gliding.own && !gliding.active && !riding.active && (mode === 'play')) gliding.launch(player.eyes.yaw); };
+  // The hollow rocks at the edge of the Windmoor. Each keeps its note, and once all are awake, the wind plays the whole edge.
+  const { pipes } = world, { cloudwings } = world.wildlife, noteHue = (i: number) => new Color(CONFIG.pipes.colours[Math.max(0, pipes.notes[i])]);
+  pipes.onNote = (i, begins, why) => {
+    const { x, y, z } = pipes.spots[i];
+    sound.pipe(i, begins, why);
+    ui.touched(begins ? 'pipe' : 'pipe-awake');
+    warm({ x, y: y + 0.1, z }, noteHue(i), begins ? 9 : 4.5, begins ? 0.8 : 0.4);
+    if (guide.active) return;
+    if (begins) keepsake.write();
+    if (!begins || mode !== 'play') return;
+    const left = pipes.spots.length - pipes.known;
+    if (pipes.known === 1) teach('pipe', byHand('The wind sings in it now. Tap it again for another note, or hum beside it and look up or down', `The wind sings in it now. Touch it again for another note, or hum beside it and look up or down`), 9, 1.2);
+    else if (pipes.known === 2) teach('pipes', 'Seven of these rocks stand along the edge, and each of them waits for a note', 7, 1.2);
+    else if (left > 0 && left < 3) ui.note(left === 1 ? 'Only one of the seven still sleeps' : 'Two of the seven still sleep', 5);
+    else if (!left) ui.note('All seven are awake. Stay a moment, and listen', 7);
+  };
+  pipes.onPlay = () => { sound.hush(true); sound.edgePlays(CONFIG.pipes.song.seconds); };
+  pipes.onWave = (i) => {
+    const { mouth } = pipes.spots[i], { out, reach, strength } = CONFIG.pipes.song.ring;
+    sound.pipe(i, false, 'wave');
+    warm({ x: mouth.x, y: mouth.y - 0.8, z: mouth.z }, noteHue(i), 7, 0.45);
+    lightRings.begin({ x: mouth.x + out, y: CONFIG.world.vale.clouds + 6, z: mouth.z }, noteHue(i), reach, strength);
+  };
+  const musicReturns = () => sound.hush(singing.song.stage !== 'quiet' || giving.listens || gifts.singing);
+  pipes.onStop = () => { musicReturns(); sound.edgeStops(); };
+  pipes.onEnd = (first) => {
+    musicReturns();
+    cloudwings.invite();
+    if (guide.active) return;
+    keepsake.write();
+    if (first && mode === 'play') ui.note('They will go on singing, whenever the wind blows. Somebody out there has heard it', 8);
+  };
+  cloudwings.onLand = () => { if (mode === 'play' && !guide.active) teach('cloudwing', 'Something white has come down to the edge. Stay calm, and it stays as well', 7, 0.6); };
   touching.onSky = ({ name, x, y, z }) => {
     ui.touched(`sky-${name}`);
     guide.touched(`sky-${name}`);
@@ -1259,6 +1306,7 @@ const start = async (): Promise<void> => {
       dreams.known.size && (dreams.whole ? 'You have dreamt all three dreams of this place, and kept something of each.' : `You have kept something from ${dreams.known.size === 1 ? 'a dream' : 'two dreams'}.`),
       lamps.burning && (lamps.whole ? 'All of the old lamp flowers are awake.' : `${lamps.burning === 1 ? 'One of the old lamp flowers is' : `${lamps.burning} of the old lamp flowers are`} awake.`),
       world.gardenSong.heard && 'You have heard your garden play.',
+      world.pipes.known && (world.pipes.full ? 'The wind sings in all the hollow rocks at the edge of the Windmoor.' : `The wind sings in ${world.pipes.known === 1 ? 'one' : world.pipes.known} of the hollow rocks at the edge of the Windmoor.`),
       journal.count && `Your journal holds ${journal.count === 1 ? 'one picture' : `${journal.count} pictures`}.`,
     ].filter(Boolean).join(' ');
     return said || (heard.size ? 'The canyon knows what you have found and heard.' : touching.carried || places.found.size || cave.song.tune ? 'The canyon knows which places you have found.' : firstDay.over || firstDay.kept.learnt.length ? 'The canyon knows that you have been here.' : null);
@@ -1297,6 +1345,7 @@ const start = async (): Promise<void> => {
     yearTree.restore([]);
     dreams.restore(null);
     world.gardenSong.restore(0);
+    world.pipes.restore(null);
     learned.clear();
     // Whoever is in the air gets down first.
     if (gliding.active) player.home();
@@ -1417,9 +1466,10 @@ const start = async (): Promise<void> => {
       player.drifting.plain = settings.values.reducedMotion;
       player.update(input, dt);
       gliding.unfold(dt);
-      if (gliding.active && !humming.active && gliding.time > 4 && world.rising(player.body.position) > 1) teach('warm', world.weather.wind > 0.5 ? 'The wind carries you today' : 'The air rises here, and carries you up', 5);
+      if (gliding.active && !humming.active && gliding.time > 4 && world.rising(player.body.position) > 1) teach('warm', gliding.out ? 'The wind climbs up the cliffs here, and carries you far out over the clouds' : world.weather.wind > 0.5 ? 'The wind carries you today' : 'The air rises here, and carries you up', 5);
       humming.nimble = giving.listens;
       humming.update(dt, input.hum);
+      if (voiced && humming.active) world.pipes.hum(player.body.position, (player.look.pitch * 180) / Math.PI);
       swimming.update(dt, humming.active, camera.position, camera.getWorldDirection(ahead));
       singing.update(dt, humming.active, camera.position, mode === 'play');
       giving.update(dt, humming.active, player.body.position);
@@ -1483,6 +1533,7 @@ const start = async (): Promise<void> => {
     else if (reach.kind === 'handlamp' && !lamps.hand.ready) ui.reach('lamp');
     else if (reach.kind === 'sky') ui.reach(`sky-${reach.sky.secret.name}`);
     else if (reach.kind === 'year') ui.reach(reach.ready ? 'year-turn' : 'year');
+    else if (reach.kind === 'pipe') ui.reach(world.pipes.notes[reach.index] < 0 ? 'pipe' : 'pipe-awake');
     else ui.reach(reach.kind === 'parasol' && gliding.own ? 'aboard' : 'plant' in reach && !touching.carried && planting.owns(reach.plant) ? 'own' : reach.kind);
     if (hands.touch) controls.update({
       mode: guide.active || (mode !== 'play' && mode !== 'photo') ? 'away' : mode, water: player.diving.active ? 'under' : player.diving.offers ? 'deep' : 'none', sitting: still.sitting, lamp: lamps.hand.own && !dreaming.active, lampOut: lamps.hand.out, leaf: gliding.own && !dreaming.active, flying: gliding.active,

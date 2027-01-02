@@ -17,7 +17,7 @@ import { lightRings } from './lightRings.ts';
 import type { LightWaves } from './lightWaves.ts';
 import { mapUv } from './mapUv.ts';
 import { nightGround, shadeOf } from './night.ts';
-import { inFen, inValley, onMoor, regional } from './regions.ts';
+import { drifts, DRIFTS, inFen, inValley, onMoor, regional } from './regions.ts';
 import { season } from './season.ts';
 import { SoftMaterial } from './translucent.ts';
 import { worldTime } from './worldTime.ts';
@@ -198,6 +198,16 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
           If(meadow.greaterThan(0.01), () => {
             const tufts = sampled(2.3, 0.4).g.mul(0.6).add(sampled(0.7, 0.13).b.mul(0.4)).toVar(), clump = sampled(CONFIG.forest.grass.clumps, 0).b;
             mossColour.assign(mix(mossColour, hue.mul(tint(G.meadow.tint)).mul(verdure).mul(smoothstep(0.3, 0.7, tufts).mul(0.8).add(0.45)).mul(smoothstep(0.3, 0.7, clump).mul(0.45).add(0.75)).mul(smoothstep(0.3, 0.7, mid.r).mul(0.35).add(0.82)).mul(G.meadow.bright), meadow.mul(G.meadow.share)));
+            // So do the drifts of tall flowers on the moor, where they are too far away to be drawn.
+            if (kind === 'terrain') If(moor.greaterThan(0.02), () => {
+              // Bent, so that the eye finds no rows in it from above.
+              const bent = sampled(...DRIFTS.fine).rg.toVar(), strewn = (metres: number, bend: number) => texture(noise, p.xz.div(metres).add(bent.mul(bend))).grad(above.dx.div(metres), above.dy.div(metres)) as unknown as Node<'vec4'>;
+              const F = CONFIG.forest.meadow, [blue, violet, rose, white] = F.spires.colours.map(tint), d = drifts(sampled(...DRIFTS.broad), sampled(...DRIFTS.fine)).toVar(), tone = smoothstep(0.42, 0.56, d.w).toVar();
+              const spires = mix(mix(blue, violet, smoothstep(0.43, 0.48, d.w)), rose, smoothstep(0.5, 0.56, d.w)), lilies = mix(tint(F.lilies.colours[0]), white, tone), dots = smoothstep(0.52, 0.66, strewn(3.1, 1.9).r.mul(0.45).add(strewn(0.83, 3.7).g.mul(0.55)));
+              const share = moor.mul(smoothstep(F.spires.to * 0.55, F.spires.to, range)).mul(smoothstep(0.35, 0.8, mossAmount)).mul(season.flowers.clamp(0, 1)).mul(G.meadow.flowers).mul(dots).toVar();
+              mossColour.assign(mix(mossColour, lilies.mul(0.9), d.y.mul(share)));
+              mossColour.assign(mix(mossColour, spires.mul(0.9), d.x.mul(share)));
+            });
           });
         }
         mossSurface.assign(surfaceOf('moss', uv));
@@ -313,6 +323,12 @@ export const createGroundMaterial = ({ atmosphere, waves, maps, noise, field, ga
       const spots = texture(noise, p.xz.div(3.1).add(p.y.mul(0.13)));
       outLeafLight.addAssign(tint(G.rootGlowColour).mul(smoothstep(0.56, 0.8, spots.r.mul(0.5).add(mid.g.mul(0.2)).add(surface.w.mul(0.3)))).mul(luminance(colour).mul(3).min(1)).mul(wood).mul(n.y.max(0)).mul(atmosphere.daylight.oneMinus()).mul(G.rootGlow));
     }
+    if (kind === 'terrain') If(p.x.greaterThan(G.snow.from), () => {
+      // In patches that are large enough to be seen from the heath. Finer ones would only flicker there.
+      const fields = texture(noise, p.xz.add(p.y.mul(0.6)).div(290)).level(float(1));
+      const lies = smoothstep(G.snow.heights[0], G.snow.heights[1], p.y.add(fields.g.sub(0.5).mul(52)).add(wide.g.sub(0.5).mul(10))).mul(smoothstep(0.2, 0.56, n.y.add(fields.a.sub(0.5).mul(0.34))));
+      colour.assign(mix(colour, tint(G.snow.colour), lies));
+    });
     finish?.({ colour, normal: outNormal as unknown as Vec3, roughness: outRoughness as unknown as Float, light: outLeafLight as unknown as Vec3, range });
     return vec4(colour, 1);
   })();

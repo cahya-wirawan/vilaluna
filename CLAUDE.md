@@ -53,6 +53,8 @@ Such classes report what happens through callbacks (`onFound`, `onAnswer`, …),
 
 **Keys and fingers:** every text that names a key needs a version for touch: `byHand(touch, keys)` in the interface, and an entry in `src/guide/touchWords.ts` for each sentence of the guided walk about keys or the mouse. `test:handheld` finds missing ones.
 
+**Styles** are one global file, `src/ui/style.css`. Before giving something a new class, look whether another part of the interface uses that name already: in 1.17.1 a new `.edge` hid the outline of the journal's leaf for two versions.
+
 **Sound** is synthesized with Web Audio, without any files. `Soundscape` is the only entrance; it owns the `Engine` (buses and echoes) and one class for each group of sounds.
 
 ### Adding something people can find or touch

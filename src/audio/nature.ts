@@ -31,7 +31,8 @@ export class Nature {
     this.e = e; this.harmony = harmony; this.course = course; this.land = land; this.garden = garden;
     const out = e.bus.nature;
     this.falls = falls.map((f) => {
-      const at = { x: f.footX, y: f.end + 0.6, z: f.footZ }, tall = Math.min(14, f.y - f.end), loud = A.fall * Math.min(1.5, 0.35 + f.width * 0.3 + tall * 0.03);
+      const away = f.aloft && !f.pool, at = away ? { x: f.x, y: f.y - 1, z: f.z } : { x: f.footX, y: f.end + 0.6, z: f.footZ }, tall = Math.min(14, f.y - f.end); // what falls into clouds is only heard where it starts
+      const loud = A.fall * Math.min(1.5, 0.35 + f.width * 0.3 + tall * 0.03) * (away ? 0.4 : 1);
       const level = e.gain(0), air = e.filter('lowpass', 9000, 0.3), panner = e.place(at, 2.6, 1.15, true), body = e.gain(0.85), rumble = e.gain(1.1);
       e.hiss('pink', 0.95).connect(e.filter('bandpass', Math.max(480, 1500 - tall * 60), 0.35)).connect(body).connect(air);
       e.hiss('brown').connect(e.filter('lowpass', 210, 0.5)).connect(rumble).connect(air);

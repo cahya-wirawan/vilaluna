@@ -34,6 +34,7 @@ const moss = (e: Engine, out: AudioNode, f: number, t: number, level: number, se
 /** Each kind of plant: the octave it sings in, and how. What `play` returns: seconds until it is silent. */
 const VOICES: Record<string, { octave: number; play: Play }> = {
   tree: { octave: 0, play: (e, o, f, t, v) => (harp(e, o, f, t, v * 1.15, 3.8), harp(e, o, f * 2, t + 0.02, v * 0.24, 2.6), 6.4) },
+  blossom: { octave: 1, play: (e, o, f, t, v) => (harp(e, o, f, t, v * 0.95, 3), bell(e, o, f * 2, t + 0.09, v * 0.16, 2.4, 0.3), 5.2) },
   lantern: { octave: 0, play: (e, o, f, t, v) => (bell(e, o, f, t, v * 1.1, 4.4, 0.18), bell(e, o, f * 2, t + 0.14, v * 0.22, 3, 0.12), 7.2) },
   sail: { octave: 0, play: (e, o, f, t, v) => (reed(e, o, f, t, v * 0.9, 3.4), 5.4) },
   globe: { octave: 1, play: (e, o, f, t, v) => (mallet(e, o, f, t, v * 1.2), 2.8) },

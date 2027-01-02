@@ -19,7 +19,7 @@ type StoneRow = [x: number, y: number, z: number, size: number, yaw: number, sha
 /** A tree on a crown, out of reach. `kind` is the name of a kind in the forest's plan. */
 export type TreeRow = [x: number, y: number, z: number, yaw: number, scale: number, stretch: number, hue: number, sky: number, lean: number, kind: string];
 /** Written by tools/bake-islands.ts. */
-export interface IslandPlan { items: { name: string; x: number; y: number; z: number; radius: number; size: number }[]; trees: TreeRow[]; pebbles: number; stones: StoneRow[] }
+export interface IslandPlan { items: { name: string; x: number; y: number; z: number; radius: number; size: number }[]; trees: TreeRow[]; /** Small ones on the meadows up there. */ plants: TreeRow[]; pebbles: number; stones: StoneRow[] }
 
 const NEAR_RIBS = 3;
 

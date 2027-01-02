@@ -19,30 +19,42 @@ export class Air {
   readonly home: Home;
   /** Height of the ground in the middle. */
   readonly base: number;
+  /** Crowns that reach higher than they ever fly. They go around these, and nothing else knows that they are there. */
+  readonly towers: readonly Crown[];
   private readonly n: number;
   private readonly cell = 2.5;
   private readonly reach: number;
   private readonly tops: Float32Array;
+  /** The same without room around it. */
+  private readonly bare: Float32Array;
 
-  constructor(land: Land, crowns: readonly Crown[], home: Home) {
+  /** `most`: how far above the middle of their home those who use this air can fly. Without it they get over everything. */
+  constructor(land: Land, crowns: readonly Crown[], home: Home, most = Infinity) {
     this.home = home;
     this.base = land.height(home.x, home.z);
+    this.towers = crowns.filter((c) => c.top > this.base + most && Math.hypot(c.x - home.x, c.z - home.z) < home.radius + R.beyond.metres + c.r);
     this.reach = home.radius + R.beyond.metres + 12;
     const n = this.n = Math.ceil((this.reach * 2) / this.cell) + 1, raw = new Float32Array(n * n), at = (i: number) => i * this.cell - this.reach;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) raw[j * n + i] = land.height(home.x + at(i), home.z + at(j));
+    // They fly around these, not over them.
     for (const c of crowns) {
+      if (this.towers.includes(c)) continue;
       const span = Math.ceil((c.r + 1) / this.cell), ci = Math.round((c.x - home.x + this.reach) / this.cell), cj = Math.round((c.z - home.z + this.reach) / this.cell);
       for (let j = Math.max(0, cj - span); j <= Math.min(n - 1, cj + span); j++) for (let i = Math.max(0, ci - span); i <= Math.min(n - 1, ci + span); i++) if (Math.hypot(home.x + at(i) - c.x, home.z + at(j) - c.z) < c.r + 1) raw[j * n + i] = Math.max(raw[j * n + i], c.top);
     }
+    this.bare = raw;
     this.tops = new Float32Array(n * n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let t = -1e9; for (let b = Math.max(0, j - 1); b <= Math.min(n - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(n - 1, i + 1); a++) t = Math.max(t, raw[b * n + a]); this.tops[j * n + i] = t; }
   }
 
   /** What stands highest around a place. */
-  top(x: number, z: number): number {
-    const u = clamp((x - this.home.x + this.reach) / this.cell, 0, this.n - 1.001), v = clamp((z - this.home.z + this.reach) / this.cell, 0, this.n - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, t = this.tops, o = j * this.n + i;
+  top(x: number, z: number, exactly = false): number {
+    const u = clamp((x - this.home.x + this.reach) / this.cell, 0, this.n - 1.001), v = clamp((z - this.home.z + this.reach) / this.cell, 0, this.n - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, t = exactly ? this.bare : this.tops, o = j * this.n + i;
     return (t[o] * (1 - a) + t[o + 1] * a) * (1 - b) + (t[o + this.n] * (1 - a) + t[o + this.n + 1] * a) * b;
   }
+
+  /** Metres to the nearest crown that is too high for them. */
+  room(x: number, z: number): number { return this.towers.reduce((least, t) => Math.min(least, Math.hypot(x - t.x, z - t.z) - t.r), Infinity); }
 
   /** Metres outside of the air they use; negative inside. */
   outside(x: number, z: number): number {
@@ -51,8 +63,8 @@ export class Air {
   }
 }
 
-/** Radius of the turn before a low pass. */
-const TURN = 7;
+/** Radius of the turn before a low pass, and how steeply it comes down from there over the crowns. It is low for a few metres. */
+const TURN = 7, DOWN = 0.36, LOW = 3, above = (along: number) => Math.max(0, Math.abs(along) - LOW) * DOWN;
 interface Circle { x: number; z: number; r: number; y: number; way: 1 | -1 }
 export type RayCall = 'song' | 'answer' | 'touch' | 'pass';
 /** What it takes to draw one, and to keep out of its way. */
@@ -93,7 +105,7 @@ export class Ray implements Flyer {
   private nextBeats: number;
   private roll = 1;
   private sing = { at: 1e9, seconds: 0 };
-  private line = { x: 0, z: 0, dx: 0, dz: 1, y: 0, since: 0, on: false, called: false, cx: 0, cz: 0, way: 1 };
+  private line = { x: 0, z: 0, dx: 0, dz: 1, y: 0, far: 15, high: 0, since: 0, on: false, called: false, cx: 0, cz: 0, way: 1 };
 
   constructor(air: Air, index: number, rnd: () => number) {
     this.air = air; this.rnd = rnd; this.chance = (index * 0.61803 + 0.31) % 1; this.lane = index * 0.4; this.span = lerp(R.span[0], R.span[1], this.chance);
@@ -117,7 +129,8 @@ export class Ray implements Flyer {
       // The best circle needs the least climbing over trees, and is not too far away.
       let high = -1e9;
       for (let k = 0; k < 8; k++) high = Math.max(high, air.top(c.x + Math.sin(k * 0.785) * r, c.z + Math.cos(k * 0.785) * r));
-      const cost = Math.max(0, high + R.clearance - c.y) * 3 + Math.max(0, high + R.clearance - air.base - R.height[1]) * 20 + Math.hypot(c.x - this.x, c.z - this.z) * 0.05 + rnd() * 2;
+      const tight = air.towers.reduce((most, t) => Math.max(most, t.r + R.around + r - Math.hypot(c.x - t.x, c.z - t.z)), 0);
+      const cost = tight * 20 + Math.max(0, high + R.clearance - c.y) * 3 + Math.max(0, high + R.clearance - air.base - R.height[1]) * 20 + Math.hypot(c.x - this.x, c.z - this.z) * 0.05 + rnd() * 2;
       if (cost < least) { least = cost; best = c; }
     }
     return best;
@@ -134,16 +147,17 @@ export class Ray implements Flyer {
   /** Comes down and past the player. False if there is no room. */
   pass(v: Visitor): boolean {
     const { air } = this, eye = v.y + v.eye, y = eye + R.passBy.above;
-    for (let i = 0; i < 16; i++) {
-      // From one side to the other, in front of their eyes.
-      const a = v.yaw + Math.PI / 2 + (i % 2 ? Math.PI : 0) + (this.rnd() - 0.5) * (0.6 + i * 0.075), dx = -Math.sin(a), dz = -Math.cos(a), px = v.x - Math.sin(v.yaw) * R.passBy.aside, pz = v.z - Math.cos(v.yaw) * R.passBy.aside;
-      const ok = (x: number, z: number) => air.top(x, z) < y - 0.5 && air.outside(x, z) < 4, side = i % 4 < 2 ? 1 : -1, cx = px - dx * 15 - dz * TURN * side, cz = pz - dz * 15 + dx * TURN * side;
+    for (let i = 0; i < 36; i++) {
+      // From one side to the other, in front of their eyes. Where crowns are in the way, it begins further out and higher up.
+      const a = v.yaw + Math.PI / 2 + (i % 2 ? Math.PI : 0) + (this.rnd() - 0.5) * (0.6 + i * 0.05), dx = -Math.sin(a), dz = -Math.cos(a), aside = R.passBy.aside + Math.floor(i / 6) * 0.7, px = v.x - Math.sin(v.yaw) * aside, pz = v.z - Math.cos(v.yaw) * aside;
+      const far = 15 + (i % 3) * 7, high = y + above(far), side = i % 4 < 2 ? 1 : -1, cx = px - dx * far - dz * TURN * side, cz = pz - dz * far + dx * TURN * side;
+      const ok = (x: number, z: number, h: number) => air.top(x, z, true) < h - 0.6 && air.outside(x, z) < 4 && air.room(x, z) > 5;
       let clear = true;
-      for (let d = -14; d <= 10 && clear; d += 2) clear = ok(px + dx * d, pz + dz * d);
+      for (let d = -far; d <= 12 && clear; d += 2) clear = ok(px + dx * d, pz + dz * d, y + above(d));
       // It comes down in a circle that touches the start of the line.
-      for (let k = 0; k < 8 && clear; k++) clear = ok(cx + Math.sin(k * 0.785) * TURN, cz + Math.cos(k * 0.785) * TURN);
+      for (let k = 0; k < 8 && clear; k++) clear = ok(cx + Math.sin(k * 0.785) * TURN, cz + Math.cos(k * 0.785) * TURN, high);
       if (!clear) continue;
-      this.line = { x: px, z: pz, dx, dz, y, since: 0, on: false, called: false, cx, cz, way: -side };
+      this.line = { x: px, z: pz, dx, dz, y, far, high, since: 0, on: false, called: false, cx, cz, way: -side };
       this.mood = 'pass';
       return true;
     }
@@ -157,12 +171,12 @@ export class Ray implements Flyer {
       const l = this.line, along = (this.x - l.x) * l.dx + (this.z - l.z) * l.dz, off = Math.abs((this.x - l.x) * l.dz - (this.z - l.z) * l.dx);
       l.since += dt;
       const rx = this.x - l.cx, rz = this.z - l.cz, d = Math.hypot(rx, rz) || 1;
-      if (!l.on && along > -20 && along < -9 && off < 2 && this.y - l.y < 1.2 && -Math.sin(this.yaw) * l.dx - Math.cos(this.yaw) * l.dz > 0.8) l.on = true;
-      if (l.on) { wantX = l.x + l.dx * (along + 4) - this.x; wantZ = l.z + l.dz * (along + 4) - this.z; wantY = l.y + Math.max(0, along - 3) * 0.35; }
+      if (!l.on && along > -l.far - 5 && along < 6 - l.far && off < 2 && Math.abs(this.y - l.high) < 1.2 && -Math.sin(this.yaw) * l.dx - Math.cos(this.yaw) * l.dz > 0.8) l.on = true;
+      if (l.on) { wantX = l.x + l.dx * (along + 4) - this.x; wantZ = l.z + l.dz * (along + 4) - this.z; wantY = l.y + above(along + 1.5); }
       else {
         const pull = clamp((TURN - d) / TURN, -1.5, 1) * 1.7;
         wantX = (rz / d) * l.way + (rx / d) * pull; wantZ = (-rx / d) * l.way + (rz / d) * pull;
-        wantY = d < TURN + 4 ? l.y : Math.max(c.y, l.y + 3);
+        wantY = d < TURN + 4 ? l.high : Math.max(c.y, l.high + 1);
       }
       if (l.on) speed = lerp(R.speed, R.passSpeed, smooth(9, 3, Math.abs(along)));
       if (l.on && along > -4 && !l.called) { l.called = true; this.onPass(); if (this.rnd() < 0.7) this.call('pass', 3); }
@@ -196,9 +210,16 @@ export class Ray implements Flyer {
     }
     // Nobody gets in the way of the great one.
     if (leader) {
-      const dx = this.x - leader.x, dz = this.z - leader.z, d = Math.hypot(dx, dz), room = this.mood === 'escort' ? 8 : 16;
+      const dx = this.x - leader.x, dz = this.z - leader.z, d = Math.hypot(dx, dz), room = this.mood === 'escort' ? 9 : 16;
       if (d < room) { const push = (1 - d / room) * 4; wantX += (dx / (d + 0.1)) * push; wantZ += (dz / (d + 0.1)) * push; }
-      if (d < (this.mood === 'escort' ? 7.5 : 17)) under = Math.min(under, leader.y - 4);
+      if (d < (this.mood === 'escort' ? 9 : 17)) under = Math.min(under, leader.y - 4.6);
+    }
+    // Around what is too high for them, on the side where they are already.
+    for (const t of air.towers) {
+      const dx = this.x - t.x, dz = this.z - t.z, d = Math.hypot(dx, dz) || 1, room = R.around * (this.mood === 'escort' ? 1.5 : 1), push = smooth(t.r + 4 + room, t.r + 4, d) * 4.5;
+      wantX += (dx / d) * push; wantZ += (dz / d) * push;
+      // And slowly, as long as it is right ahead.
+      if (push > 0 && dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw) > 0) speed = Math.min(speed, lerp(speed, R.passSpeed, Math.min(1, push / 2)));
     }
     const out = air.outside(this.x, this.z);
     if (out > (this.mood === 'escort' ? 80 : -2)) { const k = smooth(-2, 3, out) * 2.5; wantX += ((air.home.x + R.beyond.x * R.beyond.metres * 0.4 - this.x) / (air.home.radius + 1)) * k; wantZ += ((air.home.z + R.beyond.z * R.beyond.metres * 0.4 - this.z) / (air.home.radius + 1)) * k; }
@@ -207,8 +228,8 @@ export class Ray implements Flyer {
     this.turning += (rate - this.turning) * soon(dt, 0.55);
     this.yaw = wrapAngle(this.yaw + this.turning * dt);
     // Look ahead for anything tall, and rise in good time.
-    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), low = this.mood === 'pass' ? 0.9 : R.clearance + this.lane;
-    const floor = Math.max(air.top(this.x, this.z), air.top(this.x + fx * 5, this.z + fz * 5), air.top(this.x + fx * 10, this.z + fz * 10) - 0.8) + low;
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), comes = this.mood === 'pass', low = comes ? 0.9 : R.clearance + this.lane;
+    const floor = Math.max(air.top(this.x, this.z, comes), air.top(this.x + fx * 5, this.z + fz * 5, comes), air.top(this.x + fx * 10, this.z + fz * 10, comes) - 0.8) + low;
     let goal = Math.max(Math.min(Math.max(wantY, over), under), floor);
     // Never through the player's head.
     if (near < 6 && !(this.mood === 'pass' && this.line.on)) goal = Math.max(goal, visitor.y + visitor.eye + 2);
@@ -216,7 +237,9 @@ export class Ray implements Flyer {
     this.speed += (speed - this.climb * 0.5 - this.speed) * soon(dt, 1.4);
     const gust = breeze.gustAt(this.x, this.z), w = breeze.direction.value, drift = 0.75 * gust * (this.mood === 'pass' ? 0.3 : 1);
     this.x += (fx * this.speed + w.x * drift) * dt; this.z += (fz * this.speed + w.y * drift) * dt;
-    this.y = Math.max(this.y + this.climb * dt, air.top(this.x, this.z) + (this.mood === 'pass' ? 0.55 : R.clearance * 0.6));
+    // Out of a low pass it gets its room back little by little, but it never touches anything.
+    const room = comes ? -Infinity : air.top(this.x, this.z) + R.clearance * 0.6;
+    this.y = Math.max(this.y + this.climb * dt, Math.min(room, this.y + 2.6 * dt), air.top(this.x, this.z, true) + 0.55);
 
     // Beats come in small groups. In between it only glides.
     if ((this.nextBeats -= dt) < 0) { this.beats = 2 + Math.floor(this.rnd() * 3); this.nextBeats = this.beats / R.beat + 5 + this.rnd() * 9; }
@@ -257,7 +280,7 @@ export class Rays {
 
   constructor(land: Land, crowns: readonly Crown[], breeze: Breeze, home: Home = R.home) {
     this.breeze = breeze;
-    this.air = new Air(land, crowns, home);
+    this.air = new Air(land, crowns, home, R.height[1] - R.clearance);
     this.all = Array.from({ length: R.count }, (_, i) => new Ray(this.air, i, this.rnd));
   }
 

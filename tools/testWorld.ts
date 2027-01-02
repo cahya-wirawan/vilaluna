@@ -6,12 +6,13 @@ import type { Node } from '@gltf-transform/core';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { CONFIG } from '../src/config.ts';
 import type { CavePlan } from '../src/world/cavePlan.ts';
-import { addCave, addDeep, addGarden, addIslands, addPoolFloors, addRock, addTrunks, gardenPlants } from '../src/world/colliders.ts';
+import { addCave, addDeep, addGarden, addIslands, addPipes, addPoolFloors, addRock, addTrunks, gardenPlants } from '../src/world/colliders.ts';
 import { addCrown, crownRoot } from '../src/world/crownPlan.ts';
 import type { ForestPlan } from '../src/world/forestPlan.ts';
 import type { GardenPlan } from '../src/world/garden.ts';
 import type { IslandPlan } from '../src/world/islands.ts';
 import { Land } from '../src/world/land.ts';
+import { pipeSpots } from '../src/world/pipePlan.ts';
 import { unpackMap } from '../src/world/packed.ts';
 import { Physics, type CollisionMesh } from '../src/world/physics.ts';
 import { addRafts } from '../src/world/rafts.ts';
@@ -20,8 +21,9 @@ import { addCarved, carvedSpots } from '../src/world/carvedStones.ts';
 import { waitsAt } from '../src/world/handLamp.ts';
 import { Lamps, lampSpots } from '../src/world/lamps.ts';
 import { DataUtils } from 'three/webgpu';
+import { cloudGate } from '../src/world/cloudAir.ts';
 import { addRim, boundaryTop, raiseRim, rimHeight } from '../src/world/rimPlan.ts';
-import { addSkyRocks, SKY_ROCKS, skySpots } from '../src/world/skyPlan.ts';
+import { addSkyRocks, skySpots } from '../src/world/skyPlan.ts';
 import { addStones, stoneSpots } from '../src/world/stoneCircle.ts';
 import { flanksOf } from '../src/world/warmAir.ts';
 
@@ -71,7 +73,7 @@ export const isle = (i: number, level = 1): CollisionMesh => solid(isles.find((n
 addIslands(physics, plan, islands, isle);
 /** What waits on the eight rocks that no way leads to, and the air that climbs along them. */
 export const spots = skySpots(islands, (i) => isle(i, 0));
-export const flanks = flanksOf(islands, SKY_ROCKS.length, isle);
+export const flanks = flanksOf(islands, isle);
 addSkyRocks(physics, spots);
 addPoolFloors(physics);
 addRafts(physics);
@@ -81,6 +83,9 @@ raiseRim(new Uint16Array(field), (v) => DataUtils.toHalfFloat(v));
 export const land = new Land(field);
 export const stones = stoneSpots((x, z) => land.height(x, z));
 addStones(physics, stones);
+/** The hollow rocks at the edge of the Windmoor. */
+export const pipes = pipeSpots((x, z) => land.height(x, z));
+addPipes(physics, pipes);
 addCarved(physics, carvedSpots((x, z) => land.height(x, z)));
 addRim(physics);
 addCrown(physics, crownRoot(plan), (x, z) => land.height(x, z));
@@ -89,5 +94,6 @@ const farewell = carvedSpots((x, z) => land.height(x, z)).find((s) => s.name ===
 export const freshLamps = (): Lamps => new Lamps(lampSpots((x, z) => land.height(x, z)), waitsAt(farewell, rimHeight));
 for (const l of freshLamps().old) physics.addPost(l.x, l.y, l.z, 0.07, false);
 { const [x, z] = CONFIG.seasons.tree.at; physics.addPost(x, land.height(x, z), z, 0.15, false); }
-physics.addBoundary(boundaryTop);
+physics.addBoundary(boundaryTop, cloudGate);
+physics.addFence(CONFIG.glide.clouds.fence, -30, 90);
 physics.commit();

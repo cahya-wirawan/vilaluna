@@ -23,7 +23,7 @@ const G = CONFIG.gardenSong, dt = 1 / 60;
 let failed = 0;
 const check = (ok: boolean, text: string) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${text}`); if (!ok) failed++; };
 
-const KINDS = ['tree', 'lantern', 'sail', 'globe', 'bell', 'fern', 'reed', 'cushion', 'rush', 'lily'];
+const KINDS = ['tree', 'blossom', 'lantern', 'sail', 'globe', 'bell', 'fern', 'reed', 'cushion', 'rush', 'lily'];
 let count = 0;
 const plant = (x: number, z: number, o: { species?: string; y?: number; share?: number; aloft?: boolean; melody?: Melody; height?: number } = {}): Member => {
   const species = o.species ?? KINDS[count % KINDS.length], height = o.height ?? 0.8, y = o.y ?? 0;

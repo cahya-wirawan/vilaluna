@@ -36,6 +36,7 @@ const fromAbove = (species: string, x: number, y: number, own: number): Pen => {
   const p = new Pen(), a = own * Math.PI * 2, ray = (r0: number, r1: number, i: number, of: number): [P, P] => { const b = a + (i / of) * Math.PI * 2; return [[x + Math.sin(b) * r0, y - Math.cos(b) * r0], [x + Math.sin(b) * r1, y - Math.cos(b) * r1]]; };
   const rays = (n: number, r0: number, r1: number) => { for (let i = 0; i < n; i++) p.edge(...ray(r0, r1, i, n)); }, dots = (n: number, at: number, r: number) => { for (let i = 0; i < n; i++) p.dot(...ray(0, at, i, n)[1], r); };
   if (species === 'tree') { p.loop(...round(x, y, 6.4, 7, 0.13, a)).thin(); for (let i = 0; i < 7; i++) { const [q, s] = ray(2, 5, i, 7); p.line(q, [(q[0] + s[0]) / 2 + 0.5, (q[1] + s[1]) / 2], s); } p.dot(x, y, 1.1); }
+  else if (species === 'blossom') { p.loop(...round(x, y, 6, 5, 0.3, a)).thin().dot(x, y, 1); dots(5, 3.6, 0.8); rays(5, 1.6, 2.6); }
   else if (species === 'lantern') { p.loop(...round(x, y, 6, 9, 0.07, a)).thin().dot(x, y, 1); rays(9, 1.6, 5.1); }
   else if (species === 'sail') { for (let i = 0; i < 3; i++) p.leaf(x, y, own * 360 + i * 120, 6.6, 2.7); }
   else if (species === 'globe') { p.loop(...round(x, y, 4, 8, 0.03, a)).thin(); dots(6, 2.3, 0.6); p.dot(x, y, 0.6); }

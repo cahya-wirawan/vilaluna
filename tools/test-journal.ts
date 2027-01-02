@@ -1,4 +1,5 @@
 // The field journal, without a browser: node tools/test-journal.ts
+import { readFileSync } from 'node:fs';
 import { CONFIG } from '../src/config.ts';
 import { CHAPTERS, pageOf, PAGES, PLANT_PAGES } from '../src/journal/pages.ts';
 import { CarvingBook, STONE_PAGES } from '../src/journal/carvingBook.ts';
@@ -27,7 +28,7 @@ const J = CONFIG.journal, RAD = Math.PI / 180;
   check(PAGES.every((p) => !`${p.text}${p.hint}`.match(/[—·]|\s-\s|\s\s|[a-z]$/)), 'and end with a full stop');
   const given = PAGES.filter((p) => p.hint.toLowerCase().includes(p.title.toLowerCase().replace(/^the /, ''))).map((p) => p.name);
   check(given.length === 0, `no hint gives the title away${given.length ? `: ${given.join()}` : ''}`);
-  check(CHAPTERS.every((c) => PAGES.filter((p) => p.chapter === c.name).length <= 9) && PAGES.every((p, i) => i === 0 || p.chapter === PAGES[i - 1].chapter || PAGES.findIndex((q) => q.chapter === p.chapter) === i), 'every chapter fits on a sheet of nine, and its pages stand together');
+  check(CHAPTERS.every((c) => PAGES.filter((p) => p.chapter === c.name).length <= 12) && PAGES.every((p, i) => i === 0 || p.chapter === PAGES[i - 1].chapter || PAGES.findIndex((q) => q.chapter === p.chapter) === i), 'every chapter fits on a sheet of twelve, and its pages stand together');
 }
 { // The canyon and the journal know the same things
   const species = new Set(plan.kinds.map((k) => k.name.replace(/\d+$/, ''))), missing = [...species].filter((s) => !(s in PLANT_PAGES));
@@ -126,7 +127,8 @@ const pages = (v: View, s: Scenery, cast = open) => see(v, s, cast).found.map((f
   const least = J.least as Readonly<Record<string, number>>, hard: string[] = [];
   for (const [species, page] of Object.entries(PLANT_PAGES)) {
     if (!page) continue;
-    const all = plan.plants.filter((p) => plan.kinds[p[9]].name.replace(/\d+$/, '') === species), need = least[page] ?? least[species], step = Math.max(1, Math.floor(all.length / 24));
+    // Those on the towers far out in the clouds are only there to be looked at.
+    const all = plan.plants.filter((p) => plan.kinds[p[9]].name.replace(/\d+$/, '') === species && p[0] < 240), need = least[page] ?? least[species], step = Math.max(1, Math.floor(all.length / 24));
     let seen = 0, tried = 0;
     for (let i = 0; i < all.length; i += step) {
       const p = all[i], k = plan.kinds[p[9]], s = subject(page, p[0], p[1], p[2], k.height * p[4], k.radius * p[4], k.trunk > 0, need), d = Math.max(1.2, s.r / (need * 1.4 * Math.tan(31 * RAD)));
@@ -136,6 +138,11 @@ const pages = (v: View, s: Scenery, cast = open) => see(v, s, cast).found.map((f
     if (seen < tried * 0.8) hard.push(`${species} ${seen} of ${tried}`);
   }
   check(hard.length === 0, `nearly every plant can be photographed by someone who stands beside it${hard.length ? `. Not: ${hard.join(', ')}` : ''}`);
+}
+{ // The leaf that everything is written on
+  const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8'), rules = read('ui/style.css').match(/^[^\s@/}][^{]*(?=\{)/gm) ?? [];
+  const parts = [...new Set([...read('journal/book.ts').matchAll(/class="([\w-]+)"/g)].map((m) => m[1]))], taken = parts.filter((c) => rules.some((r) => r.split(',').some((s) => new RegExp(`^\\.${c}(?![\\w-])`).test(s.trim()))));
+  check(parts.length > 4 && taken.length === 0, `nothing else in the interface has the name of one of the ${parts.length} parts of its leaf${taken.length ? `: ${taken.join(', ')}` : ''}`);
 }
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);

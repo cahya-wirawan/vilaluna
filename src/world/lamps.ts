@@ -7,6 +7,7 @@ import { standing } from './carvedStones.ts';
 import { alike, HandLamp, type Waits } from './handLamp.ts';
 import { lampAlong, lightOf, stemOf, type LampForm } from './lampShape.ts';
 import { random } from './noise.ts';
+import { pipeRoom, pipeSpots } from './pipePlan.ts';
 
 const L = CONFIG.lamps;
 type Place = { x: number; y: number; z: number };
@@ -42,7 +43,7 @@ export const lampSpots = (ground: (x: number, z: number) => number): (LampForm &
 export const lampBodies = (spots: readonly { x: number; z: number }[]): { x: number; z: number; r: number }[] => spots.map(({ x, z }) => ({ x, z, r: 0.2 }));
 const { at: TREE } = CONFIG.seasons.tree;
 /** Everything that stands on the land and is not in the plan of the forest: stones, carved stones, lamps and the tree of the year. */
-export const upright = (ground: (x: number, z: number) => number): { x: number; z: number; r: number }[] => [...standing(ground), ...lampBodies(lampSpots(ground)), { x: TREE[0], z: TREE[1], r: 0.24 }];
+export const upright = (ground: (x: number, z: number) => number): { x: number; z: number; r: number }[] => [...standing(ground), ...pipeRoom(pipeSpots(ground)), ...lampBodies(lampSpots(ground)), { x: TREE[0], z: TREE[1], r: 0.24 }];
 
 export class Lamps {
   readonly old: readonly OldLamp[];

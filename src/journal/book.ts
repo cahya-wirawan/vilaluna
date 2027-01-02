@@ -13,7 +13,9 @@ import { LEAF_PAGE } from './leafPage.ts';
 import { SCORE_PAGE } from './scorePage.ts';
 import { SONG_PAGES, type OwnPages, type Playable } from './songbook.ts';
 
-const COLUMNS = 3, EVERY = [...STONE_PAGES, ...PAGES, LAMP_PAGE, SCORE_PAGE, LEAF_PAGE, ...SONG_PAGES], ALL: readonly Page[] = CHAPTERS.flatMap((c) => EVERY.filter((p) => p.chapter === c.name));
+/** More pages than this stand closer together on their sheet. */
+const ROOMY = 9;
+const EVERY = [...STONE_PAGES, ...PAGES, LAMP_PAGE, SCORE_PAGE, LEAF_PAGE, ...SONG_PAGES], ALL: readonly Page[] = CHAPTERS.flatMap((c) => EVERY.filter((p) => p.chapter === c.name));
 
 /** The leaf, on 1000 by 640: its scalloped edge, and a vein to every notch in it. Between the midrib and the edge the veins fade, so that nothing runs through the words. */
 const LEAF = (() => {
@@ -32,7 +34,7 @@ const LEAF = (() => {
   return `<svg class="blade" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true">
     <defs><linearGradient id="vein-fade" gradientUnits="userSpaceOnUse" x1="0" x2="1000">${([[0, 1], [0.02, 0.9], [0.065, 0], [0.44, 0], [0.485, 0.9], [0.515, 0.9], [0.56, 0], [0.935, 0], [0.98, 0.9], [1, 1]]).map(([o, v]) => `<stop offset="${o}" stop-color="#fff" stop-opacity="${v}"/>`).join('')}</linearGradient>
     <mask id="vein-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="640"><rect width="1000" height="640" fill="url(#vein-fade)"/></mask></defs>
-    <path class="edge" d="M${side(1).join('L')}L${side(-1).reverse().join('L')}Z"/>
+    <path class="outline" d="M${side(1).join('L')}L${side(-1).reverse().join('L')}Z"/>
     <g mask="url(#vein-mask)"><path class="veins" d="${veins}"/></g><path class="rib" d="M500 2C498.6 200 498 420 498 640L502 640C502 420 501.4 200 500 2Z"/></svg>
     <svg class="stem" viewBox="0 0 60 80" aria-hidden="true"><path d="M30 0C30 28 24 46 40 74"/></svg>`;
 })();
@@ -89,7 +91,7 @@ export class Book {
     this.element.addEventListener('pointerdown', (e) => { if (e.target === this.element) this.onClose(); });
     addEventListener('keydown', (e) => {
       if (!this.isOpen || this.quiet || e.metaKey || e.ctrlKey || e.altKey) return;
-      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLUMNS, ArrowDown: COLUMNS }[e.code];
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -this.columns, ArrowDown: this.columns }[e.code];
       if (e.code === 'Escape') this.onClose();
       else if (step) this.step(step);
       else return;
@@ -99,6 +101,9 @@ export class Book {
   }
 
   get isOpen(): boolean { return !this.element.hidden; }
+
+  /** How many pages stand side by side. The style sheet decides it by the width of the window. */
+  private get columns(): number { return Math.max(2, getComputedStyle(this.plates).gridTemplateColumns.split(' ').length); }
 
   /** How many pages of each chapter are filled, and how many there are. The page about the leaf that they colour does not count. */
   get filled(): Record<Chapter, [number, number]> {
@@ -142,7 +147,7 @@ export class Book {
     const pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard');
     if (!pad) return;
     const press = (n: number): boolean => { const on = pad.buttons[n]?.pressed ?? false, fresh = on && !this.down.has(n); if (on) this.down.add(n); else this.down.delete(n); return fresh; };
-    for (const [n, step] of [[14, -1], [15, 1], [12, -COLUMNS], [13, COLUMNS]]) if (press(n)) this.step(step);
+    for (const [n, step] of [[14, -1], [15, 1], [12, -this.columns], [13, this.columns]]) if (press(n)) this.step(step);
     if (press(0)) this.listen?.click();
     const [b, view] = [press(1), press(8)];
     if (b || view) this.onClose();
@@ -192,7 +197,9 @@ export class Book {
     const { chapter } = this.at;
     this.element.dataset.chapter = chapter satisfies Chapter;
     for (const tab of this.tabs.children as HTMLCollectionOf<HTMLElement>) tab.setAttribute('aria-selected', String(tab.dataset.chapter === chapter));
-    this.plates.replaceChildren(...ALL.filter((p) => p.chapter === chapter).map((p) => {
+    const pages = ALL.filter((p) => p.chapter === chapter);
+    this.plates.classList.toggle('many', pages.length > ROOMY);
+    this.plates.replaceChildren(...pages.map((p) => {
       const plate = el('button', 'plate'), kept = this.journal.get(p.name), owner = this.ownerOf(p);
       plate.type = 'button';
       plate.dataset.page = p.name;

@@ -10,6 +10,7 @@ import type { GardenPlan } from './garden.ts';
 import { onArch } from './archPlan.ts';
 import type { IslandPlan } from './islands.ts';
 import type { CollisionMesh, Physics } from './physics.ts';
+import { pipeBodies, type PipeSpot } from './pipePlan.ts';
 import type { RockRow } from './rocks.ts';
 import { roaming } from './terrainShape.ts';
 
@@ -31,10 +32,13 @@ export const addRock = (physics: Physics, row: RockRow, hull: Float32Array): voi
 export const addTrunks = (physics: Physics, plan: ForestPlan, aloft = false): void => {
   for (const [x, y, z, , scale, , , , , kind] of plan.plants) {
     const { name, trunk } = plan.kinds[kind];
-    if (name === 'hero') for (const c of plan.heroCapsules) physics.addCapsule(x + c[0], y + c[1], z + c[2], x + c[3], y + c[4], z + c[5], c[6]);
+    if (name === 'hero' || name === 'oldtree0') for (const c of name === 'hero' ? plan.heroCapsules : plan.oldCapsules) physics.addCapsule(x + c[0], y + c[1], z + c[2], x + c[3], y + c[4], z + c[5], c[6]);
     else if (trunk > 0) physics.addCapsule(x, y, z, x, y + 3, z, trunk * scale + 0.04, aloft);
   }
 };
+
+/** The hollow rocks at the edge of the Windmoor. */
+export const addPipes = (physics: Physics, spots: readonly PipeSpot[]): void => { for (const b of pipeBodies(spots)) physics.addCapsule(...b); };
 
 /** The deep part of each pool holds the player up, as if they trod water. Those who dive pass through it. */
 export const addPoolFloors = (physics: Physics): void => {
@@ -75,7 +79,7 @@ export const addGarden = (physics: Physics, { x, z, cell, half, heights, path, w
 };
 
 /** Floating rocks that somebody with a leaf can get to. */
-export const islandsInReach = ({ items }: IslandPlan): number[] => items.flatMap(({ x, z }, i) => (roaming(x, z) > 0 ? [i] : []));
+export const islandsInReach = ({ items }: IslandPlan): number[] => items.flatMap(({ name, x, z }, i) => (roaming(x, z) > 0 || name === 'dawn' ? [i] : []));
 
 /** Somebody is on one of them, or just beside it. The arch is too long for a round reach, so it is asked itself. */
 export const onIsland = ({ items }: IslandPlan, { x, y, z }: { x: number; y: number; z: number }): boolean =>

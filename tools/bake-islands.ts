@@ -160,7 +160,7 @@ const flat = (leaves: Leaf[]) => ({
   leaf: new Float32Array(leaves.flatMap((l) => [l.size, l.random, l.flex, l.phase])), root: new Float32Array(leaves.flatMap((l) => [...l.root, l.hue])),
 });
 type TreeRow = [x: number, y: number, z: number, yaw: number, scale: number, stretch: number, hue: number, sky: number, lean: number, kind: string];
-interface Made { trees: TreeRow[]; falls: FallRow[]; meshes: (Mesh | null)[]; shade: Mesh | null; near: ReturnType<typeof flat>; away: ReturnType<typeof flat>; item: { name: string; x: number; y: number; z: number; radius: number; size: number }; garden?: GardenPlan; note: string }
+interface Made { trees: TreeRow[]; plants: TreeRow[]; falls: FallRow[]; meshes: (Mesh | null)[]; shade: Mesh | null; near: ReturnType<typeof flat>; away: ReturnType<typeof flat>; item: { name: string; x: number; y: number; z: number; radius: number; size: number }; garden?: GardenPlan; note: string }
 const tris = (m: Mesh) => m.index.length / 3;
 const ROCKS = I.rocks.length;
 
@@ -182,6 +182,21 @@ const plant = (rock: (typeof I.rocks)[number], solid: Solid, rnd: () => number):
   return rows;
 };
 
+/** What grows on a meadow up there: the trees where they are wanted, and small plants between them. */
+const sowMeadow = (rock: (typeof I.rocks)[number], solid: Solid, rnd: () => number): { trees: TreeRow[]; plants: TreeRow[] } => {
+  const top = rock.bottom + rock.height * 1.3, ground = (x: number, z: number) => topOf(solid, x, z, top, rock.bottom + rock.height * 0.8), lowest = (x: number, z: number, r: number) => Math.min(...[0, 1, 2, 3, 4, 5].map((k) => ground(x + Math.cos(k * 1.047) * r, z + Math.sin(k * 1.047) * r) ?? -99), ground(x, z) ?? -99);
+  const row = (x: number, z: number, kind: string, scale: number, sink: number, r: number): TreeRow => [x, lowest(x, z, r) - sink, z, rnd() * 6.283, scale, 0.95 + 0.15 * rnd(), 0.25 + 0.4 * rnd(), 1, (rnd() - 0.5) * 0.1, kind].map((v) => (typeof v === 'number' ? +v.toFixed(3) : v)) as TreeRow;
+  const trees = (I.planted[rock.name] ?? []).map(([dx, dz, kind, size]) => row(rock.x + dx, rock.z + dz, kind, size, 0.16, 0.3)), plants: TreeRow[] = [], way = I.springs.find((s) => s.from === rock.name), a = ((way?.towardDeg ?? 0) * Math.PI) / 180;
+  if (rock.clear) for (const [kind, count] of Object.entries(I.meadow)) for (let n = 0, tries = 0; n < count && tries < 300; tries++) {
+    const b = rnd() * 6.283, d = rock.radius * rock.clear * (0.42 + 0.56 * rnd()), x = rock.x + Math.cos(b) * d, z = rock.z + Math.sin(b) * d, along = (x - rock.x) * Math.cos(a) + (z - rock.z) * Math.sin(a), aside = (z - rock.z) * Math.cos(a) - (x - rock.x) * Math.sin(a);
+    // The water needs its way, and nothing hangs over the edge.
+    if ((way && along > 0 && Math.abs(aside) < 1.1) || trees.some((t) => Math.hypot(t[0] - x, t[2] - z) < 1.1) || plants.some((t) => Math.hypot(t[0] - x, t[2] - z) < 0.8) || Math.abs(lowest(x, z, 0.5) - (ground(x, z) ?? 99)) > 0.35) continue;
+    plants.push(row(x, z, kind, 0.8 + 0.35 * rnd(), 0.02, 0.15));
+    n++;
+  }
+  return { trees, plants };
+};
+
 /** Trees on the back of the arch. */
 const plantArch = (solid: Solid, rnd: () => number): TreeRow[] => I.arch.trees.map(([t, kind, scale], i) => {
   const p = archAt(t), q = archAt(t + 0.01), l = Math.hypot(q.x - p.x, q.z - p.z), side = (i % 2 ? 1 : -1) * p.r * 0.42, x = p.x - ((q.z - p.z) / l) * side, z = p.z + ((q.x - p.x) / l) * side;
@@ -190,7 +205,7 @@ const plantArch = (solid: Solid, rnd: () => number): TreeRow[] => I.arch.trees.m
 
 /** Water that runs over the edge of a crown and falls free into the fen. */
 const spring = (rock: (typeof I.rocks)[number], solid: Solid): FallRow[] => I.springs.filter((s) => s.from === rock.name).map(({ towardDeg, width, into }) => {
-  const a = (towardDeg * Math.PI) / 180, dx = Math.cos(a), dz = Math.sin(a), low = rock.bottom + rock.height * 0.62, end = CONFIG.world.pools.find((p) => p.name === into)!.level, g = CONFIG.water.fall.gravity;
+  const a = (towardDeg * Math.PI) / 180, dx = Math.cos(a), dz = Math.sin(a), low = rock.bottom + rock.height * 0.62, end = CONFIG.world.pools.find((p) => p.name === into)?.level ?? CONFIG.world.vale.clouds, g = CONFIG.water.fall.gravity;
   let off = rock.radius * 1.6, y: number | null = null;
   const aloft = rock.name === 'garden'; // its water starts at the edge of the floor, not on the bulge below
   while (off > 0 && ((y = topOf(solid, rock.x + dx * off, rock.z + dz * off, rock.bottom + rock.height * 1.3, low)) === null || (aloft && y < LEVEL - 0.5))) off -= 0.1;
@@ -203,7 +218,7 @@ const spring = (rock: (typeof I.rocks)[number], solid: Solid): FallRow[] => I.sp
     if (clear) break;
   }
   const time = Math.sqrt((2 * (start - end)) / g), n = (v: number) => +v.toFixed(3);
-  return { x: n(x), y: n(start), z: n(z), dx: n(dx), dz: n(dz), speed: n(speed), width, end, footX: n(x + dx * speed * time), footZ: n(z + dz * speed * time), pool: true, aloft: true };
+  return { x: n(x), y: n(start), z: n(z), dx: n(dx), dz: n(dz), speed: n(speed), width, end, footX: n(x + dx * speed * time), footZ: n(z + dz * speed * time), pool: into !== 'clouds', aloft: true };
 });
 
 /** The garden, read from the finished shape of its rock, so that feet, grass and plants stand on what is seen. */
@@ -286,9 +301,9 @@ const make = (i: number): Made => {
   const leaf = clamp(0.27 + 0.18 * size, 0.34, 0.6), near = far ? [] : growLeaves(l0, solid, garden || arch ? 0.34 : leaf, garden ? 2.1 : arch ? 1.35 : 0.78, 0.3, rnd), away = growLeaves(l1, solid, leaf * (far ? 2.2 : garden ? 1.25 : 1.5), garden ? 1.1 : arch ? 0.95 : 0.74, far ? 0 : 0.55, rnd);
   const lo: P3 = [1e9, 1e9, 1e9], hi: P3 = [-1e9, -1e9, -1e9];
   for (let v = 0; v < full.position.length; v += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], full.position[v + c]); hi[c] = Math.max(hi[c], full.position[v + c]); }
-  const [x, y, z] = [0, 1, 2].map((c) => +((lo[c] + hi[c]) / 2).toFixed(2));
+  const [x, y, z] = [0, 1, 2].map((c) => +((lo[c] + hi[c]) / 2).toFixed(2)), meadow = rock ? sowMeadow(rock, solid, random(I.seed + 700 + i)) : { trees: [], plants: [] };
   return {
-    trees: rock ? plant(rock, solid, rnd) : arch ? plantArch(solid, rnd) : [], falls: rock ? spring(rock, solid) : [], garden: garden ? layGarden(l0) : undefined, meshes, shade: shade && ropes.length ? withRopes(shade, ropes, 3, 3, 0.05) : shade, near: flat(near), away: flat(away), item: { name, x, y, z, radius: +(Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2).toFixed(2), size: +size.toFixed(2) },
+    plants: meadow.plants, trees: rock ? [...plant(rock, solid, rnd), ...meadow.trees] : arch ? plantArch(solid, rnd) : [], falls: rock ? spring(rock, solid) : [], garden: garden ? layGarden(l0) : undefined, meshes, shade: shade && ropes.length ? withRopes(shade, ropes, 3, 3, 0.05) : shade, near: flat(near), away: flat(away), item: { name, x, y, z, radius: +(Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2).toFixed(2), size: +size.toFixed(2) },
     note: `${meshes.map((m) => (m ? tris(m) : '-')).join('/')} shade ${shade ? tris(shade) : '-'}, leaves ${near.length}/${away.length}, ${lo.map((v) => v.toFixed(0)).join(' ')} to ${hi.map((v) => v.toFixed(0)).join(' ')}`,
   };
 };
@@ -346,7 +361,7 @@ const stones: number[][] = [];
     while ((pick -= weight[r]) > 0) r++;
     const rock = near[r], a = rnd() * 6.283, t = range(-0.12, 0.75), size = S.size[0] + (S.size[1] - S.size[0]) * rnd() ** 2.2;
     const off = rock.radius * (0.35 + 0.75 * clamp(t, 0, 1)) + size + range(0.6, 0.75 * rock.radius), x = rock.x + Math.cos(a) * off, z = rock.z + Math.sin(a) * off, y = rock.bottom + rock.height * t;
-    if (y < (rock.x > 180 ? 40 : 2) || stones.some((s) => Math.hypot(s[0] - x, s[1] - y, s[2] - z) < 2.2 * (s[3] + size))) continue;
+    if (y < (rock.name === 'dawn' ? 21 : rock.x > 180 ? 40 : 2) || stones.some((s) => Math.hypot(s[0] - x, s[1] - y, s[2] - z) < 2.2 * (s[3] + size))) continue;
     if ([[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => y - 2 * size - 1.5 * S.bob[1] - ground(x + a, z + b) < 4)) continue;
     // Clear of the real shapes, slabs and roots included, also when it moves.
     const room = size * 1.05 + 1.5 * S.bob[1] + 0.5;
@@ -357,5 +372,5 @@ const stones: number[][] = [];
 
 console.table(Object.fromEntries(made.map((m) => [m.item.name, m.note])));
 const size = await save(doc, OUT + 'islands.glb'), size2 = await save(flora, OUT + 'islandLeaves.glb');
-await writeFile(OUT + 'islands.json', JSON.stringify({ items: made.map((m) => m.item), treeFields: ['x', 'y', 'z', 'yaw', 'scale', 'stretch', 'hue', 'sky', 'lean', 'kind'], trees: made.flatMap((m) => m.trees), falls: made.flatMap((m) => m.falls), pebbles: PEBBLES, stoneFields: ['x', 'y', 'z', 'size', 'yaw', 'shape', 'phase', 'bob', 'riseSeconds', 'turnSeconds'], stones, garden: made.find((m) => m.garden)!.garden }));
+await writeFile(OUT + 'islands.json', JSON.stringify({ items: made.map((m) => m.item), treeFields: ['x', 'y', 'z', 'yaw', 'scale', 'stretch', 'hue', 'sky', 'lean', 'kind'], trees: made.flatMap((m) => m.trees), plants: made.flatMap((m) => m.plants), falls: made.flatMap((m) => m.falls), pebbles: PEBBLES, stoneFields: ['x', 'y', 'z', 'size', 'yaw', 'shape', 'phase', 'bob', 'riseSeconds', 'turnSeconds'], stones, garden: made.find((m) => m.garden)!.garden }));
 log(`islands.glb ${(size / 1e3).toFixed(0)} kB, islandLeaves.glb ${(size2 / 1e3).toFixed(0)} kB, ${stones.length} stones`);

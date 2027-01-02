@@ -24,7 +24,7 @@ export interface LeafView {
 
 /** A journal in which somebody has collected for a while. The guide shows a leaf with its colours. */
 export const SAMPLE: ReturnType<LeafView['pages']> = {
-  animals: [9, 9], habits: [4, 6], family: [2, 4], plants: [9, 9], guests: [4, 8], places: [7, 9], lake: [2, 3], deep: [5, 9],
+  animals: [10, 10], habits: [4, 6], family: [2, 4], plants: [11, 11], guests: [4, 8], places: [8, 11], lake: [2, 3], deep: [5, 9],
   crown: [6, 6], rocks: [6, 9], sky: [7, 9], seasons: [4, 9], dreams: [3, 3], secrets: [4, 7], carvings: [6, 9], song: [6, 6],
 };
 

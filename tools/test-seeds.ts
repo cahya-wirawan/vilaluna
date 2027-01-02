@@ -45,7 +45,7 @@ const world = {
     refuse: (name: string, at: Place) => { const kind = plan.kinds.find((k) => k.name === name)!; return refusal(kind, at, { fertility: garden.aloft({ ...at, y: at.y + 0.1 }) ? 0 : land.fertility(at.x, at.z), slope: slope(at, kind.trunk > 0 ? 0.5 : 0.3), keep: [] }, plants.filter((p) => Math.abs(p.x - at.x) < 6 && Math.abs(p.z - at.z) < 6), []); },
     plant: (s: Sown) => { sown.push(s); }, owns: () => false,
   },
-  plantsNear: () => [], stones: { at: () => -1 }, trees: [], cave: { inside: false }, finds: new Finds((x, z) => land.height(x, z)), skyRocks: { find: () => null }, yearTree: { find: () => null }, dreams: { find: () => null }, lilies: { find: () => null, wave: () => {} },
+  plantsNear: () => [], stones: { at: () => -1 }, trees: [], cave: { inside: false }, finds: new Finds((x, z) => land.height(x, z)), skyRocks: { find: () => null }, pipes: { find: () => null }, yearTree: { find: () => null }, dreams: { find: () => null }, lilies: { find: () => null, wave: () => {} },
   wildlife: { hit: () => animal, touch: () => true, young: null as never as YoungGrazer, cradle: { find: () => null } }, lamps: freshLamps(), rim: { reachLamp: () => null }, leafSeed: { find: () => null }, firstDay: { find: () => null }, crown: { find: () => null, shareAt: () => 0 },
 };
 const touching = new Touching(world as unknown as World, undefined);

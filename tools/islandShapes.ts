@@ -98,7 +98,7 @@ const middleLine = (rock: Rock, seed: number): ((t: number) => [x: number, z: nu
 export const rockSolid = (rock: Rock, index: number): Solid => {
   const seed = CONFIG.world.islands.seed + index * 211, rnd = random(seed), { height: H, radius: R, x: X, z: Z, bottom: B } = rock, profile = PROFILES[rock.shape];
   const range = (a: number, b: number) => a + (b - a) * rnd(), big = Math.sqrt(R / 9), turn = ((rock.turnDeg ?? 0) * Math.PI) / 180;
-  const garden = rock.name === 'garden';
+  const garden = rock.name === 'garden', clear = rock.clear ?? 0;
   const cell = garden ? 0.25 : clamp(R / 34, 0.2, 0.62), slabs = rock.shape === 'hammer' ? 1 : 0;
   const reach = R * (slabs ? 2.9 : 1.75) + 3;
   const field = makeField([[X - reach, B - H * 0.12 - 2, Z - reach], [X + reach, B + H + R * 0.45 + 3, Z + reach]], cell);
@@ -135,7 +135,7 @@ export const rockSolid = (rock: Rock, index: number): Solid => {
     const furrow = smooth(0.62, 0.2, t) * Math.abs(noise2(angle * 2.6 + 0.5 * noise2(t * 4, 1.3, seed), t * 1.3, seed + 5)) * 0.2;
     const lean = 1 / Math.sqrt(1 + (R / H) ** 2 * 1.6);
     let d = (off - r * (shape - furrow)) * lean;
-    const floor = garden ? gardenFloor(x, z) : B + H, bare = garden ? smooth(-0.25, -1.6, y - floor) : 1; // the garden's floor has no steps
+    const floor = garden ? gardenFloor(x, z) : clear ? B + H - 0.35 + 0.5 * noise2(x / 5, z / 5, seed + 30) : B + H, bare = garden || clear ? smooth(-0.25, -1.6, y - floor) : 1; // a floor for people has no steps
     d = Math.max(d, y - floor);
     if (t < 0) d = Math.hypot(Math.max(0, d), (B - y));
     if (d < 5) for (const s of spikes) {
@@ -163,6 +163,7 @@ export const rockSolid = (rock: Rock, index: number): Solid => {
   const size = (): number => (garden ? range(0.55, 1.05) : clamp(R * range(0.1, 0.2), 0.8, 3.1));
   /** Where the garden stays open: the way in, the way of the water, and the view. Elsewhere a hedge grows along its edge. */
   const open = (x: number, y: number, z: number, r: number): boolean => {
+    if (clear) return y + r > B + H - 0.9 && Math.hypot(x - X, z - Z) - r < R * clear;
     if (!garden) return false;
     const off = Math.hypot(x - X, z - Z), angle = Math.atan2(z - Z, x - X), { along, aside } = downstream(x, z), top = y + r - (B + H), { view } = CONFIG.world.islands.garden;
     if (top < -0.1) return false;

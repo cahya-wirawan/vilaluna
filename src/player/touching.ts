@@ -39,6 +39,8 @@ export type Reach =
   | { kind: 'find'; at: Place; find: Find }
   /** What waits on one of the floating rocks. */
   | { kind: 'sky'; at: Place; sky: SkyReach }
+  /** One of the hollow rocks at the edge of the Windmoor. */
+  | { kind: 'pipe'; at: Place; index: number }
   /** The tree of the year. `ready`: a hand on it turns the year on. */
   | { kind: 'year'; at: Place; ready: boolean }
   /** The great bud. */
@@ -192,6 +194,8 @@ export class Touching {
     if (bud !== null && bud < water + 0.3) return { kind: 'bud', at: on(bud) };
     const sky = world.skyRocks.find(eye, ahead, solid);
     if (sky) return { kind: 'sky', at: sky.at, sky };
+    const pipe = world.pipes.find(eye, ahead, solid);
+    if (pipe) return { kind: 'pipe', at: pipe.at, index: pipe.index };
     if (this.carried && solid < Math.min(R.ground, water)) {
       const at = on(solid);
       if (Math.abs(at.y - world.garden.ground(at)) < 0.16) {
@@ -273,6 +277,7 @@ export class Touching {
       case 'find': return world.colourAt(at, 0.4);
       case 'lily': return new Color(CONFIG.boat.lilies.hues[reach.lily.group]);
       case 'sky': return new Color(CONFIG.skyRocks.own[reach.sky.secret.name]);
+      case 'pipe': return new Color(CONFIG.pipes.colours[Math.max(0, world.pipes.notes[reach.index])]);
       case 'bud': return new Color(world.wildlife.cradle.colour);
       case 'year': return new Color(YEAR[world.yearTree.season]);
       case 'ember': return new Color(CONFIG.lamps.colour);
@@ -390,6 +395,9 @@ export class Touching {
         world.skyRocks.touch(reach.sky);
         this.onSky(reach.sky.secret);
         break;
+      case 'pipe':
+        world.pipes.touch(reach.index);
+        break;
       case 'bud':
         world.wildlife.cradle.touch();
         break;
@@ -454,7 +462,7 @@ export class Touching {
 
   // ------------------------------------------------------------ seeds
 
-  private isTree(kind: string): boolean { return /^(tree|lantern|sail)/.test(kind); }
+  private isTree(kind: string): boolean { return /^(tree|blossom|lantern|sail)/.test(kind); }
 
   /** Puts a seed into the hand. `from`: where it was. */
   carry(kind: string, from?: Place | Seed, trait: Trait | null = null): void {
